@@ -1,0 +1,126 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Alert, Badge, Button, Select, Table, TD, TH, THead, TR } from "@/components/ui";
+import { assignRequest, setRequestStatus, type FlowFormState } from "./actions";
+
+export type RequestRow = {
+  id: string;
+  created_at: string;
+  kind: "prospecto" | "area" | "chat";
+  status: "nuevo" | "asignado" | "descartado";
+  phone_e164: string;
+  display_name: string | null;
+  profile: string | null;
+  location: string;
+  suggested_contact_id: string | null;
+  assigned_label: string | null;
+};
+
+export type ContactOption = { id: string; label: string };
+
+const KIND_LABEL = { prospecto: "Prospecto", area: "Área", chat: "Chat" } as const;
+const STATUS_TONE = { nuevo: "info", asignado: "ok", descartado: "neutral" } as const;
+const STATUS_LABEL = { nuevo: "Nuevo", asignado: "Asignado", descartado: "Descartado" } as const;
+
+function fmtDate(iso: string) {
+  return new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+}
+function fmtPhone(e164: string) {
+  const m = e164.match(/^\+52(\d{2,3})(\d{3,4})(\d{4})$/);
+  return m ? `+52 ${m[1]} ${m[2]} ${m[3]}` : e164;
+}
+
+export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts: ContactOption[] }) {
+  return (
+    <Table>
+      <THead>
+        <tr>
+          <TH>Fecha</TH>
+          <TH>Persona</TH>
+          <TH>Perfil</TH>
+          <TH>Ubicación</TH>
+          <TH>Estado</TH>
+          <TH className="min-w-[280px]">Asignación</TH>
+        </tr>
+      </THead>
+      <tbody>
+        {rows.map((r) => (
+          <TR key={r.id}>
+            <TD className="whitespace-nowrap text-xs text-ink-muted tabular">{fmtDate(r.created_at)}</TD>
+            <TD>
+              <div className="font-medium">{r.display_name || "Sin nombre"}</div>
+              <a
+                href={`https://wa.me/${r.phone_e164.replace("+", "")}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-ink-muted underline-offset-2 hover:underline tabular"
+              >
+                {fmtPhone(r.phone_e164)}
+              </a>
+            </TD>
+            <TD>
+              <div>{r.profile || "—"}</div>
+              <div className="text-xs text-ink-muted">{KIND_LABEL[r.kind]}</div>
+            </TD>
+            <TD className="max-w-[180px] truncate" title={r.location}>
+              {r.location || "—"}
+            </TD>
+            <TD>
+              <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+            </TD>
+            <TD>
+              {r.status === "nuevo" ? (
+                <AssignForm row={r} contacts={contacts} />
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm">{r.status === "asignado" ? r.assigned_label ?? "—" : "—"}</span>
+                  <form action={setRequestStatus.bind(null, r.id, "nuevo")}>
+                    <Button type="submit" size="sm" variant="ghost">
+                      Reabrir
+                    </Button>
+                  </form>
+                </div>
+              )}
+            </TD>
+          </TR>
+        ))}
+        {rows.length === 0 && (
+          <tr>
+            <td colSpan={6} className="px-5 py-10 text-center text-sm text-ink-muted">
+              No hay solicitudes en esta vista.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </Table>
+  );
+}
+
+function AssignForm({ row, contacts }: { row: RequestRow; contacts: ContactOption[] }) {
+  const [state, action, pending] = useActionState<FlowFormState, FormData>(assignRequest, {});
+  const [value, setValue] = useState(row.suggested_contact_id ?? "");
+  return (
+    <form action={action} className="space-y-1.5">
+      <input type="hidden" name="id" value={row.id} />
+      <div className="flex items-center gap-2">
+        <Select name="assigned_contact_id" aria-label="Asignar a" value={value} onChange={(e) => setValue(e.target.value)} className="h-9 min-w-0 flex-1 text-xs">
+          <option value="">Asignar a…</option>
+          {contacts.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+              {c.id === row.suggested_contact_id ? " (sugerido)" : ""}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" size="sm" disabled={pending || !value}>
+          {pending ? "…" : "Asignar"}
+        </Button>
+        <Button type="submit" size="sm" variant="ghost" formAction={setRequestStatus.bind(null, row.id, "descartado")}>
+          Descartar
+        </Button>
+      </div>
+      {state.error && <Alert tone="danger" className="p-2 text-xs">{state.error}</Alert>}
+    </form>
+  );
+}

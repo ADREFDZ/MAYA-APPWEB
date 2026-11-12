@@ -1,0 +1,272 @@
+"use client";
+
+import Link from "next/link";
+import { Drawer } from "@/components/ui/overlay";
+import { HoldButton } from "@/components/ui/controls";
+import { useRealtime } from "@/lib/realtime";
+import { useEffect, useState, useTransition } from "react";
+import { Alert, Badge, Button, Select, Textarea, cn } from "@/components/ui";
+import {
+  ACTIVITY_CHANNELS,
+  ACTIVITY_KINDS,
+  daysSince,
+  fieldsFor,
+  type CrmKind,
+  type StageDef,
+} from "@/lib/crm/config";
+import type { BoardColumn } from "@/lib/crm/layout";
+import type { BoardAlert } from "@/lib/crm/data";
+import { addActivity, listActivities, updateField, type Activity } from "@/app/(workspace)/crm/actions";
+import { EditableCell, type CellContext, type Row } from "./cells";
+import { StagePill } from "./stage-pill";
+
+const KIND_LABEL: Record<string, string> = {
+  intento: "Intento",
+  respuesta: "Respondió",
+  nota: "Nota",
+  etapa: "Etapa",
+  sistema: "Sistema",
+};
+
+export function RecordDrawer({
+  row,
+  ctx,
+  stages,
+  columns,
+  alerts,
+  onClose,
+  onStage,
+  onConvert,
+  onActivity,
+  onDelete,
+}: {
+  row: Row;
+  ctx: CellContext;
+  stages: StageDef[];
+  columns: BoardColumn[];
+  alerts: BoardAlert[];
+  onClose: () => void;
+  onStage: (row: Row, to: string) => void;
+  onConvert: (row: Row) => void;
+  onActivity: () => void;
+  /** Solo si quien ve puede borrar este registro. */
+  onDelete?: () => void;
+}) {
+  const kind: CrmKind = ctx.kind;
+  const stage = stages.find((s) => s.code === row.stage);
+  const [activities, setActivities] = useState<Activity[] | null>(null);
+  const [type, setType] = useState<"intento" | "respuesta" | "nota">("intento");
+  const [channel, setChannel] = useState("whatsapp");
+  const [content, setContent] = useState("");
+  const [comments, setComments] = useState(String(row.comments ?? ""));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  useEffect(() => {
+    let alive = true;
+    setActivities(null);
+    setComments(String(row.comments ?? ""));
+    listActivities(kind, row.id).then((a) => alive && setActivities(a));
+    return () => {
+      alive = false;
+    };
+  }, [kind, row.id, row.stage, row.comments]);
+
+  // Tiempo real: si alguien más registra una actividad en este registro, el historial se actualiza solo.
+  useRealtime([`crm:activity:${kind}:${row.id}`], () => {
+    listActivities(kind, row.id).then(setActivities);
+  });
+
+  function register(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    start(async () => {
+      const res = await addActivity({ kind, id: row.id, type, channel: type === "nota" ? null : channel, content });
+      if (!res.ok) return setError(res.error);
+      setContent("");
+      setActivities(await listActivities(kind, row.id));
+      onActivity();
+    });
+  }
+
+  function saveComments() {
+    if (comments === String(row.comments ?? "")) return;
+    start(async () => {
+      const res = await updateField(kind, row.id, "comments", comments);
+      if (res.ok && res.data) ctx.onSaved(res.data as Row);
+      else if (!res.ok) setError(res.error);
+    });
+  }
+
+  // Todos los datos: columnas del tablero (con sus nombres personalizados y las propias) y los campos solo de detalle.
+  const detailFields = [
+    // Campos de otras etapas solo aparecen si ya tienen dato (p. ej. el motivo aparece en No calificado).
+    ...columns.filter((c) => !c.stages || c.stages.includes(row.stage) || (row[c.key] ?? null) !== null),
+    ...fieldsFor(kind).filter((f) => f.detailOnly && f.type !== "longtext" && !columns.some((c) => c.key === f.key)),
+  ];
+  const isLead = kind === "lead";
+
+  return (
+    <Drawer open onClose={onClose} label={String(row.name)} width="max-w-xl">
+        <header className="sticky top-0 z-10 border-b border-(--border-card) bg-white px-6 py-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="px-2 text-xs font-medium tabular-nums text-(--ink-muted)">{String(row.code)}</p>
+              <div className="[&_button]:h-auto [&_button]:py-1 [&_button]:text-lg [&_button]:font-medium [&_input]:h-10 [&_input]:text-base">
+                <EditableCell row={row} field={{ key: "name", label: "Nombre", type: "text" }} ctx={ctx} />
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {onDelete && (
+                <HoldButton onConfirm={onDelete} doneLabel="Eliminado">
+                  Eliminar
+                </HoldButton>
+              )}
+              <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar">
+                ✕
+              </Button>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <StagePill stages={stages} current={row.stage} onChange={(to) => onStage(row, to)} />
+            <span className="text-xs text-(--ink-muted)">
+              {daysSince(String(row.stage_changed_at))} días en la etapa
+            </span>
+            {isLead && !row.deal_id && row.stage === "calificado" && (
+              <Button size="sm" className="ml-auto" onClick={() => onConvert(row)}>
+                Convertir en Deal
+              </Button>
+            )}
+            {isLead && !row.deal_id && row.stage !== "calificado" && row.stage !== "no_calificado" && (
+              <span className="ml-auto text-[11px] text-(--ink-muted)">Para convertir en Deal, muévelo a «Calificado».</span>
+            )}
+            {isLead && Boolean(row.deal_id) && (
+              <Link
+                href={`/deals?deal=${String(row.deal_id)}`}
+                className="ml-auto inline-flex items-center gap-1 rounded-full bg-(--maya-neutral-black) px-3 py-1 text-xs font-medium !text-white hover:opacity-90"
+              >
+                Ya es Deal · ver
+              </Link>
+            )}
+            {!isLead && Boolean(row.lead_id) && (
+              <Link href={`/leads?lead=${String(row.lead_id)}`} className="ml-auto text-xs font-medium text-(--ink) underline">
+                Ver lead de origen
+              </Link>
+            )}
+          </div>
+          {stage && <p className="mt-2 text-xs text-(--ink-muted)">{stage.guide}</p>}
+        </header>
+
+        <div className="space-y-6 px-6 py-5">
+          {alerts.length > 0 && (
+            <div className="space-y-2">
+              {alerts.map((a, i) => (
+                <Alert key={i} tone={a.severity === "vencido" ? "danger" : "warning"} className="p-3 text-xs">
+                  {a.title}
+                </Alert>
+              ))}
+            </div>
+          )}
+
+          <section>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Datos</h3>
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+              {detailFields.map((f) => (
+                <div key={f.key} className="min-w-0">
+                  <dt className="px-2 pt-2 text-[11px] font-medium text-(--ink-muted)">
+                    {f.label}
+                    {f.key === "value_mxn" || f.key === "amount_paid" ? " (MXN sin IVA)" : ""}
+                  </dt>
+                  <dd>
+                    <EditableCell row={row} field={f} ctx={ctx} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Comentarios</h3>
+            <Textarea value={comments} onChange={(e) => setComments(e.target.value)} onBlur={saveComments} rows={3} />
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Registrar seguimiento</h3>
+            <form onSubmit={register} className="space-y-2 rounded-(--radius-nested) border border-(--border-card) p-3">
+              <div className="flex flex-wrap gap-2">
+                {ACTIVITY_KINDS.map((k) => (
+                  <Button key={k.code} size="sm" variant={type === k.code ? "activePill" : "pill"} onClick={() => setType(k.code)}>
+                    {k.label}
+                  </Button>
+                ))}
+                {type !== "nota" && (
+                  <Select aria-label="Canal" value={channel} onChange={(e) => setChannel(e.target.value)} className="h-8 w-36 text-xs">
+                    {ACTIVITY_CHANNELS.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                rows={2}
+                placeholder={type === "nota" ? "Escribe la nota…" : "¿Qué pasó? (opcional)"}
+                className="min-h-[64px]"
+              />
+              {error && <Alert tone="danger" className="p-2 text-xs">{error}</Alert>}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-(--ink-muted)">
+                  {type === "intento" ? "Mueve el próximo seguimiento según la etapa." : type === "respuesta" ? "Si estaba sin respuesta, avanza la etapa." : ""}
+                </p>
+                <Button type="submit" size="sm" disabled={pending}>
+                  {pending ? "Guardando…" : "Registrar"}
+                </Button>
+              </div>
+            </form>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Historial</h3>
+            {activities === null ? (
+              <p className="text-xs text-(--ink-muted)">Cargando…</p>
+            ) : activities.length === 0 ? (
+              <p className="text-xs text-(--ink-muted)">Sin movimientos todavía.</p>
+            ) : (
+              <ol className="space-y-3">
+                {activities.map((a) => (
+                  <li key={a.id} className="flex gap-3">
+                    <span
+                      className={cn(
+                        "mt-1.5 size-2 shrink-0 rounded-full",
+                        a.kind === "respuesta" ? "bg-ok" : a.kind === "intento" ? "bg-info" : a.kind === "sistema" ? "bg-warning" : "bg-(--ink-muted)/40",
+                      )}
+                    />
+                    <div className="min-w-0 text-xs">
+                      <p className="text-(--ink)">
+                        <Badge className="mr-1.5 px-2 py-0 text-[10px]">{KIND_LABEL[a.kind] ?? a.kind}</Badge>
+                        {a.channel && <span className="mr-1 text-(--ink-muted)">{ACTIVITY_CHANNELS.find((c) => c.code === a.channel)?.label}</span>}
+                        {a.kind === "etapa" ? stageText(stages, a.content) : a.content}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-(--ink-muted)">
+                        {new Date(a.created_at).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
+                        {a.author ? ` · ${a.author}` : a.kind === "sistema" ? " · Automático" : ""}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+    </Drawer>
+  );
+}
+
+function stageText(stages: StageDef[], content: string): string {
+  const [from, to] = content.split(" → ");
+  const label = (c: string) => stages.find((s) => s.code === c)?.label ?? c;
+  return `${label(from)} → ${label(to)}`;
+}

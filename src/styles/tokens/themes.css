@@ -1,0 +1,31 @@
+/* =========================================================================
+   3. TOKENS SEMÁNTICOS POR TEMA
+   ========================================================================= */
+:root {
+  /* Fondo y superficies */
+  --surface-canvas: var(--maya-canvas-light);
+  --surface-card: var(--maya-white);
+  --surface-subtle: var(--maya-subtle-light);
+  --surface-inverse: var(--maya-neutral-black);
+
+  /* Textos */
+  --ink: var(--maya-ink-primary);
+  --ink-muted: var(--maya-ink-muted);
+  --ink-on-inverse: var(--maya-warm-gray-1);
+
+  /* Bordes y controles */
+  --border-card: var(--maya-border-soft);
+  --control-border: rgba(37, 37, 37, 0.12);
+  --focus-ring: var(--maya-neutral-black);
+  --row-hover: rgba(217, 216, 214, 0.25);
+}
+
+/* Contexto oscuro (login, bandas): los textos se ajustan solos dentro del bloque */
+.surface-inverse {
+  background-color: var(--surface-inverse);
+  --ink: var(--ink-on-inverse);
+  --ink-muted: color-mix(in srgb, var(--ink-on-inverse) 62%, transparent);
+  --border-card: color-mix(in srgb, var(--ink-on-inverse) 16%, transparent);
+  --focus-ring: var(--ink-on-inverse);
+  color: var(--ink);
+}

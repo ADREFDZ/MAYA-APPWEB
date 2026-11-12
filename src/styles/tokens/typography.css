@@ -1,0 +1,23 @@
+/* =========================================================================
+   3 · TIPOGRAFÍA
+   Estilos del design system: display, title, highlight, body, data.
+   Todos en Regular (400): la jerarquía se hace con tamaño y espacio.
+   `small` es adición de la app para tablas y textos de ayuda.
+   ========================================================================= */
+:root {
+  --type-display: 56px;   --leading-display: 60px;
+  --type-title: 32px;     --leading-title: 38px;
+  --type-highlight: 22px; --leading-highlight: 32px;
+  --type-body: 15px;      --leading-body: 24px;
+  --type-small: 13px;     --leading-small: 20px;
+  --type-data: 11px;      --leading-data: 16px;  --tracking-data: 0.1em;
+}
+
+/* En pantallas chicas los títulos grandes se reducen */
+@media (max-width: 767px) {
+  :root {
+    --type-display: 36px; --leading-display: 40px;
+    --type-title: 26px;   --leading-title: 32px;
+    --type-highlight: 19px; --leading-highlight: 28px;
+  }
+}

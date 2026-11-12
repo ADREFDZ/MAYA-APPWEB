@@ -1,0 +1,613 @@
+// Edge Function: whatsapp-webhook (Supabase · Deno)
+// Recibe los mensajes de WhatsApp Cloud API, los guarda, pregunta perfil y ciudad, y registra una
+// solicitud (whatsapp_requests) que el administrador asigna. No comparte números ni crea leads (ADR-017).
+// docs/12 §4: el mensaje entrante se guarda antes de procesarse; idempotente por wamid.
+//
+// Secretos requeridos (Supabase → Edge Functions → Secrets):
+//   WHATSAPP_TOKEN         token permanente del usuario del sistema (whatsapp_business_messaging)
+//   META_APP_SECRET        clave secreta de la app MAYA DEVELOPERS (firma X-Hub-Signature-256)
+//   WHATSAPP_VERIFY_TOKEN  texto libre para verificar el webhook en Meta
+// Opcional: GRAPH_API_VERSION (por omisión v25.0)
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  OPTION_ID_PREFIX,
+  PAUSE_DAYS,
+  REGION_DESCRIPTIONS,
+  REGION_ROW_PREFIX,
+  decide,
+  isWithinHours,
+  menuMode,
+  normalizeText,
+  resolveMessages,
+  resolveOptions,
+  waIdToE164,
+  type BotMessageRow,
+  type BotMessages,
+  type BotStep,
+  type BusinessHours,
+  type Decision,
+  type Inbound,
+  type MenuOption,
+  type MenuOptionRow,
+  type RegionAlias,
+  type RegionOption,
+} from "./flow.ts";
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+// Los secretos se leen en cada petición (y sin espacios) para tomar cambios sin redesplegar.
+const env = (k: string) => (Deno.env.get(k) ?? "").trim().replace(/^["']|["']$/g, "");
+const graph = () => `https://graph.facebook.com/${env("GRAPH_API_VERSION") || "v25.0"}`;
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+// ---------------------------------------------------------------------------
+// Tipos mínimos del payload de Meta
+// ---------------------------------------------------------------------------
+type MetaMessage = {
+  id: string;
+  from: string;
+  timestamp?: string;
+  type: string;
+  text?: { body: string };
+  button?: { payload: string; text: string };
+  interactive?: {
+    type: string;
+    button_reply?: { id: string; title: string };
+    list_reply?: { id: string; title: string };
+  };
+};
+type MetaStatus = { id: string; status: string; errors?: { title?: string; message?: string }[] };
+type MetaValue = {
+  metadata?: { phone_number_id?: string };
+  contacts?: { wa_id: string; profile?: { name?: string } }[];
+  messages?: MetaMessage[];
+  statuses?: MetaStatus[];
+};
+type MetaBody = { object?: string; entry?: { changes?: { field: string; value: MetaValue }[] }[] };
+
+type Stored = {
+  conversationId: string;
+  messageId: string;
+  channelId: string;
+  isTest: boolean;
+  phoneNumberId: string;
+  identityId: string;
+  waId: string;
+  name: string | null;
+  inbound: Inbound;
+};
+
+type RoutingContact = {
+  id: string;
+  kind: string;
+  label: string;
+  contact_name: string;
+  whatsapp_e164: string | null;
+  profile_id: string | null;
+};
+
+// ---------------------------------------------------------------------------
+// HTTP
+// ---------------------------------------------------------------------------
+Deno.serve(async (req) => {
+  const url = new URL(req.url);
+
+  if (req.method === "GET") {
+    const ok =
+      url.searchParams.get("hub.mode") === "subscribe" &&
+      env("WHATSAPP_VERIFY_TOKEN") !== "" &&
+      (url.searchParams.get("hub.verify_token") ?? "").trim() === env("WHATSAPP_VERIFY_TOKEN");
+    if (!ok) {
+      console.warn("whatsapp-webhook: verificación rechazada", {
+        modo: url.searchParams.get("hub.mode"),
+        secretoConfigurado: env("WHATSAPP_VERIFY_TOKEN") !== "",
+        largoSecreto: env("WHATSAPP_VERIFY_TOKEN").length,
+        largoRecibido: (url.searchParams.get("hub.verify_token") ?? "").length,
+      });
+    }
+    return ok
+      ? new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 })
+      : new Response("Forbidden", { status: 403 });
+  }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  if (!env("META_APP_SECRET")) {
+    console.error("whatsapp-webhook: falta META_APP_SECRET");
+    return new Response("Not configured", { status: 500 });
+  }
+  const raw = await req.text();
+  if (!(await validSignature(raw, req.headers.get("x-hub-signature-256")))) {
+    console.warn("whatsapp-webhook: firma inválida (revisa META_APP_SECRET)");
+    return new Response("Invalid signature", { status: 401 });
+  }
+
+  let body: MetaBody;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return new Response("Bad request", { status: 400 });
+  }
+
+  // 1) Guardar todo antes de responder. Si falla, Meta reintenta (500).
+  let stored: Stored[];
+  try {
+    stored = await storeAll(body);
+  } catch (e) {
+    console.error("whatsapp-webhook: error al guardar", e);
+    return new Response("Store failed", { status: 500 });
+  }
+
+  // 2) Procesar en segundo plano para contestar a Meta de inmediato.
+  const work = (async () => {
+    for (const item of stored) {
+      try {
+        await processMessage(item);
+      } catch (e) {
+        console.error("whatsapp-webhook: error al procesar", item.messageId, e);
+        await db.from("messages").update({ error: String(e).slice(0, 500) }).eq("id", item.messageId);
+      }
+    }
+  })();
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
+  else await work;
+
+  return new Response("ok", { status: 200 });
+});
+
+async function validSignature(raw: string, header: string | null): Promise<boolean> {
+  if (!header?.startsWith("sha256=")) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(env("META_APP_SECRET")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(raw)));
+  const expected = Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+  const got = header.slice("sha256=".length);
+  if (got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+// ---------------------------------------------------------------------------
+// 1) Guardado (idempotente)
+// ---------------------------------------------------------------------------
+async function storeAll(body: MetaBody): Promise<Stored[]> {
+  const out: Stored[] = [];
+  if (body.object !== "whatsapp_business_account") return out;
+
+  for (const entry of body.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      if (change.field !== "messages") continue;
+      const value = change.value;
+      const phoneNumberId = value.metadata?.phone_number_id;
+      if (!phoneNumberId) continue;
+
+      for (const s of value.statuses ?? []) {
+        await db
+          .from("messages")
+          .update({ status: s.status, error: s.errors?.[0]?.message ?? s.errors?.[0]?.title ?? null })
+          .eq("external_id", s.id);
+      }
+
+      if (!value.messages?.length) continue;
+      const { data: channel } = await db
+        .from("channels")
+        .select("id, is_test")
+        .eq("kind", "whatsapp")
+        .eq("external_id", phoneNumberId)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!channel) {
+        console.warn("whatsapp-webhook: canal no registrado", phoneNumberId);
+        continue;
+      }
+
+      for (const m of value.messages) {
+        const name = value.contacts?.find((c) => c.wa_id === m.from)?.profile?.name ?? null;
+        const item = await storeInbound(channel.id, channel.is_test, phoneNumberId, m, name);
+        if (item) out.push(item);
+      }
+    }
+  }
+  return out;
+}
+
+async function storeInbound(channelId: string, isTest: boolean, phoneNumberId: string, m: MetaMessage, name: string | null): Promise<Stored | null> {
+  const { data: identity, error: idErr } = await db
+    .from("channel_identities")
+    .upsert({ kind: "whatsapp", external_id: m.from, display_name: name }, { onConflict: "kind,external_id" })
+    .select("id")
+    .single();
+  if (idErr) throw idErr;
+
+  let { data: conv } = await db
+    .from("conversations")
+    .select("id")
+    .eq("channel_id", channelId)
+    .eq("identity_id", identity.id)
+    .maybeSingle();
+  if (!conv) {
+    const { data: created, error } = await db
+      .from("conversations")
+      .upsert({ channel_id: channelId, identity_id: identity.id }, { onConflict: "channel_id,identity_id" })
+      .select("id")
+      .single();
+    if (error) throw error;
+    conv = created;
+  }
+
+  const inbound = parseInbound(m);
+  const { data: msg, error: msgErr } = await db
+    .from("messages")
+    .insert({
+      conversation_id: conv.id,
+      direction: "in",
+      author: "customer",
+      msg_type: m.type,
+      body: describeInbound(inbound),
+      payload: m,
+      external_id: m.id,
+      status: "received",
+    })
+    .select("id")
+    .single();
+  if (msgErr) {
+    if (msgErr.code === "23505") return null; // ya recibido (reintento de Meta)
+    throw msgErr;
+  }
+
+  const at = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
+  await db
+    .from("conversations")
+    .update({ last_inbound_at: at.toISOString(), window_expires_at: new Date(at.getTime() + 24 * 3600_000).toISOString() })
+    .eq("id", conv.id);
+
+  return { conversationId: conv.id, messageId: msg.id, channelId, isTest, phoneNumberId, identityId: identity.id, waId: m.from, name, inbound };
+}
+
+function parseInbound(m: MetaMessage): Inbound {
+  if (m.type === "text" && m.text) return { kind: "text", text: m.text.body };
+  if (m.type === "interactive" && m.interactive?.button_reply) return { kind: "button", ...m.interactive.button_reply };
+  if (m.type === "interactive" && m.interactive?.list_reply) return { kind: "list", ...m.interactive.list_reply };
+  if (m.type === "button" && m.button) return { kind: "button", id: m.button.payload, title: m.button.text };
+  return { kind: "other", label: m.type };
+}
+
+function describeInbound(i: Inbound): string {
+  if (i.kind === "text") return i.text;
+  if (i.kind === "other") return `[${i.label}]`;
+  return i.title;
+}
+
+// ---------------------------------------------------------------------------
+// 2) Procesamiento
+// ---------------------------------------------------------------------------
+type BotSettings = { timezone: string; hours_enabled: boolean; hours: BusinessHours; pause_days: number };
+type Ctx = { messages: BotMessages; settings: BotSettings; regions: RegionOption[]; options: MenuOption[] };
+type ConversationRow = { id: string; status: string; location_text: string | null; menu_option_id: string | null };
+
+async function processMessage(item: Stored) {
+  const [{ data: conv, error }, { data: aliasRows }, { data: regionRows }, { data: msgRows }, { data: settingsRow }, { data: optionRows }] = await Promise.all([
+    db.from("conversations").select("*").eq("id", item.conversationId).single(),
+    db.from("region_states").select("normalized_name, region_id"),
+    db.from("sales_regions").select("id, name").order("name"),
+    db.from("bot_messages").select("key, body, buttons, list_button, is_active"),
+    db.from("bot_settings").select("timezone, hours_enabled, hours, pause_days").eq("id", 1).maybeSingle(),
+    db.from("bot_menu_options").select("id, title, description, action, reply, routing_contact_id, keywords, is_active").order("position"),
+  ]);
+  if (error) throw error;
+
+  const aliases: RegionAlias[] = (aliasRows ?? []).map((r) => ({ normalized: r.normalized_name, regionId: r.region_id }));
+  const ctx: Ctx = {
+    regions: (regionRows ?? []).map((r) => ({ id: r.id, name: r.name })),
+    messages: resolveMessages(msgRows as BotMessageRow[] | null),
+    options: resolveOptions(optionRows as MenuOptionRow[] | null),
+    settings: {
+      timezone: settingsRow?.timezone ?? "America/Mexico_City",
+      hours_enabled: settingsRow?.hours_enabled ?? false,
+      hours: (settingsRow?.hours ?? {}) as BusinessHours,
+      pause_days: settingsRow?.pause_days ?? PAUSE_DAYS,
+    },
+  };
+
+  // Solo en el número de prueba: "reiniciar" vuelve a empezar la conversación.
+  const state = { step: conv.bot_step as BotStep, pausedUntil: conv.bot_paused_until ? new Date(conv.bot_paused_until) : null };
+  if (item.isTest && item.inbound.kind === "text" && normalizeText(item.inbound.text) === "reiniciar") {
+    await updateConversation(conv.id, { status: "bot", bot_step: "start", intent: null, menu_option_id: null, bot_paused_until: null });
+    state.step = "start";
+    state.pausedUntil = null;
+    conv.status = "bot";
+  }
+
+  // Si una persona tomó la conversación, el bot no interviene (mientras dure la pausa;
+  // sin fecha de pausa, hasta que alguien la regrese al bot).
+  const humanActive = conv.status === "human" && (!state.pausedUntil || state.pausedUntil > new Date());
+  if (humanActive || conv.status === "closed") return markProcessed(item);
+
+  const decision = decide(state, item.inbound, aliases, ctx.regions, ctx.options);
+  await execute(item, conv, decision, ctx);
+  await markProcessed(item);
+}
+
+async function markProcessed(item: Stored) {
+  await db.from("messages").update({ processed_at: new Date().toISOString() }).eq("id", item.messageId);
+}
+
+async function execute(item: Stored, conv: ConversationRow, d: Decision, ctx: Ctx) {
+  const m = ctx.messages;
+  switch (d.type) {
+    case "ignore":
+      return;
+
+    case "send_menu": {
+      await sendMenu(item, ctx, d.retry ? m.menu_repetir.body : m.bienvenida.body);
+      await updateConversation(conv.id, { status: "bot", bot_step: d.nextStep, bot_paused_until: null });
+      return;
+    }
+
+    case "option": {
+      const o = d.option;
+      const optionId = o.id.startsWith("default-") ? null : o.id;
+      if (o.action === "ubicacion") {
+        await sendText(item, o.reply);
+        await updateConversation(conv.id, { status: "bot", bot_step: "awaiting_location", menu_option_id: optionId });
+        return;
+      }
+      if (o.action === "mensaje") {
+        // Solo información: el menú anterior sigue disponible.
+        await sendText(item, o.reply);
+        await updateConversation(conv.id, { status: "bot", bot_step: "awaiting_intent", menu_option_id: optionId });
+        await logAssignment(conv.id, null, "mensaje", `Opción «${o.title}»`);
+        return;
+      }
+      if (o.action === "chat") {
+        await closeWithRequest(item, conv, ctx, {
+          kind: "chat",
+          text: o.reply,
+          profile: o.title,
+          menuOptionId: optionId,
+          reason: `Opción «${o.title}»`,
+          human: true,
+        });
+        return;
+      }
+      // registro: para un área o responsable fijo (p. ej. Compras). No se comparte ningún número.
+      const rc = o.routingContactId ? await findContactById(o.routingContactId) : await findComprasContact();
+      await closeWithRequest(item, conv, ctx, {
+        kind: "area",
+        text: o.reply,
+        profile: o.title,
+        menuOptionId: optionId,
+        suggested: rc,
+        reason: `Opción «${o.title}»`,
+      });
+      return;
+    }
+
+    case "ask_region":
+      await send(item, {
+        type: "interactive",
+        interactive: {
+          type: "list",
+          body: { text: m.pedir_region.body },
+          action: {
+            button: m.pedir_region.listButton ?? "Ver regiones",
+            sections: [{
+              title: "Regiones",
+              rows: ctx.regions.map((r) => ({
+                id: `${REGION_ROW_PREFIX}${r.id}`,
+                title: r.name.slice(0, 24),
+                description: (REGION_DESCRIPTIONS[r.name] ?? "").slice(0, 72),
+              })),
+            }],
+          },
+        },
+      }, m.pedir_region.body);
+      await updateConversation(conv.id, { bot_step: d.nextStep, location_text: d.locationText });
+      return;
+
+    case "register_prospect": {
+      // Prospecto: se registra con el vendedor sugerido por región; el administrador lo asigna.
+      const rc = d.regionId ? await findRegionContact(d.regionId) : null;
+      const option = ctx.options.find((o) => o.id === conv.menu_option_id) ?? null;
+      await closeWithRequest(item, conv, ctx, {
+        kind: "prospecto",
+        text: m.registro_prospecto.body,
+        profile: option?.title ?? null,
+        menuOptionId: conv.menu_option_id,
+        regionId: d.regionId ?? null,
+        locationText: d.locationText ?? conv.location_text ?? null,
+        suggested: rc,
+        reason: d.reason,
+      });
+      return;
+    }
+
+    case "handoff":
+      await closeWithRequest(item, conv, ctx, {
+        kind: "chat",
+        text: m.atencion_en_chat.body,
+        profile: null,
+        menuOptionId: conv.menu_option_id,
+        locationText: d.locationText ?? null,
+        reason: d.reason,
+        human: true,
+      });
+      return;
+  }
+}
+
+/** Menú de bienvenida: hasta 3 opciones como botones; de 4 a 10, como lista. */
+async function sendMenu(item: Stored, ctx: Ctx, body: string) {
+  const opts = ctx.options;
+  if (menuMode(opts.length) === "buttons") {
+    await send(item, {
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: body },
+        action: { buttons: opts.map((o) => ({ type: "reply", reply: { id: `${OPTION_ID_PREFIX}${o.id}`, title: o.title.slice(0, 20) } })) },
+      },
+    }, body);
+    return;
+  }
+  await send(item, {
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: body },
+      action: {
+        button: (ctx.messages.bienvenida.listButton ?? "Ver opciones").slice(0, 20),
+        sections: [{
+          title: "Opciones",
+          rows: opts.map((o) => ({
+            id: `${OPTION_ID_PREFIX}${o.id}`,
+            title: o.title.slice(0, 24),
+            ...(o.description ? { description: o.description.slice(0, 72) } : {}),
+          })),
+        }],
+      },
+    },
+  }, body);
+}
+
+type RequestInput = {
+  kind: "prospecto" | "area" | "chat";
+  text: string;
+  profile: string | null;
+  menuOptionId: string | null;
+  regionId?: string | null;
+  locationText?: string | null;
+  suggested?: RoutingContact | null;
+  reason: string;
+  human?: boolean;
+};
+
+/**
+ * Cierra la conversación del bot: envía el mensaje de cierre, registra la solicitud para que el
+ * administrador la asigne y guarda silencio unos días. No comparte números de nadie.
+ */
+async function closeWithRequest(item: Stored, conv: ConversationRow, ctx: Ctx, r: RequestInput) {
+  await sendText(item, r.text);
+  await sendExtras(item, ctx, !r.human);
+
+  const { error } = await db.from("whatsapp_requests").insert({
+    conversation_id: conv.id,
+    kind: r.kind,
+    phone_e164: waIdToE164(item.waId),
+    display_name: item.name,
+    menu_option_id: r.menuOptionId,
+    profile: r.profile,
+    location_text: r.locationText ?? null,
+    region_id: r.regionId ?? null,
+    suggested_contact_id: r.suggested?.id ?? null,
+  });
+  if (error) console.error("whatsapp-webhook: no se pudo registrar la solicitud", error);
+
+  await updateConversation(conv.id, {
+    status: r.human ? "human" : "routed",
+    bot_step: "done",
+    menu_option_id: r.menuOptionId,
+    region_id: r.regionId ?? null,
+    location_text: r.locationText ?? conv.location_text ?? null,
+    routing_contact_id: r.suggested?.id ?? null,
+    assigned_to: null,
+    bot_paused_until: pauseUntil(ctx),
+  });
+  await logAssignment(conv.id, r.suggested ?? null, `solicitud_${r.kind}`, r.reason);
+}
+
+async function sendExtras(item: Stored, ctx: Ctx, closing: boolean) {
+  const m = ctx.messages;
+  if (m.fuera_de_horario.active && ctx.settings.hours_enabled && !isWithinHours(ctx.settings.hours, ctx.settings.timezone)) {
+    await sendText(item, m.fuera_de_horario.body);
+  }
+  if (closing && m.despedida.active) await sendText(item, m.despedida.body);
+}
+
+function pauseUntil(ctx: Ctx) {
+  return new Date(Date.now() + ctx.settings.pause_days * 86400_000).toISOString();
+}
+
+async function logAssignment(conversationId: string, rc: RoutingContact | null, rule: string, reason: string) {
+  await db.from("assignment_log").insert({
+    conversation_id: conversationId,
+    routing_contact_id: rc?.id ?? null,
+    assigned_to: null,
+    rule,
+    reason,
+    actor: "bot",
+  });
+}
+
+const CONTACT_FIELDS = "id, kind, label, contact_name, whatsapp_e164, profile_id";
+
+async function findContactById(id: string): Promise<RoutingContact | null> {
+  const { data } = await db.from("routing_contacts").select(CONTACT_FIELDS).eq("id", id).eq("is_active", true).maybeSingle();
+  return data;
+}
+
+async function findComprasContact(): Promise<RoutingContact | null> {
+  const { data } = await db.from("routing_contacts").select(CONTACT_FIELDS).eq("kind", "compras").eq("is_active", true).limit(1).maybeSingle();
+  return data;
+}
+
+async function findRegionContact(regionId: string): Promise<RoutingContact | null> {
+  const { data } = await db
+    .from("routing_contacts")
+    .select(CONTACT_FIELDS)
+    .eq("kind", "region")
+    .eq("region_id", regionId)
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+  return data;
+}
+
+async function updateConversation(id: string, patch: Record<string, unknown>) {
+  const { error } = await db.from("conversations").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Envío (Graph API) y registro del mensaje saliente
+// ---------------------------------------------------------------------------
+function sendText(item: Stored, text: string) {
+  return send(item, { type: "text", text: { body: text, preview_url: false } }, text);
+}
+
+async function send(item: Stored, payload: Record<string, unknown> & { type: string }, logBody: string) {
+  // Meta entrega wa_id de México como 521XXXXXXXXXX; se responde en formato 52XXXXXXXXXX.
+  const to = waIdToE164(item.waId).replace("+", "");
+  let ok = false;
+  let wamid: string | null = null;
+  let errText: string | null = null;
+  try {
+    const res = await fetch(`${graph()}/${item.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, ...payload }),
+    });
+    const json = await res.json().catch(() => ({}));
+    ok = res.ok;
+    wamid = json?.messages?.[0]?.id ?? null;
+    if (!ok) errText = JSON.stringify(json?.error ?? json).slice(0, 500);
+  } catch (e) {
+    errText = String(e).slice(0, 500);
+  }
+  await db.from("messages").insert({
+    conversation_id: item.conversationId,
+    direction: "out",
+    author: "bot",
+    msg_type: payload.type,
+    body: logBody,
+    payload,
+    external_id: wamid,
+    status: ok ? "sent" : "failed",
+    error: errText,
+  });
+  if (!ok) console.error("whatsapp-webhook: fallo al enviar", errText);
+}

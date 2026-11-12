@@ -1,0 +1,33 @@
+export { cn } from "./cn";
+export { Button, ButtonLink, buttonClasses } from "./button";
+export {
+  Checkbox,
+  Field,
+  Input,
+  Label,
+  SearchInput,
+  Select,
+  Textarea,
+} from "./form";
+export {
+  Alert,
+  Badge,
+  Card,
+  DataList,
+  PageHeader,
+  Panel,
+  PanelHeader,
+} from "./surface";
+export { EmptyRow, Table, TD, TH, THead, TR } from "./table";
+export { MayaLogo } from "./logo";
+
+// Componentes interactivos propios (cliente). Animaciones en @/lib/motion, sin dependencias.
+export { Dialog, Drawer } from "./overlay";
+export { Floating, Popover, ContextMenu, MenuItem, MenuLabel, MenuSeparator, type Anchor } from "./menu";
+export { SegmentedControl, type SegmentOption } from "./segmented";
+export { Switch, SearchField, HoldButton, Tooltip } from "./controls";
+export { AnimatedNumber, MetricCard, Avatar, AvatarGroup, Skeleton, SkeletonRows, EmptyState } from "./display";
+export { Combobox, MultiSelect, type SelectOption } from "./select";
+export { ToastProvider, useToast, type ToastApi } from "./toast";
+export { FacetList, FilterChip, PillInput, type FacetOption } from "./filter";
+export { EditableTable, type EditableColumn } from "./editable-table";

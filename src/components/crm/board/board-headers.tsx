@@ -1,0 +1,438 @@
+"use client";
+
+import { useState } from "react";
+import { ToolLabel } from "./board-toolbar";
+import { Button, cn } from "@/components/ui";
+import type { StageDef } from "@/lib/crm/config";
+import { CUSTOM_TYPES, STAGE_COLORS, type BoardColumn, type CustomType } from "@/lib/crm/layout";
+import { MenuDivider, MenuItem, MenuLabel, Popover } from "./popover";
+
+const dots = (
+  <svg className="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+    <circle cx="4" cy="10" r="1.6" />
+    <circle cx="10" cy="10" r="1.6" />
+    <circle cx="16" cy="10" r="1.6" />
+  </svg>
+);
+
+const smallInput =
+  "h-8 w-full rounded-lg border border-(--maya-border-soft) bg-white px-2.5 text-xs text-(--ink) outline-none focus:border-(--maya-neutral-black)/40 focus:ring-2 focus:ring-(--maya-neutral-black)/10";
+
+function InlineRename({ value, onSave, onCancel }: { value: string; onSave: (v: string) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (draft.trim()) onSave(draft.trim());
+      }}
+      onClick={(e) => e.stopPropagation()}
+      className="flex items-center gap-1"
+    >
+      <input
+        autoFocus
+        value={draft}
+        maxLength={40}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+        onBlur={() => (draft.trim() && draft.trim() !== value ? onSave(draft.trim()) : onCancel())}
+        className={cn(smallInput, "h-7 w-40 normal-case tracking-normal")}
+        aria-label="Nuevo nombre"
+      />
+    </form>
+  );
+}
+
+/** Cabecera de grupo: nombre, color y orden (solo administración y gerencia). */
+export function GroupTitle({
+  stage,
+  count,
+  canManage,
+  onRename,
+  onColor,
+  onMove,
+  isFirst,
+  isLast,
+}: {
+  stage: StageDef;
+  count: number;
+  canManage: boolean;
+  onRename: (label: string) => void;
+  onColor: (color: string) => void;
+  onMove: (dir: -1 | 1) => void;
+  isFirst: boolean;
+  isLast: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="text-xs font-medium tabular-nums text-(--ink-muted)">{stage.number}</span>
+      {editing ? (
+        <InlineRename
+          value={stage.label}
+          onCancel={() => setEditing(false)}
+          onSave={(v) => {
+            setEditing(false);
+            onRename(v);
+          }}
+        />
+      ) : (
+        <h3
+          className="truncate text-sm font-medium"
+          style={{ color: stage.color }}
+          onDoubleClick={(e) => {
+            if (!canManage) return;
+            e.stopPropagation();
+            setEditing(true);
+          }}
+        >
+          {stage.label}
+        </h3>
+      )}
+      <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium tabular-nums text-(--ink-muted)">{count}</span>
+      {canManage && !editing && (
+        <span onClick={(e) => e.stopPropagation()} className="opacity-0 transition-opacity group-hover/section:opacity-100 focus-within:opacity-100">
+          <Popover
+            label={`Opciones del grupo ${stage.label}`}
+            trigger={() => <span className="flex size-7 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}
+          >
+            {(close) => (
+              <>
+                <MenuItem
+                  onClick={() => {
+                    close();
+                    setEditing(true);
+                  }}
+                >
+                  Cambiar nombre
+                </MenuItem>
+                <MenuItem disabled={isFirst} onClick={() => (close(), onMove(-1))}>
+                  Subir grupo
+                </MenuItem>
+                <MenuItem disabled={isLast} onClick={() => (close(), onMove(1))}>
+                  Bajar grupo
+                </MenuItem>
+                <MenuDivider />
+                <MenuLabel>Color</MenuLabel>
+                <div className="grid grid-cols-5 gap-1.5 px-2.5 pb-2">
+                  {STAGE_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-label={`Color ${c}`}
+                      onClick={() => (close(), onColor(c))}
+                      style={{ backgroundColor: c }}
+                      className={cn("size-6 rounded-full transition-transform hover:scale-110", c.toLowerCase() === stage.color.toLowerCase() && "ring-2 ring-(--ink) ring-offset-2")}
+                    />
+                  ))}
+                </div>
+                <p className="px-2.5 pb-1 text-[10px] leading-snug text-(--ink-muted)">Las etapas no se borran: las usan las reglas automáticas.</p>
+              </>
+            )}
+          </Popover>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Encabezado de columna: arrastrar para reordenar y menú para nombre, grupos y visibilidad. */
+export function ColumnHeader({
+  column,
+  stage,
+  canManage,
+  dragKey,
+  onDragStart,
+  onDropBefore,
+  onRename,
+  onScope,
+  onHide,
+  onRemove,
+  onOptions,
+}: {
+  column: BoardColumn;
+  stage: StageDef;
+  canManage: boolean;
+  dragKey: string | null;
+  onDragStart: (key: string | null) => void;
+  onDropBefore: (key: string) => void;
+  onRename: (label: string) => void;
+  onScope: (stages: string[] | null) => void;
+  onHide: () => void;
+  onRemove: () => void;
+  onOptions: (options: string[], multiple?: boolean) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [editingOptions, setEditingOptions] = useState(false);
+  const [over, setOver] = useState(false);
+  const onlyHere = column.stages?.length === 1 && column.stages[0] === stage.code;
+
+  return (
+    <th
+      draggable={canManage && !editing && !editingOptions}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart(column.key);
+      }}
+      onDragEnd={() => {
+        onDragStart(null);
+        setOver(false);
+      }}
+      onDragOver={(e) => {
+        if (!dragKey || dragKey === column.key) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onDropBefore(column.key);
+      }}
+      className={cn(
+        "group/col relative px-3 py-2.5",
+        column.width,
+        canManage && !editing && "cursor-grab active:cursor-grabbing",
+        dragKey === column.key && "opacity-40",
+        over && "shadow-[inset_3px_0_0_var(--maya-neutral-black)]",
+      )}
+      title={canManage ? "Arrastra para mover la columna" : undefined}
+    >
+      {editingOptions && (
+        <OptionsDialog
+          title={column.label}
+          options={column.options ?? []}
+          multiple={Boolean(column.multiple)}
+          onCancel={() => setEditingOptions(false)}
+          onSave={(opts, multiple) => {
+            setEditingOptions(false);
+            onOptions(opts, multiple);
+          }}
+        />
+      )}
+      {editing ? (
+        <InlineRename
+          value={column.label}
+          onCancel={() => setEditing(false)}
+          onSave={(v) => {
+            setEditing(false);
+            onRename(v);
+          }}
+        />
+      ) : (
+        <div className={cn("flex items-center gap-1", column.type === "money" && "justify-end")}>
+          <span className="truncate">{column.label}</span>
+          {column.custom && <span className="rounded bg-(--surface-subtle) px-1 text-[9px] text-(--ink-muted)">propia</span>}
+          {canManage && (
+            <span className="opacity-0 transition-opacity group-hover/col:opacity-100 focus-within:opacity-100">
+              <Popover label={`Opciones de la columna ${column.label}`} trigger={() => <span className="flex size-6 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}>
+                {(close) => (
+                  <>
+                    <MenuItem onClick={() => (close(), setEditing(true))}>Cambiar nombre</MenuItem>
+                    {column.custom === "dropdown" && <MenuItem onClick={() => (close(), setEditingOptions(true))}>Editar opciones de la lista</MenuItem>}
+                    <MenuDivider />
+                    <MenuLabel>Mostrar en</MenuLabel>
+                    <MenuItem onClick={() => (close(), onScope(null))}>
+                      <Check on={!column.stages} /> Todos los grupos
+                    </MenuItem>
+                    <MenuItem onClick={() => (close(), onScope([stage.code]))}>
+                      <Check on={onlyHere} /> Solo «{stage.label}»
+                    </MenuItem>
+                    {column.stages && !onlyHere && (
+                      <MenuItem onClick={() => (close(), onScope(column.stages!.filter((s) => s !== stage.code)))}>Quitar de «{stage.label}»</MenuItem>
+                    )}
+                    <MenuDivider />
+                    <MenuItem onClick={() => (close(), onHide())}>Ocultar en todo el tablero</MenuItem>
+                    {column.custom && (
+                      <MenuItem
+                        tone="danger"
+                        onClick={() => {
+                          close();
+                          if (window.confirm(`¿Eliminar la columna «${column.label}»? Los datos escritos se conservan en cada registro pero ya no se verán.`)) onRemove();
+                        }}
+                      >
+                        Eliminar columna
+                      </MenuItem>
+                    )}
+                  </>
+                )}
+              </Popover>
+            </span>
+          )}
+        </div>
+      )}
+    </th>
+  );
+}
+
+function Check({ on }: { on: boolean }) {
+  return <span className={cn("w-3 text-center", on ? "text-(--ink)" : "text-transparent")}>✓</span>;
+}
+
+/** Botón «+» al final de los encabezados: nueva columna propia. */
+export function AddColumn({
+  stage,
+  onAdd,
+}: {
+  stage: StageDef;
+  onAdd: (label: string, type: CustomType, stages: string[] | null, extra: { options?: string[]; multiple?: boolean }) => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [type, setType] = useState<CustomType>("text");
+  const [scope, setScope] = useState<"all" | "here">("all");
+  const [optionsText, setOptionsText] = useState("");
+  const [multiple, setMultiple] = useState(false);
+  const options = optionsText.split(/[\n,]/).map((o) => o.trim()).filter(Boolean);
+  return (
+    <Popover
+      label="Agregar columna"
+      align="right"
+      className="w-64 p-3"
+      trigger={() => <span className="flex size-7 items-center justify-center rounded-full text-base leading-none text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">+</span>}
+    >
+      {(close) => (
+        <form
+          className="space-y-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!label.trim()) return;
+            if (type === "dropdown" && options.length === 0) return;
+            onAdd(label.trim(), type, scope === "all" ? null : [stage.code], type === "dropdown" ? { options, multiple } : {});
+            setLabel("");
+            setOptionsText("");
+            close();
+          }}
+        >
+          <p className="text-xs font-medium text-(--ink)">Nueva columna</p>
+          <input autoFocus value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder="Ej. Metros m², Obra, Arquitecto…" className={smallInput} aria-label="Nombre de la columna" />
+          <select value={type} onChange={(e) => setType(e.target.value as CustomType)} className={smallInput} aria-label="Tipo de dato">
+            {CUSTOM_TYPES.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <p className="-mt-1 text-[11px] text-(--ink-muted)">{CUSTOM_TYPES.find((t) => t.code === type)?.hint}</p>
+          {type === "dropdown" && (
+            <div className="space-y-1.5">
+              <textarea
+                value={optionsText}
+                onChange={(e) => setOptionsText(e.target.value)}
+                rows={3}
+                placeholder={"Una opción por línea\nMármol\nCuarzo\nGranito"}
+                className={cn(smallInput, "h-auto py-1.5")}
+                aria-label="Opciones de la lista"
+              />
+              <label className="flex items-center gap-2 text-[11px] text-(--ink-muted)">
+                <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} className="accent-(--maya-neutral-black)" />
+                Permitir elegir varias
+              </label>
+            </div>
+          )}
+          <div className="flex gap-1 rounded-full bg-(--surface-subtle) p-1 text-[11px]">
+            {(["all", "here"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setScope(s)}
+                className={cn("flex-1 truncate rounded-full px-2 py-1 font-medium", scope === s ? "bg-white text-(--ink) shadow-sm" : "text-(--ink-muted)")}
+              >
+                {s === "all" ? "Todos los grupos" : `Solo ${stage.label}`}
+              </button>
+            ))}
+          </div>
+          <Button type="submit" size="sm" className="w-full" disabled={!label.trim() || (type === "dropdown" && options.length === 0)}>
+            Agregar columna
+          </Button>
+        </form>
+      )}
+    </Popover>
+  );
+}
+
+/** Panel de la barra superior: todas las columnas, para volver a mostrar las ocultas. */
+export function ColumnsPanel({
+  columns,
+  onToggle,
+  onReset,
+}: {
+  columns: BoardColumn[];
+  onToggle: (key: string, hidden: boolean) => void;
+  onReset: () => void;
+}) {
+  const hidden = columns.filter((c) => c.hidden).length;
+  return (
+    <Popover
+      label="Columnas del tablero"
+      align="right"
+      className="w-64"
+      trigger={() => (
+        <ToolLabel icon="eye" active={hidden > 0} count={hidden}>
+          Ocultar
+        </ToolLabel>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuLabel>Mostrar columnas</MenuLabel>
+          {columns.map((c) => (
+            <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-(--ink) hover:bg-(--surface-subtle)">
+              <input type="checkbox" checked={!c.hidden} onChange={(e) => onToggle(c.key, !e.target.checked)} className="size-3.5 accent-(--maya-neutral-black)" />
+              <span className="truncate">{c.label}</span>
+              {c.stages && <span className="ml-auto shrink-0 text-[10px] text-(--ink-muted)">algunos grupos</span>}
+            </label>
+          ))}
+          <MenuDivider />
+          <MenuItem
+            tone="danger"
+            onClick={() => {
+              close();
+              if (window.confirm("¿Volver al diseño original? Se pierden nombres, colores y orden personalizados (las columnas propias también se quitan).")) onReset();
+            }}
+          >
+            Restablecer diseño original
+          </MenuItem>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+/** Editor de opciones de una columna de lista. */
+function OptionsDialog({
+  title,
+  options,
+  multiple,
+  onCancel,
+  onSave,
+}: {
+  title: string;
+  options: string[];
+  multiple: boolean;
+  onCancel: () => void;
+  onSave: (options: string[], multiple: boolean) => void;
+}) {
+  const [text, setText] = useState(options.join("\n"));
+  const [multi, setMulti] = useState(multiple);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-(--maya-neutral-black)/20 p-4 normal-case tracking-normal" onMouseDown={onCancel}>
+      <div onMouseDown={(e) => e.stopPropagation()} className="w-full max-w-sm cursor-default space-y-3 rounded-(--radius-card) bg-white p-5 text-left shadow-(--shadow-floating)">
+        <p className="text-sm font-medium text-(--ink)">Opciones de «{title}»</p>
+        <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={7} className={cn(smallInput, "h-auto py-2 text-sm")} aria-label="Opciones, una por línea" />
+        <p className="text-[11px] text-(--ink-muted)">Una opción por línea. Si quitas una, los registros que ya la tienen la conservan.</p>
+        <label className="flex items-center gap-2 text-xs text-(--ink)">
+          <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} className="accent-(--maya-neutral-black)" />
+          Permitir elegir varias
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button size="sm" onClick={() => onSave(text.split("\n").map((o) => o.trim()).filter(Boolean), multi)}>
+            Guardar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,387 @@
+import Link from "next/link";
+import { Alert, MetricCard, PageHeader } from "@/components/ui";
+import { Icon, type AnyIcon } from "@/components/layout/icons";
+import { spaceAccess } from "@/config/navigation";
+import { DEAL_STAGES, LEAD_STAGES, todayInMexico } from "@/lib/crm/config";
+import { loadPeople } from "@/lib/crm/data";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { LiveRefresh } from "@/components/realtime/live-refresh";
+
+export const metadata = { title: "Inicio" };
+
+const OPEN_LEADS = ["por_contactar", "contactado_sin_respuesta", "contactado_con_respuesta", "calificado"];
+const OPEN_DEALS = ["cotizacion_solicitada", "cotizacion_enviada", "en_negociacion", "en_pausa"];
+const PIPELINE_DEALS = ["cotizacion_enviada", "en_negociacion"];
+
+type LeadRow = { id: string; name: string; stage: string; owner_id: string | null; origin: string | null; created_at: string; deal_id: string | null };
+type DealRow = { id: string; stage: string; owner_id: string | null; value_mxn: number | null; stage_changed_at: string; created_at: string };
+type AlertRow = { id: string; entity: string; name: string; owner_id: string | null; severity: string; title: string };
+type Persona = "direccion" | "gerencia" | "vendedor" | "marketing" | "operaciones" | "compras" | "almacen" | "finanzas" | "general";
+
+const mxDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+const money = (n: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
+
+function personaOf(codes: Set<string>): Persona {
+  if (codes.has("direccion") || codes.has("admin_sistema")) return "direccion";
+  if (codes.has("gerencia_ventas")) return "gerencia";
+  if (codes.has("vendedor")) return "vendedor";
+  if (codes.has("marketing")) return "marketing";
+  if (codes.has("operaciones")) return "operaciones";
+  if (codes.has("compras")) return "compras";
+  if (codes.has("almacen")) return "almacen";
+  if (codes.has("finanzas") || codes.has("contador")) return "finanzas";
+  return "general";
+}
+
+const SUBTITLE: Record<Persona, string> = {
+  direccion: "Panorama del negocio: ventas, embudo y equipo.",
+  gerencia: "Así va el equipo de ventas hoy.",
+  vendedor: "Tus pendientes y tu avance del mes.",
+  marketing: "De dónde llegan los leads y cuáles se convierten.",
+  operaciones: "Tu espacio de operaciones.",
+  compras: "Tu espacio de compras.",
+  almacen: "Tu espacio de almacén.",
+  finanzas: "Tu espacio de finanzas.",
+  general: "Bienvenido a MAYA Systems.",
+};
+
+/**
+ * Inicio por rol. Cada quien ve lo que necesita para su día:
+ * - Vendedor: sus seguimientos, su embudo y lo nuevo que le asignaron (RLS ya limita a lo suyo).
+ * - Gerencia: el equipo completo, por vendedor, y lo vencido.
+ * - Dirección: ventas del mes, monto en juego, conversión y equipo.
+ * - Marketing: leads por origen y su conversión.
+ * - Compras, almacén y finanzas: sus módulos del ERP (llegan en la siguiente fase).
+ */
+export default async function Home() {
+  const user = await getCurrentUser();
+  const access = spaceAccess(user.permissions);
+  const persona = personaOf(new Set(user.roles.map((r) => r.code)));
+  const first = user.fullName ? user.fullName.split(" ")[0] : "";
+  const today = todayInMexico();
+  const month = today.slice(0, 7);
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+
+  const crm = access.crm && ["direccion", "gerencia", "vendedor", "marketing"].includes(persona);
+  const supabase = await createClient();
+  const [leadsRes, dealsRes, alertsRes, requestsRes, people] = crm
+    ? await Promise.all([
+        supabase.from("leads").select("id, name, stage, owner_id, origin, created_at, deal_id").order("created_at", { ascending: false }).limit(5000),
+        supabase.from("deals").select("id, stage, owner_id, value_mxn, stage_changed_at, created_at").limit(5000),
+        supabase.from("crm_alerts").select("id, entity, name, owner_id, severity, title").limit(500),
+        persona === "direccion" || persona === "gerencia"
+          ? supabase.from("whatsapp_requests").select("id", { count: "exact", head: true }).eq("status", "nuevo")
+          : Promise.resolve({ count: null }),
+        loadPeople(),
+      ])
+    : [null, null, null, null, null];
+
+  const leads = (leadsRes?.data ?? []) as LeadRow[];
+  const deals = (dealsRes?.data ?? []) as DealRow[];
+  const alerts = (alertsRes?.data ?? []) as AlertRow[];
+  const { data: originOptions } = crm && persona === "marketing" ? await supabase.from("crm_options").select("code, label").eq("list", "origen") : { data: null };
+
+  const activeLeads = leads.filter((l) => OPEN_LEADS.includes(l.stage) && !l.deal_id);
+  const openDeals = deals.filter((d) => OPEN_DEALS.includes(d.stage));
+  const pipeline = deals.filter((d) => PIPELINE_DEALS.includes(d.stage)).reduce((s, d) => s + Number(d.value_mxn ?? 0), 0);
+  const wonMonth = deals.filter((d) => d.stage === "ganada" && mxDay(d.stage_changed_at).startsWith(month));
+  const wonValue = wonMonth.reduce((s, d) => s + Number(d.value_mxn ?? 0), 0);
+  const overdue = alerts.filter((a) => a.severity === "vencido");
+  const newLeadsWeek = leads.filter((l) => l.created_at >= weekAgo);
+  const recent90 = leads.filter((l) => l.created_at >= new Date(Date.now() - 90 * 864e5).toISOString());
+  const conversion = recent90.length ? (recent90.filter((l) => l.deal_id).length / recent90.length) * 100 : 0;
+  const pendingRequests = (requestsRes as { count: number | null } | null)?.count ?? null;
+
+  type Kpi = { label: string; value: number; format?: "number" | "money" | "percent"; context: string; href: string; icon: AnyIcon };
+  const kpis: Kpi[] =
+    persona === "vendedor"
+      ? [
+          { label: "Seguimientos pendientes", value: alerts.length, context: overdue.length ? `${overdue.length} vencidos` : "Nada vencido", href: "/seguimiento", icon: "follow" },
+          { label: "Mis leads activos", value: activeLeads.length, context: `${newLeadsWeek.length} nuevos esta semana`, href: "/leads", icon: "leads" },
+          { label: "Mis deals abiertos", value: openDeals.length, context: "Cotización a negociación", href: "/deals", icon: "deals" },
+          { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals ganados (sin IVA)`, href: "/deals", icon: "finance" },
+        ]
+      : persona === "marketing"
+        ? [
+            { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: "Todos los orígenes", href: "/leads", icon: "leads" },
+            { label: "Leads este mes", value: leads.filter((l) => mxDay(l.created_at).startsWith(month)).length, context: "Desde el día 1", href: "/leads", icon: "leads" },
+            { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/deals", icon: "deals" },
+            { label: "Leads activos", value: activeLeads.length, context: "En seguimiento por ventas", href: "/leads", icon: "follow" },
+          ]
+        : [
+            { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals (sin IVA)`, href: "/deals", icon: "finance" },
+            { label: "En juego", value: pipeline, format: "money", context: "Cotización enviada y negociación", href: "/deals", icon: "deals" },
+            persona === "direccion"
+              ? { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/leads", icon: "leads" }
+              : { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: `${activeLeads.length} activos en total`, href: "/leads", icon: "leads" },
+            { label: "Seguimientos vencidos", value: overdue.length, context: `${alerts.length} pendientes en el equipo`, href: "/seguimiento", icon: "follow" },
+          ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" })}
+        title={first ? `Hola, ${first}` : "Hola"}
+        description={SUBTITLE[persona]}
+      />
+
+      {user.roles.length === 0 && <Alert tone="warning">Tu usuario todavía no tiene un rol. Pide a un administrador que te lo asigne en Administración → Usuarios y permisos.</Alert>}
+
+      {crm && (
+        <>
+          <LiveRefresh
+            topics={user.permissions.has("crm.deals.read") ? ["crm:lead:all", "crm:deal:all"] : [`crm:lead:owner:${user.id}`, `crm:deal:owner:${user.id}`]}
+          />
+          {pendingRequests ? (
+            <Link href="/admin/whatsapp?tab=solicitudes&estado=nuevo" className="maya-stagger flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-(--ink) transition-colors hover:bg-warning/15">
+              <Icon name="whatsapp" className="size-4" />
+              <span className="flex-1">
+                <span className="font-medium">{pendingRequests} solicitud{pendingRequests === 1 ? "" : "es"} de WhatsApp</span> sin asignar a un vendedor.
+              </span>
+              <span className="text-xs font-medium">Asignar →</span>
+            </Link>
+          ) : null}
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {kpis.map((k, i) => (
+              <Link key={k.label} href={k.href} className="maya-stagger block transition-transform hover:-translate-y-0.5" style={{ animationDelay: `${i * 50}ms` }}>
+                <MetricCard label={k.label} value={k.value} format={k.format} context={k.context} icon={<Icon name={k.icon} className="size-4" />} />
+              </Link>
+            ))}
+          </div>
+
+          <div className="grid gap-6 xl:grid-cols-5">
+            <div className="space-y-6 xl:col-span-3">
+              {persona === "marketing" ? (
+                <OriginCard leads={leads.filter((l) => mxDay(l.created_at).startsWith(month))} labels={Object.fromEntries((originOptions ?? []).map((o) => [o.code, o.label]))} />
+              ) : persona === "vendedor" ? (
+                <ForToday alerts={alerts} />
+              ) : (
+                <SellerTable sellers={people?.sellers ?? []} leads={activeLeads} deals={deals} alerts={alerts} month={month} />
+              )}
+              {persona === "vendedor" && <RecentLeads leads={newLeadsWeek.filter((l) => OPEN_LEADS.includes(l.stage))} />}
+            </div>
+            <div className="space-y-6 xl:col-span-2">
+              <Funnel title="Embudo de leads" href="/leads" stages={LEAD_STAGES.filter((s) => s.code !== "deal").map((s) => ({ ...s, count: leads.filter((l) => l.stage === s.code && !(s.code === "calificado" && l.deal_id)).length }))} />
+              {persona !== "marketing" && <Funnel title="Embudo de deals" href="/deals" stages={DEAL_STAGES.map((s) => ({ ...s, count: deals.filter((d) => d.stage === s.code).length }))} />}
+              {persona !== "vendedor" && persona !== "marketing" && <ForToday alerts={overdue.length ? overdue : alerts} title={overdue.length ? "Vencidos del equipo" : "Pendientes del equipo"} names={people?.names} />}
+            </div>
+          </div>
+        </>
+      )}
+
+      {!crm && <OperationsHome persona={persona} />}
+    </div>
+  );
+}
+
+function Card({ title, subtitle, href, children }: { title: string; subtitle?: string; href?: string; children: React.ReactNode }) {
+  return (
+    <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)" style={{ animationDelay: "120ms" }}>
+      <header className="flex items-center justify-between gap-3 border-b border-(--border-card) px-5 py-4">
+        <div>
+          <h2 className="text-base font-medium text-(--ink)">{title}</h2>
+          {subtitle && <p className="text-xs text-(--ink-muted)">{subtitle}</p>}
+        </div>
+        {href && (
+          <Link href={href} className="rounded-full px-3 py-1.5 text-xs font-medium text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
+            Ver todo →
+          </Link>
+        )}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function ForToday({ alerts, title = "Para hoy", names }: { alerts: AlertRow[]; title?: string; names?: Record<string, string> }) {
+  const sorted = [...alerts].sort((a, b) => (a.severity === "vencido" ? -1 : 0) - (b.severity === "vencido" ? -1 : 0)).slice(0, 8);
+  return (
+    <Card title={title} subtitle="Lo más urgente primero." href="/seguimiento">
+      {sorted.length === 0 ? (
+        <p className="px-5 py-10 text-center text-sm text-(--ink-muted)">Al día. No hay seguimientos pendientes.</p>
+      ) : (
+        <ul className="divide-y divide-(--border-card)">
+          {sorted.map((a, i) => (
+            <li key={`${a.entity}-${a.id}-${i}`}>
+              <Link href={a.entity === "lead" ? `/leads?lead=${a.id}` : `/deals?deal=${a.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-(--surface-canvas)">
+                <span className={`size-2 shrink-0 rounded-full ${a.severity === "vencido" ? "bg-danger" : "bg-warning"}`} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-(--ink)">{a.name}</span>
+                  <span className="block truncate text-xs text-(--ink-muted)">
+                    {a.title}
+                    {names && a.owner_id ? ` · ${names[a.owner_id] ?? ""}` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium text-(--ink-muted)">{a.entity === "lead" ? "Lead" : "Deal"}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function SellerTable({ sellers, leads, deals, alerts, month }: { sellers: { id: string; name: string }[]; leads: LeadRow[]; deals: DealRow[]; alerts: AlertRow[]; month: string }) {
+  const rows = sellers
+    .map((s) => {
+      const mine = deals.filter((d) => d.owner_id === s.id);
+      return {
+        ...s,
+        leads: leads.filter((l) => l.owner_id === s.id).length,
+        deals: mine.filter((d) => OPEN_DEALS.includes(d.stage)).length,
+        pipeline: mine.filter((d) => PIPELINE_DEALS.includes(d.stage)).reduce((sum, d) => sum + Number(d.value_mxn ?? 0), 0),
+        won: mine.filter((d) => d.stage === "ganada" && mxDay(d.stage_changed_at).startsWith(month)).reduce((sum, d) => sum + Number(d.value_mxn ?? 0), 0),
+        overdue: alerts.filter((a) => a.owner_id === s.id && a.severity === "vencido").length,
+      };
+    })
+    .sort((a, b) => b.pipeline - a.pipeline);
+  const unassigned = leads.filter((l) => !l.owner_id).length;
+  return (
+    <Card title="Equipo de ventas" subtitle={unassigned ? `${unassigned} leads activos sin vendedor` : "Montos sin IVA"}>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-left text-sm">
+          <thead className="text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
+            <tr className="border-b border-(--border-card)">
+              <th className="px-5 py-2.5">Vendedor</th>
+              <th className="px-3 py-2.5 text-right">Leads</th>
+              <th className="px-3 py-2.5 text-right">Deals</th>
+              <th className="px-3 py-2.5 text-right">En juego</th>
+              <th className="px-3 py-2.5 text-right">Ganado mes</th>
+              <th className="px-5 py-2.5 text-right">Vencidos</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-(--border-card)">
+            {rows.map((r) => (
+              <tr key={r.id} className="transition-colors hover:bg-(--surface-canvas)">
+                <td className="px-5 py-2.5 font-medium text-(--ink)">{r.name}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{r.leads}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{r.deals}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(r.pipeline)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(r.won)}</td>
+                <td className="px-5 py-2.5 text-right">
+                  <span className={`inline-block min-w-6 rounded-full px-2 py-0.5 text-center text-xs tabular-nums ${r.overdue ? "bg-danger/10 font-medium text-danger" : "text-(--ink-muted)"}`}>{r.overdue}</span>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-5 py-8 text-center text-sm text-(--ink-muted)">
+                  Agrega vendedores en Administración → Equipo de ventas.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function Funnel({ title, href, stages }: { title: string; href: string; stages: { code: string; number: string; label: string; color: string; count: number }[] }) {
+  const max = Math.max(1, ...stages.map((s) => s.count));
+  return (
+    <Card title={title} href={href}>
+      <ul className="space-y-2.5 px-5 py-4">
+        {stages.map((s, i) => (
+          <li key={s.code} className="text-xs">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="truncate text-(--ink)">
+                <span className="text-(--ink-muted)">{s.number}</span> {s.label}
+              </span>
+              <span className="tabular-nums text-(--ink-muted)">{s.count}</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)">
+              <div className="h-full origin-left rounded-full" style={{ width: `${(s.count / max) * 100}%`, background: s.color, animation: `maya-grow-x 600ms cubic-bezier(0.2,0.8,0.2,1) ${i * 60}ms both` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function RecentLeads({ leads }: { leads: LeadRow[] }) {
+  return (
+    <Card title="Nuevos esta semana" subtitle="Leads que llegaron en los últimos 7 días." href="/leads">
+      {leads.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-(--ink-muted)">Sin leads nuevos esta semana.</p>
+      ) : (
+        <ul className="divide-y divide-(--border-card)">
+          {leads.slice(0, 6).map((l) => (
+            <li key={l.id}>
+              <Link href={`/leads?lead=${l.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-(--surface-canvas)">
+                <span className="truncate font-medium text-(--ink)">{l.name}</span>
+                <span className="shrink-0 text-xs text-(--ink-muted)">{new Date(l.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function OriginCard({ leads, labels }: { leads: LeadRow[]; labels: Record<string, string> }) {
+  const groups = new Map<string, { total: number; deals: number }>();
+  for (const l of leads) {
+    const g = groups.get(l.origin ?? "") ?? { total: 0, deals: 0 };
+    g.total += 1;
+    if (l.deal_id) g.deals += 1;
+    groups.set(l.origin ?? "", g);
+  }
+  const rows = Array.from(groups.entries()).sort((a, b) => b[1].total - a[1].total);
+  const max = Math.max(1, ...rows.map(([, g]) => g.total));
+  return (
+    <Card title="Leads por origen este mes" subtitle="Cuántos llegan y qué parte ya pidió cotización.">
+      <ul className="space-y-3 px-5 py-4">
+        {rows.length === 0 && <li className="py-6 text-center text-sm text-(--ink-muted)">Aún no hay leads este mes.</li>}
+        {rows.map(([code, g], i) => (
+          <li key={code || "sin"} className="text-xs">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-(--ink)">{labels[code] ?? (code || "Sin origen")}</span>
+              <span className="tabular-nums text-(--ink-muted)">
+                {g.total} · {g.total ? Math.round((g.deals / g.total) * 100) : 0}% a Deal
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)">
+              <div className="h-full origin-left rounded-full bg-(--maya-neutral-black)" style={{ width: `${(g.total / max) * 100}%`, animation: `maya-grow-x 600ms cubic-bezier(0.2,0.8,0.2,1) ${i * 60}ms both` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+const OPS: Record<string, { title: string; items: string[] }> = {
+  operaciones: { title: "Operaciones", items: ["Pedidos por entregar y entregas de hoy", "Embarques en camino y recepciones esperadas", "Ajustes de inventario por aprobar", "Inventario envejecido y placas sin ubicación"] },
+  compras: { title: "Compras", items: ["Ofertas de proveedores que llegan por WhatsApp", "Órdenes de compra por recibir", "Embarques en camino y fechas de arribo"] },
+  almacen: { title: "Almacén", items: ["Pedidos por surtir hoy", "Placas por recibir y ubicar", "Inventario por placa con fotos"] },
+  finanzas: { title: "Finanzas", items: ["Cobranza vencida y por vencer", "Pagos a proveedores de la semana", "Ventas facturadas del mes"] },
+  general: { title: "MAYA Systems", items: ["Pide a un administrador los permisos de tu área"] },
+};
+
+function OperationsHome({ persona }: { persona: Persona }) {
+  const ops = OPS[persona] ?? OPS.general;
+  return (
+    <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-6 shadow-(--shadow-card)">
+      <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-[11px] font-medium text-(--ink-muted)">Siguiente fase · ERP</span>
+      <h2 className="mt-3 text-base font-medium text-(--ink)">Tu inicio de {ops.title}</h2>
+      <p className="mt-1 text-sm text-(--ink-muted)">Cuando el ERP esté listo, aquí verás:</p>
+      <ul className="mt-4 space-y-2">
+        {ops.items.map((it) => (
+          <li key={it} className="flex items-center gap-2 text-sm text-(--ink)">
+            <span className="size-1.5 rounded-full bg-(--maya-neutral-black)" aria-hidden />
+            {it}
+          </li>
+        ))}
+      </ul>
+      <Link href="/erp" className="mt-5 inline-flex h-9 items-center rounded-full border border-(--border-card) px-4 text-xs font-medium text-(--ink) transition-colors hover:bg-(--surface-canvas)">
+        Ver el plan del ERP →
+      </Link>
+    </section>
+  );
+}

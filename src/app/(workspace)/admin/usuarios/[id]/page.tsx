@@ -1,0 +1,35 @@
+import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { UserForm } from "./user-form";
+
+export const metadata = { title: "Editar usuario" };
+
+export default async function UsuarioPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const me = await getCurrentUser();
+  if (!me.permissions.has("admin.users.read")) redirect("/");
+
+  const supabase = await createClient();
+  const [{ data: user }, { data: roles }, { data: userRoles }, { data: branches }] = await Promise.all([
+    supabase.from("profiles").select("id, email, full_name, branch_id, is_active").eq("id", id).maybeSingle(),
+    supabase.from("roles").select("id, name, description").order("name"),
+    supabase.from("user_roles").select("role_id").eq("user_id", id),
+    supabase.from("branches").select("id, name").eq("is_active", true).order("name"),
+  ]);
+  if (!user) notFound();
+
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow="Administración · Usuarios" title={user.full_name || user.email} description={user.email} />
+      <UserForm
+        user={user}
+        roles={roles ?? []}
+        userRoleIds={(userRoles ?? []).map((r) => r.role_id)}
+        branches={branches ?? []}
+        canManage={me.permissions.has("admin.users.manage")}
+      />
+    </div>
+  );
+}

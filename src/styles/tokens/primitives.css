@@ -1,0 +1,27 @@
+/* =========================================================================
+   1. PRIMITIVAS
+   Valores crudos de marca MAYA Stone Imports + adiciones digitales suaves.
+   ========================================================================= */
+:root {
+  /* Tintas oficiales Pantone del manual */
+  --maya-black: #111111; /* Pantone Black C suavizado para pantallas */
+  --maya-neutral-black: #252525; /* Pantone Neutral Black C */
+  --maya-warm-gray-1: #d7d2cb; /* Pantone Warm Gray 1 C */
+  --maya-cool-gray-1: #d9d8d6; /* Pantone Cool Gray 1 C */
+  --maya-white: #ffffff;
+
+  /* Tonos cálidos suaves de fondo (estilo dashboard flotante) */
+  --maya-canvas-light: #f4f3f0; /* Fondo cálido general tipo crema suave */
+  --maya-subtle-light: #ebe9e4; /* Contenedores secundarios y píldoras inactivas */
+  --maya-border-soft: rgba(37, 37, 37, 0.08); /* Borde suave sin rigidez */
+
+  /* Textos */
+  --maya-ink-primary: #1a1a1a;
+  --maya-ink-muted: #7e7c77;
+
+  /* Estados funcionales MAYA (desaturados y elegantes) */
+  --maya-status-ok: #3f5d45;
+  --maya-status-warning: #c28e2b;
+  --maya-status-danger: #a33a2b;
+  --maya-status-info: #3d5a80;
+}

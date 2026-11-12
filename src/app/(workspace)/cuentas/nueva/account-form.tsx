@@ -1,0 +1,68 @@
+"use client";
+
+import { useActionState } from "react";
+import { Alert, Button, ButtonLink, Checkbox, Field, Input, Panel, Select, Textarea } from "@/components/ui";
+import { createAccount, type FormState } from "./actions";
+
+export function AccountForm({ types }: { types: { id: string; name: string }[] }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(createAccount, {});
+  const err = (k: string) => state.fieldErrors?.[k]?.[0];
+
+  return (
+    <form action={action}>
+      <Panel className="grid gap-6 p-6 md:grid-cols-2 md:p-8">
+        <Field label="Razón social o nombre *" htmlFor="legal_name" error={err("legal_name")} className="md:col-span-2">
+          <Input id="legal_name" name="legal_name" required aria-invalid={!!err("legal_name")} />
+        </Field>
+        <Field label="Nombre comercial" htmlFor="trade_name">
+          <Input id="trade_name" name="trade_name" />
+        </Field>
+        <Field label="Persona" htmlFor="kind">
+          <Select id="kind" name="kind" defaultValue="empresa">
+            <option value="empresa">Moral (empresa)</option>
+            <option value="persona">Física</option>
+          </Select>
+        </Field>
+        <Field label="Tipo de cliente" htmlFor="account_type_id">
+          <Select id="account_type_id" name="account_type_id" defaultValue="">
+            <option value="">Sin definir</option>
+            {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="RFC" htmlFor="rfc" error={err("rfc")} hint="Sin guiones; se guarda en mayúsculas.">
+          <Input id="rfc" name="rfc" maxLength={15} className="uppercase" aria-invalid={!!err("rfc")} />
+        </Field>
+        <Field label="Correo" htmlFor="email" error={err("email")}>
+          <Input id="email" name="email" type="email" aria-invalid={!!err("email")} />
+        </Field>
+        <Field label="Teléfono" htmlFor="phone" error={err("phone_e164")} hint="10 dígitos para México o con +código de país.">
+          <Input id="phone" name="phone" inputMode="tel" placeholder="477 123 4567" aria-invalid={!!err("phone_e164")} />
+        </Field>
+        <Field label="Moneda preferida" htmlFor="preferred_currency">
+          <Select id="preferred_currency" name="preferred_currency" defaultValue="MXN">
+            <option value="MXN">MXN</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+          </Select>
+        </Field>
+        <fieldset className="md:col-span-2">
+          <legend className="mb-2 type-data text-ink-muted">Rol de la cuenta *</legend>
+          <div className="flex flex-wrap gap-6">
+            <Checkbox name="is_customer" defaultChecked label="Cliente" />
+            <Checkbox name="is_supplier" label="Proveedor" />
+            <Checkbox name="is_specifier" label="Especificador (despacho, arquitecto)" />
+          </div>
+          {err("is_customer") && <p className="mt-1 text-small text-danger">{err("is_customer")}</p>}
+        </fieldset>
+        <Field label="Notas" htmlFor="notes" className="md:col-span-2">
+          <Textarea id="notes" name="notes" rows={3} />
+        </Field>
+        {state.error && <Alert tone="danger" className="md:col-span-2">{state.error}</Alert>}
+        <div className="flex gap-3 md:col-span-2">
+          <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cuenta"}</Button>
+          <ButtonLink href="/cuentas" variant="ghost">Cancelar</ButtonLink>
+        </div>
+      </Panel>
+    </form>
+  );
+}

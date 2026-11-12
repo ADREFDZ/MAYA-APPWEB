@@ -1,0 +1,1021 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Button, EmptyState, SegmentedControl, cn } from "@/components/ui";
+import { AvatarGroup } from "@/components/ui/display";
+import { Dialog } from "@/components/ui/overlay";
+import { Icon } from "@/components/layout/icons";
+import { SPRING, usePresence } from "@/lib/motion";
+import { crmTopics, useRealtime } from "@/lib/realtime";
+import { AddSplitButton, MoreMenu, PersonFilter, SearchToggle, ToolLabel } from "./board-toolbar";
+import { FilterPanel } from "./filter-panel";
+import { EMPTY_FILTERS, applyFilters, parseFilters, type BoardFilters } from "@/lib/crm/filters";
+import { MenuSeparator } from "@/components/ui/menu";
+import { useToast } from "@/components/ui/toast";
+import { canMoveTo, daysSince, missingForStage, todayInMexico, type CrmKind, type StageDef } from "@/lib/crm/config";
+import {
+  EMPTY_LAYOUT,
+  addCustomColumn,
+  columnsForStage,
+  moveColumn,
+  removeCustomColumn,
+  setColumnOptions,
+  reorderStages,
+  resolveColumns,
+  resolveStages,
+  updateColumn,
+  updateStage,
+  type BoardLayout,
+} from "@/lib/crm/layout";
+import type { BoardAlert, CrmOption, Seller } from "@/lib/crm/data";
+import Link from "next/link";
+import { changeStage, createRecord, createView, deleteRecord, deleteView, saveLayout, updateView, type SavedView } from "@/app/(workspace)/crm/actions";
+import { MenuItem, Popover } from "./popover";
+import { EditableCell, displayValue, optionLabel, type CellContext, type Row } from "./cells";
+import { AddColumn, ColumnHeader, ColumnsPanel, GroupTitle } from "./board-headers";
+import { RecordDrawer } from "./record-drawer";
+import { StageDialog, type StageRequest } from "./stage-dialog";
+import { StagePill } from "./stage-pill";
+
+type Props = {
+  kind: CrmKind;
+  title: string;
+  description?: string;
+  initialRows: Row[];
+  options: CrmOption[];
+  sellers: Seller[];
+  /** Nombres de todos los usuarios (responsables que no son vendedores). */
+  names: Record<string, string>;
+  alertsById: Record<string, BoardAlert[]>;
+  layout: BoardLayout;
+  /** Vistas guardadas de esta persona. */
+  views?: SavedView[];
+  currentUserId: string;
+  /** Ve y asigna registros de todo el equipo (gerencia y dirección). */
+  canSeeAll: boolean;
+  /** Puede cambiar grupos y columnas (administración y gerencia). */
+  canManage: boolean;
+};
+
+const COLLAPSE_KEY = (kind: CrmKind) => `maya.crm.${kind}.collapsed.v2`;
+
+export function CrmBoard({ kind, title, description, initialRows, options, sellers, names, alertsById, layout: initialLayout, views: initialViews = [], currentUserId, canSeeAll, canManage }: Props) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [rows, setRows] = useState<Row[]>(initialRows);
+  const [layout, setLayout] = useState<BoardLayout>(initialLayout);
+  const [query, setQuery] = useState("");
+  // Vista y filtros de ESTA persona (se recuerdan en su navegador; no cambian lo que ven los demás).
+  const [tab, setTab] = useState<string>("table");
+  const [mainFilters, setMainFilters] = useState<BoardFilters>(EMPTY_FILTERS);
+  const [views, setViews] = useState<SavedView[]>(initialViews);
+  const [viewDraft, setViewDraft] = useState<BoardFilters | null>(null);
+  const [naming, setNaming] = useState<null | { mode: "create" | "rename" }>(null);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [openId, setOpenId] = useState<string | null>(params.get(kind));
+  const openIdRef = useRef(openId);
+  useEffect(() => {
+    openIdRef.current = openId;
+  }, [openId]);
+  const [dialog, setDialog] = useState<StageRequest | null>(null);
+  const [quick, setQuick] = useState<Record<string, string>>({});
+  const [creating, setCreating] = useState<string | null>(null);
+  const [dragCol, setDragCol] = useState<string | null>(null);
+  const [dragRow, setDragRow] = useState<string | null>(null);
+  const [dropStage, setDropStage] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const pendingRef = useRef(false);
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
+  const toast = useToast();
+  const [pulse, setPulse] = useState<Record<string, true>>({});
+
+  // Tiempo real: los cambios de los demás llegan fila por fila (sin recargar ni perder filtros).
+  function markChanged(id: string) {
+    setPulse((p) => ({ ...p, [id]: true }));
+    window.setTimeout(() => setPulse((p) => {
+      const next = { ...p };
+      delete next[id];
+      return next;
+    }), 1800);
+  }
+  useRealtime<Row>(
+    crmTopics(kind, currentUserId, canSeeAll),
+    (change) => {
+      if (change.op === "DELETE") {
+        const id = change.old?.id;
+        if (!id) return;
+        setRows((prev) => prev.filter((r) => r.id !== id));
+        return;
+      }
+      const rec = change.record;
+      if (!rec) return;
+      // Un vendedor deja de ver lo que se reasignó a otra persona.
+      if (!canSeeAll && rec.owner_id !== currentUserId) {
+        setRows((prev) => prev.filter((r) => r.id !== rec.id));
+        return;
+      }
+      const mine = rec.updated_by === currentUserId || (change.op === "INSERT" && rec.created_by === currentUserId);
+      // Mis propios cambios ya están en pantalla; mientras guardo algo, un eco atrasado no debe pisarlos.
+      if (mine && change.op === "UPDATE" && pendingRef.current) return;
+      setRows((prev) => {
+        const i = prev.findIndex((r) => r.id === rec.id);
+        if (i < 0) return [rec, ...prev];
+        const next = prev.slice();
+        next[i] = { ...prev[i], ...rec, deal: prev[i].deal };
+        return next;
+      });
+      if (!mine) {
+        markChanged(rec.id);
+        if (change.op === "UPDATE" && openIdRef.current === rec.id) {
+          const who = rec.updated_by ? names[String(rec.updated_by)] : null;
+          toast.info(`${who ?? "Una automatización"} actualizó este ${kind === "lead" ? "lead" : "deal"}.`, { detail: "Ya ves la versión más reciente." });
+        }
+      }
+    },
+    { onResync: () => router.refresh() },
+  );
+  const stateKey = `maya.crm.${kind}.state.${currentUserId}`;
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(stateKey) ?? "null");
+      if (saved) {
+        setMainFilters(parseFilters(saved.filters));
+        if (typeof saved.tab === "string" && (saved.tab === "table" || saved.tab === "kanban" || initialViews.some((v) => `v:${v.id}` === saved.tab))) setTab(saved.tab);
+      }
+    } catch {
+      /* sin almacenamiento */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(stateKey, JSON.stringify({ filters: mainFilters, tab }));
+    } catch {
+      /* ignorar */
+    }
+  }, [stateKey, mainFilters, tab]);
+
+  const activeView = tab.startsWith("v:") ? (views.find((v) => v.id === tab.slice(2)) ?? null) : null;
+  const view: "table" | "kanban" = activeView ? (activeView.config.view === "kanban" ? "kanban" : "table") : tab === "kanban" ? "kanban" : "table";
+  const savedFilters = activeView ? parseFilters(activeView.config.filters) : null;
+  const filters = activeView ? (viewDraft ?? savedFilters!) : mainFilters;
+  const viewDirty = Boolean(activeView && viewDraft && JSON.stringify(viewDraft) !== JSON.stringify(savedFilters));
+  const setFilters = (f: BoardFilters) => (activeView ? setViewDraft(f) : setMainFilters(f));
+  const ownerFilter = filters.quick.owner_id ?? [];
+  const filtering = Boolean(query.trim()) || filters.onlyAlerts || Object.values(filters.quick).some((v) => v.length) || filters.rules.some((r) => r.field);
+  const singleOwner = ownerFilter.length === 1 && ownerFilter[0] !== "__vacio__" ? ownerFilter[0] : null;
+  const singleOrigin = (filters.quick.origin ?? []).length === 1 ? filters.quick.origin![0] : undefined;
+
+  function chooseTab(next: string) {
+    setTab(next);
+    setViewDraft(null);
+  }
+  function saveNewView(name: string) {
+    start(async () => {
+      const res = await createView(kind, name, { filters, view });
+      if (!res.ok || !res.data) return flash("danger", res.ok ? "No se pudo guardar." : res.error);
+      setViews((prev) => [...prev, res.data!]);
+      if (!activeView) setMainFilters(EMPTY_FILTERS);
+      setViewDraft(null);
+      setTab(`v:${res.data.id}`);
+      setNaming(null);
+      flash("ok", `Vista «${res.data.name}» guardada. Solo tú la ves.`);
+    });
+  }
+  function saveViewChanges() {
+    if (!activeView || !viewDraft) return;
+    const config = { ...activeView.config, filters: viewDraft };
+    start(async () => {
+      const res = await updateView(activeView.id, { config });
+      if (!res.ok) return flash("danger", res.error);
+      setViews((prev) => prev.map((v) => (v.id === activeView.id ? { ...v, config } : v)));
+      setViewDraft(null);
+      flash("ok", "Vista actualizada.");
+    });
+  }
+  function renameView(name: string) {
+    if (!activeView) return;
+    start(async () => {
+      const res = await updateView(activeView.id, { name });
+      if (!res.ok) return flash("danger", res.error);
+      setViews((prev) => prev.map((v) => (v.id === activeView.id ? { ...v, name: name.trim() } : v)));
+      setNaming(null);
+    });
+  }
+  function removeView() {
+    if (!activeView) return;
+    const gone = activeView;
+    setViews((prev) => prev.filter((v) => v.id !== gone.id));
+    chooseTab("table");
+    start(async () => {
+      const res = await deleteView(gone.id);
+      if (!res.ok) {
+        setViews((prev) => [...prev, gone]);
+        flash("danger", res.error);
+      } else flash("ok", `Se borró la vista «${gone.name}».`);
+    });
+  }
+
+  const stages = useMemo(() => resolveStages(kind, layout), [kind, layout]);
+  const allColumns = useMemo(() => resolveColumns(kind, layout), [kind, layout]);
+  const today = todayInMexico();
+
+  useEffect(() => setRows(initialRows), [initialRows]);
+  useEffect(() => setLayout(initialLayout), [initialLayout]);
+
+  // Grupos plegados (como Monday): por defecto todos plegados con su resumen; se recuerda lo que cada quien abre.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(COLLAPSE_KEY(kind));
+      if (saved) setCollapsed(JSON.parse(saved));
+    } catch {
+      /* sin almacenamiento: todos plegados */
+    }
+  }, [kind]);
+  const isCollapsed = (code: string) => collapsed[code] ?? true;
+
+  function saveCollapsed(next: Record<string, boolean>) {
+    try {
+      localStorage.setItem(COLLAPSE_KEY(kind), JSON.stringify(next));
+    } catch {
+      /* ignorar */
+    }
+    return next;
+  }
+  function toggle(code: string) {
+    setCollapsed((prev) => saveCollapsed({ ...prev, [code]: !(prev[code] ?? true) }));
+  }
+  function setAll(value: boolean) {
+    setCollapsed(saveCollapsed(Object.fromEntries(stages.map((st) => [st.code, value]))));
+  }
+
+  const flash = useCallback((tone: "danger" | "ok", text: string) => void toast.show(text, { tone }), [toast]);
+
+  const onSaved = useCallback((row: Row) => setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...row } : r))), []);
+
+  /** Aplica un cambio de diseño al instante y lo guarda; si falla, regresa al anterior. */
+  function changeLayout(next: BoardLayout) {
+    const previous = layout;
+    setLayout(next);
+    start(async () => {
+      const res = await saveLayout(kind, next);
+      if (!res.ok) {
+        setLayout(previous);
+        flash("danger", res.error);
+      }
+    });
+  }
+
+  const ctx: CellContext = { kind, options, sellers, names, canAssign: canSeeAll, canManage, today, onSaved, onError: (m) => flash("danger", m) };
+
+  const filterFields = useMemo(() => allColumns.filter((c) => c.type !== "longtext"), [allColumns]);
+  const filtered = useMemo(
+    () =>
+      applyFilters(rows, filters, {
+        query,
+        fields: [{ key: "stage", label: "Grupo", type: "option" }, ...filterFields],
+        hasAlert: (id) => Boolean(alertsById[id]?.length),
+        searchKeys: ["name", "code", "location", "whatsapp_e164", "email", "quote_sps", "so_sps"],
+      }),
+    [rows, filters, query, filterFields, alertsById],
+  );
+
+  function requestStage(row: Row, to: string) {
+    const move = canMoveTo(kind, row.stage, to, Boolean(row.deal_id), canManage);
+    if (!move.ok) {
+      if (move.reason) flash("danger", move.reason);
+      return;
+    }
+    const missing = missingForStage(kind, to, row);
+    if (missing.length) return setDialog({ type: "stage", row, to, missing });
+    const previous = row.stage;
+    onSaved({ ...row, stage: to });
+    start(async () => {
+      const res = await changeStage(kind, row.id, to);
+      if (res.ok && res.data) onSaved(res.data as Row);
+      else if (!res.ok) {
+        onSaved({ ...row, stage: previous });
+        flash("danger", res.error);
+      }
+    });
+  }
+
+  function quickAdd(stage: string, e: React.FormEvent) {
+    e.preventDefault();
+    const name = (quick[stage] ?? "").trim();
+    if (!name) return;
+    start(async () => {
+      const res = await createRecord({ kind, name, stage, owner_id: singleOwner ?? currentUserId, origin: singleOrigin });
+      if (!res.ok) return flash("danger", res.error);
+      setRows((prev) => [res.data as Row, ...prev.filter((r) => r.id !== (res.data as Row).id)]);
+      setQuick((q) => ({ ...q, [stage]: "" }));
+      setOpenId(String(res.data?.id));
+    });
+  }
+
+  function createIn(stage: string, name: string) {
+    start(async () => {
+      const res = await createRecord({ kind, name, stage, owner_id: singleOwner ?? currentUserId, origin: singleOrigin });
+      if (!res.ok) return flash("danger", res.error);
+      setRows((prev) => [res.data as Row, ...prev.filter((r) => r.id !== (res.data as Row).id)]);
+      setCollapsed((prev) => saveCollapsed({ ...prev, [stage]: false }));
+      setCreating(null);
+      flash("ok", `Se agregó «${name}».`);
+      setOpenId(String(res.data?.id));
+    });
+  }
+
+  /** Soltar una fila o tarjeta sobre otro grupo = cambiar de etapa (con las mismas reglas que el menú). */
+  function dropOn(stage: string) {
+    const row = rows.find((r) => r.id === dragRow);
+    setDragRow(null);
+    setDropStage(null);
+    if (row && row.stage !== stage) requestStage(row, stage);
+  }
+  const dropProps = (stage: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragRow) return;
+      e.preventDefault();
+      if (dropStage !== stage) setDropStage(stage);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropStage((s) => (s === stage ? null : s));
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!dragRow) return;
+      e.preventDefault();
+      dropOn(stage);
+    },
+  });
+  const rowDrag = (id: string) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", id);
+      setDragRow(id);
+    },
+    onDragEnd: () => {
+      setDragRow(null);
+      setDropStage(null);
+    },
+  });
+
+  function remove(row: Row, confirmed = false) {
+    if (!confirmed && !window.confirm(`¿Eliminar «${String(row.name)}»? Se borra con su historial y no se puede deshacer.`)) return;
+    const snapshot = rows;
+    setRows((prev) => prev.filter((r) => r.id !== row.id));
+    if (openId === row.id) setOpenId(null);
+    start(async () => {
+      const res = await deleteRecord(kind, row.id);
+      if (!res.ok) {
+        setRows(snapshot);
+        flash("danger", res.error);
+      } else flash("ok", `Se eliminó «${String(row.name)}».`);
+    });
+  }
+  const canDelete = (row: Row) => canSeeAll || row.owner_id === currentUserId;
+
+  function closeDrawer() {
+    setOpenId(null);
+    if (params.get(kind)) router.replace(kind === "lead" ? "/leads" : "/deals", { scroll: false });
+  }
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  function onGroupDragEnd(e: DragEndEvent) {
+    if (!e.over || e.active.id === e.over.id) return;
+    const codes = stages.map((s) => s.code);
+    changeLayout(reorderStages(kind, layout, arrayMove(codes, codes.indexOf(String(e.active.id)), codes.indexOf(String(e.over.id)))));
+  }
+  function moveGroup(code: string, dir: -1 | 1) {
+    const codes = stages.map((s) => s.code);
+    const i = codes.indexOf(code);
+    if (i + dir < 0 || i + dir >= codes.length) return;
+    changeLayout(reorderStages(kind, layout, arrayMove(codes, i, i + dir)));
+  }
+
+  const openRow = openId ? rows.find((r) => r.id === openId) : null;
+  const alertCount = Object.keys(alertsById).filter((id) => rows.some((r) => r.id === id)).length;
+  const noun = kind === "lead" ? "lead" : "deal";
+
+  return (
+    <div className="space-y-4">
+      {/* Cabecera del tablero (estilo Monday): título, vistas y barra de herramientas */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-medium tracking-tight text-(--ink)">{title}</h1>
+            {description && <p className="mt-0.5 text-xs text-(--ink-muted)">{description}</p>}
+          </div>
+          {canManage && (
+            <Link href="/admin/automatizaciones" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-(--ink) transition-colors hover:bg-(--surface-canvas)">
+              <Icon name="bolt" className="size-4 text-(--ink-muted)" />
+              Automatizar
+            </Link>
+          )}
+        </div>
+        <div className="border-b border-(--border-card)">
+          <SegmentedControl
+            label="Vista"
+            variant="underline"
+            value={tab}
+            onChange={chooseTab}
+            options={[
+              { value: "table", label: "Tabla principal" },
+              { value: "kanban", label: "Kanban" },
+              ...views.map((v) => ({ value: `v:${v.id}`, label: v.name })),
+            ]}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <AddSplitButton noun={noun} stages={stages.filter((st) => !(kind === "lead" && st.code === "deal") && missingForStage(kind, st.code, {}).length === 0)} onAdd={setCreating} />
+          <span className="mx-1 h-5 w-px bg-(--border-card)" aria-hidden />
+          <SearchToggle value={query} onChange={setQuery} placeholder={kind === "lead" ? "Lead, ciudad o WhatsApp…" : "Deal, cotización o SO…"} />
+          {canSeeAll ? (
+            <PersonFilter
+              sellers={sellers}
+              value={singleOwner ?? "all"}
+              onChange={(id) => {
+                const quick = { ...filters.quick };
+                if (id === "all") delete quick.owner_id;
+                else quick.owner_id = [id];
+                setFilters({ ...filters, quick });
+              }}
+            />
+          ) : (
+            <span className="inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-(--ink-muted)">Mis {noun}s</span>
+          )}
+          <FilterPanel
+            ctx={{ noun, rows, shown: filtered.length, stages, options, sellers, names, fields: filterFields, showOwner: canSeeAll, alertCount }}
+            filters={filters}
+            onChange={setFilters}
+            onSaveView={() => setNaming({ mode: "create" })}
+          />
+          {canManage && view === "table" && (
+            <ColumnsPanel
+              columns={allColumns}
+              onToggle={(key, hidden) => changeLayout(updateColumn(kind, layout, key, { hidden }))}
+              onReset={() => changeLayout(EMPTY_LAYOUT)}
+            />
+          )}
+          {view === "table" && <MoreMenu onExpandAll={() => setAll(false)} onCollapseAll={() => setAll(true)} />}
+          <span className="ml-auto flex items-center gap-2">
+            {viewDirty && (
+              <Button size="sm" onClick={saveViewChanges} disabled={pending}>
+                Guardar cambios de la vista
+              </Button>
+            )}
+            {activeView && (
+              <Popover label={`Opciones de la vista ${activeView.name}`} align="right" trigger={() => <ToolLabel icon="dots">Vista</ToolLabel>}>
+                {() => (
+                  <>
+                    <MenuItem onClick={() => setNaming({ mode: "rename" })}>Cambiar nombre</MenuItem>
+                    {viewDirty && <MenuItem onClick={() => setViewDraft(null)}>Descartar cambios</MenuItem>}
+                    <MenuSeparator />
+                    <MenuItem tone="danger" onClick={removeView}>
+                      Eliminar vista
+                    </MenuItem>
+                  </>
+                )}
+              </Popover>
+            )}
+            <span className="text-[11px] tabular-nums text-(--ink-muted)">
+              {filtered.length === rows.length ? `${rows.length} ${noun}s` : `${filtered.length} de ${rows.length} ${noun}s`}
+            </span>
+          </span>
+        </div>
+      </div>
+
+      {filtering && filtered.length === 0 && (
+        <EmptyState title={`Ningún ${noun} coincide`} description="Cambia o borra los filtros para ver más resultados." />
+      )}
+
+      {view === "table" ? (
+        <DndContext id={`crm-${kind}-groups`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onGroupDragEnd}>
+          <SortableContext items={stages.map((s) => s.code)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-4">
+              {stages.map((stage, index) => {
+                const group = filtered.filter((r) => r.stage === stage.code);
+                // Con filtros activos, los grupos sin resultados se ocultan (como Monday).
+                if (filtering && group.length === 0) return null;
+                const cols = columnsForStage(allColumns, stage.code);
+                const groupCollapsed = isCollapsed(stage.code);
+                const canQuickAdd = !(kind === "lead" && stage.code === "deal") && missingForStage(kind, stage.code, {}).length === 0;
+                const span = cols.length + 4;
+                return (
+                  <SortableGroup key={stage.code} id={stage.code} canDrag={canManage}>
+                    {(handle) => (
+                      <section
+                        {...dropProps(stage.code)}
+                        className={cn(
+                          "group/section overflow-hidden rounded-(--radius-nested) border bg-white shadow-(--shadow-card) transition-shadow",
+                          dropStage === stage.code ? "border-(--maya-neutral-black)/40 ring-2 ring-(--maya-neutral-black)/15" : "border-(--border-card)",
+                        )}
+                        style={{ borderLeft: `5px solid ${stage.color}` }}
+                      >
+                        <div className="flex items-center gap-1 px-3 py-2.5">
+                          {handle}
+                          <button
+                            type="button"
+                            onClick={() => toggle(stage.code)}
+                            aria-expanded={!groupCollapsed}
+                            aria-label={groupCollapsed ? `Abrir ${stage.label}` : `Plegar ${stage.label}`}
+                            className="flex size-7 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle)"
+                          >
+                            <svg className="size-3.5" style={{ transform: groupCollapsed ? "none" : "rotate(90deg)", transition: `transform ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+                              <path d="M7 4l7 6-7 6V4z" />
+                            </svg>
+                          </button>
+                          <GroupTitle
+                            stage={stage}
+                            count={group.length}
+                            canManage={canManage}
+                            isFirst={index === 0}
+                            isLast={index === stages.length - 1}
+                            onRename={(label) => changeLayout(updateStage(kind, layout, stage.code, { label }))}
+                            onColor={(color) => changeLayout(updateStage(kind, layout, stage.code, { color }))}
+                            onMove={(dir) => moveGroup(stage.code, dir)}
+                          />
+                          {groupCollapsed ? (
+                            <GroupSummary kind={kind} rows={group} names={names} alertsById={alertsById} onOpen={() => toggle(stage.code)} />
+                          ) : (
+                            <span className="ml-3 hidden min-w-0 truncate text-xs text-(--ink-muted) lg:inline">{stage.guide}</span>
+                          )}
+                        </div>
+
+                        <Collapse open={!groupCollapsed}>
+                          <div className="overflow-x-auto border-t border-(--border-card)">
+                            <table className="w-full min-w-max text-left text-xs">
+                              <thead className="border-b border-(--border-card) bg-(--surface-canvas) text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
+                                <tr>
+                                  <th className="sticky left-0 z-[2] min-w-[250px] bg-(--surface-canvas) px-4 py-2.5">{kind === "lead" ? "Empresa / Nombre / Proyecto" : "Deal"}</th>
+                                  <th className="w-48 px-3 py-2.5">Etapa</th>
+                                  {cols.map((c) => (
+                                    <ColumnHeader
+                                      key={c.key}
+                                      column={c}
+                                      stage={stage}
+                                      canManage={canManage}
+                                      dragKey={dragCol}
+                                      onDragStart={setDragCol}
+                                      onDropBefore={(before) => {
+                                        if (dragCol) changeLayout(moveColumn(kind, layout, dragCol, before));
+                                        setDragCol(null);
+                                      }}
+                                      onRename={(label) => changeLayout(updateColumn(kind, layout, c.key, { label }))}
+                                      onScope={(s) => changeLayout(updateColumn(kind, layout, c.key, { stages: s }))}
+                                      onHide={() => changeLayout(updateColumn(kind, layout, c.key, { hidden: true }))}
+                                      onRemove={() => changeLayout(removeCustomColumn(layout, c.key))}
+                                      onOptions={(opts, multiple) => changeLayout(setColumnOptions(layout, c.key, opts, multiple))}
+                                    />
+                                  ))}
+                                  <th className="w-16 px-3 py-2.5 text-right">Días</th>
+                                  <th className="w-12 px-2 py-1.5 text-center">
+                                    {canManage && <AddColumn stage={stage} onAdd={(label, type, s, extra) => changeLayout(addCustomColumn(kind, layout, label, type, s, extra).layout)} />}
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-(--border-card)">
+                                {group.map((row, rowIndex) => {
+                                  const alerts = alertsById[row.id] ?? [];
+                                  return (
+                                    <tr
+                                      key={row.id}
+                                      className={cn("maya-row-in group/row transition-colors hover:bg-(--surface-canvas)", dragRow === row.id && "opacity-40", pulse[row.id] && "maya-row-flash")}
+                                      style={{ animationDelay: `${Math.min(rowIndex, 15) * 18}ms` }}
+                                    >
+                                      <td className="sticky left-0 z-[1] bg-white px-4 py-1.5 transition-colors group-hover/row:bg-(--surface-canvas)">
+                                        <div className="flex items-center gap-1">
+                                        <span
+                                          {...rowDrag(row.id)}
+                                          title="Arrastra a otro grupo para cambiar de etapa"
+                                          aria-label="Mover a otro grupo"
+                                          className="-ml-2 flex h-8 w-4 shrink-0 cursor-grab items-center justify-center text-(--ink-muted) opacity-0 transition-opacity group-hover/row:opacity-60 hover:!opacity-100 active:cursor-grabbing"
+                                        >
+                                          <svg className="size-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+                                            {[5, 10, 15].flatMap((cy) => [7, 13].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" />))}
+                                          </svg>
+                                        </span>
+                                        <button type="button" onClick={() => setOpenId(row.id)} className="flex max-w-[300px] items-center gap-2.5 text-left">
+                                          <span
+                                            title={alerts.map((a) => a.title).join("\n") || undefined}
+                                            className={cn("size-2 shrink-0 rounded-full", alerts.length ? (alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning") : "bg-transparent")}
+                                          />
+                                          <span className="min-w-0">
+                                            <span className="block truncate text-[13px] font-medium text-(--ink) group-hover/row:underline">{String(row.name)}</span>
+                                            <span className="block text-[10px] tabular-nums text-(--ink-muted)">{String(row.code)}</span>
+                                          </span>
+                                        </button>
+                                        {kind === "lead" && Boolean(row.deal_id) && <DealBadge row={row} />}
+                                        </div>
+                                      </td>
+                                      <td className="px-3 py-1.5">
+                                        <StagePill stages={stages} current={row.stage} onChange={(to) => requestStage(row, to)} disabled={pending} />
+                                      </td>
+                                      {cols.map((c) => (
+                                        <td key={c.key} className={cn("px-1.5 py-1.5", c.width)}>
+                                          <EditableCell row={row} field={c} ctx={ctx} />
+                                        </td>
+                                      ))}
+                                      <td className="px-3 py-1.5 text-right tabular-nums text-(--ink-muted)">{daysSince(String(row.stage_changed_at))}</td>
+                                      <td className="px-2 py-1.5 text-center">
+                                        <RowMenu
+                                          row={row}
+                                          canDelete={canDelete(row)}
+                                          canConvert={kind === "lead" && row.stage === "calificado" && !row.deal_id}
+                                          onConvert={() => setDialog({ type: "convert", row })}
+                                          onOpen={() => setOpenId(row.id)}
+                                          onDelete={() => remove(row)}
+                                        />
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                                {canQuickAdd ? (
+                                  <tr>
+                                    <td colSpan={span} className="px-4 py-1.5">
+                                      <form onSubmit={(e) => quickAdd(stage.code, e)} className="flex items-center gap-2">
+                                        <input
+                                          value={quick[stage.code] ?? ""}
+                                          onChange={(e) => setQuick((q) => ({ ...q, [stage.code]: e.target.value }))}
+                                          placeholder={`+ Agregar ${noun}`}
+                                          aria-label={`Agregar ${noun} en ${stage.label}`}
+                                          className="h-8 w-80 rounded-lg border border-transparent bg-transparent px-2 text-xs text-(--ink) placeholder:text-(--ink-muted) hover:bg-(--surface-canvas) focus:border-(--border-card) focus:bg-white focus:outline-none"
+                                        />
+                                        {quick[stage.code] && (
+                                          <Button type="submit" size="sm" disabled={pending}>
+                                            Agregar
+                                          </Button>
+                                        )}
+                                      </form>
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  group.length === 0 && (
+                                    <tr>
+                                      <td colSpan={span} className="px-4 py-5 text-center text-xs text-(--ink-muted)">
+                                        {kind === "lead" && stage.code === "deal" ? "Los leads llegan aquí con «Convertir en Deal»." : "Sin registros. Mueve un registro a esta etapa desde su etiqueta."}
+                                      </td>
+                                    </tr>
+                                  )
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </Collapse>
+                      </section>
+                    )}
+                  </SortableGroup>
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
+      ) : (
+        <div className="flex gap-3 overflow-x-auto pb-6">
+          {stages.map((stage) => {
+            const group = filtered.filter((r) => r.stage === stage.code);
+            if (filtering && group.length === 0) return null;
+            return (
+              <div
+                key={stage.code}
+                {...dropProps(stage.code)}
+                className={cn(
+                  "flex w-72 shrink-0 flex-col rounded-(--radius-nested) border bg-(--surface-canvas) p-2.5 transition-shadow",
+                  dropStage === stage.code ? "border-(--maya-neutral-black)/40 ring-2 ring-(--maya-neutral-black)/15" : "border-(--border-card)",
+                )}
+              >
+                <div className="mb-2.5 flex items-center justify-between rounded-xl bg-white px-3 py-2.5 shadow-xs" style={{ borderTop: `3px solid ${stage.color}` }}>
+                  <span className="truncate text-xs font-medium text-(--ink)">
+                    <span className="text-(--ink-muted)">{stage.number}</span> {stage.label}
+                  </span>
+                  <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium tabular-nums text-(--ink-muted)">{group.length}</span>
+                </div>
+                <div className="max-h-[calc(100vh-300px)] flex-1 space-y-2 overflow-y-auto">
+                  {group.map((row) => (
+                    <KanbanCard key={row.id} drag={rowDrag(row.id)} dragging={dragRow === row.id} changed={Boolean(pulse[row.id])} row={row} kind={kind} stages={stages} options={options} alerts={alertsById[row.id] ?? []} ctx={ctx} onOpen={() => setOpenId(row.id)} onStage={(to) => requestStage(row, to)} />
+                  ))}
+                  {group.length === 0 && <EmptyState compact className="rounded-xl border border-dashed border-(--border-card)" title="Sin registros" />}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {openRow && (
+        <RecordDrawer
+          row={openRow}
+          ctx={ctx}
+          stages={stages}
+          columns={allColumns}
+          alerts={alertsById[openRow.id] ?? []}
+          onClose={closeDrawer}
+          onStage={requestStage}
+          onConvert={(row) => setDialog({ type: "convert", row })}
+          onActivity={() => router.refresh()}
+          onDelete={canDelete(openRow) ? () => remove(openRow, true) : undefined}
+        />
+      )}
+
+      <NameDialog
+        open={naming !== null}
+        title={naming?.mode === "rename" ? "Cambiar nombre de la vista" : "Guardar como vista nueva"}
+        description={naming?.mode === "rename" ? undefined : "Guarda estos filtros como una pestaña tuya. Nadie más la ve."}
+        initial={naming?.mode === "rename" ? (activeView?.name ?? "") : ""}
+        pending={pending}
+        onClose={() => setNaming(null)}
+        onSave={(name) => (naming?.mode === "rename" ? renameView(name) : saveNewView(name))}
+      />
+
+      <CreateDialog
+        noun={noun}
+        stage={stages.find((st) => st.code === creating) ?? null}
+        pending={pending}
+        onClose={() => setCreating(null)}
+        onCreate={(name) => creating && createIn(creating, name)}
+      />
+
+      {dialog && (
+        <StageDialog
+          kind={kind}
+          stages={stages}
+          request={dialog}
+          options={options}
+          onClose={() => setDialog(null)}
+          onDone={(row, message) => {
+            if (row) onSaved(row);
+            setDialog(null);
+            if (message) flash("ok", message);
+            router.refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Grupo que se puede arrastrar desde su manija (solo administración y gerencia). */
+function SortableGroup({ id, canDrag, children }: { id: string; canDrag: boolean; children: (handle: React.ReactNode) => React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !canDrag });
+  const handle = canDrag ? (
+    <span
+      {...attributes}
+      {...listeners}
+      title="Arrastra para mover el grupo"
+      aria-label="Mover grupo"
+      className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-full text-(--ink-muted) opacity-40 transition-opacity hover:bg-(--surface-subtle) hover:opacity-100 active:cursor-grabbing"
+    >
+      <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+        {[5, 10, 15].flatMap((cy) => [7, 13].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.5" />))}
+      </svg>
+    </span>
+  ) : null;
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, position: "relative" }}
+      className={cn(isDragging && "opacity-80 drop-shadow-xl")}
+    >
+      {children(handle)}
+    </div>
+  );
+}
+
+function KanbanCard({
+  drag,
+  dragging,
+  changed,
+  row,
+  kind,
+  stages,
+  options,
+  alerts,
+  ctx,
+  onOpen,
+  onStage,
+}: {
+  row: Row;
+  kind: CrmKind;
+  stages: StageDef[];
+  options: CrmOption[];
+  alerts: BoardAlert[];
+  ctx: CellContext;
+  drag: React.HTMLAttributes<HTMLDivElement> & { draggable: boolean };
+  dragging: boolean;
+  changed?: boolean;
+  onOpen: () => void;
+  onStage: (to: string) => void;
+}) {
+  const sub =
+    kind === "lead"
+      ? [optionLabel(options, "origen", row.origin), row.location].filter((v) => v && v !== "—").join(" · ")
+      : displayValue({ key: "value_mxn", label: "", type: "money" }, row.value_mxn, ctx);
+  return (
+    <div
+      {...drag}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => e.key === "Enter" && onOpen()}
+      className={cn("cursor-grab space-y-2 rounded-xl border border-(--border-card) bg-white p-3 shadow-xs transition hover:shadow-(--shadow-card) active:cursor-grabbing", dragging && "opacity-40", changed && "maya-row-flash")}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium text-(--ink)">{String(row.name)}</p>
+        {alerts.length > 0 && <span title={alerts.map((a) => a.title).join("\n")} className={cn("mt-1 size-2 shrink-0 rounded-full", alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning")} />}
+      </div>
+      {sub && sub !== "—" && <p className="text-[11px] text-(--ink-muted)">{sub}</p>}
+      <div className="flex items-center justify-between gap-2 text-[11px] text-(--ink-muted)">
+        <span className="truncate">{row.owner_id ? (ctx.names[String(row.owner_id)] ?? "") : "Sin asignar"}</span>
+        <span className="tabular-nums">{daysSince(String(row.stage_changed_at))} d</span>
+      </div>
+      <div onClick={(e) => e.stopPropagation()}>
+        <StagePill stages={stages} current={row.stage} onChange={onStage} className="w-full" />
+      </div>
+    </div>
+  );
+}
+
+function RowMenu({
+  row,
+  canDelete,
+  canConvert,
+  onConvert,
+  onOpen,
+  onDelete,
+}: {
+  row: Row;
+  canDelete: boolean;
+  canConvert: boolean;
+  onConvert: () => void;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Popover
+      label={`Opciones de ${String(row.name)}`}
+      align="right"
+      trigger={() => (
+        <span className="flex size-7 items-center justify-center rounded-full text-(--ink-muted) opacity-0 transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) group-hover/row:opacity-100">
+          <svg className="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+            <circle cx="4" cy="10" r="1.6" />
+            <circle cx="10" cy="10" r="1.6" />
+            <circle cx="16" cy="10" r="1.6" />
+          </svg>
+        </span>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuItem onClick={() => (close(), onOpen())}>Abrir detalle</MenuItem>
+          {canConvert && <MenuItem onClick={() => (close(), onConvert())}>Convertir en Deal</MenuItem>}
+          {canDelete && (
+            <MenuItem tone="danger" onClick={() => (close(), onDelete())}>
+              Eliminar
+            </MenuItem>
+          )}
+        </>
+      )}
+    </Popover>
+  );
+}
+
+/** Marca de un lead que ya es Deal (el lead se queda en su grupo como historial). */
+function DealBadge({ row }: { row: Row }) {
+  const deal = (Array.isArray(row.deal) ? row.deal[0] : row.deal) as { code?: string } | null | undefined;
+  return (
+    <Link
+      href={`/deals?deal=${String(row.deal_id)}`}
+      title="Ver el Deal"
+      className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium !text-white hover:opacity-90"
+    >
+      Deal{deal?.code ? ` · ${deal.code}` : ""}
+    </Link>
+  );
+}
+
+/** Abre y pliega un grupo con resorte (altura animada con grid 0fr → 1fr). */
+function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const { mounted, visible } = usePresence(open, 280);
+  if (!mounted) return null;
+  return (
+    <div style={{ display: "grid", gridTemplateRows: visible ? "1fr" : "0fr", opacity: visible ? 1 : 0.4, transition: `grid-template-rows ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}, opacity 200ms ease` }}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
+/** Resumen de un grupo plegado: cantidad, vendedores, estado de seguimiento y valor (deals). */
+function GroupSummary({ kind, rows, names, alertsById, onOpen }: { kind: CrmKind; rows: Row[]; names: Record<string, string>; alertsById: Record<string, BoardAlert[]>; onOpen: () => void }) {
+  const owners = Array.from(new Set(rows.map((r) => (r.owner_id ? names[String(r.owner_id)] : null)).filter(Boolean))) as string[];
+  const overdue = rows.filter((r) => alertsById[r.id]?.some((a) => a.severity === "vencido")).length;
+  const due = rows.filter((r) => alertsById[r.id]?.length && !alertsById[r.id].some((a) => a.severity === "vencido")).length;
+  const ok = rows.length - overdue - due;
+  const value = kind === "deal" ? rows.reduce((sum, r) => sum + Number(r.value_mxn ?? 0), 0) : 0;
+  const pct = (n: number) => `${rows.length ? (n / rows.length) * 100 : 0}%`;
+  return (
+    <button type="button" onClick={onOpen} className="ml-auto hidden items-center gap-6 rounded-xl px-2 py-1 text-left md:flex" style={{ animation: "maya-fade-up 260ms ease-out" }}>
+      <span className="w-36">
+        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Vendedores</span>
+        <span className="mt-1 flex h-6 items-center">{owners.length ? <AvatarGroup names={owners} max={3} size={22} /> : <span className="text-[11px] text-(--ink-muted)">—</span>}</span>
+      </span>
+      <span className="w-44">
+        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Seguimiento</span>
+        <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-(--surface-subtle)" title={`${overdue} vencidos · ${due} para hoy · ${ok} al día`}>
+          {rows.length > 0 && (
+            <>
+              <span className="bg-danger" style={{ width: pct(overdue), transition: "width 400ms ease" }} />
+              <span className="bg-warning" style={{ width: pct(due), transition: "width 400ms ease" }} />
+              <span className="bg-ok/70" style={{ width: pct(ok), transition: "width 400ms ease" }} />
+            </>
+          )}
+        </span>
+      </span>
+      {kind === "deal" && (
+        <span className="w-32 text-right">
+          <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Valor sin IVA</span>
+          <span className="mt-0.5 block text-xs font-medium tabular-nums text-(--ink)">{new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(value)}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Alta rápida desde «Agregar lead/deal»: nombre y grupo; luego se abre el detalle para completar. */
+function CreateDialog({ noun, stage, pending, onClose, onCreate }: { noun: string; stage: StageDef | null; pending: boolean; onClose: () => void; onCreate: (name: string) => void }) {
+  const [name, setName] = useState("");
+  useEffect(() => {
+    if (stage) setName("");
+  }, [stage]);
+  return (
+    <Dialog open={Boolean(stage)} onClose={onClose} title={`Agregar ${noun}`} description={stage ? `Se crea en «${stage.number} · ${stage.label}». Después completas los datos en el detalle.` : undefined}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) onCreate(name.trim());
+        }}
+        className="space-y-4 pb-2"
+      >
+        <input
+          data-autofocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={noun === "lead" ? "Empresa / Nombre / Proyecto" : "Nombre del deal"}
+          aria-label="Nombre"
+          maxLength={200}
+          className="h-11 w-full rounded-xl border border-(--border-card) bg-white px-4 text-sm text-(--ink) outline-none focus:border-(--maya-neutral-black)/30 focus:ring-2 focus:ring-(--maya-neutral-black)/10"
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" size="sm" disabled={pending || !name.trim()}>
+            {pending ? "Agregando…" : "Agregar"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function NameDialog({ open, title, description, initial, pending, onClose, onSave }: { open: boolean; title: string; description?: string; initial: string; pending: boolean; onClose: () => void; onSave: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  useEffect(() => {
+    if (open) setName(initial);
+  }, [open, initial]);
+  return (
+    <Dialog open={open} onClose={onClose} title={title} description={description} size="sm">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) onSave(name.trim());
+        }}
+        className="space-y-4 pb-2"
+      >
+        <input
+          data-autofocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ej. Mis leads de MAYA ADS"
+          aria-label="Nombre de la vista"
+          maxLength={60}
+          className="h-11 w-full rounded-xl border border-(--border-card) bg-white px-4 text-sm text-(--ink) outline-none focus:border-(--maya-neutral-black)/30 focus:ring-2 focus:ring-(--maya-neutral-black)/10"
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" size="sm" disabled={pending || !name.trim()}>
+            Guardar
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

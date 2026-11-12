@@ -1,0 +1,114 @@
+"use server";
+
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { catalogByTable, rowSchema } from "@/lib/erp/catalogs";
+
+export type ErpResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+
+const STATUSES = ["pendiente", "construccion", "pruebas", "listo"] as const;
+
+async function canManageErp() {
+  const user = await getCurrentUser();
+  return user.permissions.has("erp.config.manage") || user.permissions.has("admin.config.manage");
+}
+
+// ---------------------------------------------------------------------------
+// Avance del ERP
+// ---------------------------------------------------------------------------
+export async function setModuleStatus(code: string, status: string): Promise<ErpResult> {
+  if (!(await canManageErp())) return { ok: false, error: "Solo quien administra el ERP puede cambiar el avance." };
+  const parsed = z.object({ code: z.string().min(1).max(40), status: z.enum(STATUSES) }).safeParse({ code, status });
+  if (!parsed.success) return { ok: false, error: "Estado inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("erp_modules")
+    .update({ status: parsed.data.status, updated_at: new Date().toISOString() })
+    .eq("code", parsed.data.code)
+    .select("code");
+  if (error || !data?.length) return { ok: false, error: "No se pudo guardar el estado." };
+  return { ok: true };
+}
+
+export async function setItemDone(id: string, done: boolean): Promise<ErpResult> {
+  if (!(await canManageErp())) return { ok: false, error: "Solo quien administra el ERP puede marcar tareas." };
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: "Tarea inválida." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("erp_module_items").update({ done, updated_at: new Date().toISOString() }).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, error: "No se pudo guardar la tarea." };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Catálogos
+// ---------------------------------------------------------------------------
+function friendly(error: { code?: string; message?: string }): string {
+  if (error.code === "23505") return "Ya existe un registro con ese código.";
+  if (error.code === "42501" || error.message?.includes("row-level security")) return "No tienes permiso para cambiar este catálogo.";
+  if (error.code === "23514") return "Algún valor está fuera de lo permitido.";
+  if (error.code === "23503") return "El registro relacionado no existe.";
+  return "No se pudo guardar. Intenta de nuevo.";
+}
+
+/**
+ * Crea o actualiza una fila de un catálogo. `key` trae la llave de la fila al editar; sin `key` se crea.
+ * Solo se aceptan las columnas definidas en el catálogo (lo demás se rechaza).
+ */
+export async function saveCatalogRow(
+  table: string,
+  values: Record<string, unknown>,
+  key?: Record<string, string>,
+): Promise<ErpResult<Record<string, unknown>>> {
+  const def = catalogByTable(table);
+  if (!def) return { ok: false, error: "Catálogo inválido." };
+  const user = await getCurrentUser();
+  if (!def.editors.some((p) => user.permissions.has(p))) return { ok: false, error: "No tienes permiso para cambiar este catálogo." };
+  const mode = key ? "update" : "create";
+  if (mode === "create" && !def.canCreate) return { ok: false, error: "En este catálogo no se agregan filas." };
+
+  const supabase = await createClient();
+  // Opciones válidas de listas que vienen de otras tablas
+  const selectOptions: Record<string, string[]> = {};
+  if (def.columns.some((c) => c.key === "branch_id")) {
+    const { data } = await supabase.from("branches").select("id");
+    selectOptions.branch_id = (data ?? []).map((b) => b.id as string);
+  }
+  if (def.columns.some((c) => c.key === "warehouse_id")) {
+    const { data } = await supabase.from("warehouses").select("id");
+    selectOptions.warehouse_id = (data ?? []).map((w) => w.id as string);
+  }
+  if (def.columns.some((c) => c.key === "currency_code")) {
+    const { data } = await supabase.from("currencies").select("code").neq("code", "MXN");
+    selectOptions.currency_code = (data ?? []).map((c) => c.code as string);
+  }
+
+  const parsed = rowSchema(def, mode, selectOptions).safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
+  const row: Record<string, unknown> = { ...parsed.data };
+  if (def.columns.some((c) => c.key === "updated_at") || ["warehouses", "warehouse_locations", "payment_terms", "tax_rates", "document_series", "inventory_adjust_reasons", "exchange_rates"].includes(table)) {
+    row.updated_at = new Date().toISOString();
+  }
+
+  if (mode === "create") {
+    const { data, error } = await supabase
+      .from(table)
+      .insert({ ...(def.defaults ?? {}), ...row })
+      .select("*")
+      .single();
+    if (error) return { ok: false, error: friendly(error) };
+    return { ok: true, data: data as Record<string, unknown> };
+  }
+
+  // Solo se permite editar por la llave del catálogo
+  const keyEntries = Object.entries(key ?? {});
+  if (keyEntries.length !== def.key.length || keyEntries.some(([k, v]) => !def.key.includes(k) || typeof v !== "string" || !v)) {
+    return { ok: false, error: "Registro inválido." };
+  }
+  let q = supabase.from(table).update(row);
+  for (const [k, v] of keyEntries) q = q.eq(k, v);
+  const { data, error } = await q.select("*");
+  if (error) return { ok: false, error: friendly(error) };
+  if (!data?.length) return { ok: false, error: "No tienes permiso para cambiar este registro." };
+  return { ok: true, data: data[0] as Record<string, unknown> };
+}

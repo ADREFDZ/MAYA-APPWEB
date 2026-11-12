@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@import "../styles/tokens/primitives.css";
+@import "../styles/tokens/themes.css";
+@import "../styles/tokens/typography.css";
+@import "../styles/tokens/layout.css";
+
+/* =========================================================================
+   MAYA SYSTEMS — capa Tailwind (estilo "dashboard suave", nov 2026)
+   Capas: primitivas → tokens semánticos → utilidades. Ver docs/14.
+   - Colores: solo los de MAYA (se limpian los de Tailwind).
+   - Tamaños de texto: escala estándar de Tailwind (text-xs … text-3xl)
+     + estilos con nombre del design system (text-display, text-title…).
+   - Radios y sombras: definidos aquí, una sola vez.
+   ========================================================================= */
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+
+  /* Superficies */
+  --color-canvas: var(--surface-canvas);
+  --color-surface: var(--surface-card);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-inverse: var(--surface-inverse);
+
+  /* Tintas */
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-on-inverse: var(--ink-on-inverse);
+
+  /* Bordes */
+  --color-card-border: var(--border-card);
+  --color-control: var(--control-border);
+  --color-row-hover: var(--row-hover);
+
+  /* Estados */
+  --color-ok: var(--maya-status-ok);
+  --color-warning: var(--maya-status-warning);
+  --color-danger: var(--maya-status-danger);
+  --color-info: var(--maya-status-info);
+
+  /* Tipografía: Graphik (licencia MAYA) */
+  --font-sans: var(--font-graphik), "Helvetica Neue", Arial, sans-serif;
+
+  /* Estilos con nombre del design system (además de text-xs…text-3xl) */
+  --text-display: var(--type-display);
+  --text-display--line-height: var(--leading-display);
+  --text-title: var(--type-title);
+  --text-title--line-height: var(--leading-title);
+  --text-highlight: var(--type-highlight);
+  --text-highlight--line-height: var(--leading-highlight);
+  --text-body: var(--type-body);
+  --text-body--line-height: var(--leading-body);
+  --text-small: var(--type-small);
+  --text-small--line-height: var(--leading-small);
+  --text-data: var(--type-data);
+  --text-data--line-height: var(--leading-data);
+
+  /* Medidas */
+  --container-page: var(--container);
+  --spacing-sidebar: var(--sidebar-width);
+  --spacing-control: var(--control-height);
+  --spacing-row: var(--row-height);
+}
+
+/* Radios, sombras y pesos: valores reales aquí (generan rounded-card, shadow-card, etc.
+   y las variables --radius-card, --shadow-card… que usan los componentes). */
+@theme {
+  --radius-card: 24px;     /* tarjetas principales y paneles */
+  --radius-nested: 16px;   /* bloques dentro de una tarjeta */
+  --radius-control: 12px;  /* campos de formulario */
+  --radius-pill: 9999px;   /* botones, etiquetas, selectores */
+
+  --shadow-sm: 0 2px 8px rgba(37, 37, 37, 0.04);
+  --shadow-card: 0 4px 24px -2px rgba(37, 37, 37, 0.04), 0 2px 6px -1px rgba(37, 37, 37, 0.02);
+  --shadow-floating: 0 16px 36px -4px rgba(37, 37, 37, 0.08);
+
+  /* Graphik cargada en 300, 400 y 500. Semibold y Bold usan Medium:
+     así nunca se ven negritas falsas generadas por el navegador. */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  background-color: var(--surface-canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  font-weight: 400;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis-weight: none;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Menús y listas propios: el resaltado que se desliza ya marca la opción enfocada. */
+:where([role="menu"], [role="listbox"]):focus-visible,
+:where([role="menu"], [role="listbox"]) :where([role^="menuitem"], [role="option"]):focus-visible {
+  outline: none;
+}
+
+/* Campos dentro de menús y paneles flotantes: ya tienen su propio anillo de foco. */
+[data-floating] :where(input, select, textarea):focus-visible { outline: none; }
+
+/* Estilo DATA del manual: mayúsculas + tracking 100 */
+@utility type-data {
+  font-size: var(--type-data);
+  line-height: var(--leading-data);
+  letter-spacing: var(--tracking-data);
+  text-transform: uppercase;
+}
+
+/* Cifras alineadas para importes, cantidades y códigos */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Movimiento de la app (sin dependencias). Ver src/lib/motion.ts.
+   --------------------------------------------------------------------------- */
+@keyframes maya-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes maya-rise { from { opacity: 0; transform: translateY(4px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes maya-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes maya-draw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+@keyframes maya-grow-y { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes maya-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes maya-row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+@keyframes maya-row-flash { 0% { background-color: color-mix(in srgb, var(--maya-status-warning) 22%, transparent); } 100% { background-color: transparent; } }
+
+/* Fila o tarjeta que acaba de cambiar por otra persona (tiempo real). */
+.maya-row-flash, .maya-row-flash > td { animation: maya-row-flash 1.8s ease-out; }
+
+.maya-page-enter { animation: maya-fade-up 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.maya-stagger { animation: maya-fade-up 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.maya-row-in { animation: maya-row-in 260ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .maya-page-enter, .maya-stagger, .maya-row-in, .maya-row-flash, .maya-row-flash > td { animation: none; }
+}
