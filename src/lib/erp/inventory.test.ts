@@ -72,3 +72,18 @@ describe("friendlyDbError", () => {
     expect(friendlyDbError({ code: "23514", message: 'new row violates check constraint "x"' })).toBe("Algún valor está fuera de lo permitido.");
   });
 });
+
+describe("generador de SKU", () => {
+  it("arma el código base de 12 dígitos en el orden del generador", async () => {
+    const { skuBase } = await import("./inventory");
+    expect(skuBase({ sku_material: "01", sku_origin: "101", sku_supplier: "011", sku_finish: "05", sku_format: "01" })).toBe("011010110501");
+    expect(skuBase({ sku_material: "01", sku_origin: "101" })).toBeNull();
+    expect(skuBase({ sku_material: "1", sku_origin: "101", sku_supplier: "011", sku_finish: "05", sku_format: "01" })).toBeNull();
+  });
+  it("un producto nuevo sin SKU exige las 5 partes", () => {
+    const r = productSchema.safeParse({ name: "Nuevo", product_type: "accesorio", unit_code: "PZA", sku_material: "14" });
+    expect(r.success).toBe(false);
+    const ok = productSchema.safeParse({ name: "Nuevo", product_type: "accesorio", unit_code: "PZA", sku_material: "14", sku_origin: "104", sku_supplier: "025", sku_finish: "15", sku_format: "04" });
+    expect(ok.success).toBe(true);
+  });
+});

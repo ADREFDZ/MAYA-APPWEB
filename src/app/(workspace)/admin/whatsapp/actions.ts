@@ -131,7 +131,7 @@ export async function assignRequest(_prev: FlowFormState, formData: FormData): P
     return { error: "No se pudo asignar. Intenta de nuevo." };
   }
   revalidatePath(PATH);
-  revalidatePath("/leads");
+  revalidatePath("/crm/leads");
   return { ok: true };
 }
 

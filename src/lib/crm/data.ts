@@ -8,7 +8,7 @@ export type BoardAlert = { id: string; severity: string; title: string };
 
 const SELECT: Record<CrmKind, string> = {
   lead: "id, code, name, stage, stage_changed_at, next_follow_up, owner_id, origin, client_type, location, whatsapp_e164, email, instagram, quote_sps, disqualify_reason, comments, deal_id, source_request_id, custom_fields, created_at, deal:deals!leads_deal_fk(code, stage)",
-  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, custom_fields, created_at, updated_at",
+  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, custom_fields, created_at, updated_at, account_id, contact_id, opportunity_number",
 };
 
 /** Registros, listas, vendedores y alertas para un tablero (RLS decide qué ve cada quien). */

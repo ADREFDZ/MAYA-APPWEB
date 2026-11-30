@@ -7,6 +7,7 @@ import { z } from "zod";
 export const AI_LIMITS = { long: 4000, title: 120, content: 3000, list: 30, item: 160, examples: 30 } as const;
 
 const FIELD_KEY = /^[a-z][a-z0-9_]{1,29}$/;
+const DOMAIN = /^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
 
 export const fieldDefSchema = z.object({
   key: z.string().regex(FIELD_KEY, "Clave: minúsculas, números y guion bajo"),
@@ -28,6 +29,15 @@ export const aiSettingsSchema = z
     closing_instruction: longText("el cierre"),
     max_turns: z.coerce.number().int().min(4, "Mínimo 4").max(80, "Máximo 80"),
     required_fields: z.array(fieldDefSchema).min(1, "Agrega al menos un dato").max(12, "Máximo 12 datos"),
+    // Seguridad y límites (ADR-047).
+    test_only: z.boolean(),
+    daily_budget_usd: z.coerce.number().min(0, "Mínimo 0").max(200, "Máximo 200 USD"),
+    max_msgs_per_minute: z.coerce.number().int().min(1).max(30),
+    max_msgs_per_day: z.coerce.number().int().min(5).max(300),
+    max_catalogs: z.coerce.number().int().min(0).max(5),
+    max_strikes: z.coerce.number().int().min(1).max(10),
+    allowed_domains: z.unknown().transform(toDomains).pipe(z.array(z.string().regex(DOMAIN, "Dominio inválido")).max(10, "Máximo 10 dominios")),
+    allowed_phones: z.unknown().transform(toList).pipe(z.array(z.string().regex(/^\+[1-9]\d{7,14}$/, "Teléfono en formato +52…")).max(5, "Máximo 5 teléfonos")),
   })
   .superRefine((v, ctx) => {
     const keys = v.required_fields.map((f) => f.key);
@@ -35,6 +45,11 @@ export const aiSettingsSchema = z
     if (!v.required_fields.some((f) => f.required)) ctx.addIssue({ code: "custom", path: ["required_fields"], message: "Marca al menos un dato como obligatorio" });
   });
 export type AiSettingsInput = z.input<typeof aiSettingsSchema>;
+
+/** «https://www.MayaStone.mx/x, otro.com» → ["mayastone.mx", "otro.com"]. */
+export function toDomains(v: unknown): string[] {
+  return toList(v).map((d) => d.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "")).filter(Boolean);
+}
 
 /** Convierte «a, b; c» o un arreglo en una lista limpia sin repetidos. */
 export function toList(v: unknown): string[] {

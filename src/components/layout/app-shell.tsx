@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { findScreen } from "@/config/erp-screens";
+import { trackVisit } from "@/lib/nav-history";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { MayaLogo, Tooltip, cn } from "@/components/ui";
 import { Popover, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { Avatar } from "@/components/ui/display";
 import { SPACES, activeSpace, spaceAccess, type Space, type SpaceKey } from "@/config/navigation";
 import { SPRING } from "@/lib/motion";
 import { Icon } from "./icons";
-import { SpaceSidebar } from "./nav-links";
+import { LANG_COOKIE, LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
+import { ErpSidebar, ErpTopMenu, SpaceSidebar } from "./nav-links";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
 
 export type ShellUser = { id?: string; name: string; email: string; roles: string[] };
@@ -23,12 +26,14 @@ const SIDEBAR_KEY = "maya.sidebar.collapsed";
  */
 export function AppShell({
   user,
+  locale,
   permissions,
   notifications,
   names,
   children,
 }: {
   user: ShellUser;
+  locale: Locale;
   permissions: string[];
   notifications: NotificationItem[];
   names: Record<string, string>;
@@ -39,6 +44,8 @@ export function AppShell({
   const access = useMemo(() => spaceAccess(perms), [perms]);
   const current = activeSpace(pathname);
   const [collapsed, setCollapsed] = useState(false);
+  // Historial dentro de la app: «Volver» regresa a donde venía la persona.
+  useEffect(() => trackVisit(pathname), [pathname]);
 
   useEffect(() => {
     try {
@@ -56,7 +63,9 @@ export function AppShell({
 
   const spaces = SPACES.filter((s) => s.key === "inicio" || (s.key === "crm" ? access.crm : s.key === "erp" ? access.erp : false));
   const space = SPACES.find((s) => s.key === current);
-  const showSidebar = Boolean(space && space.items.length);
+  // En el ERP el menú lateral solo aparece en pantallas con pestañas (Productos, Inventario…), con esas pestañas.
+  const screen = current === "erp" ? findScreen(pathname) : undefined;
+  const showSidebar = current === "erp" ? Boolean(screen) : Boolean(space && space.items.length);
   const firstHref = (s: Space) => (s.key === "inicio" ? "/" : (s.items.find((i) => i.ready && access.allowItem(i))?.href ?? s.items[0]?.href ?? "/"));
 
   return (
@@ -66,18 +75,14 @@ export function AppShell({
         <Link href="/" aria-label="Inicio" className="flex items-center gap-3 rounded-full px-1 py-1">
           <MayaLogo tone="dark" className="w-[84px]" />
         </Link>
-        {current !== "inicio" && (
-          <span key={current} className="hidden rounded-full bg-white px-3 py-1 text-[11px] font-medium text-(--ink-muted) shadow-sm sm:inline" style={{ animation: "maya-fade-up 260ms ease-out" }}>
-            {current === "admin" ? "Administración" : space?.title}
-          </span>
-        )}
+        {current === "erp" && <ErpTopMenu locale={locale} />}
         <div className="ml-auto flex items-center gap-1">
           <NotificationsBell items={notifications} names={names} userId={user.id} />
           {access.admin && (
-            <Tooltip content="Administración" side="bottom">
+            <Tooltip content={t(locale, "admin")} side="bottom">
               <Link
                 href="/admin"
-                aria-label="Administración"
+                aria-label={t(locale, "admin")}
                 aria-current={current === "admin" ? "page" : undefined}
                 className={cn(
                   "flex size-9 items-center justify-center rounded-full transition-colors",
@@ -89,7 +94,7 @@ export function AppShell({
             </Tooltip>
           )}
           <span className="mx-1.5 h-6 w-px bg-(--border-card)" aria-hidden />
-          <ProfileMenu user={user} />
+          <ProfileMenu user={user} locale={locale} />
         </div>
       </header>
 
@@ -97,7 +102,7 @@ export function AppShell({
         {/* Riel de espacios */}
         <nav aria-label="Espacios" className="hidden w-[72px] shrink-0 flex-col items-center gap-1 pt-1 md:flex">
           {spaces.map((s) => (
-            <RailItem key={s.key} space={s} href={firstHref(s)} active={current === s.key} />
+            <RailItem key={s.key} space={s} label={s.key === "inicio" ? t(locale, "home") : s.label} href={firstHref(s)} active={current === s.key} />
           ))}
         </nav>
 
@@ -113,7 +118,13 @@ export function AppShell({
               aria-hidden={collapsed}
               inert={collapsed}
             >
-              <SpaceSidebar space={space} allowItem={access.allowItem} onCollapse={toggleSidebar} />
+              {current === "erp" && screen ? (
+                <Suspense fallback={null}>
+                  <ErpSidebar screen={screen} locale={locale} can={(p) => permissions.includes("admin.users.manage") || access.has(p)} onCollapse={toggleSidebar} />
+                </Suspense>
+              ) : (
+                <SpaceSidebar space={space} locale={locale} allowItem={access.allowItem} onCollapse={toggleSidebar} />
+              )}
             </div>
             {collapsed && (
               <button
@@ -134,12 +145,12 @@ export function AppShell({
         </main>
       </div>
 
-      <MobileBar spaces={spaces} space={space} current={current} allowItem={access.allowItem} />
+      <MobileBar spaces={spaces} space={space} current={current} locale={locale} allowItem={access.allowItem} />
     </div>
   );
 }
 
-function RailItem({ space, href, active }: { space: Space; href: string; active: boolean }) {
+function RailItem({ space, label, href, active }: { space: Space; label: string; href: string; active: boolean }) {
   return (
     <Link
       href={href}
@@ -158,15 +169,21 @@ function RailItem({ space, href, active }: { space: Space; href: string; active:
       >
         <Icon name={space.icon} />
       </span>
-      {space.label}
+      {label}
     </Link>
   );
 }
 
-function ProfileMenu({ user }: { user: ShellUser }) {
+function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
   const router = useRouter();
+  // El idioma es de cada persona: se guarda en su navegador y la página se vuelve a cargar ya traducida.
+  const changeLanguage = (next: Locale) => {
+    if (next === locale) return;
+    document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    window.location.reload();
+  };
   return (
-    <Popover label="Mi cuenta" align="right" className="w-64" trigger={() => <Avatar name={user.name || user.email} size={34} />}>
+    <Popover label={t(locale, "myAccount")} align="right" className="w-64" trigger={() => <Avatar name={user.name || user.email} size={34} />}>
       {() => (
         <>
           <div className="flex items-center gap-3 px-2.5 pb-2 pt-1.5">
@@ -179,16 +196,34 @@ function ProfileMenu({ user }: { user: ShellUser }) {
           {user.roles.length > 0 && <MenuLabel>{user.roles.join(" · ")}</MenuLabel>}
           <MenuSeparator />
           <MenuItem icon={<Icon name="user" className="size-4" />} onClick={() => router.push("/perfil")}>
-            Mi perfil
+            {t(locale, "myProfile")}
           </MenuItem>
           <MenuItem icon={<Icon name="key" className="size-4" />} onClick={() => router.push("/perfil#contrasena")}>
-            Cambiar contraseña
+            {t(locale, "changePassword")}
           </MenuItem>
+          <MenuSeparator />
+          <MenuLabel>{t(locale, "language")}</MenuLabel>
+          <div className="flex gap-1 px-2.5 pb-1.5">
+            {LOCALES.map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => changeLanguage(l)}
+                aria-pressed={l === locale}
+                className={cn(
+                  "flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                  l === locale ? "bg-(--maya-neutral-black) !text-white" : "bg-(--surface-subtle) text-(--ink-muted) hover:text-(--ink)",
+                )}
+              >
+                {LOCALE_NAME[l]}
+              </button>
+            ))}
+          </div>
           <MenuSeparator />
           <form action="/auth/signout" method="post">
             <button type="submit" role="menuitem" className="relative flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-danger outline-none">
               <Icon name="logout" className="size-4" />
-              Cerrar sesión
+              {t(locale, "signOut")}
             </button>
           </form>
         </>
@@ -198,18 +233,19 @@ function ProfileMenu({ user }: { user: ShellUser }) {
 }
 
 /** Celular: barra inferior con las páginas del espacio actual y un selector de espacio. */
-function MobileBar({ spaces, space, current, allowItem }: { spaces: Space[]; space?: Space; current: SpaceKey; allowItem: (i: Space["items"][number]) => boolean }) {
+function MobileBar({ spaces, space, current, locale, allowItem }: { spaces: Space[]; space?: Space; current: SpaceKey; locale: Locale; allowItem: (i: Space["items"][number]) => boolean }) {
+  const en = locale === "en";
   const pathname = usePathname();
   const items = (space?.items ?? []).filter((i) => i.ready && allowItem(i)).slice(0, 4);
   return (
     <nav aria-label="Navegación" className="fixed inset-x-3 bottom-3 z-50 flex h-16 items-center justify-around gap-1 rounded-3xl border border-(--border-card) bg-white/95 px-2 shadow-(--shadow-floating) backdrop-blur-md md:hidden">
       {items.length === 0
         ? spaces.map((s) => (
-            <MobileLink key={s.key} href={s.key === "inicio" ? "/" : (s.items.find((i) => i.ready)?.href ?? "/")} active={current === s.key} icon={s.icon} label={s.label} />
+            <MobileLink key={s.key} href={s.key === "inicio" ? "/" : (s.items.find((i) => i.ready)?.href ?? "/")} active={current === s.key} icon={s.icon} label={s.key === "inicio" ? t(locale, "home") : s.label} />
           ))
         : [
-            <MobileLink key="inicio" href="/" active={false} icon="home" label="Inicio" />,
-            ...items.map((i) => <MobileLink key={i.href} href={i.href} active={pathname.startsWith(i.href)} icon={i.icon ?? "leads"} label={i.mobileLabel ?? i.label} />),
+            <MobileLink key="inicio" href="/" active={false} icon="home" label={t(locale, "home")} />,
+            ...items.map((i) => <MobileLink key={i.href} href={i.href} active={pathname.startsWith(i.href)} icon={i.icon ?? "leads"} label={en ? (i.labelEn ?? i.mobileLabel ?? i.label) : (i.mobileLabel ?? i.label)} />),
           ]}
     </nav>
   );

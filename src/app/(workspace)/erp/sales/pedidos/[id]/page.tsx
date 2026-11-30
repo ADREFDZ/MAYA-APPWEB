@@ -1,0 +1,81 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { ORDER_LINE_SELECT, ORDER_SELECT, type Allocation, type OrderLine, type OrderNote, type OrderRow, type Payment } from "../../orders-shared";
+import { OrderView, type AllocatedSlab, type OrderDelivery } from "./order-view";
+
+export const metadata = { title: "Pedido" };
+
+/**
+ * Pedido de venta (vSaleOrder de SPS, ADR-042): encabezado (cliente, obra, vendedor, ubicación, tipo), líneas con
+ * sus placas asignadas, anticipos y saldo. Asignar una placa la aparta para el pedido; NO la saca del inventario
+ * (la salida física y la entrega son eventos aparte).
+ */
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const user = await getCurrentUser();
+  const p = user.permissions;
+  if (!["erp.orders.read", "erp.orders.manage", "crm.deals.read", "crm.deals.read_own", "finance.receivables.manage"].some((x) => p.has(x))) redirect("/");
+
+  const supabase = await createClient();
+  const { data: order } = await supabase.from("sales_orders").select(ORDER_SELECT).eq("id", id).maybeSingle();
+  if (!order) notFound();
+  const o = order as unknown as OrderRow;
+
+  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries] = await Promise.all([
+    supabase.from("sales_order_lines").select(ORDER_LINE_SELECT).eq("order_id", id).order("position"),
+    supabase.from("sales_order_allocations").select("id, order_line_id, stock_unit_id, status, allocated_at, allocated_by, released_at, release_reason").eq("order_id", id).order("allocated_at"),
+    supabase.from("sales_order_payments").select("id, folio, received_on, amount, currency_code, exchange_rate, method, reference, deposit_to, notes, status, voided_on, void_reason, created_by").eq("order_id", id).order("received_on"),
+    supabase.from("warehouses").select("id, code, name, is_active").order("code"),
+    supabase.from("contacts").select("id, first_name, last_name").eq("account_id", o.account_id).eq("is_active", true),
+    supabase.from("payment_terms").select("code, name").eq("is_active", true).order("position"),
+    supabase.rpc("crm_people"),
+    supabase.from("sales_settings").select("discount_max_pct, min_deposit_pct").maybeSingle(),
+    supabase.from("sales_order_notes").select("id, body, created_at, created_by").eq("order_id", id).order("created_at"),
+    // Vendedores del equipo de ventas (para «Vendedor 2»).
+    supabase.from("crm_sales_team").select("user_id").eq("is_active", true),
+    supabase.from("sales_deliveries").select("id, folio, status, created_at, delivered_on, authorized_at, sales_delivery_lines(order_line_id, stock_unit_id, qty)").eq("order_id", id).order("created_at"),
+  ]);
+
+  const allocs = (allocations.data ?? []) as Allocation[];
+  const unitIds = [...new Set(allocs.map((a) => a.stock_unit_id))];
+  const slabs = unitIds.length
+    ? await supabase.from("v_stock_units").select("id, serial, barcode, block, bundle, supplier_ref, length_cm, width_cm, qty_on_hand, warehouse_code, location_code, status").in("id", unitIds)
+    : { data: [] };
+  const slabMap: Record<string, AllocatedSlab> = Object.fromEntries(((slabs.data ?? []) as AllocatedSlab[]).map((s) => [s.id, s]));
+
+  const peopleList = ((people.data ?? []) as { id: string; name: string }[]);
+  const teamIds = new Set(((sellers.data ?? []) as { user_id: string }[]).map((x) => x.user_id));
+  const sellerList = teamIds.size ? peopleList.filter((x) => teamIds.has(x.id)) : peopleList;
+
+  // Editar: vendedor dueño o quien edita todos los deals (la base de datos lo vuelve a validar).
+  const canEdit = p.has("erp.orders.manage") && (o.owner_id === user.id || o.secondary_owner_id === user.id || p.has("crm.deals.update_all"));
+
+  return (
+    <OrderView
+      order={o}
+      lines={(lines.data ?? []) as unknown as OrderLine[]}
+      allocations={allocs}
+      slabs={slabMap}
+      payments={(payments.data ?? []) as Payment[]}
+      notes={(notes.data ?? []) as OrderNote[]}
+      deliveries={(deliveries.data ?? []) as unknown as OrderDelivery[]}
+      sellers={sellerList}
+      warehouses={(warehouses.data ?? []) as { id: string; code: string; name: string; is_active: boolean }[]}
+      contacts={((contacts.data ?? []) as { id: string; first_name: string; last_name: string | null }[]).map((c) => ({ id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(" ") }))}
+      terms={(terms.data ?? []) as { code: string; name: string }[]}
+      people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      discountMax={Number(settings.data?.discount_max_pct ?? 0)}
+      minDepositPct={Number((settings.data as { min_deposit_pct?: number } | null)?.min_deposit_pct ?? 50)}
+      userId={user.id}
+      topic={p.has("erp.orders.read") || p.has("crm.deals.read") || p.has("finance.receivables.manage") ? "erp:orders:all" : `erp:orders:owner:${user.id}`}
+      canEdit={canEdit}
+      canApprove={p.has("erp.discounts.approve")}
+      canCollect={p.has("finance.receivables.manage")}
+      canDeliver={p.has("erp.deliveries.manage")}
+      canNote={["erp.orders.manage", "erp.orders.read", "finance.receivables.manage"].some((x) => p.has(x))}
+      canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
+    />
+  );
+}

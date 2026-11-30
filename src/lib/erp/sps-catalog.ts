@@ -8,7 +8,7 @@
  * El SKU de SPS es la llave: importar el mismo archivo dos veces no duplica nada (se actualiza por SKU).
  * Este módulo no toca la base de datos: lee el archivo, convierte cada fila y arma la vista previa.
  */
-import { FINISHES, PRODUCT_TYPES, STOCK_KINDS } from "./import/templates";
+import { FINISHES, PRODUCT_TYPES, STOCK_KINDS, templateByCode } from "./import/templates";
 import { mapValue, norm, toNumber, toText, toThicknessMm } from "./import/parse";
 import type { ProductType, StockKind } from "./inventory";
 
@@ -344,4 +344,16 @@ export function previewImport(products: SpsProduct[], existing: ExistingProduct[
     else preview.sinCambios++;
   }
   return preview;
+}
+
+/**
+ * Calidad de datos con las mismas revisiones de la plantilla «productos» (Fase 0) que usará la importación
+ * definitiva (Fase 6): así lo que se ve aquí es lo mismo que medirá «Avance del ERP».
+ * El precio de lista se revisa aparte (viene en la lista de precios, no en el catálogo).
+ */
+export function catalogQuality(products: SpsProduct[]): { code: string; label: string; skus: string[] }[] {
+  const checks = (templateByCode("productos")?.checks ?? []).filter((c) => c.code !== "placa_sin_precio");
+  return checks
+    .map((c) => ({ code: c.code, label: c.label, skus: products.filter((p) => c.test(p as unknown as Record<string, unknown>)).map((p) => p.sku) }))
+    .filter((r) => r.skus.length > 0);
 }

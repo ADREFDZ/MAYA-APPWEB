@@ -1,0 +1,56 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { PURCHASING_PERMS, canManageBills, type LandedData, SIPL_LINE_SELECT, SIPL_SELECT, SIPL_SLAB_SELECT, canSeePurchaseCosts, type PurchaseCosts, type SiplLine, type SiplRow, type SiplSlab } from "../../shared";
+import { SiplView } from "./sipl-view";
+
+export const metadata = { title: "SIPL" };
+
+/** Supplier Invoice / Packing List (SPS): pasos 1 packing list → 2 etiquetas → 3 recibir inventario. */
+export default async function SiplDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const user = await getCurrentUser();
+  const p = user.permissions;
+  if (!PURCHASING_PERMS.some((x) => p.has(x))) redirect("/");
+  const supabase = await createClient();
+  const [sipl, lines, people, wh, locs] = await Promise.all([
+    supabase.from("supplier_invoices").select(SIPL_SELECT).eq("id", id).maybeSingle(),
+    supabase.from("supplier_invoice_lines").select(SIPL_LINE_SELECT).eq("sipl_id", id).order("position"),
+    supabase.rpc("crm_people"),
+    supabase.from("warehouses").select("id, code, name").eq("is_active", true).eq("holds_stock", true).order("code"),
+    supabase.from("warehouse_locations").select("id, warehouse_id, code").eq("is_active", true).order("code"),
+  ]);
+  if (!sipl.data) notFound();
+  const showCosts = canSeePurchaseCosts(p);
+  const siplRow = sipl.data as unknown as SiplRow;
+  // Importes aparte: Almacén recibe sin verlos (la base no se los da).
+  const costs = showCosts ? ((await supabase.rpc("erp_purchase_costs", { p_po: siplRow.po_id })).data as PurchaseCosts | null) : null;
+  const list = ((lines.data ?? []) as unknown as SiplLine[]).map((l) => ({ ...l, unit_cost: Number(costs?.sipl_lines[l.id]?.unit_cost ?? 0), line_total: Number(costs?.sipl_lines[l.id]?.line_total ?? 0) }));
+  const slabs = list.length
+    ? await supabase.from("stock_units").select(SIPL_SLAB_SELECT).in("supplier_invoice_line_id", list.map((l) => l.id)).order("serial")
+    : { data: [] };
+  const canPurchase = p.has("erp.purchasing.manage");
+  // Reparto del costo aterrizado (Freight Bills de SPS): solo quien ve costos de compra o Cuentas por pagar.
+  const landed = showCosts || p.has("finance.payables.manage") ? ((await supabase.rpc("erp_sipl_landed", { p_sipl: id })).data as LandedData | null) : null;
+  const canWarehouse = p.has("erp.inventory.manage");
+  return (
+    <SiplView
+      sipl={{ ...siplRow, subtotal: Number(costs?.sipls[siplRow.id]?.subtotal ?? 0), total: Number(costs?.sipls[siplRow.id]?.total ?? 0) }}
+      lines={list}
+      slabs={((slabs.data ?? []) as unknown as SiplSlab[]).sort((a, b) => serialNo(a.serial) - serialNo(b.serial))}
+      warehouses={(wh.data ?? []) as { id: string; code: string; name: string }[]}
+      locations={(locs.data ?? []) as { id: string; warehouse_id: string; code: string }[]}
+      people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      userId={user.id}
+      canPurchase={canPurchase}
+      canPackingList={canPurchase || canWarehouse}
+      canReceive={canWarehouse}
+      showCosts={showCosts}
+      landed={landed}
+      canBills={canManageBills(p)}
+    />
+  );
+}
+
+const serialNo = (s: string) => Number(s.match(/-(\d+)$/)?.[1] ?? 0);

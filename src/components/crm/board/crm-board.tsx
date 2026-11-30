@@ -57,13 +57,15 @@ type Props = {
   currentUserId: string;
   /** Ve y asigna registros de todo el equipo (gerencia y dirección). */
   canSeeAll: boolean;
+  /** Deals: puede cotizar (erp.orders.manage). */
+  canQuote?: boolean;
   /** Puede cambiar grupos y columnas (administración y gerencia). */
   canManage: boolean;
 };
 
 const COLLAPSE_KEY = (kind: CrmKind) => `maya.crm.${kind}.collapsed.v2`;
 
-export function CrmBoard({ kind, title, description, initialRows, options, sellers, names, alertsById, layout: initialLayout, views: initialViews = [], currentUserId, canSeeAll, canManage }: Props) {
+export function CrmBoard({ kind, title, description, initialRows, options, sellers, names, alertsById, layout: initialLayout, views: initialViews = [], currentUserId, canSeeAll, canManage, canQuote }: Props) {
   const router = useRouter();
   const params = useSearchParams();
   const [rows, setRows] = useState<Row[]>(initialRows);
@@ -384,7 +386,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
 
   function closeDrawer() {
     setOpenId(null);
-    if (params.get(kind)) router.replace(kind === "lead" ? "/leads" : "/deals", { scroll: false });
+    if (params.get(kind)) router.replace(kind === "lead" ? "/crm/leads" : "/crm/deals", { scroll: false });
   }
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -721,6 +723,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
           onConvert={(row) => setDialog({ type: "convert", row })}
           onActivity={() => router.refresh()}
           onDelete={canDelete(openRow) ? () => remove(openRow, true) : undefined}
+          sales={kind === "deal" ? { userId: currentUserId, canSeeAll, canQuote: canQuote ?? false } : undefined}
         />
       )}
 
@@ -891,7 +894,7 @@ function DealBadge({ row }: { row: Row }) {
   const deal = (Array.isArray(row.deal) ? row.deal[0] : row.deal) as { code?: string } | null | undefined;
   return (
     <Link
-      href={`/deals?deal=${String(row.deal_id)}`}
+      href={`/crm/deals?deal=${String(row.deal_id)}`}
       title="Ver el Deal"
       className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium !text-white hover:opacity-90"
     >

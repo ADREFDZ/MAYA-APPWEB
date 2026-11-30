@@ -10,7 +10,7 @@ import { activitySchema, codeFromLabel, isStage, newRecordSchema, optionSchema, 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 const TABLE: Record<CrmKind, "leads" | "deals"> = { lead: "leads", deal: "deals" };
-const PATHS = ["/leads", "/deals", "/seguimiento"];
+const PATHS = ["/crm/leads", "/crm/deals", "/crm/seguimiento"];
 const NO_PERMISSION = "No tienes permiso para modificar este registro.";
 
 /**

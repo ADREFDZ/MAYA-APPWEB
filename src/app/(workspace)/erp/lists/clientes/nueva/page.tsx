@@ -1,0 +1,28 @@
+import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui";
+import { getCurrentUser } from "@/lib/session";
+import { loadCustomerFormOptions } from "../form-data";
+import { CustomerForm } from "../customer-form";
+
+export const metadata = { title: "Nuevo cliente" };
+
+/** New Customer de SPS. */
+export default async function NuevoClientePage() {
+  const user = await getCurrentUser();
+  if (!user.permissions.has("crm.accounts.create")) redirect("/erp/lists/clientes");
+  const opts = await loadCustomerFormOptions();
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Nuevo cliente" />
+      <CustomerForm
+        initial={null}
+        billing={null}
+        shipping={null}
+        {...opts}
+        userId={user.id}
+        canCredit={user.permissions.has("finance.credit.manage")}
+        canReassign={user.permissions.has("crm.accounts.reassign")}
+      />
+    </div>
+  );
+}

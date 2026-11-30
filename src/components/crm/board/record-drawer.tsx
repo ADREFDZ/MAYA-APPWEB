@@ -19,6 +19,7 @@ import type { BoardAlert } from "@/lib/crm/data";
 import { addActivity, listActivities, updateField, type Activity } from "@/app/(workspace)/crm/actions";
 import { EditableCell, type CellContext, type Row } from "./cells";
 import { StagePill } from "./stage-pill";
+import { DealSalesPanel } from "../deal-sales-panel";
 
 const KIND_LABEL: Record<string, string> = {
   intento: "Intento",
@@ -39,6 +40,7 @@ export function RecordDrawer({
   onConvert,
   onActivity,
   onDelete,
+  sales,
 }: {
   row: Row;
   ctx: CellContext;
@@ -51,6 +53,8 @@ export function RecordDrawer({
   onActivity: () => void;
   /** Solo si quien ve puede borrar este registro. */
   onDelete?: () => void;
+  /** Solo deals: cliente y cotizaciones (Fase 2). */
+  sales?: { userId: string; canSeeAll: boolean; canQuote: boolean };
 }) {
   const kind: CrmKind = ctx.kind;
   const stage = stages.find((s) => s.code === row.stage);
@@ -142,14 +146,14 @@ export function RecordDrawer({
             )}
             {isLead && Boolean(row.deal_id) && (
               <Link
-                href={`/deals?deal=${String(row.deal_id)}`}
+                href={`/crm/deals?deal=${String(row.deal_id)}`}
                 className="ml-auto inline-flex items-center gap-1 rounded-full bg-(--maya-neutral-black) px-3 py-1 text-xs font-medium !text-white hover:opacity-90"
               >
                 Ya es Deal · ver
               </Link>
             )}
             {!isLead && Boolean(row.lead_id) && (
-              <Link href={`/leads?lead=${String(row.lead_id)}`} className="ml-auto text-xs font-medium text-(--ink) underline">
+              <Link href={`/crm/leads?lead=${String(row.lead_id)}`} className="ml-auto text-xs font-medium text-(--ink) underline">
                 Ver lead de origen
               </Link>
             )}
@@ -184,6 +188,18 @@ export function RecordDrawer({
               ))}
             </dl>
           </section>
+
+          {sales && (
+            <DealSalesPanel
+              dealId={row.id}
+              accountId={(row.account_id as string | null) ?? null}
+              contactId={(row.contact_id as string | null) ?? null}
+              accountName={null}
+              canQuote={sales.canQuote}
+              userId={sales.userId}
+              canSeeAll={sales.canSeeAll}
+            />
+          )}
 
           <section>
             <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Comentarios</h3>

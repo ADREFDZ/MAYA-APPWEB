@@ -1,0 +1,234 @@
+"use client";
+
+import { BackButton } from "@/components/layout/back-link";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Badge, Button, EmptyRow, SegmentedControl, Table, TD, TH, THead, TR, useToast } from "@/components/ui";
+import { PRODUCT_TYPE_LABEL, STOCK_KIND_LABEL, type ProductType, type StockKind } from "@/lib/erp/inventory";
+import { catalogQuality, parseSpsCatalog, previewImport, type ExistingProduct, type SpsParseResult, type SpsProduct } from "@/lib/erp/sps-catalog";
+import { importSpsCatalog } from "../actions";
+
+export type ImportLog = { id: string; report: string | null; file_name: string | null; rows_total: number; inserted: number; updated: number; unchanged: number; created_at: string };
+
+const FIELD_LABEL: Record<string, string> = {
+  name: "Nombre", aliases: "Alias", product_type: "Tipo", stock_kind: "Existencia", category: "Categoría", material: "Material",
+  collection: "Colección", finish: "Acabado", origin: "Origen", thickness_mm: "Espesor", default_length_cm: "Largo",
+  default_width_cm: "Ancho", color: "Color", sps_supplier_name: "Proveedor", reorder_min_qty: "Mínimo", notes: "Notas",
+};
+type Tab = "nuevos" | "actualizados" | "duplicados" | "errores";
+const SHOW = 200;
+const dateFmt = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
+
+export function ImportView({ existing, imports }: { existing: ExistingProduct[]; imports: ImportLog[] }) {
+  const toast = useToast();
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<SpsParseResult | null>(null);
+  const [reading, setReading] = useState(false);
+  const [tab, setTab] = useState<Tab>("nuevos");
+  const [pending, start] = useTransition();
+
+  const preview = useMemo(() => (parsed ? previewImport(parsed.products, existing) : null), [parsed, existing]);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) return void toast.error("El archivo pesa más de 20 MB.");
+    setReading(true);
+    try {
+      const text = await file.text();
+      const result = parseSpsCatalog(text);
+      setFileName(file.name);
+      setParsed(result);
+      if (!result.report) toast.error("No se encontró la tabla de productos. Sube el archivo tal como lo exporta SPS (no lo vuelvas a guardar en Excel).");
+      else setTab(result.products.length ? "nuevos" : "errores");
+    } catch {
+      toast.error("No se pudo leer el archivo.");
+    } finally {
+      setReading(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  const quality = useMemo(() => (parsed?.products.length ? catalogQuality(parsed.products) : []), [parsed]);
+  const toWrite = preview ? preview.nuevos.length + preview.actualizados.length : 0;
+
+  const confirm = () =>
+    start(async () => {
+      if (!parsed?.report || !fileName) return;
+      const r = await importSpsCatalog({ fileName, report: parsed.report, rows: parsed.products });
+      if (!r.ok) return void toast.error(r.error);
+      toast.ok(`Listo: ${r.data!.inserted} nuevos, ${r.data!.updated} actualizados, ${r.data!.unchanged} sin cambios.`);
+      router.push("/erp/lists/productos");
+      router.refresh();
+    });
+
+  return (
+    <div className="space-y-5">
+      <section className="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(37,37,37,0.04),0_8px_24px_rgba(37,37,37,0.05)]">
+        <div className="min-w-[260px] flex-1 space-y-1">
+          <h2 className="text-base font-medium text-(--ink)">Archivo de SPS</h2>
+          <p className="text-sm text-(--ink-muted)">
+            En SPS: <strong className="font-medium text-(--ink)">Inventory → Product Catalogue → All Products → Export to Excel</strong>. También sirve el reporte
+            completo <em>Export Products</em>, que además trae acabado, espesor, color, medidas y stock de seguridad.
+          </p>
+          {fileName && <p className="text-xs text-(--ink-muted)">Archivo: {fileName}</p>}
+        </div>
+        <input ref={input} type="file" accept=".xls,.html,.htm" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="Elegir archivo de SPS" />
+        <Button variant={parsed ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={reading || pending}>
+          {reading ? "Leyendo…" : parsed ? "Elegir otro archivo" : "Elegir archivo"}
+        </Button>
+      </section>
+
+      {parsed?.report && preview && (
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Nuevos" value={preview.nuevos.length} hint="Se agregan al catálogo" />
+            <Stat label="Se actualizan" value={preview.actualizados.length} hint="Mismo SKU, algún dato cambió" />
+            <Stat label="Sin cambios" value={preview.sinCambios} hint="Ya estaban igual" />
+            <Stat label="Para revisar" value={preview.posiblesDuplicados.length + parsed.errors.length} hint="Posibles repetidos y filas con error" tone={preview.posiblesDuplicados.length + parsed.errors.length ? "warning" : undefined} />
+          </div>
+
+          {quality.length > 0 && (
+            <Alert tone="info">
+              Calidad de datos (mismas revisiones que la importación definitiva): {quality.map((q) => `${q.label} · ${q.skus.length}`).join(" · ")}. Se importan
+              igual; complétalos en SPS antes del corte o aquí en la ficha del producto.
+            </Alert>
+          )}
+
+          {preview.posiblesDuplicados.length > 0 && (
+            <Alert tone="warning">
+              {preview.posiblesDuplicados.length === 1 ? "Un producto tiene" : `${preview.posiblesDuplicados.length} productos tienen`} el mismo nombre que otro con SKU distinto. Se importan
+              igual (en SPS son productos separados); revísalos en la pestaña «Posibles repetidos» y archiva el que sobre.
+            </Alert>
+          )}
+
+          <div className="overflow-x-auto">
+            <SegmentedControl
+              label="Detalle"
+              size="sm"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "nuevos", label: `Nuevos · ${preview.nuevos.length}` },
+                { value: "actualizados", label: `Se actualizan · ${preview.actualizados.length}` },
+                { value: "duplicados", label: `Posibles repetidos · ${preview.posiblesDuplicados.length}` },
+                { value: "errores", label: `No se importan · ${parsed.errors.length}` },
+              ]}
+            />
+          </div>
+
+          {tab === "nuevos" && <ProductsTable rows={preview.nuevos} empty="No hay productos nuevos." />}
+          {tab === "actualizados" && (
+            <ProductsTable
+              rows={preview.actualizados.map((a) => a.product)}
+              extra={(p) => preview.actualizados.find((a) => a.product.sku === p.sku)?.changes.map((c) => FIELD_LABEL[c] ?? c).join(", ")}
+              extraLabel="Qué cambia"
+              empty="Ningún producto existente cambia."
+            />
+          )}
+          {tab === "duplicados" && (
+            <Table>
+              <THead><tr><TH>SKU</TH><TH>Producto</TH><TH>Mismo nombre que el SKU</TH></tr></THead>
+              <tbody>
+                {preview.posiblesDuplicados.map((d) => (
+                  <TR key={d.sku}><TD className="font-mono text-xs">{d.sku}</TD><TD>{d.name}</TD><TD className="font-mono text-xs">{d.with}</TD></TR>
+                ))}
+                {!preview.posiblesDuplicados.length && <EmptyRow colSpan={3}>No se encontraron nombres repetidos.</EmptyRow>}
+              </tbody>
+            </Table>
+          )}
+          {tab === "errores" && (
+            <Table>
+              <THead><tr><TH>Renglón</TH><TH>SKU</TH><TH>Motivo</TH></tr></THead>
+              <tbody>
+                {[...parsed.errors, ...parsed.warnings].map((e, i) => (
+                  <TR key={i}><TD className="tabular-nums">{e.row}</TD><TD className="font-mono text-xs">{e.sku ?? "—"}</TD><TD>{e.message}</TD></TR>
+                ))}
+                {!parsed.errors.length && !parsed.warnings.length && <EmptyRow colSpan={3}>Todas las filas se pueden importar.</EmptyRow>}
+              </tbody>
+            </Table>
+          )}
+
+          <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-full bg-white/90 p-2 pl-5 shadow-[0_8px_24px_rgba(37,37,37,0.08)] backdrop-blur">
+            <span className="mr-auto text-sm text-(--ink-muted)">
+              {toWrite ? `Se guardarán ${toWrite} productos. Precios, notas y mínimos capturados en MAYA no se tocan.` : "No hay nada nuevo que guardar."}
+            </span>
+            <BackButton fallback="/erp/lists/productos">Cancelar</BackButton>
+            <Button onClick={confirm} disabled={pending || !toWrite}>{pending ? "Importando…" : `Importar ${toWrite || ""}`.trim()}</Button>
+          </div>
+        </>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium text-(--ink)">Importaciones anteriores</h2>
+        <Table>
+          <THead><tr><TH>Fecha</TH><TH>Archivo</TH><TH className="text-right">Filas</TH><TH className="text-right">Nuevos</TH><TH className="text-right">Actualizados</TH><TH className="text-right">Sin cambios</TH></tr></THead>
+          <tbody>
+            {imports.map((i) => (
+              <TR key={i.id}>
+                <TD>{dateFmt.format(new Date(i.created_at))}</TD>
+                <TD>{i.file_name ?? "—"}</TD>
+                <TD className="text-right tabular-nums">{i.rows_total}</TD>
+                <TD className="text-right tabular-nums">{i.inserted}</TD>
+                <TD className="text-right tabular-nums">{i.updated}</TD>
+                <TD className="text-right tabular-nums">{i.unchanged}</TD>
+              </TR>
+            ))}
+            {!imports.length && <EmptyRow colSpan={6}>Todavía no se ha importado nada.</EmptyRow>}
+          </tbody>
+        </Table>
+      </section>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "warning" }) {
+  return (
+    <div className="rounded-3xl bg-white p-4 shadow-[0_1px_2px_rgba(37,37,37,0.04),0_8px_24px_rgba(37,37,37,0.05)]">
+      <p className="text-xs text-(--ink-muted)">{label}</p>
+      <p className={tone === "warning" ? "text-2xl font-medium tabular-nums text-warning" : "text-2xl font-medium tabular-nums text-(--ink)"}>{value.toLocaleString("es-MX")}</p>
+      <p className="text-xs text-(--ink-muted)">{hint}</p>
+    </div>
+  );
+}
+
+function ProductsTable({ rows, empty, extra, extraLabel }: { rows: SpsProduct[]; empty: string; extra?: (p: SpsProduct) => string | undefined; extraLabel?: string }) {
+  return (
+    <>
+      <Table>
+        <THead>
+          <tr>
+            <TH>SKU</TH>
+            <TH>Producto</TH>
+            <TH>Tipo</TH>
+            <TH>Cómo se maneja</TH>
+            <TH>Material</TH>
+            <TH>Acabado</TH>
+            <TH>Origen</TH>
+            {extra && <TH>{extraLabel}</TH>}
+          </tr>
+        </THead>
+        <tbody>
+          {rows.slice(0, SHOW).map((p) => (
+            <TR key={p.sku}>
+              <TD className="font-mono text-xs text-(--ink-muted)">{p.sku}</TD>
+              <TD>
+                <span className="text-(--ink)">{p.name}</span>
+                {p.collection && <span className="block text-xs text-(--ink-muted)">{p.collection}</span>}
+              </TD>
+              <TD><Badge>{PRODUCT_TYPE_LABEL[p.product_type as ProductType]}</Badge></TD>
+              <TD>{STOCK_KIND_LABEL[p.stock_kind as StockKind]}</TD>
+              <TD>{p.material ?? "—"}</TD>
+              <TD>{p.finish ?? "—"}</TD>
+              <TD>{p.origin ?? "—"}</TD>
+              {extra && <TD className="text-xs">{extra(p)}</TD>}
+            </TR>
+          ))}
+          {!rows.length && <EmptyRow colSpan={extra ? 8 : 7}>{empty}</EmptyRow>}
+        </tbody>
+      </Table>
+      {rows.length > SHOW && <p className="text-center text-xs text-(--ink-muted)">Se muestran {SHOW} de {rows.length}; se importan todos.</p>}
+    </>
+  );
+}

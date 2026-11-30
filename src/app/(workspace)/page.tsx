@@ -97,25 +97,25 @@ export default async function Home() {
   const kpis: Kpi[] =
     persona === "vendedor"
       ? [
-          { label: "Seguimientos pendientes", value: alerts.length, context: overdue.length ? `${overdue.length} vencidos` : "Nada vencido", href: "/seguimiento", icon: "follow" },
-          { label: "Mis leads activos", value: activeLeads.length, context: `${newLeadsWeek.length} nuevos esta semana`, href: "/leads", icon: "leads" },
-          { label: "Mis deals abiertos", value: openDeals.length, context: "Cotización a negociación", href: "/deals", icon: "deals" },
-          { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals ganados (sin IVA)`, href: "/deals", icon: "finance" },
+          { label: "Seguimientos pendientes", value: alerts.length, context: overdue.length ? `${overdue.length} vencidos` : "Nada vencido", href: "/crm/seguimiento", icon: "follow" },
+          { label: "Mis leads activos", value: activeLeads.length, context: `${newLeadsWeek.length} nuevos esta semana`, href: "/crm/leads", icon: "leads" },
+          { label: "Mis deals abiertos", value: openDeals.length, context: "Cotización a negociación", href: "/crm/deals", icon: "deals" },
+          { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals ganados (sin IVA)`, href: "/crm/deals", icon: "finance" },
         ]
       : persona === "marketing"
         ? [
-            { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: "Todos los orígenes", href: "/leads", icon: "leads" },
-            { label: "Leads este mes", value: leads.filter((l) => mxDay(l.created_at).startsWith(month)).length, context: "Desde el día 1", href: "/leads", icon: "leads" },
-            { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/deals", icon: "deals" },
-            { label: "Leads activos", value: activeLeads.length, context: "En seguimiento por ventas", href: "/leads", icon: "follow" },
+            { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: "Todos los orígenes", href: "/crm/leads", icon: "leads" },
+            { label: "Leads este mes", value: leads.filter((l) => mxDay(l.created_at).startsWith(month)).length, context: "Desde el día 1", href: "/crm/leads", icon: "leads" },
+            { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/crm/deals", icon: "deals" },
+            { label: "Leads activos", value: activeLeads.length, context: "En seguimiento por ventas", href: "/crm/leads", icon: "follow" },
           ]
         : [
-            { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals (sin IVA)`, href: "/deals", icon: "finance" },
-            { label: "En juego", value: pipeline, format: "money", context: "Cotización enviada y negociación", href: "/deals", icon: "deals" },
+            { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals (sin IVA)`, href: "/crm/deals", icon: "finance" },
+            { label: "En juego", value: pipeline, format: "money", context: "Cotización enviada y negociación", href: "/crm/deals", icon: "deals" },
             persona === "direccion"
-              ? { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/leads", icon: "leads" }
-              : { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: `${activeLeads.length} activos en total`, href: "/leads", icon: "leads" },
-            { label: "Seguimientos vencidos", value: overdue.length, context: `${alerts.length} pendientes en el equipo`, href: "/seguimiento", icon: "follow" },
+              ? { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/crm/leads", icon: "leads" }
+              : { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: `${activeLeads.length} activos en total`, href: "/crm/leads", icon: "leads" },
+            { label: "Seguimientos vencidos", value: overdue.length, context: `${alerts.length} pendientes en el equipo`, href: "/crm/seguimiento", icon: "follow" },
           ];
 
   return (
@@ -163,8 +163,8 @@ export default async function Home() {
               {persona === "vendedor" && <RecentLeads leads={newLeadsWeek.filter((l) => OPEN_LEADS.includes(l.stage))} />}
             </div>
             <div className="space-y-6 xl:col-span-2">
-              <Funnel title="Embudo de leads" href="/leads" stages={LEAD_STAGES.filter((s) => s.code !== "deal").map((s) => ({ ...s, count: leads.filter((l) => l.stage === s.code && !(s.code === "calificado" && l.deal_id)).length }))} />
-              {persona !== "marketing" && <Funnel title="Embudo de deals" href="/deals" stages={DEAL_STAGES.map((s) => ({ ...s, count: deals.filter((d) => d.stage === s.code).length }))} />}
+              <Funnel title="Embudo de leads" href="/crm/leads" stages={LEAD_STAGES.filter((s) => s.code !== "deal").map((s) => ({ ...s, count: leads.filter((l) => l.stage === s.code && !(s.code === "calificado" && l.deal_id)).length }))} />
+              {persona !== "marketing" && <Funnel title="Embudo de deals" href="/crm/deals" stages={DEAL_STAGES.map((s) => ({ ...s, count: deals.filter((d) => d.stage === s.code).length }))} />}
               {persona !== "vendedor" && persona !== "marketing" && <ForToday alerts={overdue.length ? overdue : alerts} title={overdue.length ? "Vencidos del equipo" : "Pendientes del equipo"} names={people?.names} />}
             </div>
           </div>
@@ -198,14 +198,14 @@ function Card({ title, subtitle, href, children }: { title: string; subtitle?: s
 function ForToday({ alerts, title = "Para hoy", names }: { alerts: AlertRow[]; title?: string; names?: Record<string, string> }) {
   const sorted = [...alerts].sort((a, b) => (a.severity === "vencido" ? -1 : 0) - (b.severity === "vencido" ? -1 : 0)).slice(0, 8);
   return (
-    <Card title={title} subtitle="Lo más urgente primero." href="/seguimiento">
+    <Card title={title} subtitle="Lo más urgente primero." href="/crm/seguimiento">
       {sorted.length === 0 ? (
         <p className="px-5 py-10 text-center text-sm text-(--ink-muted)">Al día. No hay seguimientos pendientes.</p>
       ) : (
         <ul className="divide-y divide-(--border-card)">
           {sorted.map((a, i) => (
             <li key={`${a.entity}-${a.id}-${i}`}>
-              <Link href={a.entity === "lead" ? `/leads?lead=${a.id}` : `/deals?deal=${a.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-(--surface-canvas)">
+              <Link href={a.entity === "lead" ? `/crm/leads?lead=${a.id}` : `/crm/deals?deal=${a.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-(--surface-canvas)">
                 <span className={`size-2 shrink-0 rounded-full ${a.severity === "vencido" ? "bg-danger" : "bg-warning"}`} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-(--ink)">{a.name}</span>
@@ -305,14 +305,14 @@ function Funnel({ title, href, stages }: { title: string; href: string; stages: 
 
 function RecentLeads({ leads }: { leads: LeadRow[] }) {
   return (
-    <Card title="Nuevos esta semana" subtitle="Leads que llegaron en los últimos 7 días." href="/leads">
+    <Card title="Nuevos esta semana" subtitle="Leads que llegaron en los últimos 7 días." href="/crm/leads">
       {leads.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-(--ink-muted)">Sin leads nuevos esta semana.</p>
       ) : (
         <ul className="divide-y divide-(--border-card)">
           {leads.slice(0, 6).map((l) => (
             <li key={l.id}>
-              <Link href={`/leads?lead=${l.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-(--surface-canvas)">
+              <Link href={`/crm/leads?lead=${l.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-(--surface-canvas)">
                 <span className="truncate font-medium text-(--ink)">{l.name}</span>
                 <span className="shrink-0 text-xs text-(--ink-muted)">{new Date(l.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
               </Link>

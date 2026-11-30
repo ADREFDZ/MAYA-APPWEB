@@ -13,6 +13,17 @@ export type AiSettingsRow = {
   closing_instruction: string;
   max_turns: number;
   updated_at: string;
+  // Seguridad y límites (ADR-047)
+  test_only: boolean;
+  daily_budget_usd: number;
+  price_input_per_mtok: number;
+  price_output_per_mtok: number;
+  max_msgs_per_minute: number;
+  max_msgs_per_day: number;
+  max_catalogs: number;
+  max_strikes: number;
+  allowed_domains: string[];
+  allowed_phones: string[];
 };
 
 export type KnowledgeRow = {
@@ -47,3 +58,37 @@ export type ExampleRow = {
 };
 
 export type UsageSummary = { runs: number; input: number; output: number; errors: number };
+
+export type CatalogRow = {
+  id: string;
+  title: string;
+  description: string;
+  storage_path: string;
+  file_name: string;
+  file_size: number | null;
+  is_active: boolean;
+  position: number;
+  updated_at: string;
+};
+
+export type GapRow = { id: string; question: string; reason: string | null; status: "nuevo" | "resuelto" | "descartado"; knowledge_id: string | null; created_at: string };
+
+/** Resumen de los últimos 30 días del asistente en WhatsApp (modo en vivo). */
+export type LiveMetrics = {
+  conversations: number;
+  replies: number;
+  prospects: number;
+  suppliers: number;
+  advisors: number;
+  handoffs: number;
+  blocked: number;
+  manipulation: number;
+  aiOff: number;
+  errors: number;
+  costMonth: number;
+  costToday: number;
+  avgLatencyMs: number | null;
+  fromAds: number;
+  fromAdsRegistered: number;
+  daily: { day: string; cost: number; replies: number }[];
+};

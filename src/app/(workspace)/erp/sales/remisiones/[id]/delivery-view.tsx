@@ -1,0 +1,375 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { Alert, Badge, Button, Checkbox, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
+import { useRealtime } from "@/lib/realtime";
+import { BackLink } from "@/components/layout/back-link";
+import { formatDims, formatQty } from "@/lib/erp/inventory";
+import { money } from "../../shared";
+import { FULFILLMENT_LABEL } from "../../orders-shared";
+import { authorizeDelivery, cancelDelivery, confirmDelivery, createReturn, prepareDelivery } from "../../deliveries-actions";
+import { DELIVERY_STATUS_LABEL, DELIVERY_STATUS_TONE, RETURN_CONDITION_LABEL, RETURN_REASON_LABEL, type DeliveryLine, type DeliveryRow, type DeliverySlab, type ReturnedLine } from "../../deliveries-shared";
+
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const whenFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
+const STEPS = ["por_surtir", "surtida", "entregada"] as const;
+
+/**
+ * Hoja de surtido → remisión. Ventas la pide; Almacén prepara («surtida») y confirma la salida (fecha, quién recibe,
+ * vehículo, chofer). Con saldo por cobrar, primero autoriza Gerencia o Cobranza.
+ */
+export function DeliveryView({
+  delivery: d,
+  lines,
+  slabs,
+  people,
+  returned = {},
+  userId,
+  canWarehouse,
+  canAuthorize,
+  canCancel,
+  topic,
+}: {
+  delivery: DeliveryRow;
+  lines: DeliveryLine[];
+  slabs: Record<string, DeliverySlab>;
+  people: Record<string, string>;
+  returned?: Record<string, ReturnedLine>;
+  userId: string;
+  canWarehouse: boolean;
+  canAuthorize: boolean;
+  canCancel: boolean;
+  topic: string;
+}) {
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [dialog, setDialog] = useState<"confirm" | "authorize" | "cancel" | "return" | null>(null);
+  const [stale, setStale] = useState(false);
+  const own = useRef(0);
+  const o = d.sales_orders;
+  const cur = o?.currency_code ?? "MXN";
+  const balance = o ? Math.round((Number(o.total) - Number(o.paid_total)) * 100) / 100 : 0;
+  const open = d.status === "por_surtir" || d.status === "surtida";
+  const needsAuth = open && balance > 0.005 && !d.authorized_at;
+  const name = (id: string | null) => (!id ? "—" : id === userId ? "tú" : (people[id] ?? "—"));
+  const customer = o?.accounts ? (o.accounts.trade_name || o.accounts.legal_name) + (o.accounts.customer_number ? ` (${o.accounts.customer_number})` : "") : "—";
+  const totalM2 = lines.filter((l) => l.unit_code === "M2").reduce((s, l) => s + Number(l.qty), 0);
+
+  useRealtime<Record<string, unknown>>(
+    [topic],
+    ({ record }) => {
+      if (record?.id !== d.id && record?.id !== d.order_id) return;
+      if (Date.now() - own.current > 4000) setStale(true);
+      router.refresh();
+    },
+    { onResync: () => router.refresh() },
+  );
+
+  const run = (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string) =>
+    start(async () => {
+      own.current = Date.now();
+      const r = await fn();
+      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      toast.ok(okMsg);
+      setDialog(null);
+      router.refresh();
+    });
+
+  return (
+    <div className="space-y-5">
+      <BackLink fallback="/erp/sales/remisiones" fallbackLabel="Remisiones" />
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
+            {d.status === "entregada" ? "Remisión" : "Hoja de surtido"} <span className="font-mono">{d.folio}</span>
+            {d.warehouses?.code && <span className="text-(--ink-muted)"> @ {d.warehouses.code}</span>}
+          </h1>
+          <p className="mt-1 text-xs text-(--ink-muted)">
+            Pedida {whenFmt.format(new Date(d.created_at))} por {name(d.created_by)} ·{" "}
+            <Link href={`/erp/sales/pedidos/${d.order_id}`} className="font-medium text-(--ink) hover:underline">Pedido {o?.folio}</Link>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={DELIVERY_STATUS_TONE[d.status]}>{DELIVERY_STATUS_LABEL[d.status]}</Badge>
+          <a href={`/imprimir/remision/${d.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Imprimir</a>
+          {open && canCancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>Cancelar</Button>}
+        </div>
+      </div>
+
+      {/* Pasos */}
+      {d.status !== "cancelada" ? (
+        <ol className="grid grid-cols-3 gap-2 text-xs">
+          {STEPS.map((s, i) => {
+            const done = STEPS.indexOf(d.status as (typeof STEPS)[number]) >= i;
+            const label = ["Hoja de surtido", "Surtida por Almacén", "Salió (remisión)"][i];
+            const when = [d.created_at, d.prepared_at, d.delivered_on][i];
+            return (
+              <li key={s} className={cn("rounded-xl border px-3 py-2", done ? "border-(--ink) bg-(--surface-subtle) text-(--ink)" : "border-(--border-card) text-(--ink-muted)")}>
+                <span className="font-medium">{i + 1}. {label}</span>
+                {done && when && <span className="block text-(--ink-muted)">{fmtDate(when)}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <Alert tone="danger">Cancelada{d.cancel_reason ? `: ${d.cancel_reason}` : "."}</Alert>
+      )}
+
+      {stale && <Alert tone="info">Otra persona actualizó esta hoja; ya ves la versión más reciente.</Alert>}
+      {needsAuth && (
+        <Alert tone="warning">
+          El pedido tiene saldo por cobrar de {money(balance, cur)}. Para que salga el material, Gerencia o Cobranza debe autorizarlo.
+          {canAuthorize && <Button size="sm" className="ml-3" onClick={() => setDialog("authorize")}>Autorizar salida con saldo</Button>}
+        </Alert>
+      )}
+      {d.authorized_at && (
+        <Alert tone="info">
+          Salida con saldo autorizada por {name(d.authorized_by)} el {whenFmt.format(new Date(d.authorized_at))}
+          {d.balance_at_release !== null ? ` (saldo ${money(d.balance_at_release, cur)})` : ""}: {d.authorization_note}
+        </Alert>
+      )}
+
+      {/* Cabecera */}
+      <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <Info label="Cliente" value={customer} />
+        <Info label="Obra" value={o?.project_name ?? "—"} />
+        <Info label="OC del cliente" value={o?.customer_po ?? "—"} />
+        <Info label="Tipo" value={FULFILLMENT_LABEL[d.fulfillment_type]} />
+        <Info label="Fecha solicitada" value={d.requested_date ? fmtDate(d.requested_date) : "—"} />
+        <Info label="Enviar a" value={d.fulfillment_type === "recoge" ? "Recoge en bodega" : (d.ship_to ?? "—")} />
+        <Info label="Saldo del pedido" value={money(balance, cur)} />
+        <Info label="Notas" value={d.notes ?? "—"} />
+        {d.status === "entregada" && (
+          <>
+            <Info label="Salió el" value={d.delivered_on ? fmtDate(d.delivered_on) : "—"} />
+            <Info label="Recibió" value={d.received_by_name ?? "—"} />
+            <Info label="Vehículo · chofer" value={[d.vehicle, d.driver].filter(Boolean).join(" · ") || "—"} />
+            <Info label="Confirmó (Almacén)" value={name(d.delivered_by)} />
+          </>
+        )}
+      </section>
+
+      {/* Renglones */}
+      <section className="overflow-x-auto rounded-2xl border border-(--border-card)">
+        <table className="w-full min-w-[860px] text-xs">
+          <thead className="bg-(--surface-subtle) text-(--ink-muted)">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium">Producto</th>
+              <th className="px-3 py-2 text-left font-medium">Serie</th>
+              <th className="px-3 py-2 text-left font-medium">Código</th>
+              <th className="px-3 py-2 text-left font-medium">Bloque</th>
+              <th className="px-3 py-2 text-left font-medium">Bundle</th>
+              <th className="px-3 py-2 text-left font-medium">Ubicación</th>
+              <th className="px-3 py-2 text-left font-medium">Rack</th>
+              <th className="px-3 py-2 text-right font-medium">Medidas</th>
+              <th className="px-3 py-2 text-right font-medium">Cantidad</th>
+              {d.status === "entregada" && <th className="px-3 py-2 text-left font-medium">Devolución</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-(--border-card)">
+            {lines.map((l) => {
+              const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null;
+              return (
+                <tr key={l.id}>
+                  <td className="px-3 py-2">
+                    <span className="font-medium text-(--ink)">{l.sales_order_lines?.description ?? "—"}</span>
+                    {l.sales_order_lines?.products?.sku && <span className="block font-mono text-(--ink-muted)">{l.sales_order_lines.products.sku}</span>}
+                  </td>
+                  <td className="px-3 py-2 font-mono">{s?.serial ?? ""}</td>
+                  <td className="px-3 py-2 font-mono">{s?.barcode ?? ""}</td>
+                  <td className="px-3 py-2">{s?.block ?? ""}</td>
+                  <td className="px-3 py-2">{s?.bundle ?? ""}</td>
+                  <td className="px-3 py-2">{s?.warehouse_code ?? ""}</td>
+                  <td className="px-3 py-2">{s?.location_code ?? ""}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{s ? formatDims(s.length_cm, s.width_cm) : ""}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</td>
+                  {d.status === "entregada" && (
+                    <td className="px-3 py-2">
+                      {returned[l.id] ? (
+                        <span title={returned[l.id].sales_returns?.notes ?? undefined}>
+                          <Badge tone="warning">Devuelta {returned[l.id].sales_returns?.folio}</Badge>
+                          <span className="block text-(--ink-muted)">{RETURN_REASON_LABEL[returned[l.id].sales_returns?.reason ?? ""] ?? ""} · {RETURN_CONDITION_LABEL[returned[l.id].condition_status] ?? ""}</span>
+                        </span>
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-(--border-card) font-medium">
+              <td className="px-3 py-2" colSpan={8}>{lines.filter((l) => l.stock_unit_id).length} placas</td>
+              <td className="px-3 py-2 text-right tabular-nums">{totalM2 ? formatQty(totalM2, "M2") : ""}</td>
+              {d.status === "entregada" && <td />}
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+
+      {d.status === "entregada" && canWarehouse && lines.some((l) => !returned[l.id]) && (
+        <div className="flex justify-end">
+          <Button size="sm" variant="secondary" onClick={() => setDialog("return")}>Registrar devolución</Button>
+        </div>
+      )}
+
+      {/* Acciones de Almacén */}
+      {open && (
+        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+          <p className="text-xs text-(--ink-muted)">{canWarehouse ? "Almacén: prepara el material y confirma la salida al entregarlo." : "Almacén prepara y confirma la salida."}</p>
+          {canWarehouse && (
+            <div className="flex gap-2">
+              {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>Marcar como surtida</Button>}
+              <Button size="sm" disabled={pending || needsAuth} title={needsAuth ? "Falta la autorización por saldo" : undefined} onClick={() => setDialog("confirm")}>Confirmar salida</Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {dialog === "return" && (
+        <ReturnDialog
+          lines={lines.filter((l) => !returned[l.id])}
+          slabs={slabs}
+          pending={pending}
+          onClose={() => setDialog(null)}
+          onSave={(v) => run(() => createReturn(d.id, v), "Devolución registrada: las placas regresaron a existencia")}
+        />
+      )}
+      {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), "Salida confirmada: el material ya no está en existencia")} />}
+      {dialog === "authorize" && (
+        <TextDialog title="Autorizar salida con saldo" description={`Saldo por cobrar: ${money(balance, cur)}. Queda registrado con tu nombre.`} label="Motivo" pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
+      )}
+      {dialog === "cancel" && (
+        <TextDialog title={`Cancelar ${d.folio}`} description="Las placas siguen asignadas al pedido." label="Motivo" pending={pending} confirm="Cancelar hoja" danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), "Hoja de surtido cancelada")} />
+      )}
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] text-(--ink-muted)">{label}</p>
+      <p className="mt-0.5 whitespace-pre-line font-medium text-(--ink)">{value}</p>
+    </div>
+  );
+}
+
+function ConfirmDialog({ pending, onClose, onSave }: { pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+  const [v, setV] = useState({ delivered_on: today(), received_by_name: "", vehicle: "", driver: "", delivery_notes: "" });
+  const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Confirmar salida (remisión)"
+      description="Al confirmar, cada placa sale del inventario y queda «entregada» hasta que se facture."
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button disabled={pending || !v.received_by_name.trim()} onClick={() => onSave({ ...v, vehicle: v.vehicle || null, driver: v.driver || null, delivery_notes: v.delivery_notes || null })}>Confirmar salida</Button>
+        </div>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Fecha de salida" htmlFor="dl-date"><Input id="dl-date" type="date" max={today()} {...f("delivered_on")} /></Field>
+        <Field label="Recibe *" htmlFor="dl-rec" hint="Nombre de quien recibe o recoge."><Input id="dl-rec" maxLength={200} {...f("received_by_name")} /></Field>
+        <Field label="Vehículo" htmlFor="dl-veh"><Input id="dl-veh" maxLength={120} {...f("vehicle")} /></Field>
+        <Field label="Chofer" htmlFor="dl-drv"><Input id="dl-drv" maxLength={120} {...f("driver")} /></Field>
+        <Field label="Notas de la entrega" htmlFor="dl-notes" className="sm:col-span-2"><Textarea id="dl-notes" rows={2} maxLength={1000} {...f("delivery_notes")} /></Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function TextDialog({ title, description, label, confirm, danger, pending, onClose, onSave }: { title: string; description: string; label: string; confirm: string; danger?: boolean; pending: boolean; onClose: () => void; onSave: (t: string) => void }) {
+  const [t, setT] = useState("");
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      description={description}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button variant={danger ? "danger" : "primary"} disabled={pending || !t.trim()} onClick={() => onSave(t)}>{confirm}</Button>
+        </div>
+      }
+    >
+      <Field label={label} htmlFor="td-text"><Textarea id="td-text" rows={3} maxLength={500} value={t} onChange={(e) => setT(e.target.value)} /></Field>
+    </Dialog>
+  );
+}
+
+function ReturnDialog({ lines, slabs, pending, onClose, onSave }: { lines: DeliveryLine[]; slabs: Record<string, DeliverySlab>; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState("");
+  const [receivedBy, setReceivedBy] = useState("");
+  const count = Object.keys(picked).length;
+  const toggle = (id: string) => setPicked((p) => { const n = { ...p }; if (n[id]) delete n[id]; else n[id] = "buena"; return n; });
+  const valid = count > 0 && reason && (reason !== "otro" || notes.trim());
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title="Registrar devolución"
+      description="Las placas elegidas regresan a existencia en la bodega, sin rack, con la condición que indiques. El reembolso o la nota de crédito se manejan aparte."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button
+            disabled={pending || !valid}
+            onClick={() => onSave({ reason, notes: notes.trim() || null, received_by_name: receivedBy.trim() || null, returned_on: null, lines: Object.entries(picked).map(([delivery_line_id, condition_status]) => ({ delivery_line_id, condition_status })) })}
+          >
+            Registrar devolución{count ? ` (${count})` : ""}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="max-h-72 space-y-1 overflow-y-auto rounded-2xl border border-(--border-card) p-2">
+          {lines.map((l) => {
+            const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null;
+            return (
+              <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-(--surface-subtle)">
+                <Checkbox
+                  label={<span className="text-xs">{s ? <span className="font-mono font-semibold">{s.serial}</span> : null} {l.sales_order_lines?.description ?? ""} · {formatQty(l.qty, l.unit_code)}</span>}
+                  checked={!!picked[l.id]}
+                  onChange={() => toggle(l.id)}
+                />
+                {picked[l.id] && (
+                  <select aria-label="Condición" value={picked[l.id]} onChange={(e) => setPicked((p) => ({ ...p, [l.id]: e.target.value }))} className="rounded-full border border-(--border-card) bg-white px-2 py-1 text-xs">
+                    {Object.entries(RETURN_CONDITION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <Field label="Motivo" htmlFor="r-reason">
+          <Select id="r-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">Elige…</option>
+            {Object.entries(RETURN_REASON_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+        <Field label="Quién la entregó en bodega" htmlFor="r-by">
+          <Input id="r-by" value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} />
+        </Field>
+        <Field label={reason === "otro" ? "Notas (obligatorias)" : "Notas"} htmlFor="r-notes">
+          <Textarea id="r-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

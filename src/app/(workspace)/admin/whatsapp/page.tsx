@@ -8,6 +8,7 @@ import { SettingsForm } from "../bot-mensajes/settings-form";
 import { RoutingTable, type RoutingRow } from "../ruteo/routing-table";
 import { AddResponsable } from "./add-responsable";
 import { AssistantTab } from "./asistente/assistant-tab";
+import { ConnectionView, type ChannelRow } from "./conexion/connection-view";
 import { FlowEditor, type FlowContact, type FlowOption } from "./flow-editor";
 import { RequestsInbox, type RequestRow } from "./requests-inbox";
 
@@ -19,6 +20,7 @@ const TABS = [
   { key: "solicitudes", label: "Solicitudes" },
   { key: "responsables", label: "Responsables" },
   { key: "mensajes", label: "Mensajes y horario" },
+  { key: "conexion", label: "Conexión" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -115,6 +117,8 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
       {tab === "mensajes" && <MessagesTab />}
 
       {tab === "asistente" && <AssistantTab />}
+
+      {tab === "conexion" && <ConexionTab />}
     </div>
   );
 }
@@ -233,5 +237,21 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
       </div>
       <RequestsInbox rows={rows} contacts={contacts} />
     </div>
+  );
+}
+
+const CHANNEL_FIELDS =
+  "id, name, external_id, is_test, is_active, coexistence, connection_status, display_phone, connected_at, disconnect_reason, contacts_sync_status, contacts_synced_count, history_sync_status, history_progress, history_imported_count, last_error";
+
+async function ConexionTab() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("channels").select(CHANNEL_FIELDS).eq("kind", "whatsapp").order("created_at");
+  return (
+    <ConnectionView
+      initial={(data ?? []) as ChannelRow[]}
+      appId={process.env.NEXT_PUBLIC_META_APP_ID ?? ""}
+      configId={process.env.NEXT_PUBLIC_META_ES_CONFIG_ID ?? ""}
+      graphVersion={process.env.NEXT_PUBLIC_META_GRAPH_VERSION ?? "v25.0"}
+    />
   );
 }

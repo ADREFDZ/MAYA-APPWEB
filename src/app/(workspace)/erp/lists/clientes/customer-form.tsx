@@ -1,0 +1,288 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Alert, Button, Checkbox, Combobox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { BackButton } from "@/components/layout/back-link";
+import { SEGMENT_LABEL, PROJECT_TYPE_LABEL, FULFILLMENT_LABEL } from "../../sales/orders-shared";
+import { saveCustomer } from "./actions";
+import { DOC_DELIVERY_LABEL, PRICE_LEVELS, TAX_EXEMPT_LABEL, type Address, type CustomerRow } from "./shared";
+
+type Opt = { id: string; name: string };
+type Addr = { street: string; ext_number: string; int_number: string; neighborhood: string; city: string; state: string; postal_code: string };
+const emptyAddr: Addr = { street: "", ext_number: "", int_number: "", neighborhood: "", city: "", state: "", postal_code: "" };
+const toAddr = (a: Address | null | undefined): Addr => (a ? { street: a.street ?? "", ext_number: a.ext_number ?? "", int_number: a.int_number ?? "", neighborhood: a.neighborhood ?? "", city: a.city ?? "", state: a.state ?? "", postal_code: a.postal_code ?? "" } : { ...emptyAddr });
+const s = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+
+/**
+ * Alta y edición de cliente con las secciones de «New Customer» de SPS: identidad, contacto, facturación y envío,
+ * ubicación, ventas, controles, crédito (solo Crédito y cobranza) e instrucciones.
+ */
+export function CustomerForm({
+  initial,
+  billing,
+  shipping,
+  types,
+  branches,
+  terms,
+  taxes,
+  sellers,
+  parents,
+  userId,
+  canCredit,
+  canReassign,
+}: {
+  initial: CustomerRow | null;
+  billing: Address | null;
+  shipping: Address | null;
+  types: Opt[];
+  branches: { id: string; code: string; name: string }[];
+  terms: { code: string; name: string }[];
+  taxes: { code: string; name: string }[];
+  sellers: Opt[];
+  parents: Opt[];
+  userId: string;
+  canCredit: boolean;
+  canReassign: boolean;
+}) {
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const i = initial;
+  const [v, setV] = useState({
+    legal_name: s(i?.legal_name), trade_name: s(i?.trade_name), kind: i?.kind ?? "empresa", account_type_id: s(i?.account_type_id),
+    parent_account_id: s(i?.parent_account_id), referred_by: s(i?.referred_by),
+    phone_e164: s(i?.phone_e164), phone_secondary: s(i?.phone_secondary), mobile: s(i?.mobile), email: s(i?.email),
+    accounting_email: s(i?.accounting_email), website: s(i?.website),
+    rfc: s(i?.rfc), tax_regime: s(i?.tax_regime), cfdi_use: s(i?.cfdi_use), fiscal_postal_code: s(i?.fiscal_postal_code),
+    branch_id: s(i?.branch_id ?? branches[0]?.id), is_multi_location: i?.is_multi_location ?? false, is_generic: i?.is_generic ?? false,
+    owner_id: s(i?.owner_id ?? userId), secondary_owner_id: s(i?.secondary_owner_id), project_manager_id: s(i?.project_manager_id),
+    price_level: i?.price_level ?? "lista", tax_code: s(i?.tax_code ?? "IVA16"), tax_exempt: i?.tax_exempt ?? false, tax_exempt_reason: s(i?.tax_exempt_reason),
+    payment_terms_code: s(i?.payment_terms_code ?? "contado"), lead_source: s(i?.lead_source), end_use_segment: s(i?.end_use_segment),
+    default_project_type: i?.default_project_type ?? "stock", default_fulfillment: i?.default_fulfillment ?? "entrega",
+    po_required: i?.po_required ?? false, finance_charges: i?.finance_charges ?? true, doc_delivery: s(i?.doc_delivery),
+    preferred_currency: i?.preferred_currency ?? "MXN", customer_since: s(i?.customer_since ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })),
+    sales_alert_note: s(i?.sales_alert_note), delivery_instructions: s(i?.delivery_instructions), notes: s(i?.notes),
+  });
+  const [credit, setCredit] = useState({
+    credit_limit: s(i?.credit_limit ?? 0), credit_currency: s(i?.credit_currency ?? "MXN"), credit_days: s(i?.credit_days ?? 0), hold_days: s(i?.hold_days ?? 0),
+    credit_blocked: i?.credit_blocked ?? false, credit_lock_exempt: i?.credit_lock_exempt ?? false, sales_lock_note: s(i?.sales_lock_note), collection_notes: s(i?.collection_notes),
+  });
+  const [bill, setBill] = useState<Addr>(toAddr(billing));
+  const [ship, setShip] = useState<Addr>(toAddr(shipping));
+
+  const t = (k: keyof typeof v) => ({ value: v[k] as string, onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
+  const c = (k: keyof typeof v) => ({ checked: v[k] as boolean, onChange: (e: { target: { checked: boolean } }) => setV((x) => ({ ...x, [k]: e.target.checked })) });
+  const cr = (k: keyof typeof credit) => ({ value: credit[k] as string, onChange: (e: { target: { value: string } }) => setCredit((x) => ({ ...x, [k]: e.target.value })) });
+
+  const submit = () =>
+    start(async () => {
+      setError(null);
+      const r = await saveCustomer(i?.id ?? null, { ...v, billing: bill, shipping: ship, credit: canCredit ? { ...credit } : null });
+      if (!r.ok) return void setError(r.error);
+      toast.ok(i ? "Cliente actualizado" : "Cliente dado de alta");
+      router.push(`/erp/lists/clientes/${r.data!.id}`);
+      router.refresh();
+    });
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      {/* Identidad */}
+      <Section title="Cliente">
+        <Field label="Nombre o razón social *" htmlFor="c-legal" className="lg:col-span-2"><Input id="c-legal" required maxLength={200} {...t("legal_name")} /></Field>
+        <Field label="Nombre impreso / comercial (DBA)" htmlFor="c-trade"><Input id="c-trade" maxLength={200} {...t("trade_name")} /></Field>
+        <Field label="Número de cliente" htmlFor="c-num" hint="Lo asigna el sistema."><Input id="c-num" disabled value={i?.customer_number ? String(i.customer_number) : "Nuevo"} /></Field>
+        <Field label="Tipo de cliente" htmlFor="c-type">
+          <Select id="c-type" {...t("account_type_id")}>
+            <option value="">—</option>
+            {types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Persona" htmlFor="c-kind">
+          <Select id="c-kind" {...t("kind")}><option value="empresa">Moral (empresa)</option><option value="persona">Física</option></Select>
+        </Field>
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-(--ink)">Cliente padre</p>
+          <Combobox label="Cliente padre" searchable allowClear placeholder="—" value={v.parent_account_id || null} onChange={(x) => setV((y) => ({ ...y, parent_account_id: x ?? "" }))} options={parents.filter((p) => p.id !== i?.id).map((p) => ({ value: p.id, label: p.name }))} />
+        </div>
+        <Field label="Referido por" htmlFor="c-ref"><Input id="c-ref" maxLength={200} {...t("referred_by")} /></Field>
+      </Section>
+
+      {/* Contacto */}
+      <Section title="Datos de contacto">
+        <Field label="Teléfono principal" htmlFor="c-ph" hint="10 dígitos o +código."><Input id="c-ph" inputMode="tel" {...t("phone_e164")} /></Field>
+        <Field label="Teléfono secundario" htmlFor="c-ph2"><Input id="c-ph2" inputMode="tel" maxLength={30} {...t("phone_secondary")} /></Field>
+        <Field label="Celular" htmlFor="c-mob"><Input id="c-mob" inputMode="tel" maxLength={30} {...t("mobile")} /></Field>
+        <Field label="Correo" htmlFor="c-mail"><Input id="c-mail" type="email" {...t("email")} /></Field>
+        <Field label="Correo de contabilidad" htmlFor="c-amail"><Input id="c-amail" type="email" {...t("accounting_email")} /></Field>
+        <Field label="Sitio web" htmlFor="c-web"><Input id="c-web" maxLength={200} {...t("website")} /></Field>
+      </Section>
+
+      {/* Direcciones */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Section title="Dirección de facturación" cols="sm:grid-cols-2">
+          <AddressFields id="b" value={bill} onChange={setBill} />
+          <Field label="RFC" htmlFor="c-rfc"><Input id="c-rfc" maxLength={15} className="uppercase" {...t("rfc")} /></Field>
+          <Field label="Régimen fiscal" htmlFor="c-reg" hint="Clave SAT de 3 dígitos (601, 612…)."><Input id="c-reg" maxLength={3} inputMode="numeric" {...t("tax_regime")} /></Field>
+          <Field label="Uso de CFDI" htmlFor="c-cfdi" hint="G01, G03, P01…"><Input id="c-cfdi" maxLength={4} className="uppercase" {...t("cfdi_use")} /></Field>
+          <Field label="CP fiscal" htmlFor="c-cpf"><Input id="c-cpf" maxLength={5} inputMode="numeric" {...t("fiscal_postal_code")} /></Field>
+        </Section>
+        <Section
+          title="Dirección de envío"
+          cols="sm:grid-cols-2"
+          action={<button type="button" className="text-xs font-medium text-(--ink) underline" onClick={() => setShip({ ...bill })}>Copiar la de facturación</button>}
+        >
+          <AddressFields id="s" value={ship} onChange={setShip} />
+        </Section>
+      </div>
+
+      {/* Ubicación y ventas */}
+      <Section title="Ubicación y ventas">
+        <Field label="Ubicación" htmlFor="c-br">
+          <Select id="c-br" {...t("branch_id")}>
+            <option value="">—</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Vendedor 1" htmlFor="c-own" hint={canReassign ? undefined : "Solo Gerencia reasigna clientes."}>
+          <Select id="c-own" disabled={!canReassign && !!i} {...t("owner_id")}>
+            {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Vendedor 2" htmlFor="c-own2">
+          <Select id="c-own2" {...t("secondary_owner_id")}>
+            <option value="">—</option>
+            {sellers.filter((x) => x.id !== v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Project manager" htmlFor="c-pm">
+          <Select id="c-pm" {...t("project_manager_id")}>
+            <option value="">—</option>
+            {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Nivel de precio" htmlFor="c-pl">
+          <Select id="c-pl" {...t("price_level")}>{Object.entries(PRICE_LEVELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+        </Field>
+        <Field label="Condiciones de pago" htmlFor="c-terms">
+          <Select id="c-terms" {...t("payment_terms_code")}>
+            <option value="">—</option>
+            {terms.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="IVA" htmlFor="c-tax">
+          <Select id="c-tax" {...t("tax_code")}>{taxes.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</Select>
+        </Field>
+        <Field label="Moneda" htmlFor="c-cur">
+          <Select id="c-cur" {...t("preferred_currency")}><option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option></Select>
+        </Field>
+        <Field label="Segmento" htmlFor="c-seg">
+          <Select id="c-seg" {...t("end_use_segment")}>
+            <option value="">—</option>
+            {Object.entries(SEGMENT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Tipo de proyecto" htmlFor="c-pt">
+          <Select id="c-pt" {...t("default_project_type")}>{Object.entries(PROJECT_TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+        </Field>
+        <Field label="Forma de entrega por omisión" htmlFor="c-ful">
+          <Select id="c-ful" {...t("default_fulfillment")}>{Object.entries(FULFILLMENT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+        </Field>
+        <Field label="¿Cómo nos conoció?" htmlFor="c-src"><Input id="c-src" maxLength={120} {...t("lead_source")} /></Field>
+        <div className="flex flex-col justify-end gap-2 sm:col-span-2">
+          <div className="flex flex-wrap gap-4">
+            <Checkbox label="Exento de IVA" {...c("tax_exempt")} />
+            <Checkbox label="Cliente en varias ubicaciones" {...c("is_multi_location")} />
+            <Checkbox label="Cliente genérico (venta al público)" {...c("is_generic")} />
+          </div>
+          {v.tax_exempt && (
+            <Select aria-label="Motivo de exención" {...t("tax_exempt_reason")}>
+              <option value="">Motivo de exención…</option>
+              {Object.entries(TAX_EXEMPT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </Select>
+          )}
+        </div>
+      </Section>
+
+      {/* Controles */}
+      <Section title="Controles">
+        <Field label="Enviar documentos por" htmlFor="c-doc">
+          <Select id="c-doc" {...t("doc_delivery")}>
+            <option value="">—</option>
+            {Object.entries(DOC_DELIVERY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Cliente desde" htmlFor="c-since"><Input id="c-since" type="date" {...t("customer_since")} /></Field>
+        <div className="flex flex-col justify-center gap-2 sm:col-span-2">
+          <Checkbox label="OC obligatoria: se necesita la orden de compra del cliente para cada pedido" {...c("po_required")} />
+          <Checkbox label="Aplicar cargos moratorios por pagos tardíos" {...c("finance_charges")} />
+        </div>
+        <Field label="Nota de alerta en ventas" htmlFor="c-alert" hint="Aparece en cotizaciones y pedidos de este cliente." className="sm:col-span-2 lg:col-span-4">
+          <Input id="c-alert" maxLength={500} {...t("sales_alert_note")} />
+        </Field>
+      </Section>
+
+      {/* Crédito */}
+      <Section title="Crédito" note={canCredit ? undefined : "Solo Crédito y cobranza cambia estos datos."}>
+        <Field label="Límite de crédito" htmlFor="cr-lim"><Input id="cr-lim" type="number" min="0" step="0.01" disabled={!canCredit} {...cr("credit_limit")} /></Field>
+        <Field label="Moneda del crédito" htmlFor="cr-cur">
+          <Select id="cr-cur" disabled={!canCredit} {...cr("credit_currency")}><option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option></Select>
+        </Field>
+        <Field label="Días de crédito" htmlFor="cr-days"><Input id="cr-days" type="number" min="0" max="365" disabled={!canCredit} {...cr("credit_days")} /></Field>
+        <Field label="Días de gracia (candado de vencidos)" htmlFor="cr-hold"><Input id="cr-hold" type="number" min="0" max="365" disabled={!canCredit} {...cr("hold_days")} /></Field>
+        <div className="flex flex-wrap gap-4 sm:col-span-2 lg:col-span-4">
+          <Checkbox label="Crédito retenido" disabled={!canCredit} checked={credit.credit_blocked} onChange={(e) => setCredit((x) => ({ ...x, credit_blocked: e.target.checked }))} />
+          <Checkbox label="Exento del candado de crédito" disabled={!canCredit} checked={credit.credit_lock_exempt} onChange={(e) => setCredit((x) => ({ ...x, credit_lock_exempt: e.target.checked }))} />
+        </div>
+        <Field label="Nota de bloqueo de ventas" htmlFor="cr-lock" hint="Se muestra en rojo en cotizaciones y pedidos." className="sm:col-span-2"><Input id="cr-lock" maxLength={500} disabled={!canCredit} {...cr("sales_lock_note")} /></Field>
+        <Field label="Notas de cobranza" htmlFor="cr-col" className="sm:col-span-2"><Input id="cr-col" maxLength={1000} disabled={!canCredit} {...cr("collection_notes")} /></Field>
+      </Section>
+
+      <Section title="Instrucciones y notas" cols="sm:grid-cols-2">
+        <Field label="Instrucciones especiales / de entrega" htmlFor="c-del"><Textarea id="c-del" rows={3} maxLength={1000} {...t("delivery_instructions")} /></Field>
+        <Field label="Notas generales" htmlFor="c-notes"><Textarea id="c-notes" rows={3} maxLength={4000} {...t("notes")} /></Field>
+      </Section>
+
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <BackButton fallback={i ? `/erp/lists/clientes/${i.id}` : "/erp/lists/clientes"}>Cancelar</BackButton>
+        <Button type="submit" disabled={pending}>{pending ? "Guardando…" : i ? "Guardar cambios" : "Dar de alta"}</Button>
+      </div>
+    </form>
+  );
+}
+
+function Section({ title, children, cols = "sm:grid-cols-2 lg:grid-cols-4", action, note }: { title: string; children: React.ReactNode; cols?: string; action?: React.ReactNode; note?: string }) {
+  return (
+    <section className="rounded-2xl border border-(--border-card) p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-(--ink)">{title}</h2>
+        {action}
+        {note && <p className="text-xs text-(--ink-muted)">{note}</p>}
+      </div>
+      <div className={`grid gap-3 ${cols}`}>{children}</div>
+    </section>
+  );
+}
+
+function AddressFields({ id, value, onChange }: { id: string; value: Addr; onChange: (a: Addr) => void }) {
+  const f = (k: keyof Addr) => ({ value: value[k], onChange: (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value }) });
+  return (
+    <>
+      <Field label="Calle" htmlFor={`${id}-st`} className="sm:col-span-2"><Input id={`${id}-st`} maxLength={200} {...f("street")} /></Field>
+      <Field label="Número exterior" htmlFor={`${id}-ext`}><Input id={`${id}-ext`} maxLength={30} {...f("ext_number")} /></Field>
+      <Field label="Interior / suite" htmlFor={`${id}-int`}><Input id={`${id}-int`} maxLength={30} {...f("int_number")} /></Field>
+      <Field label="Colonia" htmlFor={`${id}-col`}><Input id={`${id}-col`} maxLength={120} {...f("neighborhood")} /></Field>
+      <Field label="Ciudad" htmlFor={`${id}-city`}><Input id={`${id}-city`} maxLength={120} {...f("city")} /></Field>
+      <Field label="Estado" htmlFor={`${id}-state`}><Input id={`${id}-state`} maxLength={120} {...f("state")} /></Field>
+      <Field label="Código postal" htmlFor={`${id}-cp`}><Input id={`${id}-cp`} maxLength={10} {...f("postal_code")} /></Field>
+    </>
+  );
+}

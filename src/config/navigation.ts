@@ -19,11 +19,17 @@ export type IconName =
   | "shield"
   | "ship"
   | "invoice"
-  | "chart";
+  | "chart"
+  | "lock"
+  | "transfer"
+  | "location"
+  | "adjust";
 
 export type NavItem = {
   href: string;
   label: string;
+  /** Texto en inglés (en el ERP, el mismo nombre que usa SPS). */
+  labelEn?: string;
   ready: boolean;
   /** Permiso requerido; con varios, basta tener uno. */
   permission?: string | string[];
@@ -41,6 +47,7 @@ export type Space = {
   key: SpaceKey;
   label: string;
   title: string;
+  titleEn?: string;
   icon: IconName;
   /** Rutas que pertenecen a este espacio (para marcarlo activo). */
   match: string[];
@@ -53,13 +60,16 @@ export const SPACES: Space[] = [
     key: "crm",
     label: "CRM",
     title: "CRM · Ventas",
+    titleEn: "CRM · Sales",
     icon: "crm",
-    match: ["/leads", "/deals", "/seguimiento", "/cuentas"],
+    match: ["/crm/leads", "/crm/deals", "/crm/seguimiento", "/crm/cuentas"],
     items: [
-      { href: "/leads", label: "Leads", ready: true, icon: "leads", mobileLabel: "Leads" },
-      { href: "/deals", label: "Deals", ready: true, icon: "deals", mobileLabel: "Deals" },
-      { href: "/seguimiento", label: "Seguimiento", ready: true, icon: "follow", mobileLabel: "Seguir" },
-      { href: "/cuentas", label: "Cuentas y contactos", ready: true, icon: "accounts", mobileLabel: "Cuentas" },
+      { href: "/crm/leads", label: "Leads", ready: true, icon: "leads", mobileLabel: "Leads" },
+      { href: "/crm/deals", label: "Deals", ready: true, icon: "deals", mobileLabel: "Deals" },
+      { href: "/crm/seguimiento", label: "Seguimiento", labelEn: "Follow-up", ready: true, icon: "follow", mobileLabel: "Seguir" },
+      { href: "/crm/cuentas", label: "Cuentas y contactos", labelEn: "Accounts & contacts", ready: true, icon: "accounts", mobileLabel: "Cuentas" },
+      // Consulta de existencias con foto para vendedores: abre la ficha del producto (placas, apartados, precio).
+      { href: "/erp/lists/productos?kind=existencia", label: "Existencias", labelEn: "Stock", ready: true, icon: "stock", mobileLabel: "Stock", permission: ["erp.inventory.read", "erp.catalog.read"] },
     ],
   },
   {
@@ -67,19 +77,18 @@ export const SPACES: Space[] = [
     label: "ERP",
     title: "ERP · Operación",
     icon: "erp",
-    match: ["/erp", "/catalogo", "/inventario", "/ventas", "/compras", "/embarques", "/facturacion", "/cobranza", "/pagos", "/reportes"],
+    match: ["/erp"],
     items: [
-      { href: "/erp", label: "Resumen del ERP", ready: true, icon: "erp" },
-      { href: "/catalogo", label: "Catálogo de productos", ready: true, phase: 1, permission: ["erp.catalog.read", "erp.catalog.manage"], icon: "catalog" },
-      { href: "/inventario", label: "Inventario por placa", ready: true, phase: 1, permission: ["erp.inventory.read", "erp.inventory.manage"], icon: "stock" },
-      { href: "/inventario/bitacora", label: "Bitácora de movimientos", ready: true, phase: 1, permission: ["erp.inventory.read", "erp.inventory.manage"], icon: "lists" },
-      { href: "/ventas", label: "Cotizaciones y pedidos", ready: false, phase: 2, permission: ["erp.orders.read", "erp.orders.manage"], icon: "orders" },
-      { href: "/compras", label: "Órdenes de compra", ready: false, phase: 3, permission: "erp.purchasing.read", icon: "orders" },
-      { href: "/embarques", label: "Embarques y costo aterrizado", ready: false, phase: 3, permission: "erp.purchasing.read", icon: "ship" },
-      { href: "/facturacion", label: "Facturación", ready: false, phase: 4, permission: "finance.read", icon: "invoice" },
-      { href: "/cobranza", label: "Cobranza y cartera", ready: false, phase: 4, permission: "finance.read", icon: "finance" },
-      { href: "/pagos", label: "Pagos a proveedores", ready: false, phase: 4, permission: "finance.read", icon: "finance" },
-      { href: "/reportes", label: "Reportes", ready: false, phase: 5, permission: ["finance.reports.read", "finance.costs.read"], icon: "chart" },
+      // Los mismos ocho menús de Stone Profit, en su orden; el detalle de cada uno vive en `sps-nav.ts`.
+      { href: "/erp", label: "Inicio del ERP", labelEn: "ERP Home", ready: true, icon: "erp", mobileLabel: "ERP" },
+      { href: "/erp/setup", label: "Configuración", labelEn: "Setup", ready: true, icon: "admin" },
+      { href: "/erp/lists", label: "Listas", labelEn: "Lists", ready: true, icon: "lists", mobileLabel: "Listas" },
+      { href: "/erp/presales", label: "Preventa", labelEn: "Pre Sales", ready: true, icon: "deals" },
+      { href: "/erp/purchases", label: "Compras", labelEn: "Purchases", ready: true, icon: "ship" },
+      { href: "/erp/inventory", label: "Inventario", labelEn: "Inventory", ready: true, icon: "stock", mobileLabel: "Inventario" },
+      { href: "/erp/sales", label: "Ventas", labelEn: "Sales", ready: true, icon: "orders", mobileLabel: "Ventas" },
+      { href: "/erp/accounting", label: "Contabilidad", labelEn: "Accounting", ready: true, icon: "finance" },
+      { href: "/erp/reports", label: "Reportes", labelEn: "Reports", ready: true, icon: "chart" },
     ],
   },
 ];
@@ -102,20 +111,12 @@ export const ADMIN_ITEMS: NavItem[] = [
     description: "Qué puede ver y hacer cada rol: ventas, operaciones, compras, almacén y finanzas.",
   },
   {
-    href: "/admin/erp",
-    label: "Avance del ERP",
-    ready: true,
-    permission: ["erp.config.manage", "admin.config.manage"],
-    icon: "progress",
-    description: "Fases, módulos y tareas del ERP; calidad de datos y plantillas de importación.",
-  },
-  {
-    href: "/admin/erp/catalogos",
-    label: "Catálogos del ERP",
+    href: "/admin/catalogos",
+    label: "Catálogos generales",
     ready: true,
     permission: ["erp.config.manage", "admin.config.manage", "finance.fx.manage"],
     icon: "catalog",
-    description: "Almacenes, ubicaciones, monedas y tipo de cambio, unidades, condiciones, impuestos, folios y motivos.",
+    description: "Monedas y tipo de cambio, unidades, condiciones de pago, impuestos, folios y motivos de ajuste.",
   },
   {
     href: "/admin/ventas",

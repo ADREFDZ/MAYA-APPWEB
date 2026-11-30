@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { SpsProduct } from "./sps-catalog";
 import { fixMojibake, nameKey, parseSpsCatalog, previewImport, sizeFromName, splitAka, thicknessFromName } from "./sps-catalog";
 
 // Estructura real del reporte «All Products» de SPS (HTML con extensión .xls); los datos son de prueba.
@@ -109,5 +110,14 @@ describe("estado por existencia (sin activo/inactivo)", async () => {
     expect(stockState({ stock_kind: "existencia" }, 0)).toBe("sin_existencia");
     expect(stockState({ stock_kind: "sobre_pedido" }, null)).toBe("sobre_pedido");
     expect(stockState({ stock_kind: "sobre_pedido" }, 3)).toBe("con_existencia");
+  });
+});
+
+describe("catalogQuality", () => {
+  it("usa las revisiones de la plantilla de productos", async () => {
+    const { catalogQuality } = await import("./sps-catalog");
+    const base: SpsProduct = { sku: "A1", name: "X", aliases: [], product_type: "placa", stock_kind: "existencia", unit_code: "M2", category: null, material: null, collection: null, finish: null, origin: "Italia", thickness_mm: 20, default_length_cm: null, default_width_cm: null, color: null, sps_supplier_name: null, reorder_min_qty: null, notes: null };
+    const r = catalogQuality([{ ...base }, { ...base, sku: "A2", finish: "Pulido" }, { ...base, sku: "T1", product_type: "tile" }]);
+    expect(r).toEqual([{ code: "placa_sin_acabado", label: "Placa sin acabado", skus: ["A1"] }]);
   });
 });

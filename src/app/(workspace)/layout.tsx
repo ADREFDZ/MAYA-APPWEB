@@ -5,11 +5,12 @@ import type { NotificationItem } from "@/components/layout/notifications-bell";
 import { DEMO_PROFILES, canUseDevSwitcher } from "@/lib/dev-profiles";
 import { getCurrentUser } from "@/lib/session";
 import { getDeviceType } from "@/lib/device";
+import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { FirstLoginPassword } from "./perfil/first-login";
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  const [user, deviceType] = await Promise.all([getCurrentUser(), getDeviceType()]);
+  const [user, deviceType, locale] = await Promise.all([getCurrentUser(), getDeviceType(), getLocale()]);
 
   const supabase = await createClient();
   const [{ data: notifications }, { data: people }] = await Promise.all([
@@ -29,6 +30,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       <div data-device={deviceType}>
         <AppShell
           user={{ id: user.id, name: user.fullName, email: user.email, roles: user.roles.map((r: { name: string }) => r.name) }}
+          locale={locale}
           permissions={Array.from(user.permissions)}
           notifications={(notifications ?? []) as NotificationItem[]}
           names={peopleNames}

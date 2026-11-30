@@ -27,7 +27,7 @@ export async function setTeamMember(input: { userId: string; inTeam: boolean; re
     .upsert({ user_id: userId, is_active: inTeam, region, updated_at: new Date().toISOString(), updated_by: user.id }, { onConflict: "user_id" });
   if (error) return { ok: false, error: "No se pudo guardar el cambio." };
   revalidatePath("/admin/ventas");
-  revalidatePath("/leads");
-  revalidatePath("/deals");
+  revalidatePath("/crm/leads");
+  revalidatePath("/crm/deals");
   return { ok: true };
 }

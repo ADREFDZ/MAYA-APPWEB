@@ -1,0 +1,87 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { QUOTE_SELECT, type QuoteLine, type QuoteRow } from "../../shared";
+import { QuoteEditor, type ProductOpt } from "./quote-editor";
+
+export const metadata = { title: "Cotización" };
+
+/** Cotización (Fase 2, ADR-038): encabezado, líneas, totales y su flujo (revisión, aprobación, envío). */
+export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const user = await getCurrentUser();
+  const p = user.permissions;
+  if (!["erp.orders.read", "erp.orders.manage", "crm.deals.read", "crm.deals.read_own"].some((x) => p.has(x))) redirect("/");
+
+  const supabase = await createClient();
+  const { data: quote } = await supabase.from("quotes").select(QUOTE_SELECT).eq("id", id).maybeSingle();
+  if (!quote) notFound();
+  const q = quote as unknown as QuoteRow;
+
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order] = await Promise.all([
+    supabase.from("quote_lines").select("id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, notes, sold_as, hide_line, purchasing_note, quote_line_units(stock_unit_id)").eq("quote_id", id).order("position"),
+    supabase.from("units_of_measure").select("code").eq("is_active", true).order("code"),
+    supabase.from("products").select("id, sku, name, unit_code, product_type, stock_kind").eq("is_active", true).order("name").limit(5000),
+    supabase.from("product_prices").select("product_id, currency_code, price").eq("price_list", "lista").eq("is_active", true).limit(10000),
+    supabase.from("tax_rates").select("code, name, rate").eq("is_active", true).order("code"),
+    supabase.from("payment_terms").select("code, name").eq("is_active", true).order("position"),
+    supabase.from("contacts").select("id, first_name, last_name").eq("account_id", q.account_id).eq("is_active", true),
+    supabase.from("sales_settings").select("discount_max_pct").maybeSingle(),
+    supabase.from("quotes").select("id, folio, status, currency_code").eq("deal_id", q.deal_id).order("version"),
+    supabase.rpc("crm_people"),
+    // Precios por cliente vigentes hoy (Customer Price List): se usan antes que la lista.
+    supabase.from("customer_prices").select("product_id, currency_code, price").eq("account_id", q.account_id).eq("is_active", true).lte("valid_from", today).or(`valid_to.is.null,valid_to.gte.${today}`),
+    // Pedido que nació de esta cotización (si ya se aceptó). Si la migración de pedidos no corre aún, queda vacío.
+    supabase.from("sales_orders").select("id, folio").eq("quote_id", id).maybeSingle(),
+  ]);
+  const specialMap = new Map<string, Record<string, number>>();
+  for (const r of (special.data ?? []) as { product_id: string; currency_code: string; price: number }[]) {
+    specialMap.set(r.product_id, { ...(specialMap.get(r.product_id) ?? {}), [r.currency_code]: Number(r.price) });
+  }
+
+  const priceMap = new Map<string, Record<string, number>>();
+  for (const r of (prices.data ?? []) as { product_id: string; currency_code: string; price: number }[]) {
+    priceMap.set(r.product_id, { ...(priceMap.get(r.product_id) ?? {}), [r.currency_code]: Number(r.price) });
+  }
+  const productOpts: ProductOpt[] = ((products.data ?? []) as { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string }[]).map((x) => ({
+    ...x,
+    prices: priceMap.get(x.id) ?? {},
+    special: specialMap.get(x.id) ?? {},
+  }));
+  const initialLines: QuoteLine[] = ((lines.data ?? []) as unknown as (QuoteLine & { id: string; quote_line_units: { stock_unit_id: string }[] })[]).map((l) => ({
+    id: l.id,
+    line_kind: l.line_kind,
+    product_id: l.product_id,
+    description: l.description,
+    unit_code: l.unit_code,
+    qty: Number(l.qty),
+    unit_price: Number(l.unit_price),
+    discount_pct: Number(l.discount_pct),
+    notes: l.notes,
+    stock_unit_ids: (l.quote_line_units ?? []).map((u) => u.stock_unit_id),
+    sold_as: !!l.sold_as,
+    hide_line: !!l.hide_line,
+    purchasing_note: l.purchasing_note ?? null,
+  }));
+
+  return (
+    <QuoteEditor
+      quote={q}
+      initialLines={initialLines}
+      products={productOpts}
+      units={((units.data ?? []) as { code: string }[]).map((u) => u.code)}
+      taxes={(taxes.data ?? []) as { code: string; name: string; rate: number }[]}
+      terms={(terms.data ?? []) as { code: string; name: string }[]}
+      contacts={((contacts.data ?? []) as { id: string; first_name: string; last_name: string | null }[]).map((c) => ({ id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(" ") }))}
+      siblings={(siblings.data ?? []) as { id: string; folio: string; status: string; currency_code: string }[]}
+      people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      discountMax={Number(settings.data?.discount_max_pct ?? 0)}
+      canEdit={p.has("erp.orders.manage")}
+      canApprove={p.has("erp.discounts.approve")}
+      canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
+      order={(order.data as { id: string; folio: string } | null) ?? null}
+    />
+  );
+}

@@ -1,7 +1,8 @@
 "use client";
 
+import { BackButton } from "@/components/layout/back-link";
 import { useActionState } from "react";
-import { Alert, Button, ButtonLink, Checkbox, Field, Input, Panel, PanelHeader, Select } from "@/components/ui";
+import { Alert, Button, Checkbox, Field, Input, Panel, PanelHeader, Select } from "@/components/ui";
 import { updateUser, type UserFormState } from "./actions";
 
 type Props = {
@@ -27,7 +28,7 @@ export function UserForm({ user, roles, userRoleIds, branches, canManage }: Prop
           <Field label="Nombre" htmlFor="full_name">
             <Input id="full_name" name="full_name" defaultValue={user.full_name} />
           </Field>
-          <Field label="Sucursal" htmlFor="branch_id">
+          <Field label="Ubicación" htmlFor="branch_id">
             <Select id="branch_id" name="branch_id" defaultValue={user.branch_id ?? ""}>
               <option value="">Sin sucursal</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -57,7 +58,7 @@ export function UserForm({ user, roles, userRoleIds, branches, canManage }: Prop
         {state.ok && <Alert tone="ok">Cambios guardados.</Alert>}
         <div className="flex gap-3">
           {canManage && <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</Button>}
-          <ButtonLink href="/admin/usuarios" variant="ghost">Volver</ButtonLink>
+          <BackButton fallback="/admin/usuarios">Volver</BackButton>
         </div>
         {!canManage && <p className="text-small text-ink-muted">Tu rol permite consultar, no modificar.</p>}
       </div>

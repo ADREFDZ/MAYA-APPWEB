@@ -62,6 +62,6 @@ export async function runRuleNow(id?: string): Promise<AutomationResult> {
   if (error) return { ok: false, error: "No se pudo ejecutar." };
   const n = Number((data as { afectados?: number } | null)?.afectados ?? 0);
   revalidatePath(PATH);
-  for (const p of ["/leads", "/deals", "/seguimiento"]) revalidatePath(p);
+  for (const p of ["/crm/leads", "/crm/deals", "/crm/seguimiento"]) revalidatePath(p);
   return { ok: true, message: n ? `Listo: ${n} registro${n === 1 ? "" : "s"} actualizado${n === 1 ? "" : "s"}.` : "Listo: ningún registro cumple las condiciones ahora." };
 }

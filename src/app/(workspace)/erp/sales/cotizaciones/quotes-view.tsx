@@ -1,0 +1,82 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { realtimeClient, useRealtime } from "@/lib/realtime";
+import { QUOTE_SELECT, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "../shared";
+
+const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+
+export function QuotesView({ initialRows, people, userId, topic, initialStatus, onlyMine }: { initialRows: QuoteRow[]; people: Record<string, string>; userId: string; topic: string; initialStatus: string | null; onlyMine: boolean }) {
+  const [rows, setRows] = useState(initialRows);
+  const [query, setQuery] = useState("");
+  const [flash, setFlash] = useState<Set<string>>(new Set());
+
+  useRealtime<Record<string, unknown>>(
+    [topic],
+    async ({ record }) => {
+      if (!record?.id) return;
+      const { data } = await realtimeClient().from("quotes").select(QUOTE_SELECT).eq("id", record.id as string).maybeSingle();
+      if (!data) return;
+      const row = data as unknown as QuoteRow;
+      setRows((list) => {
+        const i = list.findIndex((r) => r.id === row.id);
+        if (i < 0) return [row, ...list];
+        const next = [...list];
+        next[i] = row;
+        return next;
+      });
+      setFlash((s) => new Set(s).add(row.id));
+    },
+    {
+      onResync: async () => {
+        const { data } = await realtimeClient().from("quotes").select(QUOTE_SELECT).order("updated_at", { ascending: false }).limit(2000);
+        if (data) setRows(data as unknown as QuoteRow[]);
+      },
+    },
+  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (initialStatus && r.status !== initialStatus) return false;
+      if (onlyMine && r.owner_id !== userId) return false;
+      if (!q) return true;
+      return [r.folio, r.accounts?.legal_name, r.accounts?.trade_name, r.deals?.name, r.deals?.code].some((v) => v?.toLowerCase().includes(q));
+    });
+  }, [rows, query, initialStatus, onlyMine, userId]);
+
+  return (
+    <div className="space-y-4">
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por folio, cliente o deal…" aria-label="Buscar cotizaciones" />
+      <Table>
+        <THead>
+          <tr>
+            <TH>Folio</TH>
+            <TH>Cliente</TH>
+            <TH>Deal</TH>
+            <TH>Vendedor</TH>
+            <TH className="text-right">Total</TH>
+            <TH>Estado</TH>
+            <TH>Actualizada</TH>
+          </tr>
+        </THead>
+        <tbody>
+          {visible.map((r) => (
+            <TR key={r.id} className={cn(flash.has(r.id) && "maya-row-flash")} onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}>
+              <TD className="font-mono text-xs"><Link href={`/erp/sales/cotizaciones/${r.id}`} className="hover:underline">{r.folio}</Link></TD>
+              <TD>{r.accounts?.trade_name || r.accounts?.legal_name || "—"}</TD>
+              <TD className="text-sm">{r.deals?.name ?? "—"}</TD>
+              <TD className="text-sm">{r.owner_id === userId ? "Tú" : (people[r.owner_id] ?? "—")}</TD>
+              <TD className="whitespace-nowrap text-right tabular-nums">{money(r.total, r.currency_code)} <span className="text-xs text-(--ink-muted)">{r.currency_code}</span></TD>
+              <TD><Badge tone={QUOTE_STATUS_TONE[r.status]}>{QUOTE_STATUS_LABEL[r.status]}</Badge></TD>
+              <TD className="whitespace-nowrap text-sm">{dateFmt.format(new Date(r.updated_at))}</TD>
+            </TR>
+          ))}
+          {!visible.length && <EmptyRow colSpan={7}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay cotizaciones. Se crean desde el deal."}</EmptyRow>}
+        </tbody>
+      </Table>
+    </div>
+  );
+}

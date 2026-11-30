@@ -22,7 +22,7 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Administración · Usuarios" title={user.full_name || user.email} description={user.email} />
+      <PageHeader title={user.full_name || user.email} description={user.email} />
       <UserForm
         user={user}
         roles={roles ?? []}

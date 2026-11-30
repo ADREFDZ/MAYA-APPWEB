@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, SegmentedControl, cn } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
+import { CatalogsPanel } from "./catalogs-panel";
+import { GapsPanel } from "./gaps-panel";
 import { KnowledgePanel } from "./knowledge-panel";
+import { MetricsPanel } from "./metrics-panel";
 import { SettingsPanel } from "./settings-panel";
 import { Simulator } from "./simulator";
 import { TestsPanel } from "./tests-panel";
-import type { AiSettingsRow, ExampleRow, KnowledgeRow, UsageSummary } from "./types";
+import type { AiSettingsRow, CatalogRow, ExampleRow, GapRow, KnowledgeRow, LiveMetrics, UsageSummary } from "./types";
 
-type Section = "simulador" | "conocimiento" | "pruebas" | "configuracion";
+type Section = "resultados" | "simulador" | "conocimiento" | "preguntas" | "catalogos" | "pruebas" | "configuracion";
 
 function Stat({ label, value, hint, dot }: { label: string; value: React.ReactNode; hint: string; dot?: string }) {
   return (
@@ -33,12 +36,25 @@ function patch<T extends { id: string; position: number }>(rows: T[], row: T | {
   return next.sort((a, b) => a.position - b.position);
 }
 
-export function AssistantView(props: { settings: AiSettingsRow; knowledge: KnowledgeRow[]; examples: ExampleRow[]; usage: UsageSummary }) {
+export function AssistantView(props: {
+  settings: AiSettingsRow;
+  knowledge: KnowledgeRow[];
+  examples: ExampleRow[];
+  usage: UsageSummary;
+  catalogs: CatalogRow[];
+  gaps: GapRow[];
+  metrics: LiveMetrics;
+}) {
   const router = useRouter();
-  const [section, setSection] = useState<Section>("simulador");
+  const [section, setSection] = useState<Section>(props.settings.enabled ? "resultados" : "simulador");
   const [settings, setSettings] = useState(props.settings);
   const [knowledge, setKnowledge] = useState(props.knowledge);
   const [examples, setExamples] = useState(props.examples);
+  const [catalogs, setCatalogs] = useState(props.catalogs);
+  const [gaps, setGaps] = useState(props.gaps);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => setCatalogs(props.catalogs), [props.catalogs]);
+  useEffect(() => setGaps(props.gaps), [props.gaps]);
 
   // Tras una recarga de datos del servidor (reconexión), se toma la versión nueva.
   useEffect(() => setSettings(props.settings), [props.settings]);
@@ -53,6 +69,16 @@ export function AssistantView(props: { settings: AiSettingsRow; knowledge: Knowl
       if (table === "bot_ai_settings" && record) setSettings(record as unknown as AiSettingsRow);
       if (table === "bot_knowledge") setKnowledge((rows) => patch(rows, op === "DELETE" ? { id, deleted: true } : (record as unknown as KnowledgeRow)));
       if (table === "bot_examples") setExamples((rows) => patch(rows, op === "DELETE" ? { id, deleted: true } : (record as unknown as ExampleRow)));
+      if (table === "bot_catalogs") setCatalogs((rows) => patch(rows, op === "DELETE" ? { id, deleted: true } : (record as unknown as CatalogRow)));
+      if (table === "bot_gaps" && record) {
+        const g = record as unknown as GapRow;
+        setGaps((rows) => (g.status === "nuevo" ? [g, ...rows.filter((r) => r.id !== g.id)] : rows.filter((r) => r.id !== g.id)));
+      }
+      // Cada respuesta en vivo cambia los resultados: se piden de nuevo una sola vez por ráfaga.
+      if (table === "bot_ai_runs") {
+        if (refreshTimer.current) clearTimeout(refreshTimer.current);
+        refreshTimer.current = setTimeout(() => router.refresh(), 5000);
+      }
     },
     { onResync: () => router.refresh() },
   );
@@ -65,7 +91,7 @@ export function AssistantView(props: { settings: AiSettingsRow; knowledge: Knowl
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Estado" value={settings.enabled ? "Encendido" : "Apagado"} dot={settings.enabled ? "bg-ok" : "bg-(--border-card)"} hint={settings.enabled ? "Esperando número de Meta" : "Responde el menú actual"} />
+        <Stat label="Estado" value={settings.enabled ? "Encendido" : "Apagado"} dot={settings.enabled ? "bg-ok" : "bg-(--border-card)"} hint={!settings.enabled ? "Responde el menú actual" : settings.test_only ? "Solo en el número de prueba" : "Contesta solo en WhatsApp"} />
         <Stat label="Temas activos" value={activeKb} hint={pendingKb ? `${pendingKb} pendientes de completar` : "Todo completo"} />
         <Stat label="Pruebas bien" value={ranTests ? `${okTests}/${ranTests}` : "—"} hint={ranTests ? "Última corrida de cada una" : "Aún no se corren"} />
         <Stat label="Usos en 30 días" value={props.usage.runs} hint={props.usage.errors ? `${props.usage.errors} con error` : `${Math.round((props.usage.input + props.usage.output) / 1000)}k tokens`} />
@@ -77,8 +103,11 @@ export function AssistantView(props: { settings: AiSettingsRow; knowledge: Knowl
         value={section}
         onChange={setSection}
         options={[
+          { value: "resultados", label: "Resultados" },
           { value: "simulador", label: "Simulador" },
           { value: "conocimiento", label: `Conocimiento · ${knowledge.length}` },
+          { value: "preguntas", label: `Sin respuesta · ${new Set(gaps.map((g) => g.question.toLowerCase())).size}` },
+          { value: "catalogos", label: `Catálogos · ${catalogs.length}` },
           { value: "pruebas", label: `Pruebas · ${examples.length}` },
           { value: "configuracion", label: "Configuración" },
         ]}
@@ -90,6 +119,15 @@ export function AssistantView(props: { settings: AiSettingsRow; knowledge: Knowl
               router.refresh();
             }} />}
         {section === "conocimiento" && <KnowledgePanel rows={knowledge} onChange={(r) => setKnowledge((rows) => patch(rows, r))} />}
+        {section === "resultados" && <MetricsPanel m={props.metrics} budget={Number(settings.daily_budget_usd ?? 8)} />}
+        {section === "preguntas" && (
+          <GapsPanel
+            rows={gaps}
+            onKnowledge={(r) => setKnowledge((rows) => patch(rows, r))}
+            onChange={(ids, status) => setGaps((rows) => (status === "nuevo" ? rows : rows.filter((r) => !ids.includes(r.id))))}
+          />
+        )}
+        {section === "catalogos" && <CatalogsPanel rows={catalogs} onChange={(r) => setCatalogs((rows) => patch(rows, r))} />}
         {section === "pruebas" && <TestsPanel rows={examples} onChange={(r) => setExamples((rows) => patch(rows, r))} />}
         {section === "configuracion" && <SettingsPanel settings={settings} />}
       </div>

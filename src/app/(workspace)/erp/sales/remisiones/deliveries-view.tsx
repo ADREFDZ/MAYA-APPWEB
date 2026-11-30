@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { realtimeClient, useRealtime } from "@/lib/realtime";
+import { money } from "../shared";
+import { DELIVERY_SELECT, DELIVERY_STATUS_LABEL, DELIVERY_STATUS_TONE, type DeliveryRow } from "../deliveries-shared";
+
+const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
+const TYPE: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
+
+export function DeliveriesView({ initialRows, people, estado, topic }: { initialRows: DeliveryRow[]; people: Record<string, string>; estado: string | null; topic: string }) {
+  const [rows, setRows] = useState(initialRows);
+  const [q, setQ] = useState("");
+  const [flash, setFlash] = useState<Set<string>>(new Set());
+
+  // Tiempo real fila por fila: la hoja que cambió (o las del pedido que cambió, para vendedores).
+  useRealtime<Record<string, unknown>>(
+    [topic],
+    async ({ record }) => {
+      if (!record?.id) return;
+      const isDelivery = typeof record.folio === "string" && String(record.folio).startsWith("SAL");
+      const query = realtimeClient().from("sales_deliveries").select(DELIVERY_SELECT);
+      const { data } = isDelivery ? await query.eq("id", record.id as string) : await query.eq("order_id", record.id as string);
+      if (!data?.length) return;
+      const fresh = data as unknown as DeliveryRow[];
+      setRows((list) => {
+        const next = [...list];
+        for (const row of fresh) {
+          const i = next.findIndex((r) => r.id === row.id);
+          if (i < 0) next.unshift(row);
+          else next[i] = row;
+        }
+        return next;
+      });
+      setFlash((s) => new Set([...s, ...fresh.map((r) => r.id)]));
+    },
+    {
+      onResync: async () => {
+        const { data } = await realtimeClient().from("sales_deliveries").select(DELIVERY_SELECT).order("created_at", { ascending: false }).limit(2000);
+        if (data) setRows(data as unknown as DeliveryRow[]);
+      },
+    },
+  );
+
+  const visible = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (estado && r.status !== estado) return false;
+      if (!t) return true;
+      const o = r.sales_orders;
+      return [r.folio, o?.folio, o?.project_name, o?.customer_po, o?.accounts?.legal_name, o?.accounts?.trade_name, r.received_by_name].some((v) => v?.toLowerCase().includes(t));
+    });
+  }, [rows, q, estado]);
+
+  return (
+    <div className="space-y-4">
+      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por folio, pedido, cliente, obra u OC…" aria-label="Buscar remisiones" />
+      <Table>
+        <THead>
+          <tr>
+            <TH>Folio</TH>
+            <TH>Tipo</TH>
+            <TH>Proyecto</TH>
+            <TH>Pedido / OC</TH>
+            <TH>Cliente (obra)</TH>
+            <TH>Ubicación (vendedor)</TH>
+            <TH>Fecha</TH>
+            <TH>Fecha req.</TH>
+            <TH>Salió</TH>
+            <TH className="text-right">Saldo pedido</TH>
+            <TH>Estado</TH>
+          </tr>
+        </THead>
+        <tbody>
+          {visible.map((r) => {
+            const o = r.sales_orders;
+            const bal = o ? Number(o.total) - Number(o.paid_total) : 0;
+            return (
+              <TR key={r.id} className={cn("align-top", flash.has(r.id) && "maya-row-flash")} onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}>
+                <TD className="font-mono text-xs font-semibold"><Link href={`/erp/sales/remisiones/${r.id}`} className="hover:underline">{r.folio}</Link></TD>
+                <TD className="text-xs">{TYPE[r.fulfillment_type]}</TD>
+                <TD className="text-xs">{o?.project_type === "origen" ? "Origen" : "Stock"}</TD>
+                <TD className="text-xs"><Link href={`/erp/sales/pedidos/${r.order_id}`} className="font-mono hover:underline">{o?.folio}</Link>{o?.customer_po && <span className="block text-(--ink-muted)">{o.customer_po}</span>}</TD>
+                <TD className="max-w-56 text-xs">{o?.accounts ? (o.accounts.trade_name || o.accounts.legal_name) : "—"}{o?.project_name && <span className="block text-(--ink-muted)">{o.project_name}</span>}</TD>
+                <TD className="text-xs">{r.warehouses?.code ?? "—"}<span className="block text-(--ink-muted)">{o ? (people[o.owner_id] ?? "—") : ""}</span></TD>
+                <TD className="whitespace-nowrap text-xs">{fmtDate(r.created_at)}</TD>
+                <TD className="whitespace-nowrap text-xs">{r.requested_date ? fmtDate(r.requested_date) : ""}</TD>
+                <TD className="whitespace-nowrap text-xs">{r.delivered_on ? fmtDate(r.delivered_on) : ""}</TD>
+                <TD className="whitespace-nowrap text-right text-xs tabular-nums">{o ? money(bal, o.currency_code) : "—"}{r.authorized_at && <span className="block text-(--ink-muted)">Autorizada</span>}</TD>
+                <TD><Badge tone={DELIVERY_STATUS_TONE[r.status]}>{DELIVERY_STATUS_LABEL[r.status]}</Badge></TD>
+              </TR>
+            );
+          })}
+          {!visible.length && <EmptyRow colSpan={11}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay hojas de surtido. Se piden desde el pedido."}</EmptyRow>}
+        </tbody>
+      </Table>
+    </div>
+  );
+}

@@ -31,7 +31,7 @@ export function Dialog({
   description?: React.ReactNode;
   children?: React.ReactNode;
   footer?: React.ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   /** false: no se cierra con clic afuera (formularios largos). */
   dismissible?: boolean;
 }) {
@@ -59,7 +59,7 @@ export function Dialog({
         aria-labelledby={titleId}
         className={cn(
           "flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-floating)",
-          size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : "max-w-md",
+          size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : size === "xl" ? "max-w-4xl" : "max-w-md",
         )}
         style={{
           opacity: visible ? 1 : 0,

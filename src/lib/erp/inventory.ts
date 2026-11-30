@@ -32,24 +32,64 @@ export const FIELD_LABEL = { material: "Material", finish: "Acabado", origin: "O
 /** Acabados conocidos (de SPS); se puede escribir otro. */
 export const FINISHES = ["Pulido", "Apomazado", "Leather", "Cepillado", "Arenado", "Natural", "Spazzolato"];
 
-export const STOCK_STATUSES = ["disponible", "apartada", "asignada", "vendida", "baja"] as const;
+/** Disponibilidad comercial (en SPS: Available, OnHold, OnSO). La baja es condición física, no disponibilidad. */
+export const STOCK_STATUSES = ["disponible", "apartada", "asignada", "entregada", "vendida"] as const;
 export type StockStatus = (typeof STOCK_STATUSES)[number];
 export const STOCK_STATUS_LABEL: Record<StockStatus, string> = {
   disponible: "Disponible",
   apartada: "Apartada",
   asignada: "Asignada a pedido",
+  entregada: "Entregada (sin facturar)",
   vendida: "Vendida",
-  baja: "Baja",
 };
 export const STOCK_STATUS_TONE: Record<StockStatus, "ok" | "warning" | "info" | "neutral" | "danger"> = {
   disponible: "ok",
   apartada: "warning",
   asignada: "info",
+  entregada: "neutral",
   vendida: "neutral",
-  baja: "danger",
 };
 
-export const MOVEMENT_KINDS = ["alta", "recepcion", "salida", "devolucion", "ajuste", "reubicacion", "traspaso"] as const;
+/** Estado logístico (en SPS: OnPackinglist / InStock). El detalle del viaje vive en la SIPL, no en la placa. */
+export const LOGISTICS_STATUSES = ["en_transito", "recibida"] as const;
+export type LogisticsStatus = (typeof LOGISTICS_STATUSES)[number];
+export const LOGISTICS_LABEL: Record<LogisticsStatus, string> = { en_transito: "En tránsito", recibida: "En existencia" };
+
+/** Condición física. «Remanente» es una marca aparte (como el filtro Remnants de SPS). */
+export const CONDITION_STATUSES = ["pendiente_inspeccion", "buena", "danada", "baja"] as const;
+export type ConditionStatus = (typeof CONDITION_STATUSES)[number];
+export const CONDITION_LABEL: Record<ConditionStatus, string> = {
+  pendiente_inspeccion: "Por inspeccionar",
+  buena: "Buena",
+  danada: "Dañada",
+  baja: "Baja",
+};
+export const CONDITION_TONE: Record<ConditionStatus, "ok" | "warning" | "neutral" | "danger"> = {
+  pendiente_inspeccion: "warning",
+  buena: "ok",
+  danada: "danger",
+  baja: "neutral",
+};
+
+/** Etapas de medida, igual que la ficha de SPS: Packing List, Received y Current. */
+export const MEASURE_STAGES = ["packing_list", "recibida", "actual"] as const;
+export type MeasureStage = (typeof MEASURE_STAGES)[number];
+export const MEASURE_STAGE_LABEL: Record<MeasureStage, string> = { packing_list: "Packing list", recibida: "Recibida", actual: "Actual" };
+
+export const COST_CONCEPT_LABEL: Record<string, string> = {
+  fob: "FOB",
+  flete_maritimo: "Flete marítimo",
+  seguro: "Seguro",
+  aduana: "Aduana",
+  flete_nacional: "Flete nacional",
+  maniobras: "Maniobras",
+  otro: "Otro gasto",
+  ajuste_tardio: "Ajuste tardío",
+  saldo_inicial: "Gastos de importación (SPS)",
+  gastos_embarque: "Fletes y gastos del embarque",
+};
+
+export const MOVEMENT_KINDS = ["alta", "recepcion", "salida", "devolucion", "ajuste", "reubicacion", "traspaso", "remedicion"] as const;
 export type MovementKind = (typeof MOVEMENT_KINDS)[number];
 export const MOVEMENT_KIND_LABEL: Record<MovementKind, string> = {
   alta: "Alta",
@@ -59,6 +99,7 @@ export const MOVEMENT_KIND_LABEL: Record<MovementKind, string> = {
   ajuste: "Ajuste",
   reubicacion: "Reubicación",
   traspaso: "Traspaso",
+  remedicion: "Re-medición",
 };
 
 /**
@@ -134,9 +175,17 @@ const optText = (max: number) => z.preprocess(empty, z.string().trim().max(max).
 const optPositive = (label: string) =>
   z.preprocess(empty, z.coerce.number({ message: `${label}: número inválido` }).positive(`${label} debe ser mayor a 0`).optional());
 
+const optUuid = z.preprocess(empty, z.uuid().optional());
+
 export const productSchema = z
   .object({
-    sku: z.string().trim().min(1, "Escribe el SKU").max(60),
+    sku: optText(60),
+    legacy_sku: optText(60),
+    sku_material: z.preprocess(empty, z.string().regex(/^[0-9]{2}$/).optional()),
+    sku_origin: z.preprocess(empty, z.string().regex(/^[0-9]{3}$/).optional()),
+    sku_supplier: z.preprocess(empty, z.string().regex(/^[0-9]{3}$/).optional()),
+    sku_finish: z.preprocess(empty, z.string().regex(/^[0-9]{2}$/).optional()),
+    sku_format: z.preprocess(empty, z.string().regex(/^[0-9]{2}$/).optional()),
     name: z.string().trim().min(1, "Escribe el nombre").max(200),
     product_type: z.enum(PRODUCT_TYPES, { message: "Elige el tipo" }),
     stock_kind: z.enum(STOCK_KINDS).default("existencia"),
@@ -156,6 +205,12 @@ export const productSchema = z
     is_active: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
+    // Producto nuevo (sin SKU): las 5 partes del generador son obligatorias.
+    if (!v.sku) {
+      for (const k of ["sku_material", "sku_origin", "sku_supplier", "sku_finish", "sku_format"] as const) {
+        if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: "Elige una opción para generar el SKU" });
+      }
+    }
     for (const f of REQUIRED_BY_TYPE[v.product_type]) {
       if (v[f] === undefined) ctx.addIssue({ code: "custom", path: [f], message: `${FIELD_LABEL[f]} es obligatorio para ${PRODUCT_TYPE_LABEL[v.product_type].toLowerCase()}` });
     }
@@ -168,12 +223,15 @@ export const priceSchema = z.object({
   price: z.coerce.number({ message: "Precio inválido" }).min(0, "El precio no puede ser negativo").max(99_999_999),
 });
 
-const optUuid = z.preprocess(empty, z.uuid().optional());
 export const stockUnitSchema = z.object({
   serial: z.string().trim().min(1, "Escribe la serie").max(60),
   barcode: optText(80),
   product_id: z.uuid({ message: "Elige el producto" }),
-  warehouse_id: z.uuid({ message: "Elige el almacén" }),
+  logistics_status: z.enum(LOGISTICS_STATUSES).default("recibida"),
+  // En tránsito la placa todavía no tiene almacén.
+  warehouse_id: optUuid,
+  supplier_ref: optText(60),
+  supplier_barcode: optText(80),
   location_id: optUuid,
   block: optText(60),
   bundle: optText(60),
@@ -186,6 +244,8 @@ export const stockUnitSchema = z.object({
   cost_currency: z.preprocess(empty, z.string().regex(/^[A-Z]{3}$/).optional()),
   fob_cost: z.preprocess(empty, z.coerce.number({ message: "Costo FOB inválido" }).min(0).optional()),
   landed_cost: z.preprocess(empty, z.coerce.number({ message: "Costo aterrizado inválido" }).min(0).optional()),
+}).superRefine((v, ctx) => {
+  if (v.logistics_status === "recibida" && !v.warehouse_id) ctx.addIssue({ code: "custom", path: ["warehouse_id"], message: "Elige el almacén" });
 });
 export type StockUnitInput = z.infer<typeof stockUnitSchema>;
 
@@ -197,6 +257,9 @@ export function quantityError(unitCode: string, v: Pick<StockUnitInput, "length_
 
 export const stockInfoSchema = z.object({
   barcode: optText(80),
+  supplier_ref: optText(60),
+  supplier_barcode: optText(80),
+  is_remnant: z.preprocess(empty, z.enum(["true", "false"]).optional()),
   block: optText(60),
   bundle: optText(60),
   supplier_id: optUuid,
@@ -204,14 +267,56 @@ export const stockInfoSchema = z.object({
   notes: optText(2000),
 });
 
+/** Recibir una placa en tránsito. Sin medidas se toma la del packing list. */
+export const receiveSchema = z.object({
+  warehouse_id: z.uuid({ message: "Elige el almacén" }),
+  location_id: optUuid,
+  length_cm: optPositive("Largo"),
+  width_cm: optPositive("Ancho"),
+  qty: optPositive("Cantidad"),
+  received_on: z.preprocess(empty, z.iso.date({ message: "Fecha inválida" }).optional()),
+  condition: z.preprocess(empty, z.enum(["pendiente_inspeccion", "buena", "danada"]).optional()),
+  notes: optText(1000),
+});
+
+export const measureSchema = z.object({
+  length_cm: z.coerce.number({ message: "Largo: número inválido" }).positive("Largo debe ser mayor a 0").max(999999),
+  width_cm: z.coerce.number({ message: "Ancho: número inválido" }).positive("Ancho debe ser mayor a 0").max(999999),
+});
+
 /** Mensaje entendible para errores de la base de datos. */
 export function friendlyDbError(error: { code?: string; message?: string } | null | undefined, fallback = "No se pudo guardar. Intenta de nuevo."): string {
   if (!error) return fallback;
   if (error.code === "23505") return error.message?.includes("serial") ? "Ya existe una placa con esa serie." : error.message?.includes("barcode") ? "Ese código de barras ya está en otra placa." : "Ya existe un registro con ese código.";
+  if (error.code === "42501" && error.message && !error.message.includes("row-level security") && !error.message.includes("permission denied")) return error.message;
   if (error.code === "42501" || error.message?.includes("row-level security")) return "No tienes permiso para hacer este cambio.";
   // Mensajes propios de las funciones del ERP (vienen en español).
   if ((error.code === "23514" || error.code === "23503" || error.code === "P0001") && error.message && !error.message.includes("violates")) return error.message;
   if (error.code === "23514") return "Algún valor está fuera de lo permitido.";
   if (error.code === "23503") return "El registro relacionado no existe.";
   return fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Generador de SKU (ADR-037): material 2 + origen 3 + proveedor 3 + acabado 2 + formato 2 + consecutivo 3.
+// La pantalla solo muestra el código base; el consecutivo lo asigna la base de datos al guardar.
+// ---------------------------------------------------------------------------
+export const SKU_PARTS = [
+  { key: "sku_material", kind: "material", label: "Tipo de material", digits: 2 },
+  { key: "sku_origin", kind: "origen", label: "Lugar de origen", digits: 3 },
+  { key: "sku_supplier", kind: "proveedor", label: "Proveedor", digits: 3 },
+  { key: "sku_finish", kind: "acabado", label: "Acabado", digits: 2 },
+  { key: "sku_format", kind: "formato", label: "Formato", digits: 2 },
+] as const;
+export type SkuPartKey = (typeof SKU_PARTS)[number]["key"];
+
+/** Código base (12 dígitos) o null si falta alguna parte o no tiene sus dígitos. */
+export function skuBase(parts: Partial<Record<SkuPartKey, string | null | undefined>>): string | null {
+  let out = "";
+  for (const p of SKU_PARTS) {
+    const v = parts[p.key] ?? "";
+    if (!new RegExp(`^[0-9]{${p.digits}}$`).test(v)) return null;
+    out += v;
+  }
+  return out;
 }

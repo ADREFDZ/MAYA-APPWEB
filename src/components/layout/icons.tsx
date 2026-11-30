@@ -2,6 +2,20 @@ import type { IconName } from "@/config/navigation";
 
 const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collapse" | "logout" | "user" | "key" | "plus" | "filter" | "person" | "eye" | "dots" | "bolt", React.ReactNode> = {
   home: <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+    </>
+  ),
+  transfer: <path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" />,
+  location: (
+    <>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </>
+  ),
+  adjust: <path d="M5 6h14M5 12h14M5 18h14M9 4v4m6 2v4m-4 2v4" />,
   crm: (
     <>
       <rect x="3.5" y="4" width="7" height="7" rx="1.6" />

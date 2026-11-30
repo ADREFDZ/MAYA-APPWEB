@@ -143,6 +143,7 @@ En la primera sesión:
 - Usar solo componentes de `src/components/ui` y utilidades de MAYA (`bg-canvas`, `bg-surface`, `text-ink`, `text-ink-muted`, `border-card-border`, `rounded-card`, `shadow-card`…).
 - Ninguna cifra de ejemplo en pantallas reales: todo número sale de la base de datos o se muestra "—" / "Próximamente".
 - Nuevo componente → `src/components/ui/` + export en `index.ts` + ejemplo en `/estilos`. Nuevo módulo → `src/config/navigation.ts`.
+- Rutas por espacio (ADR-040): CRM en `/crm/…`, ERP en `/erp/<menú SPS>/…` (registrar en `src/config/sps-nav.ts` y, si tiene pestañas, en `src/config/erp-screens.ts`), configuración general en `/admin/…`. Una pantalla usada en dos espacios se re-exporta en ambos y se registra en `src/lib/space-routes.ts`; nunca enlazar del ERP a `/admin` o `/crm` salvo atajos marcados al CRM. Al mover una ruta, agregar su redirección en `next.config.ts`.
 - Despliegue: `docs/15-despliegue.md`.
 
 ## 11. Tiempo real y velocidad (obligatorio en toda pantalla con datos compartidos) — ADR-026

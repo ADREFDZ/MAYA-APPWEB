@@ -1,0 +1,15 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { loadEditorData } from "../editor-data";
+import { PoEditor } from "../po-editor";
+
+export const metadata = { title: "Nueva orden de compra" };
+
+export default async function NuevaOcPage() {
+  const user = await getCurrentUser();
+  if (!user.permissions.has("erp.purchasing.manage")) redirect("/erp/purchases/ordenes");
+  const supabase = await createClient();
+  const data = await loadEditorData(supabase);
+  return <PoEditor po={null} lines={[]} data={data} />;
+}

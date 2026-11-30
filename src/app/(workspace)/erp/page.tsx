@@ -1,74 +1,130 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { MayaLogo, cn } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
-import { SPACES, spaceAccess } from "@/config/navigation";
+import { spaceAccess } from "@/config/navigation";
+import { sectionHref, type SectionKey } from "@/config/sps-nav";
+import { pick, t, type Locale, type Localized } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata = { title: "ERP" };
 
-const PHASE_NAME: Record<number, string> = {
-  1: "Catálogo e inventario",
-  2: "Ventas",
-  3: "Compras e importación",
-  4: "Facturación, cobros y pagos",
-  5: "Reportes y contabilidad",
-};
+type FlowItem = Localized & { href?: string; phase?: number };
 
-/** Resumen del ERP: los módulos que verá cada rol y en qué fase llegan. */
+const MASTER: FlowItem[] = [
+  { es: "Productos", en: "Products", href: "/erp/lists/productos" },
+  { es: "Clientes", en: "Customers", href: "/erp/lists/clientes" },
+  { es: "Proveedores de inventario", en: "Inventory Suppliers", phase: 3 },
+  { es: "Proveedores de gastos", en: "Non Inventory Vendors", phase: 3 },
+  { es: "Catálogo de cuentas", en: "Chart of Accounts", phase: 5 },
+];
+const PURCHASING: FlowItem[] = [
+  { es: "Órdenes de compra", en: "PO's", phase: 3 },
+  { es: "Facturas de proveedor (SIPL)", en: "Supplier Invoices", phase: 3 },
+  { es: "Devoluciones a proveedor", en: "Inventory Returns", phase: 3 },
+  { es: "Facturas de gastos", en: "Non Inventory Bills", phase: 4 },
+];
+const COMPANY: FlowItem[] = [
+  { es: "Ubicaciones", en: "Locations", href: "/erp/setup/ubicaciones" },
+  { es: "Inventario", en: "Inventory", href: "/erp/inventory" },
+  { es: "Usuarios", en: "Users", href: "/erp/setup/usuarios" },
+];
+const SALES: FlowItem[] = [
+  { es: "Apartados", en: "Holds", href: "/erp/inventory/apartados" },
+  { es: "Pedidos de venta", en: "Sale Order", href: "/erp/sales/pedidos" },
+  { es: "Facturas", en: "Invoices", phase: 4 },
+  { es: "Devoluciones", en: "Returns", phase: 2 },
+];
+const ACCOUNTING: FlowItem[] = [
+  { es: "Cuentas por cobrar", en: "Acct Receivable Home", phase: 4 },
+  { es: "Cuentas por pagar", en: "Acct Payable Home", phase: 4 },
+  { es: "Contabilidad general", en: "General Ledger Home", phase: 5 },
+  { es: "Bancos", en: "Banking Home", phase: 4 },
+];
+
+function Item({ item, locale, className }: { item: FlowItem; locale: Locale; className?: string }) {
+  const label = pick(item, locale);
+  const base = "flex min-h-10 items-center justify-center rounded-xl border border-(--border-card) px-3 py-2 text-center text-xs font-medium";
+  if (item.href) {
+    return <Link href={item.href} className={cn(base, "bg-white text-(--ink) transition-colors hover:bg-(--surface-subtle)", className)}>{label}</Link>;
+  }
+  return (
+    <span title={item.phase ? `${t(locale, "phase")} ${item.phase}` : t(locale, "soon")} className={cn(base, "cursor-default border-dashed bg-transparent text-(--ink-muted)/70", className)}>
+      {label}
+    </span>
+  );
+}
+
+function Block({ title, section, locale, children, className }: { title?: Localized; section?: SectionKey; locale: Locale; children: React.ReactNode; className?: string }) {
+  const heading = title ? pick(title, locale) : null;
+  return (
+    <section className={cn("rounded-2xl border border-(--border-card) bg-white p-4 shadow-(--shadow-card)", className)}>
+      {heading && (
+        <h2 className="mb-3 text-center text-sm font-medium text-(--ink)">
+          {section ? <Link href={sectionHref(section)} className="hover:underline">{heading}</Link> : heading}
+        </h2>
+      )}
+      {children}
+    </section>
+  );
+}
+
+const Arrow = () => <span aria-hidden className="hidden items-center justify-center text-lg text-(--ink-muted) lg:flex">→</span>;
+
+/** Inicio del ERP: el mismo diagrama de flujo que la pantalla de inicio de SPS. */
 export default async function ErpHome() {
-  const user = await getCurrentUser();
+  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const access = spaceAccess(user.permissions);
-  const items = (SPACES.find((s) => s.key === "erp")?.items ?? []).filter((i) => i.href !== "/erp" && access.allowItem(i));
-  const phases = Array.from(new Set(items.map((i) => i.phase ?? 0))).sort();
-  const seesProgress = access.has(["erp.config.manage", "admin.config.manage"]);
+  const seesProgress = access.has(["erp.config.manage", "admin.config.manage"]) || user.permissions.has("admin.users.manage");
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="ERP · Operación"
-        title="ERP de MAYA"
-        description="Reemplazará a Stone Profit por fases. Mientras tanto SPS sigue siendo el sistema oficial; aquí verás cada módulo conforme quede listo."
-        actions={
-          seesProgress ? (
-            <Link href="/admin/erp" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-(--maya-neutral-black) px-4 text-xs font-medium !text-white hover:opacity-90">
-              <Icon name="progress" className="size-4" /> Ver avance
-            </Link>
-          ) : null
-        }
-      />
-      <div className="space-y-5">
-        {phases.map((p, pi) => (
-          <section key={p} className="maya-stagger" style={{ animationDelay: `${pi * 60}ms` }}>
-            <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">
-              Fase {p} · {PHASE_NAME[p] ?? ""}
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {items
-                .filter((i) => (i.phase ?? 0) === p)
-                .map((i) => {
-                  const body = (
-                    <>
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--surface-subtle) text-(--ink-muted)">
-                        <Icon name={i.icon ?? "erp"} className="size-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-(--ink)">{i.label}</p>
-                        <p className="text-[11px] text-(--ink-muted)">{i.ready ? "En pruebas · abrir" : "Próximamente"}</p>
-                      </div>
-                    </>
-                  );
-                  const cls = "flex items-center gap-3 rounded-2xl border border-(--border-card) bg-white p-4 shadow-(--shadow-card)";
-                  return i.ready ? (
-                    <Link key={i.href} href={i.href} className={`${cls} transition-colors hover:bg-(--surface-subtle)/40`}>{body}</Link>
-                  ) : (
-                    <div key={i.href} className={cls}>{body}</div>
-                  );
-                })}
+      {seesProgress && (
+        <div className="flex justify-end">
+          <Link href="/erp/setup/avance" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-card) px-3 text-xs font-medium text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)">
+            <Icon name="progress" className="size-3.5" /> {t(locale, "viewProgress")}
+          </Link>
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_140px]">
+        <div className="space-y-4">
+          <Block title={{ es: "Listas maestras", en: "Master List" }} section="lists" locale={locale}>
+            <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-5">
+              {MASTER.map((i) => <Item key={i.en} item={i} locale={locale} />)}
             </div>
-          </section>
-        ))}
-        {items.length === 0 && <p className="text-sm text-(--ink-muted)">Tu rol aún no tiene módulos del ERP asignados.</p>}
+          </Block>
+
+          <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
+            <Block title={{ es: "Compras", en: "Purchasing Home" }} section="purchases" locale={locale}>
+              <div className="grid gap-2">{PURCHASING.map((i) => <Item key={i.en} item={i} locale={locale} />)}</div>
+            </Block>
+            <Arrow />
+            <Block section="inventory" locale={locale} className="flex flex-col justify-center">
+              <MayaLogo tone="dark" className="mx-auto mb-4 mt-1 w-24" />
+              <div className="grid gap-2">{COMPANY.map((i) => <Item key={i.en} item={i} locale={locale} />)}</div>
+            </Block>
+            <Arrow />
+            <Block title={{ es: "Ventas", en: "Sales Home" }} section="sales" locale={locale}>
+              <div className="grid gap-2">{SALES.map((i) => <Item key={i.en} item={i} locale={locale} />)}</div>
+            </Block>
+          </div>
+
+          <Block title={{ es: "Contabilidad", en: "Accounting" }} section="accounting" locale={locale}>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {ACCOUNTING.map((i) => <Item key={i.en} item={i} locale={locale} />)}
+            </div>
+          </Block>
+        </div>
+
+        <Link
+          href={sectionHref("reports")}
+          className="flex items-center justify-center rounded-2xl border border-(--border-card) bg-white p-4 text-center text-sm font-medium text-(--ink) shadow-(--shadow-card) transition-colors hover:bg-(--surface-subtle)"
+        >
+          {locale === "en" ? "Reports & Analysis" : "Reportes y análisis"}
+        </Link>
       </div>
+
     </div>
   );
 }

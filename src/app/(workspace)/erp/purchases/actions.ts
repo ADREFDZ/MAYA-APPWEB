@@ -1,0 +1,271 @@
+"use server";
+
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { friendlyDbError } from "@/lib/erp/inventory";
+
+/** Compras (ADR-046): proveedores, OC y SIPL. Las reglas y permisos viven en la base de datos (funciones erp_*). */
+export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+
+const uuid = z.uuid();
+const bad = { ok: false as const, error: "Datos inválidos." };
+const date = z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida").nullable());
+const opt = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v ?? null), z.string().max(max).nullable());
+const optUuid = z.preprocess((v) => (v === "" ? null : v ?? null), z.uuid().nullable());
+const num = (min: number, msg: string) => z.coerce.number({ message: msg }).min(min, msg).max(1_000_000_000);
+
+// ---------------------------------------------------------------- proveedores
+const supplierSchema = z.object({
+  legal_name: z.string().trim().min(2, "Escribe el nombre del proveedor").max(200),
+  trade_name: opt(200),
+  kind: z.enum(["empresa", "persona"]),
+  rfc: opt(20),
+  country: z.string().trim().regex(/^[A-Za-z]{2}$/, "País: clave de 2 letras (MX, IT, BR…)"),
+  preferred_currency: z.enum(["MXN", "USD", "EUR"]),
+  email: z.preprocess((v) => (v === "" ? null : v), z.string().trim().toLowerCase().email("Correo inválido").nullable()),
+  phone_e164: z.preprocess((v) => (v === "" ? null : v), z.string().trim().regex(/^\+[1-9][0-9]{7,14}$/, "Teléfono en formato internacional: +39…").nullable()),
+  website: opt(200),
+  supplier_kind: z.enum(["mercancia", "servicios"], { message: "Elige el tipo de proveedor" }),
+  supplier_terms_text: opt(200),
+  lead_time_days: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(0).max(730).nullable()),
+  notes: z.string().trim().max(4000),
+  is_active: z.boolean(),
+});
+
+export async function saveSupplier(id: string | null, values: unknown): Promise<ActionResult<{ id: string }>> {
+  if (id && !uuid.safeParse(id).success) return bad;
+  const parsed = supplierSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos del proveedor." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_supplier_save", { p_id: id, p: parsed.data });
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo guardar el proveedor.") };
+  return { ok: true, data: { id: data as string } };
+}
+
+// ---------------------------------------------------------------- órdenes de compra
+const poLineSchema = z.object({
+  line_kind: z.enum(["producto", "cargo"]),
+  product_id: optUuid,
+  description: z.string().trim().min(1, "Cada renglón necesita descripción").max(300),
+  unit_code: z.string().min(1).max(10),
+  qty: num(0.0001, "Cantidad inválida"),
+  unit_cost: num(0, "Costo inválido"),
+  eta: date,
+  notes: opt(500),
+});
+const poSchema = z.object({
+  supplier_id: z.uuid({ message: "Elige el proveedor" }),
+  currency_code: z.enum(["MXN", "USD", "EUR"]),
+  exchange_rate: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Tipo de cambio inválido").max(1000).nullable()),
+  tax_code: z.string().min(1).max(20),
+  payment_terms_text: opt(200),
+  purchase_warehouse_id: optUuid,
+  ship_to_warehouse_id: optUuid,
+  sales_order_id: optUuid,
+  supplier_so: opt(80),
+  requested_ship_date: date,
+  notes: opt(2000),
+  internal_notes: opt(2000),
+  lines: z.array(poLineSchema).min(1, "Agrega al menos un renglón").max(200),
+});
+
+export async function savePo(id: string | null, values: unknown): Promise<ActionResult<{ id: string }>> {
+  if (id && !uuid.safeParse(id).success) return bad;
+  const parsed = poSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la orden de compra." };
+  if (parsed.data.currency_code !== "MXN" && !parsed.data.exchange_rate) return { ok: false, error: "Escribe el tipo de cambio de la OC." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_po_save", { p_po: id, p: parsed.data });
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo guardar la orden de compra.") };
+  return { ok: true, data: { id: data as string } };
+}
+
+export async function issuePo(id: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_issue", { p_po: id });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo emitir la OC.") };
+  return { ok: true };
+}
+
+export async function closePo(id: string, cancel: boolean, reason: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe el motivo." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_close", { p_po: id, p_cancel: cancel, p_reason: reason.trim().slice(0, 500) });
+  if (error) return { ok: false, error: friendlyDbError(error, cancel ? "No se pudo cancelar la OC." : "No se pudo cerrar la OC.") };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- SIPL
+const shipment = {
+  invoice_number: opt(80),
+  invoice_date: date,
+  bl_date: date,
+  due_date: date,
+  eta: date,
+  shipment_method: z.preprocess((v) => (v === "" ? null : v ?? null), z.enum(["maritimo", "terrestre", "aereo", "ferroviario"]).nullable()),
+  shipment_terms: z.preprocess((v) => (v === "" ? null : v ?? null), z.enum(["FOB", "CIF", "CFR", "EXW", "FCA", "DAP", "DDP", "otro"]).nullable()),
+  container_number: opt(40),
+  freight_forwarder: opt(120),
+  transit_status: z.enum(["no_enviado", "listo", "en_el_mar", "en_puerto", "retenido_aduana", "en_tren", "en_camino"]),
+  exchange_rate: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Tipo de cambio inválido").max(1000).nullable()),
+  notes: opt(2000),
+};
+const siplCreateSchema = z.object({
+  ...shipment,
+  lines: z
+    .array(
+      z.object({
+        po_line_id: optUuid,
+        description: opt(300),
+        unit_code: opt(10),
+        billed_qty: num(0, "Cantidad facturada inválida"),
+        unit_cost: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().min(0, "Costo inválido").max(1_000_000_000).nullable()),
+      }),
+    )
+    .min(1, "Agrega al menos un renglón")
+    .max(200),
+});
+
+/** Add Supplier Invoice/Packing List desde la OC. */
+export async function createSipl(poId: string, values: unknown): Promise<ActionResult<{ id: string }>> {
+  if (!uuid.safeParse(poId).success) return bad;
+  const parsed = siplCreateSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la SIPL." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_sipl_create", { p_po: poId, p: parsed.data });
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo crear la SIPL.") };
+  return { ok: true, data: { id: data as string } };
+}
+
+const siplUpdateSchema = z.object({ ...shipment, internal_notes: opt(2000) }).partial();
+
+/** Datos del embarque (estado del viaje, ETA, contenedor…). Solo se mandan los campos que cambiaron. */
+export async function updateSipl(id: string, values: unknown): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return bad;
+  const parsed = siplUpdateSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos del embarque." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_update", { p_sipl: id, p: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar el embarque.") };
+  return { ok: true };
+}
+
+const slabSchema = z.object({
+  block: opt(60),
+  bundle: opt(60),
+  supplier_ref: opt(60),
+  supplier_barcode: opt(80),
+  length_cm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Largo inválido").max(2000).nullable()),
+  width_cm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Ancho inválido").max(2000).nullable()),
+  thickness_mm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Espesor inválido").max(500).nullable()),
+  qty: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Cantidad inválida").max(1_000_000).nullable()),
+});
+
+/** Captura del packing list: placas en tránsito de un renglón (serie SIPL-n y código MSI los pone la base). */
+export async function addSlabs(lineId: string, slabs: unknown): Promise<ActionResult<{ count: number }>> {
+  if (!uuid.safeParse(lineId).success) return bad;
+  const parsed = z.array(slabSchema).min(1, "Agrega al menos una placa").max(500).safeParse(slabs);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa el packing list." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_sipl_add_slabs", { p_line: lineId, p_slabs: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar el packing list.") };
+  return { ok: true, data: { count: Number(data ?? 0) } };
+}
+
+export async function removeSlab(unitId: string): Promise<ActionResult> {
+  if (!uuid.safeParse(unitId).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_remove_slab", { p_unit: unitId });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo quitar la placa.") };
+  return { ok: true };
+}
+
+const receiveSchema = z.object({
+  warehouse_id: z.uuid({ message: "Elige el almacén" }),
+  location_id: optUuid,
+  received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
+  condition: z.enum(["buena", "pendiente_inspeccion", "danada"]),
+  slabs: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        length_cm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(2000).nullable()),
+        width_cm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(2000).nullable()),
+        qty: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(1_000_000).nullable()),
+        condition: z.preprocess((v) => (v === "" ? null : v ?? null), z.enum(["buena", "pendiente_inspeccion", "danada"]).nullable()),
+      }),
+    )
+    .max(500),
+});
+
+/** Receive Inventory: todas las placas en tránsito de la SIPL entran al almacén (Almacén). */
+export async function receiveSipl(id: string, values: unknown): Promise<ActionResult<{ count: number }>> {
+  if (!uuid.safeParse(id).success) return bad;
+  const parsed = receiveSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la recepción." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_sipl_receive", { p_sipl: id, p: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo registrar la recepción.") };
+  return { ok: true, data: { count: Number(data ?? 0) } };
+}
+
+export async function cancelSipl(id: string, reason: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe el motivo." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_cancel", { p_sipl: id, p_reason: reason.trim().slice(0, 500) });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cancelar la SIPL.") };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- facturas de gasto (Freight Bills de SPS)
+const billSchema = z.object({
+  bill_kind: z.enum(["flete", "gasto"]),
+  vendor_id: z.uuid({ message: "Elige el proveedor" }),
+  warehouse_id: optUuid,
+  invoice_number: opt(60),
+  invoice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Captura la fecha de la factura"),
+  due_date: date,
+  payment_terms_code: z.string().min(1, "Elige las condiciones de pago").max(40),
+  tax_code: opt(20),
+  currency_code: z.enum(["MXN", "USD", "EUR"]),
+  exchange_rate: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive("Tipo de cambio inválido").max(1000).nullable()),
+  sipl_id: optUuid,
+  sales_order_id: optUuid,
+  alloc_by_tariff: z.coerce.number().min(0, "La parte por arancel no puede ser negativa").max(1_000_000_000),
+  hold_payment: z.boolean(),
+  hold_reason: opt(500),
+  printed_notes: opt(2000),
+  internal_notes: opt(2000),
+  lines: z
+    .array(z.object({
+      account_name: opt(120),
+      service: opt(120),
+      description: opt(500),
+      qty: num(0.0001, "Cantidad inválida"),
+      unit_code: opt(10),
+      unit_price: z.coerce.number({ message: "Precio inválido" }).min(-1_000_000_000).max(1_000_000_000),
+      taxable: z.boolean(),
+    }))
+    .min(1, "Agrega al menos un renglón")
+    .max(60),
+});
+
+export async function saveBill(id: string | null, values: unknown): Promise<ActionResult<{ id: string }>> {
+  if (id && !uuid.safeParse(id).success) return bad;
+  const parsed = billSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la factura." };
+  if (parsed.data.currency_code !== "MXN" && !parsed.data.exchange_rate) return { ok: false, error: "Captura el tipo de cambio." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_bill_save", { p_id: id, p: parsed.data });
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo guardar la factura.") };
+  return { ok: true, data: { id: data as string } };
+}
+
+export async function cancelBill(id: string, reason: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe el motivo." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_bill_cancel", { p_id: id, p_reason: reason.trim().slice(0, 500) });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cancelar.") };
+  return { ok: true };
+}

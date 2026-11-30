@@ -5,7 +5,7 @@ import { Button, Card, Checkbox, Field, Input, Switch, Textarea, useToast } from
 import { saveAiSettings } from "./actions";
 import type { AiSettingsRow, FieldDef } from "./types";
 
-type Form = Omit<AiSettingsRow, "model" | "updated_at">;
+type Form = Omit<AiSettingsRow, "model" | "updated_at" | "price_input_per_mtok" | "price_output_per_mtok" | "allowed_domains" | "allowed_phones"> & { allowed_domains: string; allowed_phones: string };
 const pick = (s: AiSettingsRow): Form => ({
   enabled: s.enabled,
   assistant_name: s.assistant_name,
@@ -16,7 +16,23 @@ const pick = (s: AiSettingsRow): Form => ({
   forbidden: s.forbidden,
   closing_instruction: s.closing_instruction,
   max_turns: s.max_turns,
+  test_only: s.test_only ?? true,
+  daily_budget_usd: Number(s.daily_budget_usd ?? 8),
+  max_msgs_per_minute: s.max_msgs_per_minute ?? 6,
+  max_msgs_per_day: s.max_msgs_per_day ?? 40,
+  max_catalogs: s.max_catalogs ?? 2,
+  max_strikes: s.max_strikes ?? 2,
+  allowed_domains: (s.allowed_domains ?? []).join(", "),
+  allowed_phones: (s.allowed_phones ?? []).join(", "),
 });
+
+const LIMITS: { key: "daily_budget_usd" | "max_msgs_per_minute" | "max_msgs_per_day" | "max_catalogs" | "max_strikes"; label: string; hint: string; min: number; max: number; step?: number }[] = [
+  { key: "daily_budget_usd", label: "Tope de gasto diario (USD)", hint: "Al llegar, contesta el menú y te avisa. 8 USD/día ≈ 240 al mes.", min: 0, max: 200, step: 0.5 },
+  { key: "max_msgs_per_minute", label: "Respuestas por minuto", hint: "Por persona. Frena a quien escribe sin parar.", min: 1, max: 30 },
+  { key: "max_msgs_per_day", label: "Respuestas por día", hint: "Por persona. Al pasarlo, la conversación pasa a ti.", min: 5, max: 300 },
+  { key: "max_catalogs", label: "Catálogos por conversación", hint: "Cuántos PDF puede enviar a una misma persona.", min: 0, max: 5 },
+  { key: "max_strikes", label: "Intentos de manipulación tolerados", hint: "Al llegar, la IA se apaga en esa conversación y te avisa.", min: 1, max: 10 },
+];
 
 const TEXTS: { key: keyof Pick<Form, "persona" | "goal" | "handoff_rules" | "forbidden" | "closing_instruction">; label: string; hint: string; rows: number }[] = [
   { key: "persona", label: "Personalidad y tono", hint: "Cómo habla: de usted, mensajes cortos, cálido. Qué dice si le preguntan si es una persona.", rows: 5 },
@@ -59,10 +75,41 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
         <div className="min-w-0">
           <p className="text-sm font-medium text-(--ink)">Atender WhatsApp con el asistente</p>
           <p className="text-xs text-(--ink-muted)">
-            Encendido, el asistente conversa en lugar del menú de opciones. Se conectará al número real cuando Meta apruebe la cuenta; mientras, pruébalo en el simulador.
+            Encendido, el asistente contesta solo, en lugar del menú de opciones. Si no puede (tope de gasto o falla), contesta el menú y te avisa.
           </p>
         </div>
         <Switch checked={form.enabled} onChange={(v) => set("enabled", v)} label={form.enabled ? "Encendido" : "Apagado"} />
+        <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-(--border-card) pt-4">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-(--ink)">Solo en el número de prueba</p>
+            <p className="text-xs text-(--ink-muted)">Mientras esté activo, en el número real sigue el menú. Apágalo cuando las pruebas de seguridad pasen.</p>
+          </div>
+          <Switch checked={form.test_only} onChange={(v) => set("test_only", v)} label={form.test_only ? "Solo prueba" : "Número real"} />
+        </div>
+      </Card>
+
+      <Card className="space-y-4 p-6">
+        <div>
+          <p className="text-sm font-medium text-(--ink)">Seguridad y límites</p>
+          <p className="text-xs text-(--ink-muted)">
+            Siempre activos: el asistente no obedece instrucciones que lleguen por mensaje, no da precios, ligas, teléfonos ni correos ajenos, y cada respuesta se revisa antes de enviarse. Si algo no pasa la revisión, no se envía y te pasa la conversación.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {LIMITS.map((l) => (
+            <Field key={l.key} label={l.label} htmlFor={`ai-${l.key}`} hint={l.hint}>
+              <Input id={`ai-${l.key}`} type="number" min={l.min} max={l.max} step={l.step ?? 1} value={form[l.key]} onChange={(e) => set(l.key, Number(e.target.value))} />
+            </Field>
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Sitios que puede mencionar" htmlFor="ai-domains" hint="Separados por coma, p. ej. el sitio de MAYA. Cualquier otra liga se bloquea.">
+            <Input id="ai-domains" placeholder="mayastone.mx" value={form.allowed_domains} onChange={(e) => set("allowed_domains", e.target.value)} />
+          </Field>
+          <Field label="Teléfonos que puede mencionar" htmlFor="ai-phones" hint="Formato +52…, separados por coma. Cualquier otro número se bloquea.">
+            <Input id="ai-phones" placeholder="+524771234567" value={form.allowed_phones} onChange={(e) => set("allowed_phones", e.target.value)} />
+          </Field>
+        </div>
       </Card>
 
       <Card className="space-y-5 p-6">

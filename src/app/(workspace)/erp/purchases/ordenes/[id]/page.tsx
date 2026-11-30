@@ -1,0 +1,69 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { PO_LINE_SELECT, PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type PoLine, type PoRow, type PurchaseCosts } from "../../shared";
+import { loadEditorData } from "../editor-data";
+import { PoEditor } from "../po-editor";
+import { PoView, type LineProgress } from "./po-view";
+
+export const metadata = { title: "Orden de compra" };
+
+/** Orden de compra (vPO de SPS). En borrador y con permiso, se abre el editor. */
+export default async function OcPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const user = await getCurrentUser();
+  const p = user.permissions;
+  if (!PURCHASING_PERMS.some((x) => p.has(x))) redirect("/");
+  const supabase = await createClient();
+  const [po, lines, siplLines, people] = await Promise.all([
+    supabase.from("purchase_orders").select(PO_SELECT).eq("id", id).maybeSingle(),
+    supabase.from("purchase_order_lines").select(PO_LINE_SELECT).eq("po_id", id).order("position"),
+    supabase.from("supplier_invoice_lines").select("id, po_line_id, billed_qty, supplier_invoices!inner(po_id, status)").eq("supplier_invoices.po_id", id),
+    supabase.rpc("crm_people"),
+  ]);
+  if (!po.data) notFound();
+  const canEdit = p.has("erp.purchasing.manage");
+  const showCosts = canSeePurchaseCosts(p);
+  // Importes aparte: Almacén no los ve (la base no se los da).
+  const costs = showCosts ? ((await supabase.rpc("erp_purchase_costs", { p_po: id })).data as PurchaseCosts | null) : null;
+  const row = { ...(po.data as unknown as PoRow), subtotal: Number(costs?.po?.subtotal ?? 0), tax_total: Number(costs?.po?.tax_total ?? 0), total: Number(costs?.po?.total ?? 0) };
+  const poLines = ((lines.data ?? []) as unknown as PoLine[]).map((l) => ({ ...l, unit_cost: Number(costs?.lines[l.id]?.unit_cost ?? 0), line_total: Number(costs?.lines[l.id]?.line_total ?? 0) }));
+
+  if (row.status === "borrador" && canEdit) {
+    const data = await loadEditorData(supabase);
+    return <PoEditor po={row} lines={poLines} data={data} />;
+  }
+
+  // Avance por renglón (Qty · Fulfilled · Balance de SPS): facturado en SIPL vigentes y recibido en las recibidas.
+  type SL = { id: string; po_line_id: string | null; billed_qty: number; supplier_invoices: { status: string } };
+  const sl = ((siplLines.data ?? []) as unknown as SL[]).filter((l) => l.supplier_invoices.status !== "cancelada");
+  const received = sl.filter((l) => l.supplier_invoices.status === "recibida").map((l) => l.id);
+  const recMeasures = received.length
+    ? await supabase.from("stock_units").select("supplier_invoice_line_id, stock_unit_measures(stage, qty)").in("supplier_invoice_line_id", received)
+    : { data: [] };
+  const recByLine = new Map<string, number>();
+  for (const u of (recMeasures.data ?? []) as { supplier_invoice_line_id: string; stock_unit_measures: { stage: string; qty: number | null }[] }[]) {
+    const q = Number(u.stock_unit_measures.find((m) => m.stage === "recibida")?.qty ?? 0);
+    recByLine.set(u.supplier_invoice_line_id, (recByLine.get(u.supplier_invoice_line_id) ?? 0) + q);
+  }
+  const progress: Record<string, LineProgress> = {};
+  for (const l of sl) {
+    if (!l.po_line_id) continue;
+    const x = (progress[l.po_line_id] ??= { billed: 0, received: 0 });
+    x.billed += Number(l.billed_qty);
+    if (l.supplier_invoices.status === "recibida") x.received += recByLine.get(l.id) ?? Number(l.billed_qty);
+  }
+
+  return (
+    <PoView
+      po={row}
+      lines={poLines}
+      progress={progress}
+      people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      userId={user.id}
+      canEdit={canEdit}
+      showCosts={showCosts}
+    />
+  );
+}

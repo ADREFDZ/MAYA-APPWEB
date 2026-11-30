@@ -34,7 +34,6 @@ export default async function RolesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Administración"
         title="Roles y permisos"
         description="Qué puede ver y hacer cada rol. Los permisos los aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite."
       />

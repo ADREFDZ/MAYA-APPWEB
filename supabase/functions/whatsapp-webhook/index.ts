@@ -8,6 +8,11 @@
 //   META_APP_SECRET        clave secreta de la app MAYA DEVELOPERS (firma X-Hub-Signature-256)
 //   WHATSAPP_VERIFY_TOKEN  texto libre para verificar el webhook en Meta
 // Opcional: GRAPH_API_VERSION (por omisión v25.0)
+// Asistente de IA (ADR-047): ANTHROPIC_API_KEY. Solo contesta si está encendido en Administración → WhatsApp →
+// Asistente IA (y, con «solo número de prueba», únicamente ahí). Si no puede, contesta el menú de siempre.
+// Coexistencia (número real en la app de WhatsApp Business y en la API): también recibe los campos
+// smb_message_echoes, smb_app_state_sync, history y account_update (ver coexistence.ts). Esos se guardan
+// sin pasar por el bot; si el administrador contesta desde el celular, el bot se calla en esa conversación.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -33,6 +38,19 @@ import {
   type RegionAlias,
   type RegionOption,
 } from "./flow.ts";
+import {
+  HISTORY_DECLINED_CODE,
+  historyFinished,
+  parseAccountUpdate,
+  parseEchoes,
+  parseHistory,
+  parseStateSync,
+  pauseAfterHumanReply,
+  type Json,
+  type SimpleMessage,
+} from "./coexistence.ts";
+import { type LiveConversation, loadLiveConfig, processWithAi } from "./live-ai.ts";
+import { parseReferral } from "../whatsapp-agent/context.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
@@ -59,6 +77,9 @@ type MetaMessage = {
     button_reply?: { id: string; title: string };
     list_reply?: { id: string; title: string };
   };
+  image?: { id: string; mime_type?: string; caption?: string };
+  /** Anuncio de Meta (Click-to-WhatsApp): llega en el primer mensaje después del clic. */
+  referral?: Record<string, unknown>;
 };
 type MetaStatus = { id: string; status: string; errors?: { title?: string; message?: string }[] };
 type MetaValue = {
@@ -67,7 +88,7 @@ type MetaValue = {
   messages?: MetaMessage[];
   statuses?: MetaStatus[];
 };
-type MetaBody = { object?: string; entry?: { changes?: { field: string; value: MetaValue }[] }[] };
+type MetaBody = { object?: string; entry?: { id?: string; changes?: { field: string; value: MetaValue }[] }[] };
 
 type Stored = {
   conversationId: string;
@@ -79,6 +100,7 @@ type Stored = {
   waId: string;
   name: string | null;
   inbound: Inbound;
+  raw: MetaMessage;
 };
 
 type RoutingContact = {
@@ -180,7 +202,11 @@ async function storeAll(body: MetaBody): Promise<Stored[]> {
 
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
-      if (change.field !== "messages") continue;
+      // Coexistencia: ecos, contactos, historial y avisos de la cuenta. Se guardan; el bot no los procesa.
+      if (change.field !== "messages") {
+        await storeCoexistence(change.field, change.value as unknown as Json, entry.id ?? null);
+        continue;
+      }
       const value = change.value;
       const phoneNumberId = value.metadata?.phone_number_id;
       if (!phoneNumberId) continue;
@@ -247,7 +273,7 @@ async function storeInbound(channelId: string, isTest: boolean, phoneNumberId: s
       direction: "in",
       author: "customer",
       msg_type: m.type,
-      body: describeInbound(inbound),
+      body: describeInbound(inbound, m),
       payload: m,
       external_id: m.id,
       status: "received",
@@ -265,7 +291,184 @@ async function storeInbound(channelId: string, isTest: boolean, phoneNumberId: s
     .update({ last_inbound_at: at.toISOString(), window_expires_at: new Date(at.getTime() + 24 * 3600_000).toISOString() })
     .eq("id", conv.id);
 
-  return { conversationId: conv.id, messageId: msg.id, channelId, isTest, phoneNumberId, identityId: identity.id, waId: m.from, name, inbound };
+  // Anuncio de origen: se guarda solo la primera vez (Meta lo manda en el primer mensaje tras el clic).
+  const ad = parseReferral(m.referral);
+  if (ad) await db.from("conversations").update({ ad_referral: { ...ad, captured_at: new Date().toISOString() } }).eq("id", conv.id).is("ad_referral", null);
+
+  return { conversationId: conv.id, messageId: msg.id, channelId, isTest, phoneNumberId, identityId: identity.id, waId: m.from, name, inbound, raw: m };
+}
+
+// ---------------------------------------------------------------------------
+// 1b) Coexistencia (docs/12 · número real en la app de WhatsApp Business y en la API)
+// ---------------------------------------------------------------------------
+type CoexChannel = { id: string; display_phone: string | null; contacts_synced_count: number; history_imported_count: number };
+
+async function findCoexChannel(value: Json, wabaId: string | null): Promise<CoexChannel | null> {
+  const fields = "id, display_phone, contacts_synced_count, history_imported_count";
+  const phoneNumberId = (value.metadata as { phone_number_id?: string } | undefined)?.phone_number_id;
+  if (phoneNumberId) {
+    const { data } = await db.from("channels").select(fields).eq("kind", "whatsapp").eq("external_id", phoneNumberId).maybeSingle();
+    if (data) return data;
+  }
+  if (wabaId) {
+    const { data } = await db.from("channels").select(fields).eq("kind", "whatsapp").eq("waba_id", wabaId).eq("coexistence", true).limit(1).maybeSingle();
+    if (data) return data;
+  }
+  return null;
+}
+
+async function storeCoexistence(field: string, value: Json, wabaId: string | null) {
+  if (!["smb_message_echoes", "smb_app_state_sync", "history", "account_update"].includes(field)) return;
+  const channel = await findCoexChannel(value, wabaId);
+  if (!channel) {
+    console.warn("whatsapp-webhook: aviso de coexistencia sin canal registrado", field, wabaId);
+    return;
+  }
+
+  if (field === "account_update") {
+    const ev = parseAccountUpdate(value);
+    if (ev.connected === null) return;
+    await db.from("channels").update(
+      ev.connected
+        ? { connection_status: "connected", disconnected_at: null, disconnect_reason: null, is_active: true }
+        : { connection_status: "disconnected", disconnected_at: new Date().toISOString(), disconnect_reason: [ev.event, ev.reason].filter(Boolean).join(" · ") },
+    ).eq("id", channel.id);
+    if (!ev.connected) {
+      await notifyAdmins(
+        "WhatsApp se desconectó del sistema",
+        `Meta avisó ${ev.event}${ev.reason ? ` (${ev.reason})` : ""}. El número sigue en el celular, pero el bot ya no recibe mensajes. Revisa Administración → WhatsApp → Conexión.`,
+      );
+    }
+    return;
+  }
+
+  if (field === "smb_app_state_sync") {
+    const contacts = parseStateSync(value);
+    for (const c of contacts) {
+      if (c.action === "remove") {
+        await db.from("channel_identities").update({ address_book_name: null }).eq("kind", "whatsapp").eq("external_id", c.waId);
+      } else {
+        await db.from("channel_identities").upsert(
+          { kind: "whatsapp", external_id: c.waId, address_book_name: c.name },
+          { onConflict: "kind,external_id" },
+        );
+      }
+    }
+    await db.from("channels").update({
+      contacts_sync_status: "done",
+      contacts_synced_count: channel.contacts_synced_count + contacts.filter((c) => c.action === "add").length,
+    }).eq("id", channel.id);
+    return;
+  }
+
+  const settings = await db.from("bot_settings").select("pause_days").eq("id", 1).maybeSingle();
+  const pauseDays = settings.data?.pause_days ?? PAUSE_DAYS;
+
+  if (field === "smb_message_echoes") {
+    // Contestaste desde el celular: se guarda en la bandeja y el bot se calla en esa conversación.
+    for (const m of parseEchoes(value)) {
+      const convId = await ensureConversation(channel.id, m.customerWaId);
+      const inserted = await insertSimple(convId, m, "business_app");
+      if (!inserted) continue;
+      await db.from("conversations").update({
+        status: "human",
+        bot_paused_until: pauseAfterHumanReply(new Date(), pauseDays).toISOString(),
+      }).eq("id", convId);
+    }
+    return;
+  }
+
+  // history
+  const businessDigits = (channel.display_phone ?? "").replace(/\D/g, "");
+  let imported = 0;
+  for (const chunk of parseHistory(value, businessDigits)) {
+    if (chunk.errorCode !== null) {
+      const declined = chunk.errorCode === HISTORY_DECLINED_CODE;
+      await db.from("channels").update({
+        history_sync_status: declined ? "declined" : "failed",
+        last_error: declined ? null : `Historial: ${chunk.errorText ?? chunk.errorCode}`,
+      }).eq("id", channel.id);
+      continue;
+    }
+    const lastByConv = new Map<string, Date>();
+    for (const m of chunk.messages) {
+      const convId = await ensureConversation(channel.id, m.customerWaId);
+      if (await insertSimple(convId, m, m.direction === "out" ? "business_app" : "customer")) imported++;
+      const prev = lastByConv.get(convId);
+      if (!prev || m.at > prev) lastByConv.set(convId, m.at);
+    }
+    // Clientes con plática previa: el bot no los recibe con el menú mientras dure la pausa desde su último mensaje.
+    for (const [convId, last] of lastByConv) {
+      const until = pauseAfterHumanReply(last, pauseDays);
+      if (until > new Date()) {
+        await db.from("conversations").update({ status: "human", bot_paused_until: until.toISOString() }).eq("id", convId).eq("status", "bot");
+      }
+    }
+    await db.from("channels").update({
+      history_sync_status: historyFinished(chunk) ? "done" : "receiving",
+      history_progress: chunk.progress,
+      history_imported_count: channel.history_imported_count + imported,
+    }).eq("id", channel.id);
+    channel.history_imported_count += imported;
+    imported = 0;
+  }
+}
+
+const convCache = new Map<string, string>();
+async function ensureConversation(channelId: string, waId: string): Promise<string> {
+  const key = `${channelId}:${waId}`;
+  const cached = convCache.get(key);
+  if (cached) return cached;
+  const { data: identity, error } = await db
+    .from("channel_identities")
+    .upsert({ kind: "whatsapp", external_id: waId }, { onConflict: "kind,external_id", ignoreDuplicates: false })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const { data: conv, error: convErr } = await db
+    .from("conversations")
+    .upsert({ channel_id: channelId, identity_id: identity.id }, { onConflict: "channel_id,identity_id", ignoreDuplicates: false })
+    .select("id")
+    .single();
+  if (convErr) throw convErr;
+  if (convCache.size > 5000) convCache.clear();
+  convCache.set(key, conv.id);
+  return conv.id;
+}
+
+/** Guarda un mensaje de coexistencia; false si ya existía (reintento de Meta). No pasa por el bot. */
+async function insertSimple(conversationId: string, m: SimpleMessage, author: "customer" | "business_app"): Promise<boolean> {
+  const { error } = await db.from("messages").insert({
+    conversation_id: conversationId,
+    direction: m.direction,
+    author,
+    msg_type: m.type,
+    body: m.body,
+    payload: m.raw,
+    external_id: m.id,
+    status: m.status ?? (m.direction === "in" ? "received" : "sent"),
+    processed_at: new Date().toISOString(),
+    created_at: m.at.toISOString(),
+  });
+  if (error) {
+    if (error.code === "23505") return false;
+    throw error;
+  }
+  return true;
+}
+
+/** Aviso en la campana para quienes administran la configuración del CRM. */
+async function notifyAdmins(title: string, body: string) {
+  const { data: perms } = await db.from("role_permissions").select("role_id").eq("permission_code", "crm.config.manage");
+  const roleIds = (perms ?? []).map((r) => r.role_id);
+  if (!roleIds.length) return;
+  const { data: links } = await db.from("user_roles").select("user_id").in("role_id", roleIds);
+  const candidates = [...new Set((links ?? []).map((u) => u.user_id as string))];
+  if (!candidates.length) return;
+  const { data: active } = await db.from("profiles").select("id").in("id", candidates).eq("is_active", true);
+  const ids = (active ?? []).map((p) => p.id as string);
+  if (!ids.length) return;
+  await db.from("notifications").insert(ids.map((user_id) => ({ user_id, kind: "sistema", title, body, link: "/admin/whatsapp?tab=conexion" })));
 }
 
 function parseInbound(m: MetaMessage): Inbound {
@@ -276,7 +479,8 @@ function parseInbound(m: MetaMessage): Inbound {
   return { kind: "other", label: m.type };
 }
 
-function describeInbound(i: Inbound): string {
+function describeInbound(i: Inbound, m?: MetaMessage): string {
+  if (m?.type === "image") return m.image?.caption ? `[imagen] ${m.image.caption.slice(0, 1000)}` : "[imagen]";
   if (i.kind === "text") return i.text;
   if (i.kind === "other") return `[${i.label}]`;
   return i.title;
@@ -326,6 +530,32 @@ async function processMessage(item: Stored) {
   // sin fecha de pausa, hasta que alguien la regrese al bot).
   const humanActive = conv.status === "human" && (!state.pausedUntil || state.pausedUntil > new Date());
   if (humanActive || conv.status === "closed") return markProcessed(item);
+
+  // Asistente de IA (ADR-047): si está encendido, contesta él; si no puede (tope de gasto, falla), sigue el menú.
+  // Lo que escriba un número de prueba como «reiniciar» ya se atendió arriba.
+  const ai = await loadLiveConfig(db, item.isTest);
+  if (ai && (item.inbound.kind === "text" || item.raw.type === "image")) {
+    const liveConv = conv as unknown as LiveConversation;
+    // Pasada la pausa tras registrarse, la conversación puede volver a registrarse.
+    if (conv.status === "routed" && (!state.pausedUntil || state.pausedUntil <= new Date()) && liveConv.ai_state && typeof liveConv.ai_state === "object") {
+      liveConv.ai_state = { ...(liveConv.ai_state as Record<string, unknown>), outcome: undefined };
+    }
+    const handled = await processWithAi(
+      { conversationId: item.conversationId, messageId: item.messageId, isTest: item.isTest, phoneNumberId: item.phoneNumberId, waId: item.waId, name: item.name, raw: item.raw },
+      liveConv,
+      ai,
+      {
+        db,
+        graph,
+        token: () => env("WHATSAPP_TOKEN"),
+        sendText: async (text, author) => (await send(item, { type: "text", text: { body: text, preview_url: false } }, text, author)),
+        aliases,
+        pauseDays: ctx.settings.pause_days,
+        timezone: ctx.settings.timezone,
+      },
+    );
+    if (handled) return markProcessed(item);
+  }
 
   const decision = decide(state, item.inbound, aliases, ctx.regions, ctx.options);
   await execute(item, conv, decision, ctx);
@@ -579,7 +809,7 @@ function sendText(item: Stored, text: string) {
   return send(item, { type: "text", text: { body: text, preview_url: false } }, text);
 }
 
-async function send(item: Stored, payload: Record<string, unknown> & { type: string }, logBody: string) {
+async function send(item: Stored, payload: Record<string, unknown> & { type: string }, logBody: string, author: "bot" | "agent_ai" = "bot"): Promise<boolean> {
   // Meta entrega wa_id de México como 521XXXXXXXXXX; se responde en formato 52XXXXXXXXXX.
   const to = waIdToE164(item.waId).replace("+", "");
   let ok = false;
@@ -601,7 +831,7 @@ async function send(item: Stored, payload: Record<string, unknown> & { type: str
   await db.from("messages").insert({
     conversation_id: item.conversationId,
     direction: "out",
-    author: "bot",
+    author,
     msg_type: payload.type,
     body: logBody,
     payload,
@@ -610,4 +840,5 @@ async function send(item: Stored, payload: Record<string, unknown> & { type: str
     error: errText,
   });
   if (!ok) console.error("whatsapp-webhook: fallo al enviar", errText);
+  return ok;
 }

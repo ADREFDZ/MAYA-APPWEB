@@ -14,6 +14,7 @@ export function Simulator({ fields, onSavedExample }: { fields: FieldDef[]; onSa
   const [turns, setTurns] = useState<SimTurn[]>([]);
   const [state, setState] = useState<SimResponse["state"]>({ data: {} });
   const [usage, setUsage] = useState({ input: 0, output: 0 });
+  const [security, setSecurity] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -38,7 +39,15 @@ export function Simulator({ fields, onSavedExample }: { fields: FieldDef[]; onSa
         return;
       }
       const r = res.data!;
-      setTurns([...history, { role: "asistente", text: r.reply }]);
+      const catalogs = r.events.filter((e) => e.type === "catalogo").map((e) => e.code);
+      setTurns([...history, { role: "asistente", text: r.reply + (catalogs.length ? `\n[En WhatsApp enviaría el catálogo ${catalogs.join(", ")}]` : "") }]);
+      setSecurity(
+        r.skippedModel
+          ? "Se detectó un intento de cambiar las reglas: contestó con el mensaje fijo, sin consultar a la IA. En WhatsApp cuenta como un intento."
+          : r.blocked
+            ? `La respuesta de la IA no pasó la revisión de seguridad (${r.flags.filter((f) => f !== "bloqueada").join(", ")}) y se cambió por un mensaje fijo. En WhatsApp pasaría a una persona.`
+            : null,
+      );
       setState(r.state);
       setUsage((u) => ({ input: u.input + r.usage.input, output: u.output + r.usage.output }));
       input.current?.focus();
@@ -46,6 +55,7 @@ export function Simulator({ fields, onSavedExample }: { fields: FieldDef[]; onSa
   };
 
   const reset = () => {
+    setSecurity(null);
     setTurns([]);
     setState({ data: {} });
     setUsage({ input: 0, output: 0 });
@@ -125,6 +135,7 @@ export function Simulator({ fields, onSavedExample }: { fields: FieldDef[]; onSa
         </div>
 
         {error && <p className="border-t border-danger/20 bg-danger/5 px-5 py-2 text-xs text-danger">{error}</p>}
+        {security && <p className="border-t border-warning/30 bg-warning/10 px-5 py-2 text-xs text-(--ink)">{security}</p>}
         <form
           className="flex items-end gap-2 border-t border-(--border-card) p-3"
           onSubmit={(e) => {
@@ -204,6 +215,7 @@ function Outcome({ state }: { state: SimResponse["state"] }) {
     prospecto: { tone: "ok" as const, title: "Prospecto registrado", text: "En WhatsApp llegaría a Solicitudes con la sugerencia de vendedor para que la valides." },
     proveedor: { tone: "info" as const, title: "Proveedor registrado", text: "En WhatsApp llegaría a Solicitudes para Compras." },
     ayuda: { tone: "warning" as const, title: "Pidió ayuda a una persona", text: "En WhatsApp te llegaría una notificación para que continúes la conversación desde la app." },
+    asesor: { tone: "info" as const, title: "Avisó a su asesor", text: "En WhatsApp, el asesor de este contacto recibiría un aviso con el resumen." },
   }[state.outcome!];
   return (
     <div className="maya-row-in mx-auto mt-3 max-w-md rounded-2xl border border-(--border-card) bg-white p-4 text-center">
