@@ -2,13 +2,13 @@ import { createClient } from "@/lib/supabase/server";
 import type { CrmKind, OptionList } from "./config";
 import { parseLayout } from "./layout";
 
-export type CrmOption = { id: string; list: OptionList; code: string; label: string; position: number; is_active: boolean };
+export type CrmOption = { id: string; list: OptionList; code: string; label: string; position: number; is_active: boolean; color?: string | null };
 export type Seller = { id: string; name: string };
 export type BoardAlert = { id: string; severity: string; title: string };
 
 const SELECT: Record<CrmKind, string> = {
-  lead: "id, code, name, stage, stage_changed_at, next_follow_up, owner_id, origin, client_type, location, whatsapp_e164, email, instagram, quote_sps, disqualify_reason, comments, comments_aa, project, company, contact_name, assigned_at, past_comments, updated_at, deal_id, source_request_id, custom_fields, created_at, deal:deals!leads_deal_fk(code, stage)",
-  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, location, sps_mxn, closed_at, negocio, project_type, advance_pct, custom_fields, created_at, updated_at, account_id, contact_id, opportunity_number",
+  lead: "id, code, name, stage, stage_changed_at, next_follow_up, owner_id, origin, client_type, location, whatsapp_e164, email, instagram, quote_sps, disqualify_reason, comments, comments_aa, project, company, contact_name, assigned_at, assigned_by, past_comments, updated_at, updated_by, created_by, deal_id, source_request_id, custom_fields, created_at, deal:deals!leads_deal_fk(code, stage)",
+  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, location, sps_mxn, closed_at, negocio, project_type, advance_pct, custom_fields, created_at, created_by, updated_at, updated_by, account_id, contact_id, opportunity_number",
 };
 
 /** Registros, listas, vendedores y alertas para un tablero (RLS decide qué ve cada quien). */
@@ -20,7 +20,7 @@ export async function loadBoard(kind: CrmKind) {
       .select(SELECT[kind])
       .order("created_at", { ascending: false })
       .limit(2000),
-    supabase.from("crm_options").select("id, list, code, label, position, is_active").order("position"),
+    supabase.from("crm_options").select("id, list, code, label, position, is_active, color").order("position"),
     loadPeople(),
     supabase.from("crm_alerts").select("id, severity, title").eq("entity", kind),
     supabase.from("crm_board_settings").select("layout").eq("kind", kind).maybeSingle(),

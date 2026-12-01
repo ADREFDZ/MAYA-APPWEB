@@ -133,7 +133,19 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
         if (e.key === "Escape") setEditing(false);
       },
     };
-    if (field.type === "option" || field.type === "owner") {
+    if (field.type === "option") {
+      const opts = ctx.options.filter((o) => o.list === field.list && (o.is_active || o.code === value));
+      return (
+        <OptionPicker
+          label={field.label}
+          options={opts}
+          value={value as string | null}
+          onPick={(code) => save(code)}
+          onClose={() => setEditing(false)}
+        />
+      );
+    }
+    if (field.type === "owner") {
       const choices =
         field.type === "owner"
           ? [
@@ -215,7 +227,16 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
             <span className="text-(--ink-muted)">Sin asignar</span>
           )
         ) : field.type === "option" && text !== "—" ? (
-          <span className="truncate rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium text-(--ink)">{text}</span>
+          <OptionTag label={text} color={ctx.options.find((o) => o.list === field.list && o.code === value)?.color ?? null} />
+        ) : field.byKey && text !== "—" ? (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate tabular-nums">{text}</span>
+            {row[field.byKey] ? (
+              <span title={`${field.byLabel ?? "Por"}: ${ctx.names[String(row[field.byKey])] ?? "Otro usuario"}`} className="shrink-0">
+                <Avatar name={ctx.names[String(row[field.byKey])] ?? "?"} size={18} />
+              </span>
+            ) : null}
+          </span>
         ) : field.key === "next_follow_up" ? (
           <FollowUpChip date={value as string | null} today={ctx.today} state={fu} canEdit={!readOnly} />
         ) : field.type === "bool" ? (
@@ -458,5 +479,89 @@ function FollowUpChip({ date, today, state, canEdit }: { date: string | null; to
       {state === "overdue" && <span className="size-1.5 rounded-full bg-danger" aria-hidden />}
       {label}
     </span>
+  );
+}
+
+
+/** Etiqueta de color como las de Monday (texto blanco u oscuro según el fondo). */
+export function OptionTag({ label, color, className }: { label: string; color: string | null; className?: string }) {
+  if (!color) return <span className={cn("truncate rounded-md bg-(--surface-subtle) px-2 py-1 text-[11px] font-medium text-(--ink)", className)}>{label}</span>;
+  return (
+    <span
+      className={cn("block w-full truncate rounded-md px-2 py-1 text-center text-[11px] font-medium", className)}
+      style={{ backgroundColor: color, color: isLight(color) ? "#1F1F1F" : "#FFFFFF" }}
+    >
+      {label}
+    </span>
+  );
+}
+
+function isLight(hex: string): boolean {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
+}
+
+
+/** Selector de etiquetas como el de Monday: todas las opciones a la vista, con su color. */
+function OptionPicker({
+  label,
+  options,
+  value,
+  onPick,
+  onClose,
+}: {
+  label: string;
+  options: { code: string; label: string; color?: string | null }[];
+  value: string | null;
+  onPick: (code: string) => void;
+  onClose: () => void;
+}) {
+  // Posición fija junto a la celda (la tabla tiene scroll y recortaría un panel absoluto).
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const place = (el: HTMLDivElement | null) => {
+    if (!el || pos) return;
+    const cell = el.parentElement?.getBoundingClientRect();
+    if (!cell) return;
+    const width = 352;
+    const height = 44 + Math.ceil(options.length / 2) * 34;
+    const left = Math.min(cell.left, window.innerWidth - width - 12);
+    const top = cell.bottom + height + 8 > window.innerHeight ? Math.max(8, cell.top - height - 4) : cell.bottom + 4;
+    setPos({ top, left });
+    el.focus();
+  };
+  return (
+    <div
+      role="listbox"
+      aria-label={label}
+      tabIndex={-1}
+      ref={place}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onClose();
+      }}
+      className="fixed z-50 w-[22rem] rounded-xl border border-(--border-card) bg-white p-3 shadow-(--shadow-card) outline-none"
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, animation: "maya-fade-up 160ms ease-out" }}
+    >
+      <div className="grid grid-cols-2 gap-1.5">
+        {options.map((o) => (
+          <button
+            key={o.code}
+            type="button"
+            role="option"
+            aria-selected={o.code === value}
+            onClick={() => onPick(o.code)}
+            className={cn("rounded-md transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-1", o.code === value && "ring-2 ring-(--ink)/40 ring-offset-1")}
+          >
+            <OptionTag label={o.label} color={o.color ?? null} className="py-1.5" />
+          </button>
+        ))}
+      </div>
+      {value && (
+        <button type="button" onClick={() => onPick("")} className="mt-2 w-full rounded-md px-2 py-1 text-xs text-(--ink-muted) hover:bg-(--surface-subtle)">
+          Quitar
+        </button>
+      )}
+    </div>
   );
 }

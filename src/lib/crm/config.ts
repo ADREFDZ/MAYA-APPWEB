@@ -105,6 +105,9 @@ export type FieldDef = {
   block?: string;
   /** Moneda de las columnas de dinero (MXN si no se indica). */
   currency?: "MXN" | "USD";
+  /** Columna con la persona que hizo el cambio (se muestra su avatar junto a la fecha, como Monday). */
+  byKey?: string;
+  byLabel?: string;
 };
 
 export const LEAD_FIELDS: FieldDef[] = [
@@ -121,11 +124,11 @@ export const LEAD_FIELDS: FieldDef[] = [
   { key: "whatsapp_e164", label: "Teléfono", type: "phone", width: "w-36" },
   { key: "client_type", label: "Tipo de cliente", type: "option", list: "tipo_cliente", width: "w-32" },
   { key: "quote_sps", label: "Cotización SPS", type: "text", width: "w-32", stages: ["calificado", "deal"] },
-  { key: "disqualify_reason", label: "Motivo pérdida", type: "option", list: "motivo_no_calificado", width: "w-44", stages: ["no_calificado"] },
+  { key: "disqualify_reason", label: "Motivo de descarte", type: "option", list: "motivo_no_calificado", width: "w-44", stages: ["no_calificado"] },
   { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", managerOnly: true },
-  { key: "created_at", label: "Fecha de ingreso", type: "date", width: "w-32", readonly: true },
-  { key: "assigned_at", label: "Fecha de asignación", type: "date", width: "w-32", readonly: true },
-  { key: "updated_at", label: "Última actualización", type: "date", width: "w-32", readonly: true },
+  { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", readonly: true },
+  { key: "assigned_at", byKey: "assigned_by", byLabel: "Asignó", label: "Fecha de asignación", type: "date", width: "w-32", readonly: true },
+  { key: "updated_at", byKey: "updated_by", byLabel: "Modificó", label: "Última actualización", type: "date", width: "w-32", readonly: true },
   { key: "instagram", label: "Instagram", type: "text", detailOnly: true },
   { key: "past_comments", label: "Comentarios pasados", type: "longtext", detailOnly: true },
 ];
@@ -146,13 +149,13 @@ export const DEAL_FIELDS: FieldDef[] = [
   { key: "forecast", label: "Pronóstico", type: "option", list: "pronostico", width: "w-40", block: "Negociación y cierre" },
   { key: "samples", label: "Muestras", type: "bool", width: "w-24", block: "Negociación y cierre" },
   { key: "so_sps", label: "SPS SO", type: "text", width: "w-28", block: "Negociación y cierre", pattern: SPS_SO },
-  { key: "loss_reason", label: "Motivo pérdida", type: "option", list: "motivo_perdida", width: "w-44", block: "Negociación y cierre" },
+  { key: "loss_reason", label: "Motivo pérdida", type: "option", list: "motivo_perdida", width: "w-44", block: "Negociación y cierre", stages: ["perdida"] },
   { key: "location", label: "Ubicación", type: "text", width: "w-32", block: "Identificación" },
   { key: "contact_name", label: "Contacto", type: "text", width: "w-40", block: "Identificación" },
   { key: "comments", label: "Comentarios", type: "longtext", width: "w-56", block: "Fin" },
   { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", block: "Fin", managerOnly: true },
-  { key: "created_at", label: "Fecha de ingreso", type: "date", width: "w-32", block: "Fin", readonly: true },
-  { key: "updated_at", label: "Última actualización", type: "date", width: "w-32", block: "Fin", readonly: true },
+  { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", block: "Fin", readonly: true },
+  { key: "updated_at", byKey: "updated_by", byLabel: "Modificó", label: "Última actualización", type: "date", width: "w-32", block: "Fin", readonly: true },
   { key: "closed_at", label: "Fecha de cierre real", type: "date", width: "w-32", block: "Negociación y cierre", readonly: true },
   { key: "negocio", label: "Negocio", type: "option", list: "negocio", width: "w-32", block: "Valor" },
   { key: "project_type", label: "Tipo de proyecto", type: "option", list: "tipo_proyecto", width: "w-32", block: "Valor" },

@@ -66,7 +66,7 @@ export const SPACES: Space[] = [
     items: [
       { href: "/crm/leads", label: "Leads", ready: true, icon: "leads", mobileLabel: "Leads" },
       { href: "/crm/deals", label: "Deals", ready: true, icon: "deals", mobileLabel: "Deals" },
-      { href: "/crm/seguimiento", label: "Seguimiento", labelEn: "Follow-up", ready: true, icon: "follow", mobileLabel: "Seguir" },
+      { href: "/crm/seguimiento", label: "Agenda", labelEn: "Agenda", ready: true, icon: "follow", mobileLabel: "Agenda" },
       { href: "/crm/cuentas", label: "Cuentas y contactos", labelEn: "Accounts & contacts", ready: true, icon: "accounts", mobileLabel: "Cuentas" },
       // Consulta de existencias con foto para vendedores: abre la ficha del producto (placas, apartados, precio).
       { href: "/erp/lists/productos?kind=existencia", label: "Existencias", labelEn: "Stock", ready: true, icon: "stock", mobileLabel: "Stock", permission: ["erp.inventory.read", "erp.catalog.read"] },

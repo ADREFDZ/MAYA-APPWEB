@@ -21,6 +21,7 @@ import { EditableCell, type CellContext, type Row } from "./cells";
 import { StagePill } from "./stage-pill";
 import { DealSalesPanel } from "../deal-sales-panel";
 import { DealContactsPanel, LeadDealsPanel } from "../projects";
+import { NextStepPanel } from "../agenda/next-step-panel";
 
 const KIND_LABEL: Record<string, string> = {
   intento: "Intento",
@@ -173,6 +174,8 @@ export function RecordDrawer({
               ))}
             </dl>
           </section>
+
+          <NextStepPanel recordKind={kind} recordId={row.id} today={ctx.today} canEdit={kind === "lead" || (sales?.canQuote ?? false)} onChange={onActivity} />
 
           {isLead && <LeadDealsPanel lead={row} canCreate={row.stage === "calificado" || row.stage === "deal"} onNew={() => onConvert(row)} version={dealsVersion} />}
 

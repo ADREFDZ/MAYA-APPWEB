@@ -39,7 +39,9 @@ describe("columnas por grupo", () => {
       "so_sps", "loss_reason", "location", "contact_name", "comments", "comments_aa", "created_at", "updated_at",
       "closed_at", "negocio", "project_type", "advance_pct", "value_mxn", "value_usd",
     ];
-    for (const s of DEAL_STAGES) expect(columnsFor("deal", s.code).map((c) => c.key)).toEqual(order);
+    // «Motivo pérdida» solo en Deals Perdidos.
+    for (const s of DEAL_STAGES)
+      expect(columnsFor("deal", s.code).map((c) => c.key)).toEqual(s.code === "perdida" ? order : order.filter((k) => k !== "loss_reason"));
   });
 });
 
