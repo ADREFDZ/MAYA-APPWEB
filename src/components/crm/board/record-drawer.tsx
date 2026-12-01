@@ -20,6 +20,7 @@ import { addActivity, listActivities, updateField, type Activity } from "@/app/(
 import { EditableCell, type CellContext, type Row } from "./cells";
 import { StagePill } from "./stage-pill";
 import { DealSalesPanel } from "../deal-sales-panel";
+import { DealContactsPanel, LeadDealsPanel } from "../projects";
 
 const KIND_LABEL: Record<string, string> = {
   intento: "Intento",
@@ -40,6 +41,7 @@ export function RecordDrawer({
   onConvert,
   onActivity,
   onDelete,
+  dealsVersion = 0,
   sales,
 }: {
   row: Row;
@@ -53,11 +55,12 @@ export function RecordDrawer({
   onActivity: () => void;
   /** Solo si quien ve puede borrar este registro. */
   onDelete?: () => void;
+  /** Sube cuando se crea un deal desde este lead, para recargar su lista. */
+  dealsVersion?: number;
   /** Solo deals: cliente y cotizaciones (Fase 2). */
   sales?: { userId: string; canSeeAll: boolean; canQuote: boolean };
 }) {
   const kind: CrmKind = ctx.kind;
-  const stage = stages.find((s) => s.code === row.stage);
   const [activities, setActivities] = useState<Activity[] | null>(null);
   const [type, setType] = useState<"intento" | "respuesta" | "nota">("intento");
   const [channel, setChannel] = useState("whatsapp");
@@ -135,29 +138,12 @@ export function RecordDrawer({
             <span className="text-xs text-(--ink-muted)">
               {daysSince(String(row.stage_changed_at))} días en la etapa
             </span>
-            {isLead && !row.deal_id && row.stage === "calificado" && (
-              <Button size="sm" className="ml-auto" onClick={() => onConvert(row)}>
-                Convertir en Deal
-              </Button>
-            )}
-            {isLead && !row.deal_id && row.stage !== "calificado" && row.stage !== "no_calificado" && (
-              <span className="ml-auto text-[11px] text-(--ink-muted)">Para convertir en Deal, muévelo a «Calificado».</span>
-            )}
-            {isLead && Boolean(row.deal_id) && (
-              <Link
-                href={`/crm/deals?deal=${String(row.deal_id)}`}
-                className="ml-auto inline-flex items-center gap-1 rounded-full bg-(--maya-neutral-black) px-3 py-1 text-xs font-medium !text-white hover:opacity-90"
-              >
-                Ya es Deal · ver
-              </Link>
-            )}
             {!isLead && Boolean(row.lead_id) && (
               <Link href={`/crm/leads?lead=${String(row.lead_id)}`} className="ml-auto text-xs font-medium text-(--ink) underline">
                 Ver lead de origen
               </Link>
             )}
           </div>
-          {stage && <p className="mt-2 text-xs text-(--ink-muted)">{stage.guide}</p>}
         </header>
 
         <div className="space-y-6 px-6 py-5">
@@ -187,6 +173,10 @@ export function RecordDrawer({
               ))}
             </dl>
           </section>
+
+          {isLead && <LeadDealsPanel lead={row} canCreate={row.stage === "calificado" || row.stage === "deal"} onNew={() => onConvert(row)} version={dealsVersion} />}
+
+          {sales && <DealContactsPanel dealId={row.id} canEdit={sales.canQuote} options={ctx.options} />}
 
           {sales && (
             <DealSalesPanel

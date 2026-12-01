@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Badge, Button, Input, Select, cn, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
-import { accountLabel, createQuote, listContacts, listDealQuotes, searchAccounts, setDealCustomer } from "@/app/(workspace)/erp/sales/actions";
+import { accountLabel, createQuote, listDealQuotes, searchAccounts, setDealCustomer } from "@/app/(workspace)/erp/sales/actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "@/app/(workspace)/erp/sales/shared";
 import { listDealOrders } from "@/app/(workspace)/erp/sales/orders-actions";
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, orderBalance, type OrderRow } from "@/app/(workspace)/erp/sales/orders-shared";
@@ -36,7 +36,6 @@ export function DealSalesPanel({
   const [pending, start] = useTransition();
   const [quotes, setQuotes] = useState<QuoteRow[] | null>(null);
   const [orders, setOrders] = useState<OrderRow[]>([]);
-  const [contacts, setContacts] = useState<{ id: string; name: string }[]>([]);
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ id: string; name: string; code: string | null }[]>([]);
@@ -52,10 +51,6 @@ export function DealSalesPanel({
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealId]);
-  useEffect(() => {
-    if (accountId) listContacts(accountId).then(setContacts);
-    else setContacts([]);
-  }, [accountId]);
   useEffect(() => {
     if (!picking) return;
     const t = setTimeout(() => searchAccounts(q).then(setResults), 200);
@@ -77,7 +72,7 @@ export function DealSalesPanel({
 
   const choose = (id: string | null, label: string | null) =>
     start(async () => {
-      const r = await setDealCustomer(dealId, id, null);
+      const r = await setDealCustomer(dealId, id, contactId && id === accountId ? contactId : null);
       if (!r.ok) return void toast.error(r.error);
       setName(label);
       setPicking(false);
@@ -124,18 +119,6 @@ export function DealSalesPanel({
               <Button size="sm" variant="ghost" onClick={() => setPicking(false)}>Cancelar</Button>
             </div>
           </div>
-        )}
-        {accountId && !picking && (
-          <Select
-            aria-label="Contacto"
-            value={contactId ?? ""}
-            disabled={!canQuote || pending}
-            onChange={(e) => start(async () => { const r = await setDealCustomer(dealId, accountId, e.target.value || null); if (!r.ok) toast.error(r.error); })}
-            className="h-8 text-xs"
-          >
-            <option value="">{contacts.length ? "Contacto…" : "La cuenta no tiene contactos"}</option>
-            {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
         )}
       </div>
 

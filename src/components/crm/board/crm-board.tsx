@@ -41,6 +41,7 @@ import { EditableCell, displayValue, optionLabel, type CellContext, type Row } f
 import { AddColumn, ColumnHeader, ColumnsPanel, GroupTitle } from "./board-headers";
 import { RecordDrawer } from "./record-drawer";
 import { StageDialog, type StageRequest } from "./stage-dialog";
+import { NewDealDialog } from "../projects";
 import { StagePill } from "./stage-pill";
 
 type Props = {
@@ -86,6 +87,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
     openIdRef.current = openId;
   }, [openId]);
   const [dialog, setDialog] = useState<StageRequest | null>(null);
+  const [dealsVersion, setDealsVersion] = useState(0);
   const [quick, setQuick] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState<string | null>(null);
   const [dragCol, setDragCol] = useState<string | null>(null);
@@ -634,7 +636,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                         <RowMenu
                                           row={row}
                                           canDelete={canDelete(row)}
-                                          canConvert={kind === "lead" && row.stage === "calificado" && !row.deal_id}
+                                          canConvert={kind === "lead" && row.stage === "calificado"}
                                           onConvert={() => setDialog({ type: "convert", row })}
                                           onOpen={() => setOpenId(row.id)}
                                           onDelete={() => remove(row)}
@@ -725,6 +727,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
           onClose={closeDrawer}
           onStage={requestStage}
           onConvert={(row) => setDialog({ type: "convert", row })}
+          dealsVersion={dealsVersion}
           onActivity={() => router.refresh()}
           onDelete={canDelete(openRow) ? () => remove(openRow, true) : undefined}
           sales={kind === "deal" ? { userId: currentUserId, canSeeAll, canQuote: canQuote ?? false } : undefined}
@@ -749,7 +752,21 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         onCreate={(name) => creating && createIn(creating, name)}
       />
 
-      {dialog && (
+      {dialog?.type === "convert" && (
+        <NewDealDialog
+          lead={dialog.row}
+          options={options}
+          onClose={() => setDialog(null)}
+          onDone={(dealId) => {
+            const row = dialog.row;
+            if (!row.deal_id) onSaved({ ...row, deal_id: dealId, next_follow_up: null });
+            setDialog(null);
+            setDealsVersion((v) => v + 1);
+            flash("ok", "Deal creado en «Cot. Solicitada».");
+          }}
+        />
+      )}
+      {dialog && dialog.type !== "convert" && (
         <StageDialog
           kind={kind}
           stages={stages}
@@ -881,7 +898,7 @@ function RowMenu({
       {(close) => (
         <>
           <MenuItem onClick={() => (close(), onOpen())}>Abrir detalle</MenuItem>
-          {canConvert && <MenuItem onClick={() => (close(), onConvert())}>Convertir en Deal</MenuItem>}
+          {canConvert && <MenuItem onClick={() => (close(), onConvert())}>+ Nuevo deal</MenuItem>}
           {canDelete && (
             <MenuItem tone="danger" onClick={() => (close(), onDelete())}>
               Eliminar
@@ -893,9 +910,8 @@ function RowMenu({
   );
 }
 
-/** Marca de un lead que ya es Deal (el lead se queda en su grupo como historial). */
+/** Marca de un lead que ya generó deals (abre el primero; la lista completa está en el detalle del lead). */
 function DealBadge({ row }: { row: Row }) {
-  const deal = (Array.isArray(row.deal) ? row.deal[0] : row.deal) as { code?: string } | null | undefined;
   return (
     <Link
       href={`/crm/deals?deal=${String(row.deal_id)}`}

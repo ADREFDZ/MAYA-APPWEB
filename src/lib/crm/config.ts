@@ -63,7 +63,8 @@ export type OptionList =
   | "motivo_perdida"
   | "negocio"
   | "tipo_proyecto"
-  | "anticipo";
+  | "anticipo"
+  | "rol_contacto";
 
 export const OPTION_LISTS: { list: OptionList; label: string; usedIn: string }[] = [
   { list: "origen", label: "Origen", usedIn: "Leads" },
@@ -75,6 +76,7 @@ export const OPTION_LISTS: { list: OptionList; label: string; usedIn: string }[]
   { list: "negocio", label: "Negocio", usedIn: "Deals" },
   { list: "tipo_proyecto", label: "Tipo de proyecto", usedIn: "Deals" },
   { list: "anticipo", label: "% Anticipo", usedIn: "Deals" },
+  { list: "rol_contacto", label: "Rol del contacto en el proyecto", usedIn: "Deals" },
 ];
 
 export type FieldType = "text" | "longtext" | "phone" | "email" | "date" | "money" | "bool" | "option" | "owner" | "number" | "dropdown" | "link" | "file" | "rating";
