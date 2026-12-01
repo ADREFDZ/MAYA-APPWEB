@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ToolLabel } from "./board-toolbar";
-import { Button, cn } from "@/components/ui";
+import { Button, cn, useConfirm } from "@/components/ui";
 import type { StageDef } from "@/lib/crm/config";
 import { CUSTOM_TYPES, STAGE_COLORS, TRASH_DAYS, trashDaysLeft, type BoardColumn, type CustomType, type TrashEntry } from "@/lib/crm/layout";
 import { MenuDivider, MenuItem, MenuLabel, Popover } from "./popover";
@@ -162,6 +162,7 @@ export function ColumnHeader({
   onRemove: () => void;
   onOptions: (options: string[], multiple?: boolean) => void;
 }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [editingOptions, setEditingOptions] = useState(false);
   const [over, setOver] = useState(false);
@@ -248,7 +249,12 @@ export function ColumnHeader({
                       tone="danger"
                       onClick={() => {
                         close();
-                        if (window.confirm(`¿Eliminar la columna «${column.label}»? Se va a la papelera por 30 días: ahí puedes restaurarla con todos sus datos.`)) onRemove();
+                        void confirm({
+                          title: `¿Eliminar «${column.label}»?`,
+                          body: "La columna se va a la papelera por 30 días. Ahí puedes restaurarla con todos sus datos.",
+                          confirmLabel: "Eliminar",
+                          tone: "danger",
+                        }).then((ok) => ok && onRemove());
                       }}
                     >
                       Eliminar columna
@@ -365,6 +371,7 @@ export function ColumnsPanel({
   onRestore: (key: string) => void;
   onPurge: (key: string) => void;
 }) {
+  const confirm = useConfirm();
   const hidden = columns.filter((c) => c.hidden).length;
   const bin = trash.filter((t) => trashDaysLeft(t) > 0);
   return (
@@ -411,7 +418,12 @@ export function ColumnsPanel({
                     aria-label={`Eliminar definitivamente ${t.label}`}
                     title="Eliminar definitivamente"
                     onClick={() => {
-                      if (window.confirm(`¿Eliminar «${t.label}» definitivamente? Ya no se podrá restaurar.`)) onPurge(t.key);
+                      void confirm({
+                        title: `¿Eliminar «${t.label}» definitivamente?`,
+                        body: "Ya no se podrá restaurar desde la papelera.",
+                        confirmLabel: "Eliminar definitivamente",
+                        tone: "danger",
+                      }).then((ok) => ok && onPurge(t.key));
                     }}
                     className="shrink-0 rounded-full px-1.5 py-0.5 text-danger hover:bg-white"
                   >
@@ -426,7 +438,12 @@ export function ColumnsPanel({
             tone="danger"
             onClick={() => {
               close();
-              if (window.confirm("¿Volver al diseño original? Se pierden nombres, colores y orden personalizados (las columnas propias también se quitan).")) onReset();
+              void confirm({
+                title: "¿Volver al diseño original?",
+                body: "Se pierden nombres, colores y orden personalizados. Las columnas propias también se quitan.",
+                confirmLabel: "Restablecer",
+                tone: "warning",
+              }).then((ok) => ok && onReset());
             }}
           >
             Restablecer diseño original

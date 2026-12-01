@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Alert, Badge, Button, Checkbox, Input, Table, TD, TH, THead, TR } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, Input, Table, TD, TH, THead, TR, useConfirm } from "@/components/ui";
 import { updateRoutingContact, type RoutingFormState } from "./actions";
 import { deleteResponsable } from "../whatsapp/actions";
 
@@ -23,6 +23,7 @@ function formatPhone(e164: string | null) {
 }
 
 export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
@@ -69,8 +70,20 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
                   {r.deletable && (
                     <form
                       action={deleteResponsable.bind(null, r.id)}
-                      onSubmit={(e) => {
-                        if (!confirm(`¿Eliminar a ${r.contact_name} (${r.area})? Las opciones que lo usan quedarán sin responsable.`)) e.preventDefault();
+                      onSubmit={async (e) => {
+                        const form = e.currentTarget;
+                        if (form.dataset.ok) return;
+                        e.preventDefault();
+                        const ok = await confirm({
+                          title: `¿Eliminar a ${r.contact_name}?`,
+                          body: `Área: ${r.area}. Las opciones que lo usan quedarán sin responsable.`,
+                          confirmLabel: "Eliminar",
+                          tone: "danger",
+                        });
+                        if (ok) {
+                          form.dataset.ok = "1";
+                          form.requestSubmit();
+                        }
                       }}
                     >
                       <Button size="sm" variant="ghost" type="submit" className="text-danger">

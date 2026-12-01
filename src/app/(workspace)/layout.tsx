@@ -1,4 +1,5 @@
 import { ToastProvider } from "@/components/ui/toast";
+import { ConfirmProvider } from "@/components/ui/confirm";
 import { AppShell } from "@/components/layout/app-shell";
 import { DevProfileSwitcher } from "@/components/layout/dev-profile-switcher";
 import type { NotificationItem } from "@/components/layout/notifications-bell";
@@ -27,6 +28,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
 
   return (
     <ToastProvider>
+      <ConfirmProvider>
       <div data-device={deviceType}>
         <AppShell
           user={{ id: user.id, name: user.fullName, email: user.email, roles: user.roles.map((r: { name: string }) => r.name) }}
@@ -43,6 +45,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
 
       {/* Selector de cuentas de prueba: solo desarrollo y solo si el servidor lo autoriza */}
       {canUseDevSwitcher(user) && <DevProfileSwitcher currentEmail={user.email} profiles={DEMO_PROFILES} />}
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

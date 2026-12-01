@@ -3,7 +3,7 @@
 import { Avatar } from "@/components/ui/display";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { cn } from "@/components/ui";
+import { cn, useConfirm } from "@/components/ui";
 import { formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
 import type { FileRef } from "@/lib/crm/layout";
@@ -353,6 +353,7 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
 }
 
 function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
+  const confirm = useConfirm();
   const files = (Array.isArray(cellValue(row, field.key)) ? cellValue(row, field.key) : []) as FileRef[];
   const { pending, save } = useSave(ctx, row, field);
   const [busy, setBusy] = useState(false);
@@ -389,7 +390,7 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
   }
 
   async function remove(f: FileRef) {
-    if (!window.confirm(`¿Quitar «${f.name}»?`)) return;
+    if (!(await confirm({ title: `¿Quitar «${f.name}»?`, body: "El archivo se borra de este registro.", confirmLabel: "Quitar", tone: "danger" }))) return;
     const supabase = createBrowserClient();
     await supabase.storage.from("crm-archivos").remove([f.path]);
     save(files.filter((x) => x.path !== f.path));

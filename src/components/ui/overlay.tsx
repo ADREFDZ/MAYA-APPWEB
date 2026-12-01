@@ -24,6 +24,7 @@ export function Dialog({
   footer,
   size = "md",
   dismissible = true,
+  bare = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,6 +35,8 @@ export function Dialog({
   size?: "sm" | "md" | "lg" | "xl";
   /** false: no se cierra con clic afuera (formularios largos). */
   dismissible?: boolean;
+  /** Sin encabezado (confirmaciones): el título va dentro del contenido; se usa como etiqueta accesible. */
+  bare?: boolean;
 }) {
   const { mounted, visible } = usePresence(open, 180);
   const trap = useFocusTrap(open);
@@ -56,7 +59,8 @@ export function Dialog({
         ref={trap}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={bare ? undefined : titleId}
+        aria-label={bare && typeof title === "string" ? title : undefined}
         className={cn(
           "flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-floating)",
           size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : size === "xl" ? "max-w-4xl" : "max-w-md",
@@ -69,7 +73,7 @@ export function Dialog({
             : "opacity 140ms ease, transform 160ms ease-in",
         }}
       >
-        <header className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
+        {!bare && <header className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-medium text-(--ink)">
               {title}
@@ -79,8 +83,8 @@ export function Dialog({
           <button type="button" onClick={onClose} aria-label="Cerrar" className="-mr-2 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)">
             {closeIcon}
           </button>
-        </header>
-        {children && <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">{children}</div>}
+        </header>}
+        {children && <div className={cn("min-h-0 flex-1 overflow-y-auto px-6", bare ? "py-6" : "py-3")}>{children}</div>}
         {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-(--border-card) px-6 py-4">{footer}</footer>}
       </div>
     </div>,

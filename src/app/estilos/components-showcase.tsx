@@ -26,6 +26,8 @@ import {
   ToastProvider,
   Tooltip,
   useToast,
+  useConfirm,
+  ConfirmProvider,
 } from "@/components/ui";
 
 const CITIES = ["Mérida", "Cancún", "Monterrey", "CDMX", "Guadalajara", "Querétaro", "Puebla", "Tulum", "Playa del Carmen"].map((c) => ({ value: c, label: c }));
@@ -48,6 +50,7 @@ function Demo({ title, note, children }: { title: string; note: string; children
 
 function Inner() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [dialog, setDialog] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -81,6 +84,17 @@ function Inner() {
           <Button size="sm" variant="secondary" onClick={() => setSheet(true)}>Hoja inferior</Button>
         </Demo>
 
+        <Demo title="Confirmación" note="Reemplaza el aviso del navegador: const ok = await useConfirm()({ title, body, confirmLabel, tone }).">
+          <Button
+            variant="danger"
+            onClick={async () => {
+              const ok = await confirm({ title: "¿Eliminar «Ubicación»?", body: "La columna se va a la papelera por 30 días.", confirmLabel: "Eliminar", tone: "danger" });
+              toast.show(ok ? "Eliminada" : "Cancelado");
+            }}
+          >
+            Eliminar columna
+          </Button>
+        </Demo>
         <Demo title="Control segmentado" note="Una sola píldora que se desliza con resorte. Flechas ← → también funcionan.">
           <SegmentedControl label="Filtro" value={tab} onChange={setTab} options={[{ value: "todas", label: "Todas" }, { value: "sin_leer", label: "Sin leer", count: 3 }, { value: "asignadas", label: "Asignadas a mí" }]} />
           <SegmentedControl label="Vista" variant="solid" size="sm" value={view} onChange={setView} options={[{ value: "table", label: "Tabla" }, { value: "kanban", label: "Tablero" }]} />
@@ -164,7 +178,9 @@ function Inner() {
 export function ComponentsShowcase() {
   return (
     <ToastProvider>
+      <ConfirmProvider>
       <Inner />
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

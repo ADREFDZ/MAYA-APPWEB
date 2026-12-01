@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button, EmptyState, InfoHint, SegmentedControl, cn } from "@/components/ui";
+import { Button, EmptyState, InfoHint, SegmentedControl, cn, useConfirm } from "@/components/ui";
 import { AvatarGroup } from "@/components/ui/display";
 import { Dialog } from "@/components/ui/overlay";
 import { Icon } from "@/components/layout/icons";
@@ -88,6 +88,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   }, [openId]);
   const [dialog, setDialog] = useState<StageRequest | null>(null);
   const [dealsVersion, setDealsVersion] = useState(0);
+  const confirm = useConfirm();
   const [quick, setQuick] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState<string | null>(null);
   const [dragCol, setDragCol] = useState<string | null>(null);
@@ -374,8 +375,12 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
     },
   });
 
-  function remove(row: Row, confirmed = false) {
-    if (!confirmed && !window.confirm(`¿Eliminar «${String(row.name)}»? Se borra con su historial y no se puede deshacer.`)) return;
+  async function remove(row: Row, confirmed = false) {
+    if (
+      !confirmed &&
+      !(await confirm({ title: `¿Eliminar «${String(row.name)}»?`, body: "Se borra con su historial y no se puede deshacer.", confirmLabel: "Eliminar", tone: "danger" }))
+    )
+      return;
     const snapshot = rows;
     setRows((prev) => prev.filter((r) => r.id !== row.id));
     if (openId === row.id) setOpenId(null);
@@ -417,11 +422,13 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h1 className="flex items-baseline gap-2 text-2xl font-medium tracking-tight text-(--ink)">
-              {title}
-              <span className="text-sm font-normal tabular-nums text-(--ink-muted)">{rows.length.toLocaleString("es-MX")}</span>
-            </h1>
-            {description && <p className="mt-0.5 text-xs text-(--ink-muted)">{description}</p>}
+            <div className="flex items-center gap-2">
+              <h1 className="flex items-baseline gap-2 text-2xl font-medium tracking-tight text-(--ink)">
+                {title}
+                <span className="text-sm font-normal tabular-nums text-(--ink-muted)">{rows.length.toLocaleString("es-MX")}</span>
+              </h1>
+              {description && <InfoHint>{description}</InfoHint>}
+            </div>
           </div>
           {canManage && (
             <Link href="/admin/automatizaciones" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-(--ink) transition-colors hover:bg-(--surface-canvas)">

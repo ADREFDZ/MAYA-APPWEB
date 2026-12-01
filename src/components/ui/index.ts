@@ -30,5 +30,6 @@ export { Switch, SearchField, HoldButton, Tooltip } from "./controls";
 export { AnimatedNumber, MetricCard, Avatar, AvatarGroup, Skeleton, SkeletonRows, EmptyState } from "./display";
 export { Combobox, MultiSelect, type SelectOption } from "./select";
 export { ToastProvider, useToast, type ToastApi } from "./toast";
+export { ConfirmProvider, useConfirm, type ConfirmOptions } from "./confirm";
 export { FacetList, FilterChip, PillInput, type FacetOption } from "./filter";
 export { EditableTable, type EditableColumn } from "./editable-table";
