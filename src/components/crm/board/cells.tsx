@@ -2,7 +2,8 @@
 
 import { Avatar } from "@/components/ui/display";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { cn, useConfirm } from "@/components/ui";
 import { formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
@@ -518,31 +519,49 @@ function OptionPicker({
   onPick: (code: string) => void;
   onClose: () => void;
 }) {
-  // Posición fija junto a la celda (la tabla tiene scroll y recortaría un panel absoluto).
+  // El panel va en un portal al <body>: la tabla tiene scroll y los grupos se mueven con transform
+  // (un panel dentro de la celda quedaba recortado o desaparecía).
+  const anchor = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const place = (el: HTMLDivElement | null) => {
-    if (!el || pos) return;
-    const cell = el.parentElement?.getBoundingClientRect();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useLayoutEffect(() => {
+    const cell = anchor.current?.parentElement?.getBoundingClientRect();
     if (!cell) return;
     const width = 352;
-    const height = 44 + Math.ceil(options.length / 2) * 34;
-    const left = Math.min(cell.left, window.innerWidth - width - 12);
+    const height = 52 + Math.ceil(options.length / 2) * 34;
+    const left = Math.max(8, Math.min(cell.left, window.innerWidth - width - 12));
     const top = cell.bottom + height + 8 > window.innerHeight ? Math.max(8, cell.top - height - 4) : cell.bottom + 4;
     setPos({ top, left });
-    el.focus();
-  };
-  return (
+  }, [options.length]);
+
+  useEffect(() => {
+    panel.current?.focus();
+    const outside = (e: PointerEvent) => {
+      if (!panel.current?.contains(e.target as Node)) closeRef.current();
+    };
+    const close = () => closeRef.current();
+    document.addEventListener("pointerdown", outside, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, []);
+
+  const body = (
     <div
+      ref={panel}
       role="listbox"
       aria-label={label}
       tabIndex={-1}
-      ref={place}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onClose();
-      }}
-      className="fixed z-50 w-[22rem] rounded-xl border border-(--border-card) bg-white p-3 shadow-(--shadow-card) outline-none"
-      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, animation: "maya-fade-up 160ms ease-out" }}
+      className="fixed z-[90] w-[22rem] rounded-xl border border-(--border-card) bg-white p-3 shadow-(--shadow-floating) outline-none"
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? "visible" : "hidden", animation: "maya-fade-up 160ms ease-out" }}
     >
       <div className="grid grid-cols-2 gap-1.5">
         {options.map((o) => (
@@ -564,5 +583,11 @@ function OptionPicker({
         </button>
       )}
     </div>
+  );
+  return (
+    <>
+      <span ref={anchor} className="block h-7" aria-hidden />
+      {typeof document !== "undefined" && createPortal(body, document.body)}
+    </>
   );
 }
