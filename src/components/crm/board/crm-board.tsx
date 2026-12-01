@@ -63,7 +63,7 @@ type Props = {
   canManage: boolean;
 };
 
-const COLLAPSE_KEY = (kind: CrmKind) => `maya.crm.${kind}.collapsed.v2`;
+const COLLAPSE_KEY = (kind: CrmKind) => `maya.crm.${kind}.collapsed.v3`;
 
 export function CrmBoard({ kind, title, description, initialRows, options, sellers, names, alertsById, layout: initialLayout, views: initialViews = [], currentUserId, canSeeAll, canManage, canQuote }: Props) {
   const router = useRouter();
@@ -238,10 +238,11 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       const saved = localStorage.getItem(COLLAPSE_KEY(kind));
       if (saved) setCollapsed(JSON.parse(saved));
     } catch {
-      /* sin almacenamiento: todos plegados */
+      /* sin almacenamiento: abiertos los grupos activos */
     }
   }, [kind]);
-  const isCollapsed = (code: string) => collapsed[code] ?? true;
+  // Como Monday: los grupos activos se ven abiertos; los cerrados (No calificado, Ganados, Perdidos…) empiezan plegados.
+  const isCollapsed = (code: string) => collapsed[code] ?? Boolean(stages.find((st) => st.code === code)?.closed);
 
   function saveCollapsed(next: Record<string, boolean>) {
     try {
@@ -412,7 +413,10 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h1 className="text-2xl font-medium tracking-tight text-(--ink)">{title}</h1>
+            <h1 className="flex items-baseline gap-2 text-2xl font-medium tracking-tight text-(--ink)">
+              {title}
+              <span className="text-sm font-normal tabular-nums text-(--ink-muted)">{rows.length.toLocaleString("es-MX")}</span>
+            </h1>
             {description && <p className="mt-0.5 text-xs text-(--ink-muted)">{description}</p>}
           </div>
           {canManage && (
@@ -515,20 +519,19 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                     {(handle) => (
                       <section
                         {...dropProps(stage.code)}
-                        className={cn(
-                          "group/section overflow-hidden rounded-(--radius-nested) border bg-white shadow-(--shadow-card) transition-shadow",
-                          dropStage === stage.code ? "border-(--maya-neutral-black)/40 ring-2 ring-(--maya-neutral-black)/15" : "border-(--border-card)",
-                        )}
-                        style={{ borderLeft: `5px solid ${stage.color}` }}
+                        className={cn("group/section rounded-xl transition-shadow", dropStage === stage.code && "ring-2 ring-(--maya-neutral-black)/15")}
+                        style={{ ["--stage" as string]: stage.color }}
                       >
-                        <div className="flex items-center gap-1 px-3 py-2.5">
+                        {/* Encabezado del grupo como Monday: nombre en el color de la etapa, conteo y guía */}
+                        <div className="flex items-center gap-1 py-1.5 pr-2">
                           {handle}
                           <button
                             type="button"
                             onClick={() => toggle(stage.code)}
                             aria-expanded={!groupCollapsed}
                             aria-label={groupCollapsed ? `Abrir ${stage.label}` : `Plegar ${stage.label}`}
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle)"
+                            className="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-(--surface-subtle)"
+                            style={{ color: stage.color }}
                           >
                             <svg className="size-3.5" style={{ transform: groupCollapsed ? "none" : "rotate(90deg)", transition: `transform ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                               <path d="M7 4l7 6-7 6V4z" />
@@ -552,12 +555,12 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                         </div>
 
                         <Collapse open={!groupCollapsed}>
-                          <div className="overflow-x-auto border-t border-(--border-card)">
+                          <div className="overflow-x-auto rounded-xl border border-(--border-card) bg-white">
                             <table className="w-full min-w-max text-left text-xs">
-                              <thead className="border-b border-(--border-card) bg-(--surface-canvas) text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
+                              <thead className="border-b border-(--border-card) text-[11px] font-medium text-(--ink-muted)">
                                 <tr>
-                                  <th className="sticky left-0 z-[2] min-w-[250px] bg-(--surface-canvas) px-4 py-2.5">{kind === "lead" ? "Empresa / Nombre / Proyecto" : "Deal"}</th>
-                                  <th className="w-48 px-3 py-2.5">Etapa</th>
+                                  <th className="sticky left-0 z-[2] min-w-[260px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
+                                  <th className="w-44 px-3 py-2">Etapa</th>
                                   {cols.map((c) => (
                                     <ColumnHeader
                                       key={c.key}
@@ -577,7 +580,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       onOptions={(opts, multiple) => changeLayout(setColumnOptions(layout, c.key, opts, multiple))}
                                     />
                                   ))}
-                                  <th className="w-16 px-3 py-2.5 text-right">Días</th>
+                                  <th className="w-16 px-3 py-2 text-right">Días</th>
                                   <th className="w-12 px-2 py-1.5 text-center">
                                     {canManage && <AddColumn stage={stage} onAdd={(label, type, s, extra) => changeLayout(addCustomColumn(kind, layout, label, type, s, extra).layout)} />}
                                   </th>
@@ -592,7 +595,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       className={cn("maya-row-in group/row transition-colors hover:bg-(--surface-canvas)", dragRow === row.id && "opacity-40", pulse[row.id] && "maya-row-flash")}
                                       style={{ animationDelay: `${Math.min(rowIndex, 15) * 18}ms` }}
                                     >
-                                      <td className="sticky left-0 z-[1] bg-white px-4 py-1.5 transition-colors group-hover/row:bg-(--surface-canvas)">
+                                      <td className="sticky left-0 z-[1] bg-white py-1 pl-4 pr-4 transition-colors group-hover/row:bg-(--surface-canvas)" style={{ boxShadow: `inset 3px 0 0 ${stage.color}` }}>
                                         <div className="flex items-center gap-1">
                                         <span
                                           {...rowDrag(row.id)}
@@ -610,8 +613,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                             className={cn("size-2 shrink-0 rounded-full", alerts.length ? (alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning") : "bg-transparent")}
                                           />
                                           <span className="min-w-0">
-                                            <span className="block truncate text-[13px] font-medium text-(--ink) group-hover/row:underline">{String(row.name)}</span>
-                                            <span className="block text-[10px] tabular-nums text-(--ink-muted)">{String(row.code)}</span>
+                                            <span className="block truncate text-[13px] font-medium text-(--ink) underline-offset-2 group-hover/row:underline">{String(row.name)}</span>
+                                            <span className="block text-[11px] tabular-nums text-(--ink-muted)">{String(row.code)}</span>
                                           </span>
                                         </button>
                                         {kind === "lead" && Boolean(row.deal_id) && <DealBadge row={row} />}
@@ -641,7 +644,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                 })}
                                 {canQuickAdd ? (
                                   <tr>
-                                    <td colSpan={span} className="px-4 py-1.5">
+                                    <td colSpan={span} className="py-1 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 color-mix(in srgb, ${stage.color} 35%, transparent)` }}>
                                       <form onSubmit={(e) => quickAdd(stage.code, e)} className="flex items-center gap-2">
                                         <input
                                           value={quick[stage.code] ?? ""}

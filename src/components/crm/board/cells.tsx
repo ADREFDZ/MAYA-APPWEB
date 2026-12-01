@@ -200,12 +200,12 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
           text === "—" ? "text-(--ink-muted)/60" : "text-(--ink)",
           (field.type === "money" || field.type === "number") && "justify-end tabular-nums",
           href && "pr-7 underline decoration-(--ink-muted)/40 underline-offset-2",
-          fu === "overdue" && "font-semibold text-danger",
-          fu === "today" && "font-semibold text-warning",
           pending && "opacity-50",
         )}
       >
-        {field.type === "bool" ? (
+        {field.key === "next_follow_up" ? (
+          <FollowUpChip date={value as string | null} today={ctx.today} state={fu} canEdit={!readOnly} />
+        ) : field.type === "bool" ? (
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", value ? "bg-ok/10 text-ok" : "bg-(--surface-subtle) text-(--ink-muted)")}>{text}</span>
         ) : (
           <span className="truncate">{text}</span>
@@ -409,5 +409,41 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
         </>
       )}
     </Popover>
+  );
+}
+
+const dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const DAY_MS = 86_400_000;
+
+/**
+ * Próximo seguimiento como chip (estilo Pipedrive): rojo si ya se pasó, verde si es hoy,
+ * neutro con el día si viene después y «Agendar» si no tiene fecha.
+ */
+function FollowUpChip({ date, today, state, canEdit }: { date: string | null; today: string; state: "none" | "overdue" | "today" | "upcoming"; canEdit: boolean }) {
+  if (state === "none" || !date) {
+    return canEdit ? (
+      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-(--border-card) px-2 py-0.5 text-[11px] text-(--ink-muted) opacity-70 transition-opacity group-hover/cell:opacity-100">
+        <svg className="size-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M10 4v12M4 10h12" strokeLinecap="round" /></svg>
+        Agendar
+      </span>
+    ) : (
+      <span className="text-(--ink-muted)/60">—</span>
+    );
+  }
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / DAY_MS);
+  const label = state === "overdue" ? `Vencido · ${days} d` : state === "today" ? "Hoy" : dayFmt.format(new Date(`${date}T12:00:00Z`)).replace(".", "");
+  return (
+    <span
+      title={date}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
+        state === "overdue" && "bg-danger/10 text-danger",
+        state === "today" && "bg-ok/10 text-ok",
+        state === "upcoming" && "bg-(--surface-subtle) text-(--ink)",
+      )}
+    >
+      {state === "overdue" && <span className="size-1.5 rounded-full bg-danger" aria-hidden />}
+      {label}
+    </span>
   );
 }

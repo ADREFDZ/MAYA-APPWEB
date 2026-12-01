@@ -19,15 +19,18 @@ export function StagePill({
   className?: string;
 }) {
   const active = stages.find((s) => s.code === current);
+  const color = active?.color ?? "var(--ink-muted)";
+  // Etiqueta suave: fondo con un tinte del color de la etapa y texto en el mismo color, más oscuro.
   const pill = (
     <span
-      style={{ backgroundColor: active?.color ?? "#7E7C77" }}
+      style={{ backgroundColor: `color-mix(in srgb, ${color} 14%, white)`, color: `color-mix(in srgb, ${color} 80%, black)` }}
       className={cn(
-        "flex h-7 w-44 items-center justify-center truncate rounded-md px-2 text-xs font-medium !text-white shadow-xs transition-transform",
-        !disabled && "hover:brightness-110 active:scale-95",
+        "flex h-7 w-40 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-[transform,filter] duration-150",
+        !disabled && "hover:brightness-95 active:scale-[0.97]",
         className,
       )}
     >
+      <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
       <span className="truncate">{active?.label ?? "Sin etapa"}</span>
     </span>
   );
@@ -48,14 +51,17 @@ export function StagePill({
                   close();
                   if (s.code !== current) onChange(s.code);
                 }}
-                style={{ backgroundColor: s.color }}
+                style={{ backgroundColor: `color-mix(in srgb, ${s.color} 14%, white)`, color: `color-mix(in srgb, ${s.color} 80%, black)` }}
                 className={cn(
-                  "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium !text-white transition hover:brightness-110",
-                  s.code === current && "ring-2 ring-(--ink) ring-offset-1",
+                  "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition hover:brightness-95",
+                  s.code === current && "ring-1 ring-current",
                 )}
               >
-                <span className="truncate">
-                  {s.number} · {s.label}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+                  <span className="truncate">
+                    {s.number} · {s.label}
+                  </span>
                 </span>
                 {s.code === current && <span aria-hidden>✓</span>}
               </button>
