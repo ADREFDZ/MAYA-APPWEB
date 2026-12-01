@@ -224,7 +224,7 @@ export function ColumnHeader({
           <span className="truncate">{column.label}</span>
           {column.custom && <span className="rounded bg-(--surface-subtle) px-1 text-[9px] text-(--ink-muted)">propia</span>}
           {canManage && (
-            <span className="opacity-0 transition-opacity group-hover/col:opacity-100 focus-within:opacity-100">
+            <span className="opacity-40 transition-opacity group-hover/col:opacity-100 focus-within:opacity-100">
               <Popover label={`Opciones de la columna ${column.label}`} trigger={() => <span className="flex size-6 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}>
                 {(close) => (
                   <>
@@ -243,17 +243,20 @@ export function ColumnHeader({
                     )}
                     <MenuDivider />
                     <MenuItem onClick={() => (close(), onHide())}>Ocultar en todo el tablero</MenuItem>
-                    {column.custom && (
-                      <MenuItem
-                        tone="danger"
-                        onClick={() => {
-                          close();
+                    <MenuDivider />
+                    <MenuItem
+                      tone="danger"
+                      onClick={() => {
+                        close();
+                        if (column.custom) {
                           if (window.confirm(`¿Eliminar la columna «${column.label}»? Los datos escritos se conservan en cada registro pero ya no se verán.`)) onRemove();
-                        }}
-                      >
-                        Eliminar columna
-                      </MenuItem>
-                    )}
+                        } else if (window.confirm(`¿Quitar la columna «${column.label}» del tablero? Es una columna base: sus datos se conservan y puedes volver a mostrarla desde «Columnas».`)) {
+                          onHide();
+                        }
+                      }}
+                    >
+                      Eliminar columna
+                    </MenuItem>
                   </>
                 )}
               </Popover>

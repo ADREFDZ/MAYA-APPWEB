@@ -90,7 +90,7 @@ export const activitySchema = z.object({
 });
 
 export const optionSchema = z.object({
-  list: z.enum(["origen", "tipo_cliente", "motivo_no_calificado", "linea_negocio", "pronostico", "motivo_perdida"]),
+  list: z.enum(["origen", "tipo_cliente", "motivo_no_calificado", "linea_negocio", "pronostico", "motivo_perdida", "negocio", "tipo_proyecto", "anticipo"]),
   label: z.string().trim().min(1, "Escribe el nombre").max(60),
 });
 

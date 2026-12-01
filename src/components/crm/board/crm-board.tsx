@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button, EmptyState, SegmentedControl, cn } from "@/components/ui";
+import { Button, EmptyState, InfoHint, SegmentedControl, cn } from "@/components/ui";
 import { AvatarGroup } from "@/components/ui/display";
 import { Dialog } from "@/components/ui/overlay";
 import { Icon } from "@/components/layout/icons";
@@ -547,10 +547,9 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                             onColor={(color) => changeLayout(updateStage(kind, layout, stage.code, { color }))}
                             onMove={(dir) => moveGroup(stage.code, dir)}
                           />
-                          {groupCollapsed ? (
+                          {stage.guide && <InfoHint>{stage.guide}</InfoHint>}
+                          {groupCollapsed && (
                             <GroupSummary kind={kind} rows={group} names={names} alertsById={alertsById} onOpen={() => toggle(stage.code)} />
-                          ) : (
-                            <span className="ml-3 hidden min-w-0 truncate text-xs text-(--ink-muted) lg:inline">{stage.guide}</span>
                           )}
                         </div>
 

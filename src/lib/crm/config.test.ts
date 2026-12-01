@@ -33,10 +33,11 @@ describe("columnas por grupo", () => {
     expect(columnsFor("lead", "no_calificado").some((c) => c.key === "disqualify_reason")).toBe(true);
     expect(columnsFor("lead", "por_contactar").some((c) => c.key === "disqualify_reason")).toBe(false);
   });
-  it("deals: todas las columnas de la hoja, en el orden de los cinco bloques y en todos los grupos", () => {
+  it("deals: mismas columnas y orden que el tablero «2. Deals» de Monday, en todos los grupos", () => {
     const order = [
-      "owner_id", "next_follow_up", "quote_sps", "contact_name", "business_line", "value_mxn", "value_usd", "expected_close",
-      "samples", "forecast", "so_sps", "loss_reason", "comments", "comments_aa", "created_at", "updated_at",
+      "owner_id", "next_follow_up", "quote_sps", "business_line", "sps_mxn", "expected_close", "forecast", "samples",
+      "so_sps", "loss_reason", "location", "contact_name", "comments", "comments_aa", "created_at", "updated_at",
+      "closed_at", "negocio", "project_type", "advance_pct", "value_mxn", "value_usd",
     ];
     for (const s of DEAL_STAGES) expect(columnsFor("deal", s.code).map((c) => c.key)).toEqual(order);
   });
