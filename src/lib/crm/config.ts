@@ -18,17 +18,17 @@ export type StageDef = {
 };
 
 export const LEAD_STAGES: StageDef[] = [
-  { code: "por_contactar", number: "1", label: "Por contactar", color: "#7E7C77", guide: "Primer mensaje en máximo 2 días." },
-  { code: "contactado_sin_respuesta", number: "2", label: "Contactado sin respuesta", color: "#C9A227", guide: "3 intentos en 2 semanas; si no responde pasa a No calificado." },
-  { code: "contactado_con_respuesta", number: "3", label: "Contactado con respuesta", color: "#2F6FB2", guide: "Seguimiento cada semana por 3 semanas hasta calificarlo." },
-  { code: "calificado", number: "4.1", label: "Calificado", color: "#2E8B57", guide: "Seguimiento mensual hasta que pida cotización." },
+  { code: "por_contactar", number: "1", label: "Por contactar", color: "#D9822B", guide: "Primer mensaje en máximo 2 días." },
+  { code: "contactado_sin_respuesta", number: "2", label: "Contactado sin respuesta", color: "#D45D3C", guide: "3 intentos en 2 semanas; si no responde pasa a No calificado." },
+  { code: "contactado_con_respuesta", number: "3", label: "Contactado con respuesta", color: "#2A9488", guide: "Seguimiento cada semana por 3 semanas hasta calificarlo." },
+  { code: "calificado", number: "4.1", label: "Calificado", color: "#4C9A3F", guide: "Seguimiento mensual hasta que pida cotización." },
   { code: "no_calificado", number: "4.2", label: "No calificado", color: "#B4473C", guide: "Registrar el motivo.", closed: true },
   { code: "deal", number: "5", label: "Deal", color: "#1F1F1F", guide: "Pidió cotización: ya vive en Deals.", closed: true },
 ];
 
 export const DEAL_STAGES: StageDef[] = [
-  { code: "cotizacion_solicitada", number: "1", label: "Cot. Solicitada", color: "#7E7C77", guide: "El cliente pidió precio y se abrió el QUOTE SPS. Enviar la cotización en máximo 3 días hábiles." },
-  { code: "cotizacion_enviada", number: "2", label: "Cot. Enviada", color: "#2F6FB2", guide: "El cliente ya tiene la cotización. Secuencia: 3 días, semana 1, 3, 6 y 12; cada intento cambia de canal y aporta algo nuevo." },
+  { code: "cotizacion_solicitada", number: "1", label: "Cot. Solicitada", color: "#3B73C4", guide: "El cliente pidió precio y se abrió el QUOTE SPS. Enviar la cotización en máximo 3 días hábiles." },
+  { code: "cotizacion_enviada", number: "2", label: "Cot. Enviada", color: "#C2477E", guide: "El cliente ya tiene la cotización. Secuencia: 3 días, semana 1, 3, 6 y 12; cada intento cambia de canal y aporta algo nuevo." },
   { code: "en_negociacion", number: "3", label: "Cot. En Negociación", color: "#7A4FB0", guide: "Pidió cambios, precio u otro material. Responder en 24–48 h; contacto mínimo cada semana; 14 días sin respuesta regresa a Enviada." },
   { code: "en_pausa", number: "4", label: "Cot. En Pausa", color: "#C9A227", guide: "Respondió pero pidió esperar. Contacto cada mes." },
   { code: "ganada", number: "5", label: "Deals Ganados", color: "#2E8B57", guide: "El cliente hizo un pago. Registrar la SO SPS.", closed: true },
@@ -101,11 +101,11 @@ export type FieldDef = {
 
 export const LEAD_FIELDS: FieldDef[] = [
   { key: "owner_id", label: "Vendedor", type: "owner", width: "w-40" },
+  { key: "next_follow_up", label: "Próximo seguimiento", type: "date", width: "w-36" },
   { key: "origin", label: "Origen", type: "option", list: "origen", width: "w-32" },
   { key: "client_type", label: "Tipo de cliente", type: "option", list: "tipo_cliente", width: "w-32" },
   { key: "location", label: "Ubicación", type: "text", width: "w-32" },
   { key: "whatsapp_e164", label: "WhatsApp", type: "phone", width: "w-36" },
-  { key: "next_follow_up", label: "Próximo seguimiento", type: "date", width: "w-36" },
   { key: "quote_sps", label: "Cotización SPS", type: "text", width: "w-32", stages: ["calificado", "deal"] },
   { key: "disqualify_reason", label: "Motivo", type: "option", list: "motivo_no_calificado", width: "w-44", stages: ["no_calificado"] },
   { key: "email", label: "Correo", type: "email", detailOnly: true },

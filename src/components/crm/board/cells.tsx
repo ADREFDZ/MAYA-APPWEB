@@ -1,5 +1,7 @@
 "use client";
 
+import { Avatar } from "@/components/ui/display";
+
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/components/ui";
 import { formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
@@ -203,7 +205,18 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
           pending && "opacity-50",
         )}
       >
-        {field.key === "next_follow_up" ? (
+        {field.type === "owner" ? (
+          value ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <Avatar name={text} size={22} />
+              <span className="truncate">{text}</span>
+            </span>
+          ) : (
+            <span className="text-(--ink-muted)">Sin asignar</span>
+          )
+        ) : field.type === "option" && text !== "—" ? (
+          <span className="truncate rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium text-(--ink)">{text}</span>
+        ) : field.key === "next_follow_up" ? (
           <FollowUpChip date={value as string | null} today={ctx.today} state={fu} canEdit={!readOnly} />
         ) : field.type === "bool" ? (
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", value ? "bg-ok/10 text-ok" : "bg-(--surface-subtle) text-(--ink-muted)")}>{text}</span>
