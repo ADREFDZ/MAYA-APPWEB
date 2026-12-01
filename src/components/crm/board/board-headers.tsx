@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ToolLabel } from "./board-toolbar";
 import { Button, cn } from "@/components/ui";
 import type { StageDef } from "@/lib/crm/config";
-import { CUSTOM_TYPES, STAGE_COLORS, type BoardColumn, type CustomType } from "@/lib/crm/layout";
+import { CUSTOM_TYPES, STAGE_COLORS, TRASH_DAYS, trashDaysLeft, type BoardColumn, type CustomType, type TrashEntry } from "@/lib/crm/layout";
 import { MenuDivider, MenuItem, MenuLabel, Popover } from "./popover";
 
 const dots = (
@@ -248,11 +248,7 @@ export function ColumnHeader({
                       tone="danger"
                       onClick={() => {
                         close();
-                        if (column.custom) {
-                          if (window.confirm(`¿Eliminar la columna «${column.label}»? Los datos escritos se conservan en cada registro pero ya no se verán.`)) onRemove();
-                        } else if (window.confirm(`¿Quitar la columna «${column.label}» del tablero? Es una columna base: sus datos se conservan y puedes volver a mostrarla desde «Columnas».`)) {
-                          onHide();
-                        }
+                        if (window.confirm(`¿Eliminar la columna «${column.label}»? Se va a la papelera por 30 días: ahí puedes restaurarla con todos sus datos.`)) onRemove();
                       }}
                     >
                       Eliminar columna
@@ -358,12 +354,19 @@ export function ColumnsPanel({
   columns,
   onToggle,
   onReset,
+  trash,
+  onRestore,
+  onPurge,
 }: {
   columns: BoardColumn[];
   onToggle: (key: string, hidden: boolean) => void;
   onReset: () => void;
+  trash: TrashEntry[];
+  onRestore: (key: string) => void;
+  onPurge: (key: string) => void;
 }) {
   const hidden = columns.filter((c) => c.hidden).length;
+  const bin = trash.filter((t) => trashDaysLeft(t) > 0);
   return (
     <Popover
       label="Columnas del tablero"
@@ -371,7 +374,7 @@ export function ColumnsPanel({
       className="w-64"
       trigger={() => (
         <ToolLabel icon="eye" active={hidden > 0} count={hidden}>
-          Ocultar
+          Columnas
         </ToolLabel>
       )}
     >
@@ -385,6 +388,39 @@ export function ColumnsPanel({
               {c.stages && <span className="ml-auto shrink-0 text-[10px] text-(--ink-muted)">algunos grupos</span>}
             </label>
           ))}
+          <MenuDivider />
+          <MenuLabel>Papelera{bin.length ? ` (${bin.length})` : ""}</MenuLabel>
+          {bin.length === 0 ? (
+            <p className="px-2.5 py-1.5 text-xs text-(--ink-muted)">Vacía. Las columnas eliminadas se quedan aquí {TRASH_DAYS} días.</p>
+          ) : (
+            bin.map((t) => {
+              const left = trashDaysLeft(t);
+              return (
+                <div key={t.key} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-(--surface-subtle)">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-(--ink)">{t.label}</span>
+                    <span className="block text-[10px] text-(--ink-muted)">
+                      {left === 1 ? "Queda 1 día" : `Quedan ${left} días`}
+                    </span>
+                  </span>
+                  <button type="button" onClick={() => onRestore(t.key)} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-(--ink) hover:bg-white">
+                    Restaurar
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Eliminar definitivamente ${t.label}`}
+                    title="Eliminar definitivamente"
+                    onClick={() => {
+                      if (window.confirm(`¿Eliminar «${t.label}» definitivamente? Ya no se podrá restaurar.`)) onPurge(t.key);
+                    }}
+                    className="shrink-0 rounded-full px-1.5 py-0.5 text-danger hover:bg-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })
+          )}
           <MenuDivider />
           <MenuItem
             tone="danger"

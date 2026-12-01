@@ -102,3 +102,23 @@ describe("valores de columnas propias", () => {
     expect(parseCustomValue("date", "")).toEqual({ ok: true, value: null });
   });
 });
+
+describe("papelera de columnas", () => {
+  it("eliminar manda a la papelera y restaurar regresa la columna con su definición", async () => {
+    const { deleteColumn, restoreColumn, purgeColumn, restorableTrash, resolveColumns, addCustomColumn, EMPTY_LAYOUT } = await import("./layout");
+    const { layout: withCustom, key } = addCustomColumn("deal", EMPTY_LAYOUT, "Metros", "number", null);
+    const now = new Date("2026-12-02T12:00:00Z");
+    let l = deleteColumn("deal", withCustom, key, undefined, now);
+    l = deleteColumn("deal", l, "location", undefined, now);
+    const keys = resolveColumns("deal", l).map((c) => c.key);
+    expect(keys).not.toContain(key);
+    expect(keys).not.toContain("location");
+    expect(restorableTrash(l, now.getTime()).map((t) => t.key)).toEqual(["location", key]);
+    l = restoreColumn(l, key, now.getTime());
+    expect(resolveColumns("deal", l).map((c) => c.key)).toContain(key);
+    const purged = purgeColumn(l, "location");
+    expect(restoreColumn(purged, "location", now.getTime())).toBe(purged);
+    const late = now.getTime() + 31 * 86_400_000;
+    expect(restorableTrash(l, late)).toEqual([]);
+  });
+});

@@ -57,10 +57,52 @@ export const layoutSchema = z.object({
     )
     .max(30)
     .default([]),
+  /**
+   * Papelera de columnas (como Monday): al eliminar, la columna se va aquí y se puede restaurar con sus datos
+   * durante TRASH_DAYS días. Pasado ese plazo (o con «Eliminar definitivamente») ya no se puede restaurar.
+   */
+  trash: z
+    .array(
+      z.object({
+        key: z.string().regex(KEY),
+        label: z.string().trim().min(1).max(40),
+        deletedAt: z.string().datetime(),
+        deletedBy: z.string().max(80).optional(),
+        permanent: z.boolean().optional(),
+        /** Definición de la columna propia, para restaurarla tal cual. */
+        def: z
+          .object({
+            key: z.string().regex(CUSTOM_KEY),
+            label: z.string().trim().min(1).max(40),
+            type: z.enum(["text", "number", "money", "date", "bool", "dropdown", "rating", "phone", "email", "link", "file"]),
+            options: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+            multiple: z.boolean().optional(),
+          })
+          .optional(),
+      }),
+    )
+    .max(120)
+    .default([]),
 });
 export type BoardLayout = z.infer<typeof layoutSchema>;
 
-export const EMPTY_LAYOUT: BoardLayout = { stages: [], columns: [], custom: [] };
+export const EMPTY_LAYOUT: BoardLayout = { stages: [], columns: [], custom: [], trash: [] };
+
+export const TRASH_DAYS = 30;
+const DAY = 86_400_000;
+
+export type TrashEntry = BoardLayout["trash"][number];
+
+/** Días que le quedan en la papelera (0 = ya no se puede restaurar). */
+export function trashDaysLeft(entry: TrashEntry, now = Date.now()): number {
+  if (entry.permanent) return 0;
+  return Math.max(0, Math.ceil((Date.parse(entry.deletedAt) + TRASH_DAYS * DAY - now) / DAY));
+}
+
+/** Lo que se puede restaurar todavía. */
+export function restorableTrash(layout: BoardLayout, now = Date.now()): TrashEntry[] {
+  return layout.trash.filter((t) => trashDaysLeft(t, now) > 0);
+}
 
 export function parseLayout(raw: unknown): BoardLayout {
   const r = layoutSchema.safeParse(raw ?? {});
@@ -84,8 +126,9 @@ export function resolveStages(kind: CrmKind, layout: BoardLayout): StageDef[] {
 
 /** Todas las columnas (de fábrica y propias) en orden, con su configuración. */
 export function resolveColumns(kind: CrmKind, layout: BoardLayout): BoardColumn[] {
+  const deleted = new Set(layout.trash.map((t) => t.key));
   const builtIn: BoardColumn[] = fieldsFor(kind)
-    .filter((f) => !f.detailOnly)
+    .filter((f) => !f.detailOnly && !deleted.has(f.key))
     .map((f) => ({ ...f, hidden: false, defaultLabel: f.label }));
   const custom: BoardColumn[] = layout.custom.map((c) => ({
     key: c.key,
@@ -224,8 +267,57 @@ export function setColumnOptions(layout: BoardLayout, key: string, options: stri
 }
 
 /** Quita una columna propia del tablero (los valores guardados se conservan en el registro). */
+/** Elimina una columna (propia o de fábrica): se va a la papelera con su configuración; los datos no se tocan. */
+export function deleteColumn(kind: CrmKind, layout: BoardLayout, key: string, by?: string, now = new Date()): BoardLayout {
+  const col = resolveColumns(kind, layout).find((c) => c.key === key);
+  if (!col) return layout;
+  const def = layout.custom.find((c) => c.key === key);
+  const entry: TrashEntry = { key, label: col.label, deletedAt: now.toISOString(), ...(by ? { deletedBy: by } : {}), ...(def ? { def } : {}) };
+  return {
+    ...layout,
+    custom: layout.custom.filter((c) => c.key !== key),
+    trash: [entry, ...pruneTrash(layout.trash, now.getTime()).filter((t) => t.key !== key)],
+  };
+}
+
+/** Regresa una columna de la papelera, con sus datos, en el mismo lugar donde estaba. */
+export function restoreColumn(layout: BoardLayout, key: string, now = Date.now()): BoardLayout {
+  const entry = layout.trash.find((t) => t.key === key);
+  if (!entry || trashDaysLeft(entry, now) === 0) return layout;
+  return {
+    ...layout,
+    custom: entry.def ? [...layout.custom.filter((c) => c.key !== key), entry.def] : layout.custom,
+    columns: layout.columns.map((c) => (c.key === key ? { ...c, hidden: false } : c)),
+    trash: layout.trash.filter((t) => t.key !== key),
+  };
+}
+
+/** «Eliminar definitivamente»: ya no se puede restaurar. */
+export function purgeColumn(layout: BoardLayout, key: string): BoardLayout {
+  return { ...layout, trash: layout.trash.map((t) => (t.key === key ? { ...t, permanent: true } : t)) };
+}
+
+/**
+ * Vencidas: las propias se quitan de la lista (su definición se pierde); las de fábrica se quedan marcadas
+ * como definitivas para que no vuelvan a aparecer.
+ */
+function pruneTrash(trash: TrashEntry[], now: number): TrashEntry[] {
+  return trash.flatMap((t) => {
+    if (trashDaysLeft(t, now) > 0) return [t];
+    if (t.def) return [];
+    return [{ key: t.key, label: t.label, deletedAt: t.deletedAt, permanent: true }];
+  });
+}
+
+/** Compatibilidad: quitar una columna propia = mandarla a la papelera. */
 export function removeCustomColumn(layout: BoardLayout, key: string): BoardLayout {
-  return { ...layout, custom: layout.custom.filter((c) => c.key !== key), columns: layout.columns.filter((c) => c.key !== key) };
+  const def = layout.custom.find((c) => c.key === key);
+  if (!def) return layout;
+  return {
+    ...layout,
+    custom: layout.custom.filter((c) => c.key !== key),
+    trash: [{ key, label: def.label, deletedAt: new Date().toISOString(), def }, ...layout.trash.filter((t) => t.key !== key)],
+  };
 }
 
 export type FileRef = { path: string; name: string; size: number };

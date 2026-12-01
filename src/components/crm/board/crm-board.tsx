@@ -22,7 +22,9 @@ import {
   addCustomColumn,
   columnsForStage,
   moveColumn,
-  removeCustomColumn,
+  deleteColumn,
+  purgeColumn,
+  restoreColumn,
   setColumnOptions,
   reorderStages,
   resolveColumns,
@@ -468,6 +470,9 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
               columns={allColumns}
               onToggle={(key, hidden) => changeLayout(updateColumn(kind, layout, key, { hidden }))}
               onReset={() => changeLayout(EMPTY_LAYOUT)}
+              trash={layout.trash}
+              onRestore={(key) => changeLayout(restoreColumn(layout, key))}
+              onPurge={(key) => changeLayout(purgeColumn(layout, key))}
             />
           )}
           {view === "table" && <MoreMenu onExpandAll={() => setAll(false)} onCollapseAll={() => setAll(true)} />}
@@ -558,7 +563,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                             <table className="w-full min-w-max text-left text-xs">
                               <thead className="border-b border-(--border-card) text-[11px] font-medium text-(--ink-muted)">
                                 <tr>
-                                  <th className="sticky left-0 z-[2] min-w-[260px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
+                                  <th className="sticky left-0 z-[2] min-w-[260px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
                                   <th className="w-44 px-3 py-2">Etapa</th>
                                   {cols.map((c) => (
                                     <ColumnHeader
@@ -575,7 +580,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       onRename={(label) => changeLayout(updateColumn(kind, layout, c.key, { label }))}
                                       onScope={(s) => changeLayout(updateColumn(kind, layout, c.key, { stages: s }))}
                                       onHide={() => changeLayout(updateColumn(kind, layout, c.key, { hidden: true }))}
-                                      onRemove={() => changeLayout(removeCustomColumn(layout, c.key))}
+                                      onRemove={() => changeLayout(deleteColumn(kind, layout, c.key))}
                                       onOptions={(opts, multiple) => changeLayout(setColumnOptions(layout, c.key, opts, multiple))}
                                     />
                                   ))}
@@ -594,7 +599,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       className={cn("maya-row-in group/row transition-colors hover:bg-(--surface-canvas)", dragRow === row.id && "opacity-40", pulse[row.id] && "maya-row-flash")}
                                       style={{ animationDelay: `${Math.min(rowIndex, 15) * 18}ms` }}
                                     >
-                                      <td className="sticky left-0 z-[1] bg-white py-1 pl-4 pr-4 transition-colors group-hover/row:bg-(--surface-canvas)" style={{ boxShadow: `inset 3px 0 0 ${stage.color}` }}>
+                                      <td className="sticky left-0 z-[1] bg-white py-1 pl-4 pr-4 transition-colors group-hover/row:bg-(--surface-canvas)" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>
                                         <div className="flex items-center gap-1">
                                         <span
                                           {...rowDrag(row.id)}
