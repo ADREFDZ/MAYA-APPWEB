@@ -62,8 +62,9 @@ export const SPACES: Space[] = [
     title: "CRM · Ventas",
     titleEn: "CRM · Sales",
     icon: "crm",
-    match: ["/crm/leads", "/crm/deals", "/crm/seguimiento", "/crm/cuentas"],
+    match: ["/crm/tablero", "/crm/leads", "/crm/deals", "/crm/seguimiento", "/crm/cuentas"],
     items: [
+      { href: "/crm/tablero", label: "Tablero", labelEn: "Dashboard", ready: true, icon: "chart", mobileLabel: "Tablero", permission: "crm.config.manage" },
       { href: "/crm/leads", label: "Leads", ready: true, icon: "leads", mobileLabel: "Leads" },
       { href: "/crm/deals", label: "Deals", ready: true, icon: "deals", mobileLabel: "Deals" },
       { href: "/crm/seguimiento", label: "Agenda", labelEn: "Agenda", ready: true, icon: "follow", mobileLabel: "Agenda" },

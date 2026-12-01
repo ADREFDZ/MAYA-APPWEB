@@ -70,7 +70,8 @@ export function InfoHint({ children }: { children: React.ReactNode }) {
       </button>
       <span
         role="tooltip"
-        className="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-72 translate-y-1 rounded-lg border border-(--border-card) bg-white p-3 text-xs leading-relaxed font-normal text-(--ink-muted) opacity-0 shadow-(--shadow-card) transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
+        className="pointer-events-none absolute left-0 top-full z-50 mt-2 hidden w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-(--border-card) bg-white p-3 text-xs leading-relaxed font-normal text-(--ink-muted) shadow-(--shadow-card) group-hover:block group-focus-within:block"
+        style={{ animation: "maya-fade-up 150ms ease-out" }}
       >
         {children}
       </span>
