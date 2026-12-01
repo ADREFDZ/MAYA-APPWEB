@@ -34,18 +34,6 @@ function personaOf(codes: Set<string>): Persona {
   return "general";
 }
 
-const SUBTITLE: Record<Persona, string> = {
-  direccion: "Panorama del negocio: ventas, embudo y equipo.",
-  gerencia: "Así va el equipo de ventas hoy.",
-  vendedor: "Tus pendientes y tu avance del mes.",
-  marketing: "De dónde llegan los leads y cuáles se convierten.",
-  operaciones: "Tu espacio de operaciones.",
-  compras: "Tu espacio de compras.",
-  almacen: "Tu espacio de almacén.",
-  finanzas: "Tu espacio de finanzas.",
-  general: "Bienvenido a MAYA Systems.",
-};
-
 /**
  * Inicio por rol. Cada quien ve lo que necesita para su día:
  * - Vendedor: sus seguimientos, su embudo y lo nuevo que le asignaron (RLS ya limita a lo suyo).
@@ -123,7 +111,6 @@ export default async function Home() {
       <PageHeader
         eyebrow={new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" })}
         title={first ? `Hola, ${first}` : "Hola"}
-        description={SUBTITLE[persona]}
       />
 
       {user.roles.length === 0 && <Alert tone="warning">Tu usuario todavía no tiene un rol. Pide a un administrador que te lo asigne en Administración → Usuarios y permisos.</Alert>}

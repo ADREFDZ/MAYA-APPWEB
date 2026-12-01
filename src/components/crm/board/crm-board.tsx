@@ -612,10 +612,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                             title={alerts.map((a) => a.title).join("\n") || undefined}
                                             className={cn("size-2 shrink-0 rounded-full", alerts.length ? (alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning") : "bg-transparent")}
                                           />
-                                          <span className="min-w-0">
-                                            <span className="block truncate text-[13px] font-medium text-(--ink) underline-offset-2 group-hover/row:underline">{String(row.name)}</span>
-                                            <span className="block text-[11px] tabular-nums text-(--ink-muted)">{String(row.code)}</span>
-                                          </span>
+                                          <span className="min-w-0 truncate text-[13px] font-medium text-(--ink) underline-offset-2 group-hover/row:underline">{String(row.name)}</span>
                                         </button>
                                         {kind === "lead" && Boolean(row.deal_id) && <DealBadge row={row} />}
                                         </div>
@@ -901,7 +898,7 @@ function DealBadge({ row }: { row: Row }) {
       title="Ver el Deal"
       className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium !text-white hover:opacity-90"
     >
-      Deal{deal?.code ? ` · ${deal.code}` : ""}
+      Deal
     </Link>
   );
 }

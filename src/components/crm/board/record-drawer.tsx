@@ -115,7 +115,6 @@ export function RecordDrawer({
         <header className="sticky top-0 z-10 border-b border-(--border-card) bg-white px-6 py-4">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="px-2 text-xs font-medium tabular-nums text-(--ink-muted)">{String(row.code)}</p>
               <div className="[&_button]:h-auto [&_button]:py-1 [&_button]:text-lg [&_button]:font-medium [&_input]:h-10 [&_input]:text-base">
                 <EditableCell row={row} field={{ key: "name", label: "Nombre", type: "text" }} ctx={ctx} />
               </div>

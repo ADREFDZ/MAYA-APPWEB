@@ -32,7 +32,6 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
     <div className="space-y-6">
       <BackLink fallback="/crm/cuentas" fallbackLabel="Cuentas" />
       <PageHeader
-        eyebrow={a.code}
         title={a.legal_name}
         description={a.trade_name ?? undefined}
         actions={

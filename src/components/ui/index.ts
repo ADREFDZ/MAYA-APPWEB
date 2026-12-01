@@ -14,6 +14,7 @@ export {
   Badge,
   Card,
   DataList,
+  InfoHint,
   PageHeader,
   Panel,
   PanelHeader,

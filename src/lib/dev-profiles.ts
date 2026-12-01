@@ -13,8 +13,6 @@ export type DevProfileOption = { roleName: string; email: string };
 export const DEMO_PROFILES: DevProfileOption[] = [
   { roleName: "Gerente", email: "gerente.demo@test.local" },
   { roleName: "Ventas", email: "ventas.demo@test.local" },
-  { roleName: "Finanzas", email: "finanzas.demo@test.local" },
-  { roleName: "Almacén", email: "almacen.demo@test.local" },
 ];
 
 export function devSwitcherEnabled(): boolean {

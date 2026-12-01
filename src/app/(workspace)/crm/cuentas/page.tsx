@@ -86,7 +86,6 @@ export default async function CuentasPage({
       <Table>
         <THead>
           <tr>
-            <TH>Código</TH>
             <TH>Cuenta</TH>
             <TH>Tipo</TH>
             <TH>Rol</TH>
@@ -103,9 +102,6 @@ export default async function CuentasPage({
             } | null;
             return (
               <TR key={a.id}>
-                <TD className="font-mono text-xs text-(--ink-muted)">
-                  {a.code}
-                </TD>
                 <TD>
                   <ScopedLink
                     href={`/crm/cuentas/${a.id}`}

@@ -54,6 +54,30 @@ export function PanelHeader({
   );
 }
 
+/** Ícono «i» con la explicación en un globo al pasar el cursor o enfocar (sin texto bajo los títulos). */
+export function InfoHint({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        aria-label="Más información"
+        className="inline-flex size-5 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--ink)/20"
+      >
+        <svg viewBox="0 0 20 20" fill="none" className="size-4" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M10 9v4.5M10 6.6v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-72 translate-y-1 rounded-lg border border-(--border-card) bg-white p-3 text-xs leading-relaxed font-normal text-(--ink-muted) opacity-0 shadow-(--shadow-card) transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
+      >
+        {children}
+      </span>
+    </span>
+  );
+}
+
 export function PageHeader({
   eyebrow,
   title,
@@ -73,12 +97,12 @@ export function PageHeader({
             {eyebrow}
           </p>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-1 text-sm text-(--ink-muted)">{description}</p>
-        )}
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">
+            {title}
+          </h1>
+          {description && <InfoHint>{description}</InfoHint>}
+        </div>
       </div>
       {actions && (
         <div className="flex shrink-0 items-center gap-2">{actions}</div>
