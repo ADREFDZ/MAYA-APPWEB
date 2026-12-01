@@ -12,7 +12,7 @@ export default async function AutomationsPage() {
   const user = await getCurrentUser();
   if (!user.permissions.has("crm.config.manage")) redirect("/");
   const supabase = await createClient();
-  const [rules, runs, people, options, layouts] = await Promise.all([
+  const [rules, runs, people, options, layouts, teams] = await Promise.all([
     supabase.from("crm_rules").select("*").order("kind").order("created_at"),
     supabase
       .from("crm_rule_runs")
@@ -20,8 +20,9 @@ export default async function AutomationsPage() {
       .order("started_at", { ascending: false })
       .limit(300),
     loadPeople(),
-    supabase.from("crm_options").select("id, list, code, label, position, is_active").order("position"),
+    supabase.from("crm_options").select("id, list, code, label, position, is_active, color").order("position"),
     supabase.from("crm_board_settings").select("kind, layout"),
+    supabase.from("crm_teams").select("id, name").eq("is_active", true).order("name"),
   ]);
 
   const layoutByKind = {
@@ -35,6 +36,7 @@ export default async function AutomationsPage() {
       runs={(runs.data ?? []) as RunRow[]}
       names={people.names}
       sellers={people.sellers}
+      teams={(teams.data ?? []) as { id: string; name: string }[]}
       options={(options.data ?? []) as CrmOption[]}
       layouts={layoutByKind}
       loadError={rules.error ? "No se pudieron cargar las automatizaciones." : null}

@@ -22,6 +22,7 @@ export const ACTIONS = [
   { code: "mover_etapa", label: "Mover a otra etapa" },
   { code: "cambiar_campo", label: "Cambiar una columna" },
   { code: "asignar", label: "Asignar vendedor" },
+  { code: "asignar_rueda", label: "Asignar en rueda dentro de un equipo" },
   { code: "programar_seguimiento", label: "Programar el próximo seguimiento" },
   { code: "nota", label: "Agregar una nota al historial" },
   { code: "convertir_deal", label: "Convertir en Deal (solo leads calificados)" },
@@ -42,6 +43,7 @@ export const RECIPIENTS = [
   { code: "gerencia", label: "a gerencia de ventas" },
   { code: "ambos", label: "al vendedor y a gerencia" },
   { code: "usuario", label: "a una persona" },
+  { code: "equipo", label: "a un equipo" },
 ] as const;
 
 export const ACTIVITY_TYPES = [
@@ -69,13 +71,15 @@ const conditionSchema = z.object({
 const actionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("avisar"),
-    to: z.enum(["vendedor", "gerencia", "ambos", "usuario"]),
+    to: z.enum(["vendedor", "gerencia", "ambos", "usuario", "equipo"]),
     user_id: z.string().regex(UUID).optional(),
+    team_id: z.string().regex(UUID).optional(),
     mensaje: z.string().trim().max(300).optional(),
   }),
   z.object({ type: z.literal("mover_etapa"), to_stage: z.string().regex(CODE), motivo: z.string().regex(CODE).optional() }),
   z.object({ type: z.literal("cambiar_campo"), field: z.string().regex(CODE), value: z.string().max(200) }),
   z.object({ type: z.literal("asignar"), user_id: z.string().regex(UUID) }),
+  z.object({ type: z.literal("asignar_rueda"), team_id: z.string().regex(UUID, "Elige el equipo") }),
   z.object({ type: z.literal("programar_seguimiento"), days: z.number().int().min(0).max(365) }),
   z.object({ type: z.literal("nota"), texto: z.string().trim().min(1, "Escribe la nota").max(500) }),
   z.object({ type: z.literal("convertir_deal"), business_line: z.string().regex(CODE).optional() }),
@@ -133,6 +137,7 @@ export const ruleSchema = z
         if (!scheduled && r.trigger_type === "cambio_etapa") bad(["actions", i], "Para evitar cadenas, «cambio de etapa» no puede mover de etapa otra vez.");
       }
       if (a.type === "avisar" && a.to === "usuario" && !a.user_id) bad(["actions", i], "Elige a quién se avisa.");
+      if (a.type === "avisar" && a.to === "equipo" && !a.team_id) bad(["actions", i], "Elige el equipo al que se avisa.");
       if (a.type === "convertir_deal" && r.kind !== "lead") bad(["actions", i], "Solo los leads se convierten en Deal.");
     });
   });
@@ -188,7 +193,7 @@ export function dateFields(kind: CrmKind, layout?: BoardLayout): RuleField[] {
 // ---------------------------------------------------------------------------
 // Frases legibles
 // ---------------------------------------------------------------------------
-type Labels = { field: (k: string) => string; value: (field: string, v: string) => string; person: (id?: string) => string };
+type Labels = { field: (k: string) => string; value: (field: string, v: string) => string; person: (id?: string) => string; team?: (id?: string) => string };
 
 const stageLabel = (kind: CrmKind, code?: string) => stagesFor(kind).find((s) => s.code === code)?.label ?? "…";
 
@@ -241,6 +246,7 @@ export function describeCondition(c: Condition, kind: CrmKind, L?: Labels): stri
 export function describeAction(a: RuleAction, kind: CrmKind, L?: Labels): string {
   switch (a.type) {
     case "avisar":
+      if (a.to === "equipo") return `avisar al equipo ${L?.team?.(a.team_id) ?? ""}`.trim();
       return a.to === "usuario" ? `avisar a ${L?.person(a.user_id) ?? "una persona"}` : `avisar ${RECIPIENTS.find((r) => r.code === a.to)?.label ?? ""}`;
     case "mover_etapa":
       return `mover a «${stageLabel(kind, a.to_stage)}»`;
@@ -250,6 +256,8 @@ export function describeAction(a: RuleAction, kind: CrmKind, L?: Labels): string
     }
     case "asignar":
       return `asignar a ${L?.person(a.user_id) ?? "un vendedor"}`;
+    case "asignar_rueda":
+      return `asignar en rueda dentro de ${L?.team?.(a.team_id) ?? "un equipo"}`;
     case "programar_seguimiento":
       return `programar seguimiento en ${a.days} días`;
     case "nota":

@@ -1,22 +1,15 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/ui";
+import { InfoHint } from "@/components/ui";
+import { AvatarGroup } from "@/components/ui/display";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
+import { CRM_ROLES, capabilities, roleColor, roleRank, type Capability } from "@/lib/roles";
 
 export const metadata = { title: "Roles y permisos" };
 
-const ROLE_ORDER = ["direccion", "admin_sistema", "gerencia_ventas", "vendedor", "marketing", "operaciones", "compras", "almacen", "finanzas", "contador"];
-const GROUPS: { title: string; test: (code: string) => boolean }[] = [
-  { title: "Administración", test: (c) => c.startsWith("admin.") },
-  { title: "CRM", test: (c) => c.startsWith("crm.") },
-  { title: "Catálogos y productos", test: (c) => c.startsWith("erp.config") || c.startsWith("erp.catalog") },
-  { title: "Inventario", test: (c) => c.startsWith("erp.inventory") || c.startsWith("erp.holds") },
-  { title: "Ventas", test: (c) => c.startsWith("erp.orders") || c.startsWith("erp.discounts") || c.startsWith("erp.deliveries") },
-  { title: "Compras e importación", test: (c) => c.startsWith("erp.purchasing") || c.startsWith("erp.landed_cost") },
-  { title: "Finanzas", test: (c) => c.startsWith("finance.") },
-];
+type Role = { id: string; code: string; name: string; description: string | null };
 
-/** Matriz de roles y permisos (solo lectura). Las personas se asignan a un rol en Usuarios y permisos. */
+/** Roles en palabras: qué puede hacer cada uno y quién lo tiene. Los permisos técnicos quedan en un desplegable. */
 export default async function RolesPage() {
   const user = await getCurrentUser();
   if (!user.permissions.has("admin.users.read")) redirect("/");
@@ -25,83 +18,110 @@ export default async function RolesPage() {
     supabase.from("roles").select("id, code, name, description"),
     supabase.from("permissions").select("code, description").order("code"),
     supabase.from("role_permissions").select("role_id, permission_code"),
-    supabase.from("user_roles").select("role_id"),
+    supabase.from("user_roles").select("role_id, profiles(full_name, email, is_active)"),
   ]);
-  const ordered = [...(roles ?? [])].sort((a, b) => (ROLE_ORDER.indexOf(a.code) + 1 || 99) - (ROLE_ORDER.indexOf(b.code) + 1 || 99));
-  const granted = new Set((grants ?? []).map((g) => `${g.role_id}|${g.permission_code}`));
-  const count = (id: string) => (members ?? []).filter((m) => m.role_id === id).length;
+  const ordered = ((roles ?? []) as Role[]).sort((a, b) => roleRank(a.code) - roleRank(b.code));
+  const permsOf = (id: string) => new Set((grants ?? []).filter((g) => g.role_id === id).map((g) => g.permission_code as string));
+  const peopleOf = (id: string) =>
+    ((members ?? []) as unknown as { role_id: string; profiles: { full_name: string | null; email: string; is_active: boolean } | null }[])
+      .filter((m) => m.role_id === id && m.profiles?.is_active)
+      .map((m) => m.profiles!.full_name || m.profiles!.email);
+  const descOf = new Map(((perms ?? []) as { code: string; description: string | null }[]).map((p) => [p.code, p.description]));
+  const crm = ordered.filter((r) => CRM_ROLES.includes(r.code));
+  const other = ordered.filter((r) => !CRM_ROLES.includes(r.code));
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Roles y permisos"
-        description="Qué puede ver y hacer cada rol. Los permisos los aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite."
-      />
+      <div className="flex items-center gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">Roles y permisos</h1>
+        <InfoHint>Qué puede hacer cada rol, en palabras. Lo aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite. Las personas se asignan a un rol en Usuarios.</InfoHint>
+      </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {ordered.map((r, i) => (
-          <div key={r.id} className="maya-stagger rounded-2xl border border-(--border-card) bg-white p-4 shadow-(--shadow-card)" style={{ animationDelay: `${i * 30}ms` }}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-(--ink)">{r.name}</p>
-              <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] tabular-nums text-(--ink-muted)" title="Personas con este rol">
-                {count(r.id)} {count(r.id) === 1 ? "persona" : "personas"}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-(--ink-muted)">{r.description || "—"}</p>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        {crm.map((r, i) => (
+          <RoleCard key={r.id} role={r} caps={capabilities(permsOf(r.id))} people={peopleOf(r.id)} technical={[...permsOf(r.id)].sort().map((c) => ({ code: c, description: descOf.get(c) ?? null }))} delay={i * 40} />
         ))}
       </div>
 
-      <section className="overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left text-xs">
-            <thead className="border-b border-(--border-card) bg-(--surface-canvas) text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
-              <tr>
-                <th className="sticky left-0 z-[1] min-w-[300px] bg-(--surface-canvas) px-4 py-3">Permiso</th>
-                {ordered.map((r) => (
-                  <th key={r.id} className="px-2 py-3 text-center">
-                    {r.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {GROUPS.map((g) => {
-              const list = (perms ?? []).filter((p) => g.test(p.code));
-              if (!list.length) return null;
+      {other.length > 0 && (
+        <details className="group rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold text-(--ink)">
+            Otros roles (operación y finanzas del ERP)
+            <span className="text-xs font-normal text-(--ink-muted) group-open:hidden">{other.length} roles · ver</span>
+          </summary>
+          <div className="grid gap-3 border-t border-(--border-card) p-5 sm:grid-cols-2 xl:grid-cols-3">
+            {other.map((r) => {
+              const people = peopleOf(r.id);
               return (
-                <tbody key={g.title} className="divide-y divide-(--border-card)">
-                  <tr className="bg-white">
-                    <td colSpan={ordered.length + 1} className="sticky left-0 px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-wider text-(--ink)">
-                      {g.title}
-                    </td>
-                  </tr>
-                  {list.map((p) => (
-                    <tr key={p.code} className="transition-colors hover:bg-(--surface-canvas)">
-                      <td className="sticky left-0 z-[1] bg-white px-4 py-2">
-                        <span className="block text-(--ink)">{p.description || p.code}</span>
-                        <span className="block text-[10px] text-(--ink-muted)">{p.code}</span>
-                      </td>
-                      {ordered.map((r) => (
-                        <td key={r.id} className="px-2 py-2 text-center">
-                          {granted.has(`${r.id}|${p.code}`) ? (
-                            <span className="inline-flex size-5 items-center justify-center rounded-full bg-(--maya-neutral-black) !text-white" aria-label="Sí">
-                              <svg className="size-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-                                <path d="M5 10.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
-                              </svg>
-                            </span>
-                          ) : (
-                            <span className="text-(--maya-cool-gray-1)" aria-label="No">·</span>
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
+                <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-(--border-card) px-4 py-3">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2 text-sm font-medium text-(--ink)">
+                      <span className="size-2 rounded-full" style={{ backgroundColor: roleColor(r.code) }} />
+                      {r.name}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-(--ink-muted)">{r.description}</span>
+                  </span>
+                  {people.length ? <AvatarGroup names={people} max={3} size={24} /> : <span className="text-[11px] text-(--ink-muted)">Nadie</span>}
+                </div>
               );
             })}
-          </table>
-        </div>
-      </section>
+          </div>
+        </details>
+      )}
     </div>
+  );
+}
+
+const LEVEL = {
+  todo: { label: "Todos", cls: "bg-ok/10 text-ok" },
+  propio: { label: "Solo los suyos", cls: "bg-info/10 text-info" },
+  no: { label: "No", cls: "bg-(--surface-subtle) text-(--ink-muted)/70" },
+} as const;
+
+function RoleCard({ role, caps, people, technical, delay }: { role: Role; caps: Capability[]; people: string[]; technical: { code: string; description: string | null }[]; delay: number }) {
+  const areas = [...new Set(caps.map((c) => c.area))];
+  return (
+    <section className="flex flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)" style={{ animation: `maya-fade-up 280ms ease-out ${delay}ms both` }}>
+      <header className="flex items-start justify-between gap-3 border-b border-(--border-card) px-5 py-4" style={{ boxShadow: `inset 0 3px 0 ${roleColor(role.code)}` }}>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-(--ink)">{role.name}</h2>
+          <p className="mt-0.5 text-xs text-(--ink-muted)">{role.description}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {people.length ? <AvatarGroup names={people} max={4} size={26} /> : null}
+          <span className="text-[11px] text-(--ink-muted)">
+            {people.length} {people.length === 1 ? "persona" : "personas"}
+          </span>
+        </div>
+      </header>
+      <div className="flex-1 space-y-4 px-5 py-4">
+        {areas.map((area) => (
+          <div key={area}>
+            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-(--ink-muted)">{area}</p>
+            <ul className="space-y-1">
+              {caps
+                .filter((c) => c.area === area)
+                .map((c) => (
+                  <li key={c.label} className="flex items-center justify-between gap-3 text-sm">
+                    <span className={c.level === "no" ? "text-(--ink-muted)/70" : "text-(--ink)"}>{c.label}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith("Ver") || c.label.startsWith("Editar") ? LEVEL[c.level].label : c.level === "no" ? "No" : "Sí"}</span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <details className="border-t border-(--border-card) px-5 py-3 text-xs">
+        <summary className="cursor-pointer list-none font-medium text-(--ink-muted) hover:text-(--ink)">Ver permisos técnicos ({technical.length})</summary>
+        <ul className="mt-2 space-y-1">
+          {technical.map((t) => (
+            <li key={t.code} className="flex justify-between gap-3">
+              <span className="text-(--ink)">{t.description ?? t.code}</span>
+              <code className="shrink-0 text-[10px] text-(--ink-muted)">{t.code}</code>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
   );
 }

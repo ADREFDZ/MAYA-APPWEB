@@ -44,6 +44,7 @@ export type RunRow = {
 type Ctx = {
   names: Record<string, string>;
   sellers: Seller[];
+  teams: { id: string; name: string }[];
   options: CrmOption[];
   layouts: Record<CrmKind, BoardLayout>;
 };
@@ -66,6 +67,7 @@ function labelsFor(kind: CrmKind, ctx: Ctx) {
       return v;
     },
     person: (id?: string) => (id ? (ctx.names[id] ?? "una persona") : "una persona"),
+    team: (id?: string) => (id ? `«${ctx.teams.find((t) => t.id === id)?.name ?? "equipo"}»` : "un equipo"),
   };
 }
 
@@ -144,6 +146,7 @@ export function AutomationsPanel({
   runs,
   names,
   sellers,
+  teams,
   options,
   layouts,
   loadError,
@@ -152,6 +155,7 @@ export function AutomationsPanel({
   runs: RunRow[];
   names: Record<string, string>;
   sellers: Seller[];
+  teams: { id: string; name: string }[];
   options: CrmOption[];
   layouts: Record<CrmKind, BoardLayout>;
   loadError: string | null;
@@ -162,7 +166,7 @@ export function AutomationsPanel({
   const [query, setQuery] = useState("");
   const [pending, start] = useTransition();
   const toast = useToast();
-  const ctx: Ctx = { names, sellers, options, layouts };
+  const ctx: Ctx = { names, sellers, teams, options, layouts };
 
   const byId = useMemo(() => Object.fromEntries(rules.map((r) => [r.id, r])), [rules]);
   const list = rules.filter((r) => r.kind === tab && (!query || r.name.toLowerCase().includes(query.toLowerCase())));
@@ -585,6 +589,8 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
         return { type, field: writable[0]?.key ?? "", value: "" };
       case "asignar":
         return { type, user_id: ctx.sellers[0]?.id ?? "" };
+      case "asignar_rueda":
+        return { type, team_id: ctx.teams[0]?.id ?? "" };
       case "programar_seguimiento":
         return { type, days: 7 };
       case "nota":
@@ -844,6 +850,16 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                         </option>
                       ))}
                     </select>
+                    {a.to === "equipo" && (
+                      <select value={a.team_id ?? ""} onChange={(e) => setAction(i, { ...a, team_id: e.target.value || undefined })} className={ctl} aria-label="Equipo">
+                        <option value="">Elige…</option>
+                        {ctx.teams.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     {a.to === "usuario" && (
                       <select value={a.user_id ?? ""} onChange={(e) => setAction(i, { ...a, user_id: e.target.value || undefined })} className={ctl} aria-label="Persona">
                         <option value="">Elige…</option>
@@ -893,6 +909,16 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                     {ctx.sellers.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {a.type === "asignar_rueda" && (
+                  <select value={a.team_id} onChange={(e) => setAction(i, { ...a, team_id: e.target.value })} className={ctl} aria-label="Equipo">
+                    <option value="">Elige el equipo…</option>
+                    {ctx.teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
                       </option>
                     ))}
                   </select>

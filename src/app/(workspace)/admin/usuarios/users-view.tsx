@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/ui/display";
-import { Badge, EmptyRow, Field, SearchInput, SegmentedControl, Select, Switch, Table, TD, TH, THead, TR } from "@/components/ui";
+import { EmptyRow, InfoHint, SearchInput, SegmentedControl, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
 import { ScopedLink } from "@/components/layout/scoped-link";
+import { roleColor } from "@/lib/roles";
 
 export type UserRow = {
   id: string;
@@ -11,111 +12,214 @@ export type UserRow = {
   name: string;
   jobTitle: string | null;
   active: boolean;
-  branchId: string | null;
-  branch: string | null;
+  isTest: boolean;
   roles: { code: string; name: string }[];
+  teams: string[];
   lastSignIn: string | null;
 };
+type Team = { id: string; name: string; color: string };
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const daysAgo = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
 
-export function UsersView({ rows, branches, roles }: { rows: UserRow[]; branches: { id: string; code: string; name: string }[]; roles: { code: string; name: string }[] }) {
-  const [q, setQ] = useState("");
-  const [branch, setBranch] = useState("");
-  const [role, setRole] = useState("");
-  const [status, setStatus] = useState<"activos" | "inactivos" | "todos">("activos");
-  const [group, setGroup] = useState(false);
+type Focus = "todos" | "prueba" | "sin_rol" | "recientes";
 
+export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { code: string; name: string }[]; teams: Team[] }) {
+  const [q, setQ] = useState("");
+  const [role, setRole] = useState("");
+  const [team, setTeam] = useState("");
+  const [status, setStatus] = useState<"activos" | "inactivos" | "todos">("activos");
+  const [kind, setKind] = useState<"todas" | "reales" | "prueba">("todas");
+  const [focus, setFocus] = useState<Focus>("todos");
+  const teamBy = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
+
+  const byStatus = rows.filter((u) => (status === "todos" ? true : status === "activos" ? u.active : !u.active));
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return rows.filter((u) => {
-      if (status === "activos" && !u.active) return false;
-      if (status === "inactivos" && u.active) return false;
-      if (branch && u.branchId !== branch) return false;
-      if (role && !u.roles.some((r) => r.code === role)) return false;
+    return byStatus.filter((u) => {
+      if (kind === "reales" && u.isTest) return false;
+      if (kind === "prueba" && !u.isTest) return false;
+      if (role && !(role === "_sin" ? !u.roles.length : u.roles.some((r) => r.code === role))) return false;
+      if (team && !u.teams.includes(team)) return false;
+      if (focus === "prueba" && !u.isTest) return false;
+      if (focus === "sin_rol" && u.roles.length) return false;
+      if (focus === "recientes" && (daysAgo(u.lastSignIn) ?? 999) > 30) return false;
       return !t || [u.name, u.email, u.jobTitle].some((v) => v?.toLowerCase().includes(t));
     });
-  }, [rows, q, branch, role, status]);
+  }, [byStatus, q, role, team, kind, focus]);
 
   const active = rows.filter((u) => u.active);
-  const recent = active.filter((u) => (daysAgo(u.lastSignIn) ?? 999) <= 30).length;
-  const noRole = active.filter((u) => !u.roles.length).length;
-
-  const groups = group
-    ? [...new Set(visible.flatMap((u) => (u.roles.length ? u.roles.map((r) => r.name) : ["Sin rol"])))].sort().map((g) => ({ g, list: visible.filter((u) => (u.roles.length ? u.roles.some((r) => r.name === g) : g === "Sin rol")) }))
-    : [{ g: "", list: visible }];
+  const stats: { key: Focus; label: string; value: number; tone?: string }[] = [
+    { key: "todos", label: "Usuarios activos", value: active.length },
+    { key: "recientes", label: "Entraron en 30 días", value: active.filter((u) => (daysAgo(u.lastSignIn) ?? 999) <= 30).length },
+    { key: "prueba", label: "Cuentas de prueba", value: active.filter((u) => u.isTest).length, tone: "text-warning" },
+    { key: "sin_rol", label: "Sin rol", value: active.filter((u) => !u.roles.length).length, tone: "text-danger" },
+  ];
+  const distribution = roles
+    .map((r) => ({ ...r, real: active.filter((u) => !u.isTest && u.roles.some((x) => x.code === r.code)).length, test: active.filter((u) => u.isTest && u.roles.some((x) => x.code === r.code)).length }))
+    .filter((r) => r.real + r.test > 0);
+  const maxRole = Math.max(1, ...distribution.map((r) => r.real + r.test));
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
-      <aside className="space-y-3 lg:sticky lg:top-0 lg:self-start">
-        <Field label="Buscar" htmlFor="u-q"><SearchInput id="u-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o correo…" aria-label="Buscar usuarios" /></Field>
-        <Field label="Ubicación" htmlFor="u-branch">
-          <Select id="u-branch" value={branch} onChange={(e) => setBranch(e.target.value)}>
-            <option value="">Todas las ubicaciones</option>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
-          </Select>
-        </Field>
-        <Field label="Rol" htmlFor="u-role">
-          <Select id="u-role" value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="">Todos los roles</option>
-            {roles.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
-          </Select>
-        </Field>
-        <SegmentedControl label="Estado" size="sm" value={status} onChange={setStatus} options={[{ value: "activos", label: "Activos" }, { value: "inactivos", label: "Inactivos" }, { value: "todos", label: "Todos" }]} />
-        <label className="flex items-center gap-2 text-sm text-(--ink)">
-          <Switch size="sm" checked={group} onChange={setGroup} label="Agrupar por rol" /> Agrupar por rol
-        </label>
-        <p className="text-xs text-(--ink-muted)">Las cuentas de acceso se crean en Supabase (Authentication → Users → Add user); aquí se asignan rol, ubicación y estado.</p>
-      </aside>
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">Usuarios</h1>
+        <InfoHint>Las cuentas de acceso se crean en Supabase (Authentication → Users → Add user). Aquí se asignan rol y estado; los equipos se arman en Administración → Equipos. Las cuentas @test.local se marcan como «Prueba».</InfoHint>
+      </div>
 
-      <section className="min-w-0 space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[["Usuarios activos", active.length], ["Entraron en 30 días", recent], ["Sin rol", noRole]].map(([l, n]) => (
-            <div key={l as string} className="rounded-2xl border border-(--border-card) bg-white p-4 shadow-(--shadow-card)">
-              <p className="text-xs text-(--ink-muted)">{l}</p>
-              <p className="text-2xl font-semibold tabular-nums text-(--ink)">{n}</p>
-            </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            aria-pressed={focus === s.key}
+            onClick={() => setFocus((f) => (f === s.key ? "todos" : s.key))}
+            className={cn(
+              "rounded-(--radius-card) border bg-white p-4 text-left shadow-(--shadow-card) transition-all hover:-translate-y-0.5",
+              focus === s.key && s.key !== "todos" ? "border-(--ink)/40 ring-2 ring-(--ink)/10" : "border-(--border-card)",
+            )}
+          >
+            <p className="text-xs font-medium text-(--ink-muted)">{s.label}</p>
+            <p className={cn("mt-1 text-3xl font-semibold tabular-nums", s.value ? (s.tone ?? "text-(--ink)") : "text-(--ink-muted)/50")}>{s.value}</p>
+          </button>
+        ))}
+      </div>
+
+      <section className="rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-(--ink)">Personas por rol</h2>
+          <span className="flex items-center gap-3 text-[11px] text-(--ink-muted)">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-(--ink)/70" /> Reales</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm border border-dashed border-(--ink)/50" /> Prueba</span>
+          </span>
+        </div>
+        <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+          {distribution.map((r) => (
+            <button key={r.code} type="button" onClick={() => setRole((v) => (v === r.code ? "" : r.code))} className={cn("grid grid-cols-[9.5rem_1fr_auto] items-center gap-3 rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-(--surface-canvas)", role === r.code && "bg-(--surface-subtle)")}>
+              <span className="flex items-center gap-2 truncate text-(--ink)">
+                <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: roleColor(r.code) }} />
+                {r.name}
+              </span>
+              <span className="flex h-2.5 gap-[2px]">
+                {r.real > 0 && <span className="h-full rounded-l-sm" style={{ width: `${(r.real / maxRole) * 100}%`, backgroundColor: roleColor(r.code) }} />}
+                {r.test > 0 && <span className="h-full rounded-r-sm border border-dashed" style={{ width: `${(r.test / maxRole) * 100}%`, borderColor: roleColor(r.code) }} />}
+              </span>
+              <span className="w-20 text-right tabular-nums text-(--ink-muted)">
+                <span className="font-medium text-(--ink)">{r.real}</span>
+                {r.test ? ` + ${r.test} prueba` : ""}
+              </span>
+            </button>
           ))}
         </div>
-        <Table>
-          <THead>
-            <tr>
-              <TH>Nombre</TH>
-              <TH>Último acceso</TH>
-              <TH>Rol</TH>
-              <TH>Ubicación</TH>
-              <TH>Estado</TH>
-            </tr>
-          </THead>
-          <tbody>
-            {groups.map(({ g, list }) => [
-              g ? <tr key={`g-${g}`}><td colSpan={5} className="bg-(--surface-subtle) px-4 py-1.5 text-xs font-medium text-(--ink-muted)">{g} · {list.length}</td></tr> : null,
-              ...list.map((u) => {
-                const d = daysAgo(u.lastSignIn);
-                return (
-                  <TR key={`${g}-${u.id}`}>
-                    <TD>
-                      <ScopedLink href={`/admin/usuarios/${u.id}`} className="flex items-center gap-3 hover:underline">
-                        <Avatar name={u.name} size={32} />
-                        <span className="min-w-0">
-                          <span className="block font-medium text-(--ink)">{u.name}</span>
-                          <span className="block text-xs text-(--ink-muted)">{u.email}</span>
-                        </span>
-                      </ScopedLink>
-                    </TD>
-                    <TD className="whitespace-nowrap text-sm">{u.lastSignIn ? <>{d === 0 ? "Hoy" : `Hace ${d} d`}<span className="block text-xs text-(--ink-muted)">{dateFmt.format(new Date(u.lastSignIn))}</span></> : <span className="text-(--ink-muted)">Nunca</span>}</TD>
-                    <TD className="text-sm">{u.roles.length ? u.roles.map((r) => r.name).join(", ") : <Badge tone="warning">Sin rol</Badge>}</TD>
-                    <TD className="text-sm">{u.branch ?? "—"}</TD>
-                    <TD>{u.active ? <Badge tone="ok">Activo</Badge> : <Badge>Inactivo</Badge>}</TD>
-                  </TR>
-                );
-              }),
-            ])}
-            {!visible.length && <EmptyRow colSpan={5}>Nadie coincide con los filtros.</EmptyRow>}
-          </tbody>
-        </Table>
       </section>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nombre o correo…" aria-label="Buscar usuarios" className="w-64" />
+        <Select aria-label="Rol" value={role} onChange={(e) => setRole(e.target.value)} className="h-9 w-44 text-xs">
+          <option value="">Todos los roles</option>
+          {roles.map((r) => (
+            <option key={r.code} value={r.code}>
+              {r.name}
+            </option>
+          ))}
+          <option value="_sin">Sin rol</option>
+        </Select>
+        <Select aria-label="Equipo" value={team} onChange={(e) => setTeam(e.target.value)} className="h-9 w-44 text-xs">
+          <option value="">Todos los equipos</option>
+          {teams.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </Select>
+        <SegmentedControl label="Tipo de cuenta" size="sm" value={kind} onChange={setKind} options={[{ value: "todas", label: "Todas" }, { value: "reales", label: "Reales" }, { value: "prueba", label: "Prueba" }]} />
+        <SegmentedControl label="Estado" size="sm" value={status} onChange={setStatus} options={[{ value: "activos", label: "Activos" }, { value: "inactivos", label: "Inactivos" }, { value: "todos", label: "Todos" }]} />
+        <span className="ml-auto text-xs tabular-nums text-(--ink-muted)">{visible.length} de {byStatus.length}</span>
+      </div>
+
+      <Table>
+        <THead>
+          <tr>
+            <TH>Persona</TH>
+            <TH>Rol</TH>
+            <TH>Equipos</TH>
+            <TH>Último acceso</TH>
+            <TH>Estado</TH>
+          </tr>
+        </THead>
+        <tbody>
+          {visible.map((u) => {
+            const d = daysAgo(u.lastSignIn);
+            return (
+              <TR key={u.id}>
+                <TD>
+                  <ScopedLink href={`/admin/usuarios/${u.id}`} className="group flex items-center gap-3">
+                    <Avatar name={u.name} size={34} />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 font-medium text-(--ink) group-hover:underline">
+                        {u.name}
+                        {u.isTest && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning no-underline">Prueba</span>}
+                      </span>
+                      <span className="block text-xs text-(--ink-muted)">{u.email}</span>
+                    </span>
+                  </ScopedLink>
+                </TD>
+                <TD>
+                  <span className="flex flex-wrap gap-1">
+                    {u.roles.length ? (
+                      u.roles.map((r) => (
+                        <span
+                          key={r.code}
+                          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                          style={{ backgroundColor: `color-mix(in srgb, ${roleColor(r.code)} 13%, white)`, color: `color-mix(in srgb, ${roleColor(r.code)} 85%, black)` }}
+                        >
+                          {r.name}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger">Sin rol</span>
+                    )}
+                  </span>
+                </TD>
+                <TD>
+                  <span className="flex flex-wrap gap-1">
+                    {u.teams.length ? (
+                      u.teams.map((id) => {
+                        const t = teamBy.get(id);
+                        return t ? (
+                          <span key={id} className="flex items-center gap-1 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] text-(--ink)">
+                            <span className="size-1.5 rounded-full" style={{ backgroundColor: t.color }} />
+                            {t.name}
+                          </span>
+                        ) : null;
+                      })
+                    ) : (
+                      <span className="text-xs text-(--ink-muted)">—</span>
+                    )}
+                  </span>
+                </TD>
+                <TD className="whitespace-nowrap text-sm">
+                  {u.lastSignIn ? (
+                    <>
+                      {d === 0 ? "Hoy" : d === 1 ? "Ayer" : `Hace ${d} días`}
+                      <span className="block text-xs text-(--ink-muted)">{dateFmt.format(new Date(u.lastSignIn))}</span>
+                    </>
+                  ) : (
+                    <span className="text-(--ink-muted)">Nunca ha entrado</span>
+                  )}
+                </TD>
+                <TD>
+                  <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", u.active ? "text-ok" : "text-(--ink-muted)")}>
+                    <span className={cn("size-1.5 rounded-full", u.active ? "bg-ok" : "bg-(--ink-muted)")} />
+                    {u.active ? "Activo" : "Inactivo"}
+                  </span>
+                </TD>
+              </TR>
+            );
+          })}
+          {!visible.length && <EmptyRow colSpan={5}>Nadie coincide con los filtros.</EmptyRow>}
+        </tbody>
+      </Table>
     </div>
   );
 }

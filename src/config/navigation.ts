@@ -120,12 +120,12 @@ export const ADMIN_ITEMS: NavItem[] = [
     description: "Monedas y tipo de cambio, unidades, condiciones de pago, impuestos, folios y motivos de ajuste.",
   },
   {
-    href: "/admin/ventas",
-    label: "Equipo de ventas",
+    href: "/admin/equipos",
+    label: "Equipos",
     ready: true,
     permission: "crm.config.manage",
     icon: "accounts",
-    description: "Quién aparece como vendedor en filtros y asignación, y su región.",
+    description: "Vendedores y otros equipos para filtros y automatizaciones.",
   },
   {
     href: "/admin/automatizaciones",

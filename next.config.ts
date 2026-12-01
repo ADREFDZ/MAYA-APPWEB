@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
       { source: "/admin/erp/catalogos", destination: "/admin/catalogos", permanent: true },
       { source: "/erp/setup/ajustes", destination: "/admin/catalogos", permanent: true },
       { source: "/admin/erp", destination: "/erp/setup/avance", permanent: true },
+      { source: "/admin/ventas", destination: "/admin/equipos", permanent: true },
     ];
   },
 };
