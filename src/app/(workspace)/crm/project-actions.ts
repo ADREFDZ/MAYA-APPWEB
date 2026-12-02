@@ -184,20 +184,41 @@ export async function addDealContact(dealId: string, contactId: string, role: st
 
 export async function updateDealContact(dealId: string, contactId: string, patch: { role?: string; primary?: boolean }): Promise<Result> {
   if (!uuid.safeParse(dealId).success || !uuid.safeParse(contactId).success) return { ok: false, error: "Datos inválidos." };
+  if (patch.role && !/^[a-z0-9_]{2,40}$/.test(patch.role)) return { ok: false, error: "Rol inválido." };
   const supabase = await createClient();
-  if (patch.primary) {
-    const off = await supabase.from("deal_contacts").update({ is_primary: false }).eq("deal_id", dealId).eq("is_primary", true);
-    if (off.error) return { ok: false, error: "No puedes editar este deal." };
-  }
-  const row: Record<string, unknown> = {};
   if (patch.role) {
-    if (!/^[a-z0-9_]{2,40}$/.test(patch.role)) return { ok: false, error: "Rol inválido." };
-    row.role = patch.role;
+    const { error } = await supabase.from("deal_contacts").update({ role: patch.role }).eq("deal_id", dealId).eq("contact_id", contactId);
+    if (error) return { ok: false, error: "No se pudo guardar." };
   }
-  if (patch.primary) row.is_primary = true;
-  const { error } = await supabase.from("deal_contacts").update(row).eq("deal_id", dealId).eq("contact_id", contactId);
-  if (error) return { ok: false, error: "No se pudo guardar." };
+  if (patch.primary) {
+    // En una sola operación: el principal es el contacto que toma la cotización (ADR-057).
+    const { error } = await supabase.rpc("crm_set_deal_primary_contact", { p_deal: dealId, p_contact: contactId });
+    if (error) return { ok: false, error: error.code === "42501" ? "No puedes editar este deal." : "No se pudo cambiar el contacto principal." };
+  }
   return { ok: true };
+}
+
+/**
+ * Crea la cuenta del cliente desde el deal y la liga (Paso 1, ADR-057).
+ * Solo lo mínimo: nombre y si es empresa o persona; el resto se completa en la ficha de la cuenta.
+ */
+export async function createAccountForDeal(dealId: string, name: string, kind: "empresa" | "persona"): Promise<Result<{ id: string; name: string }>> {
+  if (!uuid.safeParse(dealId).success) return { ok: false, error: "Datos inválidos." };
+  const legal = clean(name, 200);
+  if (legal.length < 2) return { ok: false, error: "Escribe el nombre de la cuenta." };
+  if (kind !== "empresa" && kind !== "persona") return { ok: false, error: "Tipo inválido." };
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("accounts")
+    .insert({ legal_name: legal, kind, is_customer: true, owner_id: user.id })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: error.code === "42501" ? "Tu rol no puede crear cuentas." : "No se pudo crear la cuenta." };
+  const link = await supabase.rpc("crm_set_deal_customer", { p_deal: dealId, p_account: data.id, p_contact: null });
+  if (link.error) return { ok: false, error: "La cuenta se creó, pero no se pudo ligar al deal. Ligala con «Ligar cuenta»." };
+  revalidatePath("/crm/cuentas");
+  return { ok: true, data: { id: data.id as string, name: legal } };
 }
 
 export async function removeDealContact(dealId: string, contactId: string): Promise<Result> {

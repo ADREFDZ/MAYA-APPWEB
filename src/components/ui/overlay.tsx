@@ -1,9 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
 import { SPRING, prefersReducedMotion, useEscape, useFocusTrap, usePresence, useScrollLock, useStableId } from "@/lib/motion";
+
+/**
+ * true solo en el navegador y después de la hidratación. Evita el error de hidratación cuando un
+ * diálogo o panel ya viene abierto desde el servidor (p. ej. /crm/deals?deal=… desde un aviso).
+ */
+const noop = () => () => {};
+function useHydrated() {
+  return useSyncExternalStore(noop, () => true, () => false);
+}
 
 const closeIcon = (
   <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -39,11 +48,12 @@ export function Dialog({
   bare?: boolean;
 }) {
   const { mounted, visible } = usePresence(open, 180);
+  const hydrated = useHydrated();
   const trap = useFocusTrap(open);
   useEscape(open, onClose);
   const titleId = useStableId("dlg");
   useScrollLock(open);
-  if (!mounted || typeof document === "undefined") return null;
+  if (!mounted || !hydrated) return null;
 
   return createPortal(
     <div
@@ -121,12 +131,13 @@ export function Drawer({
   label?: string;
 }) {
   const { mounted, visible } = usePresence(open, 220);
+  const hydrated = useHydrated();
   const trap = useFocusTrap(open);
   useEscape(open, onClose);
   const [drag, setDrag] = useState(0);
   const start = useRef<{ pos: number; t: number } | null>(null);
   useScrollLock(open);
-  if (!mounted || typeof document === "undefined") return null;
+  if (!mounted || !hydrated) return null;
 
   const axis = side === "bottom" ? "Y" : "X";
   const dir = side === "left" ? -1 : 1;

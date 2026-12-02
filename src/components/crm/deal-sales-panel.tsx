@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Badge, Button, Input, Select, cn, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { ERP_ENABLED } from "@/config/features";
+import { createAccountForDeal } from "@/app/(workspace)/crm/project-actions";
 import { accountLabel, createQuote, listDealQuotes, searchAccounts, setDealCustomer } from "@/app/(workspace)/erp/sales/actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "@/app/(workspace)/erp/sales/shared";
 import { listDealOrders } from "@/app/(workspace)/erp/sales/orders-actions";
@@ -23,6 +24,7 @@ export function DealSalesPanel({
   canQuote,
   userId,
   canSeeAll,
+  suggestedName = "",
 }: {
   dealId: string;
   accountId: string | null;
@@ -31,6 +33,8 @@ export function DealSalesPanel({
   canQuote: boolean;
   userId: string;
   canSeeAll: boolean;
+  /** Nombre sugerido para buscar o crear la cuenta (la empresa que trae el deal). */
+  suggestedName?: string;
 }) {
   const toast = useToast();
   const router = useRouter();
@@ -42,6 +46,7 @@ export function DealSalesPanel({
   const [results, setResults] = useState<{ id: string; name: string; code: string | null }[]>([]);
   const [currency, setCurrency] = useState("MXN");
   const [name, setName] = useState(accountName);
+  const [kind, setKind] = useState<"empresa" | "persona">("empresa");
 
   const reload = () => {
     if (!ERP_ENABLED) return Promise.resolve(setQuotes([]));
@@ -75,9 +80,24 @@ export function DealSalesPanel({
 
   const choose = (id: string | null, label: string | null) =>
     start(async () => {
-      const r = await setDealCustomer(dealId, id, contactId && id === accountId ? contactId : null);
+      const r = await setDealCustomer(dealId, id, null);
       if (!r.ok) return void toast.error(r.error);
       setName(label);
+      setPicking(false);
+      setQ("");
+    });
+
+  const openPicker = () => {
+    setQ(accountId ? "" : suggestedName);
+    setPicking(true);
+  };
+
+  const createAndLink = () =>
+    start(async () => {
+      const r = await createAccountForDeal(dealId, q, kind);
+      if (!r.ok) return void toast.error(r.error);
+      toast.ok("Cuenta creada y ligada al deal.");
+      setName(r.data!.name);
       setPicking(false);
       setQ("");
     });
@@ -101,11 +121,12 @@ export function DealSalesPanel({
             ) : (
               <span className="text-(--ink-muted)">{ERP_ENABLED ? "Sin cuenta ligada. Para cotizar, liga el deal a la cuenta del cliente." : "Sin cuenta ligada."}</span>
             )}
-            {canQuote && <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{accountId ? "Cambiar" : "Ligar cuenta"}</Button>}
+            {canQuote && <Button size="sm" variant="secondary" onClick={openPicker}>{accountId ? "Cambiar" : "Ligar cuenta"}</Button>}
           </div>
         ) : (
           <div className="space-y-2">
             <Input autoFocus placeholder="Buscar cuenta por nombre o código…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cuenta" />
+            {q.trim().length >= 2 && results.length > 0 && <p className="text-xs text-(--ink-muted)">¿Es alguna de estas? Elige una para no duplicar al cliente.</p>}
             <ul className="max-h-48 overflow-y-auto">
               {results.map((a) => (
                 <li key={a.id}>
@@ -117,8 +138,17 @@ export function DealSalesPanel({
               ))}
               {!results.length && <li className="px-2 py-1.5 text-xs text-(--ink-muted)">Sin resultados.</li>}
             </ul>
-            <div className="flex justify-between gap-2">
-              <Link href="/crm/cuentas/nueva" className="text-xs font-medium text-(--ink) underline">Crear cuenta nueva</Link>
+            {q.trim().length >= 2 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-(--border-card) pt-2">
+                <span className="min-w-0 flex-1 truncate text-xs text-(--ink-muted)">Crear cuenta «{q.trim()}»</span>
+                <Select aria-label="Tipo de cuenta" value={kind} onChange={(e) => setKind(e.target.value as "empresa" | "persona")} className="h-8 w-28 text-xs">
+                  <option value="empresa">Empresa</option>
+                  <option value="persona">Persona</option>
+                </Select>
+                <Button size="sm" disabled={pending} onClick={createAndLink}>Crear y ligar</Button>
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setPicking(false)}>Cancelar</Button>
             </div>
           </div>

@@ -20,7 +20,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const q = quote as unknown as QuoteRow;
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order] = await Promise.all([
+  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order, dealContacts] = await Promise.all([
     supabase.from("quote_lines").select("id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, notes, sold_as, hide_line, purchasing_note, quote_line_units(stock_unit_id)").eq("quote_id", id).order("position"),
     supabase.from("units_of_measure").select("code").eq("is_active", true).order("code"),
     supabase.from("products").select("id, sku, name, unit_code, product_type, stock_kind").eq("is_active", true).order("name").limit(5000),
@@ -35,7 +35,17 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
     supabase.from("customer_prices").select("product_id, currency_code, price").eq("account_id", q.account_id).eq("is_active", true).lte("valid_from", today).or(`valid_to.is.null,valid_to.gte.${today}`),
     // Pedido que nació de esta cotización (si ya se aceptó). Si la migración de pedidos no corre aún, queda vacío.
     supabase.from("sales_orders").select("id, folio").eq("quote_id", id).maybeSingle(),
+    // Contactos del proyecto (deal): pueden ser de otra empresa o sin empresa, p. ej. el arquitecto (ADR-057).
+    supabase.from("deal_contacts").select("is_primary, contact:contacts(id, first_name, last_name)").eq("deal_id", q.deal_id).order("is_primary", { ascending: false }),
   ]);
+  type ContactRow = { id: string; first_name: string; last_name: string | null };
+  const contactOptions = new Map<string, string>();
+  for (const r of (dealContacts.data ?? []) as unknown as { contact: ContactRow | null }[]) {
+    if (r.contact) contactOptions.set(r.contact.id, [r.contact.first_name, r.contact.last_name].filter(Boolean).join(" "));
+  }
+  for (const c of (contacts.data ?? []) as ContactRow[]) {
+    if (!contactOptions.has(c.id)) contactOptions.set(c.id, [c.first_name, c.last_name].filter(Boolean).join(" "));
+  }
   const specialMap = new Map<string, Record<string, number>>();
   for (const r of (special.data ?? []) as { product_id: string; currency_code: string; price: number }[]) {
     specialMap.set(r.product_id, { ...(specialMap.get(r.product_id) ?? {}), [r.currency_code]: Number(r.price) });
@@ -74,7 +84,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       units={((units.data ?? []) as { code: string }[]).map((u) => u.code)}
       taxes={(taxes.data ?? []) as { code: string; name: string; rate: number }[]}
       terms={(terms.data ?? []) as { code: string; name: string }[]}
-      contacts={((contacts.data ?? []) as { id: string; first_name: string; last_name: string | null }[]).map((c) => ({ id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(" ") }))}
+      contacts={Array.from(contactOptions, ([cid, name]) => ({ id: cid, name }))}
       siblings={(siblings.data ?? []) as { id: string; folio: string; status: string; currency_code: string }[]}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
       discountMax={Number(settings.data?.discount_max_pct ?? 0)}

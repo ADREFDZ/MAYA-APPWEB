@@ -190,6 +190,7 @@ export function RecordDrawer({
               canQuote={sales.canQuote}
               userId={sales.userId}
               canSeeAll={sales.canSeeAll}
+              suggestedName={String(row.name ?? "").split(/\s[-–]\s/)[0]?.trim() ?? ""}
             />
           )}
 

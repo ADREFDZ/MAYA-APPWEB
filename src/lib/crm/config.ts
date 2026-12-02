@@ -151,7 +151,8 @@ export const DEAL_FIELDS: FieldDef[] = [
   { key: "so_sps", label: "SPS SO", type: "text", width: "w-28", block: "Negociación y cierre", pattern: SPS_SO },
   { key: "loss_reason", label: "Motivo pérdida", type: "option", list: "motivo_perdida", width: "w-44", block: "Negociación y cierre", stages: ["perdida"] },
   { key: "location", label: "Ubicación", type: "text", width: "w-32", block: "Identificación" },
-  { key: "contact_name", label: "Contacto", type: "text", width: "w-40", block: "Identificación" },
+  // Texto que viene de Monday: solo referencia. Los contactos del deal se manejan en «Contactos del proyecto» (ADR-057).
+  { key: "contact_name", label: "Contacto (Monday)", type: "text", width: "w-40", block: "Identificación", readonly: true },
   { key: "comments", label: "Comentarios", type: "longtext", width: "w-56", block: "Fin" },
   { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", block: "Fin", managerOnly: true },
   { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", block: "Fin", readonly: true },
