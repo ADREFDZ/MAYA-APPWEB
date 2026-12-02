@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { scopeHref } from "@/lib/space-routes";
 import { useState, useTransition } from "react";
 import { Alert, Button, Checkbox, Combobox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { BackButton } from "@/components/layout/back-link";
@@ -27,6 +28,7 @@ export function CustomerForm({
   terms,
   taxes,
   sellers,
+  people,
   parents,
   userId,
   canCredit,
@@ -40,6 +42,8 @@ export function CustomerForm({
   terms: { code: string; name: string }[];
   taxes: { code: string; name: string }[];
   sellers: Opt[];
+  /** Todas las personas: para mostrar al vendedor actual aunque no esté en el equipo de ventas. */
+  people?: Opt[];
   parents: Opt[];
   userId: string;
   canCredit: boolean;
@@ -47,6 +51,7 @@ export function CustomerForm({
 }) {
   const toast = useToast();
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const i = initial;
@@ -82,7 +87,8 @@ export function CustomerForm({
       const r = await saveCustomer(i?.id ?? null, { ...v, billing: bill, shipping: ship, credit: canCredit ? { ...credit } : null });
       if (!r.ok) return void setError(r.error);
       toast.ok(i ? "Cliente actualizado" : "Cliente dado de alta");
-      router.push(`/erp/lists/clientes/${r.data!.id}`);
+      // Se queda en el espacio desde el que se editó (CRM → /crm/cuentas, ERP → /erp/lists/clientes).
+      router.push(scopeHref(`/erp/lists/clientes/${r.data!.id}`, pathname));
       router.refresh();
     });
 
@@ -153,6 +159,8 @@ export function CustomerForm({
         </Field>
         <Field label="Vendedor 1" htmlFor="c-own" hint={canReassign ? undefined : "Solo Gerencia reasigna clientes."}>
           <Select id="c-own" disabled={!canReassign && !!i} {...t("owner_id")}>
+            {/* Si el vendedor actual no está en el equipo de ventas (p. ej. administración), se muestra igual para no reasignar sin querer. */}
+            {!sellers.some((x) => x.id === v.owner_id) && (people ?? []).filter((x) => x.id === v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </Select>
         </Field>
@@ -165,6 +173,8 @@ export function CustomerForm({
         <Field label="Project manager" htmlFor="c-pm">
           <Select id="c-pm" {...t("project_manager_id")}>
             <option value="">—</option>
+            {/* Si el vendedor actual no está en el equipo de ventas (p. ej. administración), se muestra igual para no reasignar sin querer. */}
+            {!sellers.some((x) => x.id === v.owner_id) && (people ?? []).filter((x) => x.id === v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </Select>
         </Field>
@@ -252,7 +262,7 @@ export function CustomerForm({
 
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <BackButton fallback={i ? `/erp/lists/clientes/${i.id}` : "/erp/lists/clientes"}>Cancelar</BackButton>
+        <BackButton fallback={scopeHref(i ? `/erp/lists/clientes/${i.id}` : "/erp/lists/clientes", pathname)}>Cancelar</BackButton>
         <Button type="submit" disabled={pending}>{pending ? "Guardando…" : i ? "Guardar cambios" : "Dar de alta"}</Button>
       </div>
     </form>

@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, ButtonLink, Field, Input, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Field, Input, cn, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { BackLink } from "@/components/layout/back-link";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "../../../sales/shared";
 import { FULFILLMENT_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PROJECT_TYPE_LABEL, SEGMENT_LABEL, orderBalance, type OrderRow } from "../../../sales/orders-shared";
-import { addContact, addCustomerNote, setCustomerActive } from "../actions";
+import { addContact, addCustomerNote } from "../actions";
+import { AccountActions } from "@/components/crm/account-actions";
+import { ContactEditButton } from "@/components/crm/contact-edit";
 import { DOC_DELIVERY_LABEL, PRICE_LEVELS, formatAddress, pickAddress, type Address, type CustomerRow } from "../shared";
 
 export type Contact = { id: string; first_name: string; last_name: string | null; job_title: string | null; email: string | null; phone_e164: string | null; whatsapp_e164: string | null; is_primary: boolean };
@@ -43,6 +45,8 @@ export function CustomerDetail({
   userId,
   accountsTopic,
   canEdit,
+  canDelete,
+  canArchive,
   canAddContact,
   canSeeCredit,
 }: {
@@ -62,6 +66,8 @@ export function CustomerDetail({
   userId: string;
   accountsTopic: string;
   canEdit: boolean;
+  canDelete: boolean;
+  canArchive: boolean;
   canAddContact: boolean;
   canSeeCredit: boolean;
 }) {
@@ -116,12 +122,9 @@ export function CustomerDetail({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium text-(--ink-muted)">Ficha del cliente</p>
         <div className="flex flex-wrap gap-2">
-          {canEdit && <ButtonLink href={`/erp/lists/clientes/${c.id}/editar`} variant="secondary" size="sm">Editar</ButtonLink>}
-          {canEdit && (
-            <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => setCustomerActive(c.id, !c.is_active), c.is_active ? "Cliente desactivado" : "Cliente activado")}>
-              {c.is_active ? "Desactivar" : "Activar"}
-            </Button>
-          )}
+          {!c.is_active && <Badge tone="warning">Archivado</Badge>}
+          {/* Editar, eliminar (solo sin historia) y archivar (solo gerencia/admin) — ADR-059 */}
+          <AccountActions accountId={c.id} name={c.trade_name || c.legal_name} isActive={c.is_active} canEdit={canEdit} canDelete={canDelete} canArchive={canArchive} />
         </div>
       </div>
 
@@ -258,7 +261,7 @@ export function CustomerDetail({
           {["Cuentas por cobrar", "Recibos", "Remisiones", "Facturas", "Archivos"].map((l) => <span key={l} className="px-3 py-1.5 text-sm text-(--ink-muted)/60" title="Próximamente">{l}</span>)}
         </div>
 
-        {tab === "contactos" && <ContactsTab accountId={c.id} contacts={contacts} canAdd={canAddContact} pending={pending} run={run} />}
+        {tab === "contactos" && <ContactsTab accountId={c.id} contacts={contacts} canAdd={canAddContact} canEdit={canEdit} canArchive={canArchive} pending={pending} run={run} />}
         {tab === "precios" && (
           <Grid head={["SKU", "Producto", "Precio", "Unidad", "Vigencia"]} empty="Sin precios especiales." rows={special.map((s) => [
             <span key="a" className="font-mono">{s.products?.sku ?? ""}</span>, s.products?.name ?? "", money(s.price, s.currency_code), s.unit_code, `${fmtDate(s.valid_from)}${s.valid_to ? ` – ${fmtDate(s.valid_to)}` : ""}`,
@@ -335,14 +338,14 @@ function Grid({ head, rows, empty, footer }: { head: string[]; rows: React.React
   );
 }
 
-function ContactsTab({ accountId, contacts, canAdd, pending, run }: { accountId: string; contacts: Contact[]; canAdd: boolean; pending: boolean; run: (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string, after?: () => void) => void }) {
+function ContactsTab({ accountId, contacts, canAdd, canEdit, canArchive, pending, run }: { accountId: string; contacts: Contact[]; canAdd: boolean; canEdit: boolean; canArchive: boolean; pending: boolean; run: (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string, after?: () => void) => void }) {
   const empty = { first_name: "", last_name: "", job_title: "", email: "", phone_e164: "" };
   const [v, setV] = useState(empty);
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <Grid head={["Nombre", "Puesto", "Teléfono", "Correo", ""]} empty="Sin contactos." rows={contacts.map((x) => [
-        <span key="a" className="font-medium">{[x.first_name, x.last_name].filter(Boolean).join(" ")}</span>, x.job_title ?? "", x.phone_e164 ?? x.whatsapp_e164 ?? "", x.email ?? "", x.is_primary ? <Badge key="b">Principal</Badge> : "",
+        <span key="a" className="font-medium">{[x.first_name, x.last_name].filter(Boolean).join(" ")}</span>, x.job_title ?? "", x.phone_e164 ?? x.whatsapp_e164 ?? "", x.email ?? "", <span key="b" className="flex items-center justify-end gap-2">{x.is_primary && <Badge>Principal</Badge>}{canEdit && <ContactEditButton contactId={x.id} canArchive={canArchive} />}</span>,
       ])} />
       {canAdd && (
         <form

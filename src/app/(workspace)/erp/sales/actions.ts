@@ -131,6 +131,15 @@ export async function markQuoteSent(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+/** Elimina una cotización en borrador que nunca se envió (ADR-059). La base valida estado y permisos. */
+export async function deleteDraftQuote(id: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Datos inválidos." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_quote_delete_draft", { p_quote: id });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo eliminar la cotización.") };
+  return { ok: true };
+}
+
 export async function closeQuote(id: string, status: "cancelada" | "rechazada"): Promise<ActionResult> {
   if (!uuid.safeParse(id).success || !["cancelada", "rechazada"].includes(status)) return { ok: false, error: "Datos inválidos." };
   const supabase = await createClient();

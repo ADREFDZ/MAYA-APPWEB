@@ -26,6 +26,7 @@ export type CustomerRow = {
   preferred_currency: string;
   owner_id: string | null;
   secondary_owner_id: string | null;
+  created_by?: string | null;
   project_manager_id: string | null;
   branch_id: string | null;
   price_level: string;
@@ -61,7 +62,7 @@ export type CustomerRow = {
 };
 
 export const CUSTOMER_COLUMNS =
-  "id, code, customer_number, kind, legal_name, trade_name, is_customer, is_supplier, is_specifier, is_active, account_type_id, parent_account_id, referred_by, rfc, tax_regime, cfdi_use, fiscal_postal_code, email, accounting_email, phone_e164, phone_secondary, mobile, website, preferred_currency, owner_id, secondary_owner_id, project_manager_id, branch_id, price_level, tax_code, tax_exempt, tax_exempt_reason, payment_terms_code, lead_source, end_use_segment, default_project_type, default_fulfillment, po_required, finance_charges, doc_delivery, hold_days, customer_since, credit_limit, credit_currency, credit_days, credit_blocked, credit_lock_exempt, sales_alert_note, sales_lock_note, delivery_instructions, collection_notes, is_generic, is_multi_location, notes, created_at, updated_at";
+  "id, code, customer_number, kind, legal_name, trade_name, is_customer, is_supplier, is_specifier, is_active, account_type_id, parent_account_id, referred_by, rfc, tax_regime, cfdi_use, fiscal_postal_code, email, accounting_email, phone_e164, phone_secondary, mobile, website, preferred_currency, owner_id, secondary_owner_id, project_manager_id, branch_id, price_level, tax_code, tax_exempt, tax_exempt_reason, payment_terms_code, lead_source, end_use_segment, default_project_type, default_fulfillment, po_required, finance_charges, doc_delivery, hold_days, customer_since, credit_limit, credit_currency, credit_days, credit_blocked, credit_lock_exempt, sales_alert_note, sales_lock_note, delivery_instructions, collection_notes, is_generic, is_multi_location, notes, created_at, created_by, updated_at";
 export const CUSTOMER_SELECT = `${CUSTOMER_COLUMNS}, account_types(name, sps_name), branches(code)`;
 
 /** Para la lista (más ligera) — incluye dirección y contacto principal. */

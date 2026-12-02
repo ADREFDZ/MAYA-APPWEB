@@ -22,6 +22,7 @@ import {
 } from "@/app/(workspace)/crm/project-actions";
 import { Modal } from "./board/stage-dialog";
 import type { Row } from "./board/cells";
+import { ContactEditButton } from "./contact-edit";
 
 const money = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n));
 
@@ -293,6 +294,8 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
                       ★
                     </button>
                   )}
+                  {/* Editar datos del contacto (nombre, teléfono, correo) — ADR-059 */}
+                  <ContactEditButton contactId={c.contact_id} canArchive={false} onChanged={reload} label="✎" className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)" />
                   <button type="button" title="Quitar del proyecto" onClick={() => act(() => removeDealContact(dealId, c.contact_id))} className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-danger">
                     ✕
                   </button>

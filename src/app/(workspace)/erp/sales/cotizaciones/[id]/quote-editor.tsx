@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Alert, Badge, Button, Checkbox, Combobox, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, Combobox, Dialog, Field, Input, Select, Textarea, cn, useConfirm, useToast } from "@/components/ui";
 import { realtimeClient } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
-import { approveQuote, closeQuote, createQuote, markQuoteSent, saveQuote, submitQuote } from "../../actions";
+import { approveQuote, closeQuote, deleteDraftQuote, createQuote, markQuoteSent, saveQuote, submitQuote } from "../../actions";
 import { acceptQuote } from "../../orders-actions";
 import { FULFILLMENT_LABEL, PROJECT_TYPE_LABEL, SEGMENT_LABEL } from "../../orders-shared";
 import { LINE_KIND_LABEL, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, lineAmounts, money, type LineKind, type QuoteLine, type QuoteRow } from "../../shared";
@@ -49,6 +49,7 @@ export function QuoteEditor({
   order: { id: string; folio: string } | null;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [lines, setLines] = useState<QuoteLine[]>(initialLines);
@@ -165,6 +166,23 @@ export function QuoteEditor({
       toast.ok("Nueva versión creada");
       router.push(`/erp/sales/cotizaciones/${r.data!.id}`);
     });
+
+  // Eliminar un borrador que nunca se envió (ADR-059): regresa al deal.
+  const removeDraft = async () => {
+    const ok = await confirm({
+      title: `¿Eliminar el borrador ${quote.folio}?`,
+      body: "Solo se eliminan borradores que nunca se enviaron. No se puede deshacer.",
+      confirmLabel: "Eliminar",
+      tone: "danger",
+    });
+    if (!ok) return;
+    start(async () => {
+      const r = await deleteDraftQuote(quote.id);
+      if (!r.ok) return void toast.error(r.error);
+      toast.ok(`Borrador ${quote.folio} eliminado`);
+      router.push(`/crm/deals?deal=${quote.deal_id}`);
+    });
+  };
 
   // Aceptar la cotización: crea el pedido «Por confirmar» con las placas elegidas asignadas (ADR-042).
   const accept = () =>
@@ -402,6 +420,9 @@ export function QuoteEditor({
           {dirty ? "Hay cambios sin guardar." : ""}
         </p>
         <div className="flex flex-wrap gap-2">
+          {canEdit && quote.status === "borrador" && !quote.sent_at && (
+            <Button variant="danger" size="sm" disabled={pending} onClick={removeDraft}>Eliminar borrador</Button>
+          )}
           {canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status) && (
             <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), "Cotización cancelada")}>Cancelar cotización</Button>
           )}

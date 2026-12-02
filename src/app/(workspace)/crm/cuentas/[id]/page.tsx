@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Badge, DataList, EmptyRow, PageHeader, Panel, PanelHeader, Table, TD, TH, THead, TR } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
+import { AccountActions } from "@/components/crm/account-actions";
+import { ContactEditButton } from "@/components/crm/contact-edit";
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(n);
 
@@ -10,14 +12,17 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const user = await getCurrentUser();
   const supabase = await createClient();
+  // Archivar/reactivar: solo gerencia, dirección y admin (ADR-059). Ellos también ven los contactos archivados.
+  const canArchive = user.permissions.has("crm.accounts.update_all");
 
   const [{ data: a }, { data: contacts }] = await Promise.all([
     supabase.from("accounts").select("*, account_types(name), owner:profiles!accounts_owner_id_fkey(full_name, email)").eq("id", id).maybeSingle(),
     supabase
       .from("contacts")
-      .select("id, first_name, last_name, job_title, email, whatsapp_e164, instagram_handle, is_primary")
+      .select("id, first_name, last_name, job_title, email, whatsapp_e164, instagram_handle, is_primary, is_active")
       .eq("account_id", id)
-      .eq("is_active", true)
+      .in("is_active", canArchive ? [true, false] : [true])
+      .order("is_active", { ascending: false })
       .order("is_primary", { ascending: false }),
   ]);
 
@@ -27,6 +32,9 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
   const type = a.account_types as unknown as { name: string } | null;
   const owner = a.owner as unknown as { full_name: string; email: string } | null;
   const showCredit = user.permissions.has("finance.credit.manage") || user.permissions.has("finance.costs.read");
+  // Editan y eliminan: la vendedora que la creó, la asignada, y gerencia/dirección/admin (ADR-059).
+  const mine = (a.owner_id === user.id || a.created_by === user.id) && user.permissions.has("crm.accounts.update_own");
+  const canEdit = canArchive || mine;
 
   return (
     <div className="space-y-6">
@@ -35,11 +43,14 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
         title={a.legal_name}
         description={a.trade_name ?? undefined}
         actions={
-          <div className="flex gap-1">
-            {a.is_customer && <Badge>Cliente</Badge>}
-            {a.is_supplier && <Badge>Proveedor</Badge>}
-            {a.is_specifier && <Badge>Especificador</Badge>}
-            {!a.is_active && <Badge tone="danger">Inactiva</Badge>}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1">
+              {a.is_customer && <Badge>Cliente</Badge>}
+              {a.is_supplier && <Badge>Proveedor</Badge>}
+              {a.is_specifier && <Badge>Especificador</Badge>}
+              {!a.is_active && <Badge tone="warning">Archivada</Badge>}
+            </div>
+            <AccountActions accountId={a.id} name={a.legal_name} isActive={a.is_active} canEdit={canEdit} canDelete={canEdit} canArchive={canArchive} />
           </div>
         }
       />
@@ -76,19 +87,24 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
         <h2 className="type-data text-ink-muted">Contactos</h2>
         <Table>
           <THead>
-            <tr><TH>Nombre</TH><TH>Puesto</TH><TH>Correo</TH><TH>WhatsApp</TH><TH>Instagram</TH></tr>
+            <tr><TH>Nombre</TH><TH>Puesto</TH><TH>Correo</TH><TH>WhatsApp</TH><TH>Instagram</TH><TH /></tr>
           </THead>
           <tbody>
             {(contacts ?? []).map((c) => (
               <TR key={c.id}>
-                <TD>{c.first_name} {c.last_name}{c.is_primary && <Badge className="ml-2">Principal</Badge>}</TD>
+                <TD>
+                  {c.first_name} {c.last_name}
+                  {c.is_primary && <Badge className="ml-2">Principal</Badge>}
+                  {!c.is_active && <Badge tone="warning" className="ml-2">Archivado</Badge>}
+                </TD>
                 <TD>{c.job_title || "—"}</TD>
                 <TD>{c.email ?? "—"}</TD>
                 <TD className="tabular">{c.whatsapp_e164 ?? "—"}</TD>
                 <TD>{c.instagram_handle ? `@${c.instagram_handle}` : "—"}</TD>
+                <TD className="text-right">{canEdit && <ContactEditButton contactId={c.id} canArchive={canArchive} />}</TD>
               </TR>
             ))}
-            {contacts?.length === 0 && <EmptyRow colSpan={5}>Sin contactos todavía.</EmptyRow>}
+            {contacts?.length === 0 && <EmptyRow colSpan={6}>Sin contactos todavía.</EmptyRow>}
           </tbody>
         </Table>
       </section>

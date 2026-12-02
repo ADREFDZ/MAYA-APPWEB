@@ -68,7 +68,9 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
       parent={parentRow ? { id: parentRow.id, name: parentRow.trade_name || parentRow.legal_name } : null}
       userId={user.id}
       accountsTopic={p.has("crm.accounts.read_all") ? "crm:accounts:all" : `crm:accounts:owner:${user.id}`}
-      canEdit={p.has("crm.accounts.update_all") || ((c.owner_id === user.id || c.secondary_owner_id === user.id) && p.has("crm.accounts.update_own")) || p.has("finance.credit.manage")}
+      canEdit={p.has("crm.accounts.update_all") || ((c.owner_id === user.id || c.secondary_owner_id === user.id || c.created_by === user.id) && p.has("crm.accounts.update_own")) || p.has("finance.credit.manage")}
+      canDelete={p.has("crm.accounts.update_all") || ((c.owner_id === user.id || c.created_by === user.id) && p.has("crm.accounts.update_own"))}
+      canArchive={p.has("crm.accounts.update_all")}
       canAddContact={p.has("crm.accounts.create") || p.has("crm.accounts.update_all") || c.owner_id === user.id}
       canSeeCredit={p.has("finance.credit.manage") || p.has("finance.receivables.manage") || p.has("finance.read")}
     />

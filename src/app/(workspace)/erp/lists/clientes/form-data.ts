@@ -20,6 +20,7 @@ export async function loadCustomerFormOptions() {
     terms: (terms.data ?? []) as { code: string; name: string }[],
     taxes: (taxes.data ?? []) as { code: string; name: string }[],
     sellers: teamIds.size ? peopleList.filter((x) => teamIds.has(x.id)) : peopleList,
+    people: peopleList,
     parents: ((parents.data ?? []) as { id: string; legal_name: string; trade_name: string | null }[]).map((a) => ({ id: a.id, name: a.trade_name || a.legal_name })),
   };
 }

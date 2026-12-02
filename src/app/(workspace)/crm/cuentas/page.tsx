@@ -121,7 +121,7 @@ export default async function CuentasPage({
                   {a.is_customer && <Badge>Cliente</Badge>}
                   {a.is_supplier && <Badge tone="neutral">Proveedor</Badge>}
                   {a.is_specifier && <Badge tone="info">Especificador</Badge>}
-                  {!a.is_active && <Badge tone="danger">Inactiva</Badge>}
+                  {!a.is_active && <Badge tone="warning">Archivada</Badge>}
                 </TD>
                 <TD className="font-mono text-xs">{a.rfc ?? "—"}</TD>
                 <TD className="text-xs text-(--ink-muted)">

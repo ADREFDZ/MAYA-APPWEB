@@ -96,6 +96,8 @@ export async function saveCustomer(id: string | null, values: unknown): Promise<
 
   const row: Record<string, unknown> = { ...rest, is_customer: true, ...(credit ?? {}) };
   if (!rest.owner_id) delete row.owner_id;
+  // «notes» no admite vacío en la base: sin notas se guarda texto vacío.
+  row.notes = rest.notes ?? "";
   if (!rest.tax_exempt) row.tax_exempt_reason = null;
 
   const supabase = await createClient();
@@ -136,7 +138,8 @@ export async function addContact(accountId: string, values: unknown): Promise<Ac
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa el contacto." };
   const supabase = await createClient();
   const { count } = await supabase.from("contacts").select("id", { count: "exact", head: true }).eq("account_id", accountId).eq("is_active", true);
-  const { error } = await supabase.from("contacts").insert({ ...parsed.data, whatsapp_e164: parsed.data.phone_e164, account_id: accountId, is_primary: !count });
+  // Apellidos y puesto no admiten vacío en la base: sin dato se guarda texto vacío.
+  const { error } = await supabase.from("contacts").insert({ ...parsed.data, last_name: parsed.data.last_name ?? "", job_title: parsed.data.job_title ?? "", whatsapp_e164: parsed.data.phone_e164, account_id: accountId, is_primary: !count });
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo agregar el contacto.") };
   return { ok: true };
 }
