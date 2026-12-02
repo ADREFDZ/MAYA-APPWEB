@@ -1,3 +1,4 @@
+import { ERP_ENABLED } from "./features";
 export type IconName =
   | "home"
   | "crm"
@@ -163,10 +164,11 @@ export function spaceAccess(perms: Set<string>) {
   const has = (p?: string | string[]) => !p || (Array.isArray(p) ? p.some((x) => perms.has(x)) : perms.has(p));
   const crm = ["crm.deals.read", "crm.deals.read_own", "crm.leads.read", "crm.config.manage"].some((p) => perms.has(p));
   const erp = Array.from(perms).some((p) => p.startsWith("erp.") || p.startsWith("finance."));
-  const allowItem = (i: NavItem) => sysAdmin || has(i.permission);
+  // Con el ERP apagado se ocultan también sus catálogos en Administración.
+  const allowItem = (i: NavItem) => (ERP_ENABLED || i.href !== "/admin/catalogos") && (sysAdmin || has(i.permission));
   return {
     crm: sysAdmin || crm,
-    erp: sysAdmin || erp,
+    erp: ERP_ENABLED && (sysAdmin || erp),
     admin: ADMIN_ITEMS.some(allowItem),
     allowItem,
     has,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Badge, Button, Input, Select, cn, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
+import { ERP_ENABLED } from "@/config/features";
 import { accountLabel, createQuote, listDealQuotes, searchAccounts, setDealCustomer } from "@/app/(workspace)/erp/sales/actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "@/app/(workspace)/erp/sales/shared";
 import { listDealOrders } from "@/app/(workspace)/erp/sales/orders-actions";
@@ -43,6 +44,7 @@ export function DealSalesPanel({
   const [name, setName] = useState(accountName);
 
   const reload = () => {
+    if (!ERP_ENABLED) return Promise.resolve(setQuotes([]));
     void listDealOrders(dealId).then(setOrders);
     return listDealQuotes(dealId).then(setQuotes);
   };
@@ -68,6 +70,7 @@ export function DealSalesPanel({
     ({ record }) => {
       if (record?.deal_id === dealId) void reload();
     },
+    { enabled: ERP_ENABLED },
   );
 
   const choose = (id: string | null, label: string | null) =>
@@ -88,7 +91,7 @@ export function DealSalesPanel({
 
   return (
     <section className="space-y-3">
-      <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Cliente y cotizaciones</h3>
+      <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{ERP_ENABLED ? "Cliente y cotizaciones" : "Empresa / cuenta"}</h3>
 
       <div className="space-y-2 rounded-(--radius-nested) border border-(--border-card) p-3">
         {!picking ? (
@@ -96,7 +99,7 @@ export function DealSalesPanel({
             {accountId ? (
               <Link href={`/crm/cuentas/${accountId}`} className="font-medium text-(--ink) hover:underline">{name ?? "Cuenta ligada"}</Link>
             ) : (
-              <span className="text-(--ink-muted)">Sin cuenta ligada. Para cotizar, liga el deal a la cuenta del cliente.</span>
+              <span className="text-(--ink-muted)">{ERP_ENABLED ? "Sin cuenta ligada. Para cotizar, liga el deal a la cuenta del cliente." : "Sin cuenta ligada."}</span>
             )}
             {canQuote && <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{accountId ? "Cambiar" : "Ligar cuenta"}</Button>}
           </div>
@@ -122,6 +125,8 @@ export function DealSalesPanel({
         )}
       </div>
 
+      {ERP_ENABLED && (
+        <>
       {quotes === null ? (
         <p className="text-xs text-(--ink-muted)">Cargando cotizaciones…</p>
       ) : (
@@ -165,6 +170,8 @@ export function DealSalesPanel({
           </Select>
           <Button size="sm" disabled={pending} onClick={() => newQuote()}>Nueva cotización</Button>
         </div>
+      )}
+        </>
       )}
     </section>
   );
