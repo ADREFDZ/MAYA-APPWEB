@@ -111,7 +111,14 @@ export function DealSalesPanel({
 
   return (
     <section className="space-y-3">
-      <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{ERP_ENABLED ? "Cliente y cotizaciones" : "Empresa / cuenta"}</h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{ERP_ENABLED ? "Cliente y cotizaciones" : "Empresa / cuenta"}</h3>
+        {ERP_ENABLED && quotes !== null && (
+          <span className="text-xs text-(--ink-muted)">
+            Cotizaciones ({quotes.length}) · Pedidos ({orders.length})
+          </span>
+        )}
+      </div>
 
       <div className="space-y-2 rounded-(--radius-nested) border border-(--border-card) p-3">
         {!picking ? (
@@ -162,11 +169,15 @@ export function DealSalesPanel({
       ) : (
         <ol className="divide-y divide-(--border-card) rounded-(--radius-nested) border border-(--border-card)">
           {quotes.map((x) => (
-            <li key={x.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+            <li key={x.id} className={cn("flex items-center justify-between gap-2 px-3 py-2 text-sm", x.status === "reemplazada" && "opacity-60")}>
               <Link href={`/erp/sales/cotizaciones/${x.id}`} className="min-w-0 flex-1 hover:underline">
                 <span className="font-mono text-xs">{x.folio}</span> <span className="tabular-nums text-(--ink-muted)">· {money(x.total, x.currency_code)} {x.currency_code}</span>
               </Link>
               <Badge tone={QUOTE_STATUS_TONE[x.status]}>{QUOTE_STATUS_LABEL[x.status]}</Badge>
+              {(() => {
+                const o = orders.find((ord) => ord.quote_id === x.id);
+                return o ? <Link href={`/erp/sales/pedidos/${o.id}`} className="text-xs text-(--ink-muted) hover:underline">Pedido {o.folio}</Link> : null;
+              })()}
               {canQuote && accountId && (
                 <button type="button" disabled={pending} onClick={() => newQuote(x.id)} className={cn("text-xs text-(--ink-muted) hover:text-(--ink)")} title={`Duplicar en ${currency}`}>
                   Duplicar

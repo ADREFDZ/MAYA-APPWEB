@@ -1,5 +1,5 @@
 /** Tipos y columnas de cotizaciones (Fase 2, ADR-038). */
-export type QuoteStatus = "borrador" | "por_aprobar" | "aprobada" | "enviada" | "aceptada" | "rechazada" | "cancelada";
+export type QuoteStatus = "borrador" | "por_aprobar" | "aprobada" | "enviada" | "aceptada" | "rechazada" | "cancelada" | "reemplazada";
 
 export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
   borrador: "Borrador",
@@ -9,6 +9,8 @@ export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
   aceptada: "Aceptada",
   rechazada: "Rechazada por el cliente",
   cancelada: "Cancelada",
+  // Otra versión del mismo deal fue aceptada (ADR-058).
+  reemplazada: "Reemplazada",
 };
 export const QUOTE_STATUS_TONE: Record<QuoteStatus, "neutral" | "warning" | "info" | "ok" | "danger"> = {
   borrador: "neutral",
@@ -18,6 +20,7 @@ export const QUOTE_STATUS_TONE: Record<QuoteStatus, "neutral" | "warning" | "inf
   aceptada: "ok",
   rechazada: "danger",
   cancelada: "neutral",
+  reemplazada: "neutral",
 };
 
 export type QuoteRow = {
@@ -55,10 +58,10 @@ export type QuoteRow = {
   project_type: "stock" | "origen";
   secondary_owner_id: string | null;
   deals?: { code: string; name: string; stage: string } | null;
-  accounts?: { legal_name: string; trade_name: string | null } | null;
+  accounts?: { legal_name: string; trade_name: string | null; is_generic?: boolean | null } | null;
 };
 export const QUOTE_SELECT =
-  "id, deal_id, version, folio, account_id, contact_id, owner_id, currency_code, tax_code, payment_terms_code, status, needs_approval, subtotal, discount_total, tax_total, total, notes, internal_notes, copied_from, approved_by, approval_notes, sent_at, created_at, updated_at, expiry_date, customer_po, project_name, fulfillment_type, ship_to, end_use_segment, project_type, secondary_owner_id, deals(code, name, stage), accounts(legal_name, trade_name)";
+  "id, deal_id, version, folio, account_id, contact_id, owner_id, currency_code, tax_code, payment_terms_code, status, needs_approval, subtotal, discount_total, tax_total, total, notes, internal_notes, copied_from, approved_by, approval_notes, sent_at, created_at, updated_at, expiry_date, customer_po, project_name, fulfillment_type, ship_to, end_use_segment, project_type, secondary_owner_id, deals(code, name, stage), accounts(legal_name, trade_name, is_generic)";
 
 export type LineKind = "piedra" | "sobre_pedido" | "accesorio" | "otro";
 export const LINE_KIND_LABEL: Record<LineKind, string> = { piedra: "Piedra", sobre_pedido: "Sobre pedido", accesorio: "Accesorio", otro: "Otro" };

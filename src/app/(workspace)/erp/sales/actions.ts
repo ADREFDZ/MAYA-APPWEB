@@ -34,6 +34,9 @@ export async function setDealCustomer(dealId: string, accountId: string | null, 
   const supabase = await createClient();
   const { error } = await supabase.rpc("crm_set_deal_customer", { p_deal: dealId, p_account: accountId, p_contact: contactId });
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo ligar el cliente.") };
+  // Las cotizaciones abiertas del deal toman la nueva cuenta (p. ej. de Público en general al cliente real, ADR-058).
+  const sync = await supabase.rpc("erp_deal_quotes_sync_account", { p_deal: dealId });
+  if (sync.error) return { ok: false, error: "Se ligó la cuenta, pero no se pudo actualizar en las cotizaciones abiertas." };
   return { ok: true };
 }
 

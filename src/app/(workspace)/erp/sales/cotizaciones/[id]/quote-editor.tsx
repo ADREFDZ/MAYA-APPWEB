@@ -71,6 +71,8 @@ export function QuoteEditor({
   const [openLine, setOpenLine] = useState<number | null>(null);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   const expired = !!quote.expiry_date && quote.expiry_date < today;
+  // Cliente provisional (Público en general): se cotiza, pero no se crea pedido a su nombre (ADR-058).
+  const provisional = Boolean(quote.accounts?.is_generic);
   const hd = (k: keyof typeof head) => ({ value: head[k], disabled: !editable, onChange: (e: { target: { value: string } }) => change(() => setHead((h) => ({ ...h, [k]: e.target.value }))) });
   const [dirty, setDirty] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
@@ -222,8 +224,12 @@ export function QuoteEditor({
         </Alert>
       )}
       {quote.approval_notes && quote.status === "borrador" && <Alert tone="danger">Descuento rechazado: {quote.approval_notes}</Alert>}
+      {provisional && !order && quote.status !== "reemplazada" && (
+        <Alert tone="warning">Cliente provisional (Público en general). Cambia al cliente real con sus datos fiscales antes de aceptar: desde el deal, en «Cliente y cotizaciones» → «Cambiar».</Alert>
+      )}
+      {quote.status === "reemplazada" && <Alert tone="info">Otra versión de este deal fue aceptada. Esta queda como historial y ya no se puede aceptar.</Alert>}
       {expired && !order && <Alert tone="warning">Venció el {quote.expiry_date}. Para aceptarla, duplícala como nueva versión y revisa los precios.</Alert>}
-      {!editable && quote.status !== "por_aprobar" && quote.status !== "aprobada" && (
+      {!editable && quote.status !== "por_aprobar" && quote.status !== "aprobada" && quote.status !== "reemplazada" && (
         <Alert tone="info">Esta cotización ya no se edita. Para cambiar algo, duplícala como nueva versión.</Alert>
       )}
 
@@ -407,7 +413,7 @@ export function QuoteEditor({
             <Button size="sm" disabled={pending || !lines.length} onClick={submit}>{totals.needsApproval ? "Pedir aprobación" : "Lista para enviar"}</Button>
           )}
           {canEdit && ["aprobada", "enviada"].includes(quote.status) && !dirty && !order && (
-            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending} onClick={accept}>El cliente la aceptó: crear pedido</Button>
+            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending || provisional} title={provisional ? "Primero cambia al cliente real" : undefined} onClick={accept}>El cliente la aceptó: crear pedido</Button>
           )}
           {order && <Button size="sm" variant="secondary" onClick={() => router.push(`/erp/sales/pedidos/${order.id}`)}>Ver pedido {order.folio}</Button>}
           {canEdit && quote.status === "aprobada" && !dirty && (

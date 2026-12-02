@@ -217,6 +217,7 @@ export async function createAccountForDeal(dealId: string, name: string, kind: "
   if (error) return { ok: false, error: error.code === "42501" ? "Tu rol no puede crear cuentas." : "No se pudo crear la cuenta." };
   const link = await supabase.rpc("crm_set_deal_customer", { p_deal: dealId, p_account: data.id, p_contact: null });
   if (link.error) return { ok: false, error: "La cuenta se creó, pero no se pudo ligar al deal. Ligala con «Ligar cuenta»." };
+  await supabase.rpc("erp_deal_quotes_sync_account", { p_deal: dealId });
   revalidatePath("/crm/cuentas");
   return { ok: true, data: { id: data.id as string, name: legal } };
 }
