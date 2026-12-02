@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
+import { accentOr, cleanSearchTerm } from "@/lib/search";
 
 export const metadata = { title: "Cuentas" };
 const PAGE_SIZE = 50;
@@ -39,10 +40,8 @@ export default async function CuentasPage({
 
   const term = q.trim();
   if (term) {
-    const safe = term.replace(/[%_,()]/g, " ");
-    query = query.or(
-      `legal_name.ilike.%${safe}%,trade_name.ilike.%${safe}%,rfc.ilike.%${safe}%,code.ilike.%${safe}%`,
-    );
+    // Sin importar acentos: «publico» encuentra «Público» (ADR-058).
+    if (cleanSearchTerm(term)) query = query.or(accentOr(["legal_name", "trade_name", "rfc", "code"], term));
   }
 
   const { data: accounts, error } = await query;

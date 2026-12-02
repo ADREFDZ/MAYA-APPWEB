@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { parseFieldValue } from "@/lib/validation/crm";
+import { accentOr } from "@/lib/search";
 
 /**
  * Proyectos (deals) y sus contactos.
@@ -130,7 +131,8 @@ export async function searchContacts(q: string): Promise<{ id: string; name: str
   if (term.length < 2) return [];
   const supabase = await createClient();
   const digits = term.replace(/\D/g, "");
-  const ors = [`first_name.ilike.%${term}%`, `last_name.ilike.%${term}%`, `email.ilike.%${term}%`];
+  // Sin importar acentos: «sofia» encuentra «Sofía» (ADR-058).
+  const ors = [accentOr(["first_name", "last_name", "email"], term)];
   if (digits.length >= 4) ors.push(`whatsapp_e164.ilike.%${digits}%`, `phone_e164.ilike.%${digits}%`);
   const { data } = await supabase
     .from("contacts")

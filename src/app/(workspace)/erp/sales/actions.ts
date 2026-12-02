@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { friendlyDbError } from "@/lib/erp/inventory";
 import { QUOTE_SELECT, type QuoteRow } from "./shared";
+import { accentOr, cleanSearchTerm } from "@/lib/search";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -15,9 +16,10 @@ const uuid = z.uuid();
 // ---------------------------------------------------------------------------
 export async function searchAccounts(q: string): Promise<{ id: string; name: string; code: string | null }[]> {
   const supabase = await createClient();
-  const term = q.trim().replace(/[%_,()]/g, " ").slice(0, 60);
+  const term = cleanSearchTerm(q);
   let query = supabase.from("accounts").select("id, code, legal_name, trade_name").eq("is_active", true).eq("is_customer", true).order("legal_name").limit(20);
-  if (term) query = query.or(`legal_name.ilike.%${term}%,trade_name.ilike.%${term}%,code.ilike.%${term}%`);
+  // Sin importar acentos: «publico» encuentra «Público» (ADR-058).
+  if (term) query = query.or(accentOr(["legal_name", "trade_name", "code"], term));
   const { data } = await query;
   return (data ?? []).map((a) => ({ id: a.id as string, code: (a.code as string | null) ?? null, name: ((a.trade_name as string | null) || (a.legal_name as string)) as string }));
 }
