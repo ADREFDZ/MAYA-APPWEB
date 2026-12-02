@@ -79,7 +79,7 @@ export function DashboardView({
       {error && <Alert tone="danger">{error}</Alert>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Pipeline abierto" value={money(k.pipelineMxn)} sub={`${k.openDeals} ${k.openDeals === 1 ? "deal abierto" : "deals abiertos"}${k.pipelineUsd ? ` · + USD ${Math.round(k.pipelineUsd).toLocaleString("es-MX")}` : ""}`} />
+        <Kpi label="Pipeline abierto" value={money(k.pipelineMxn)} sub={`${k.openDeals} ${k.openDeals === 1 ? "deal abierto" : "deals abiertos"}${k.pipelineUsd ? ` · + USD ${Math.round(k.pipelineUsd).toLocaleString("es-MX")} sin convertir` : ""}`} />
         <Kpi label="En Commit" value={money(k.commitMxn)} sub={k.pipelineMxn ? `${pct(k.commitMxn / k.pipelineMxn)} del pipeline` : "Sin pipeline"} />
         <Kpi label="Ganado" value={money(k.wonMxn)} sub={`${k.wonCount} ${k.wonCount === 1 ? "deal ganado" : "deals ganados"}`} tone="ok" />
         <Kpi label="Tasa de cierre" value={pct(k.winRate)} sub={`${k.wonCount} ganados · ${k.lostCount} perdidos`} />

@@ -18,6 +18,18 @@ describe("tablero", () => {
     expect(nextMonths("2026-11-20", 3)).toEqual(["2026-11", "2026-12", "2027-01"]);
     expect(lastMonths("2026-02-10", 3)).toEqual(["2025-12", "2026-01", "2026-02"]);
   });
+  it("USD: convertidos suman en pesos; solo las estimaciones en USD van aparte", () => {
+    const d = computeDashboard({
+      today: "2026-12-02",
+      period: "mes",
+      stallDays: 14,
+      tasks: [],
+      leads: [],
+      deals: [deal({ value_mxn: 18500, value_usd: 1000 }), deal({ value_mxn: null, value_usd: 500 })],
+    });
+    expect(d.kpis.pipelineMxn).toBe(18500);
+    expect(d.kpis.pipelineUsd).toBe(500);
+  });
   it("pipeline, ganados, tasa de cierre y ciclo", () => {
     const d = computeDashboard({
       today: "2026-12-02",
@@ -34,6 +46,7 @@ describe("tablero", () => {
     });
     expect(d.kpis.pipelineMxn).toBe(100);
     expect(d.kpis.commitMxn).toBe(100);
+    expect(d.kpis.pipelineUsd).toBe(0);
     expect(d.kpis.wonMxn).toBe(300);
     expect(d.kpis.winRate).toBe(0.5);
     expect(d.kpis.avgCycleDays).toBe(10);

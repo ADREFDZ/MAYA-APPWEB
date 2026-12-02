@@ -25,6 +25,7 @@ void PATHS;
 
 function friendly(error: { code?: string; message?: string } | null): string {
   if (!error) return "No se pudo guardar.";
+  if (error.message?.includes("El valor viene de")) return error.message;
   if (error.code === "42501" || error.message?.includes("row-level security")) return NO_PERMISSION;
   if (error.code === "23514") return error.message?.startsWith("No se puede pasar") ? error.message : "Faltan datos obligatorios para esta etapa o un dato no tiene el formato correcto.";
   if (error.message?.includes("Comentarios AA")) return "Solo gerencia puede escribir en Comentarios AA.";
@@ -34,7 +35,7 @@ function friendly(error: { code?: string; message?: string } | null): string {
 /** Columnas que se devuelven a la pantalla después de guardar. */
 const SELECT: Record<CrmKind, string> = {
   lead: "id, code, name, stage, stage_changed_at, next_follow_up, owner_id, origin, client_type, location, whatsapp_e164, email, instagram, quote_sps, disqualify_reason, comments, comments_aa, project, company, contact_name, assigned_at, assigned_by, past_comments, updated_at, updated_by, created_by, deal_id, source_request_id, custom_fields, created_at, deal:deals!leads_deal_fk(code, stage)",
-  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, location, sps_mxn, closed_at, negocio, project_type, advance_pct, custom_fields, created_at, created_by, updated_at, updated_by",
+  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, location, sps_mxn, closed_at, negocio, project_type, advance_pct, custom_fields, created_at, created_by, updated_at, updated_by, account_id, contact_id, opportunity_number, value_source, value_ref, value_quote_id, value_order_id, value_currency, value_fx_rate, value_fx_date",
 };
 
 export async function createRecord(input: {

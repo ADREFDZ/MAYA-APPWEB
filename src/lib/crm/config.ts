@@ -166,6 +166,17 @@ export const DEAL_FIELDS: FieldDef[] = [
   { key: "amount_paid", label: "Monto pagado", type: "money", detailOnly: true },
 ];
 
+/**
+ * Valor del deal que viene de una cotización o pedido (ADR-061): no se edita a mano.
+ * Devuelve el documento («Cotización 9004-2», «Pedido 9004») o null si se puede editar.
+ */
+export function docValueLock(record: Record<string, unknown>, key: string): string | null {
+  if (key !== "value_mxn" && key !== "value_usd" && key !== "sps_mxn") return null;
+  const source = record.value_source;
+  if (!source || source === "manual") return null;
+  return typeof record.value_ref === "string" && record.value_ref ? record.value_ref : "una cotización o pedido";
+}
+
 export function fieldsFor(kind: CrmKind): FieldDef[] {
   return kind === "lead" ? LEAD_FIELDS : DEAL_FIELDS;
 }

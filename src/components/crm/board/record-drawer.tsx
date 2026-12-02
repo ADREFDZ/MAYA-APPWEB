@@ -11,6 +11,8 @@ import {
   ACTIVITY_KINDS,
   daysSince,
   fieldsFor,
+  formatDate,
+  formatMoney,
   type CrmKind,
   type StageDef,
 } from "@/lib/crm/config";
@@ -22,6 +24,7 @@ import { StagePill } from "./stage-pill";
 import { DealSalesPanel } from "../deal-sales-panel";
 import { DealContactsPanel, LeadDealsPanel } from "../projects";
 import { NextStepPanel } from "../agenda/next-step-panel";
+import { ERP_ENABLED } from "@/config/features";
 
 const KIND_LABEL: Record<string, string> = {
   intento: "Intento",
@@ -173,6 +176,7 @@ export function RecordDrawer({
                 </div>
               ))}
             </dl>
+            {!isLead && <DealValueNote row={row} />}
           </section>
 
           <NextStepPanel recordKind={kind} recordId={row.id} today={ctx.today} canEdit={kind === "lead" || (sales?.canQuote ?? false)} onChange={onActivity} />
@@ -278,4 +282,42 @@ function stageText(stages: StageDef[], content: string): string {
   const [from, to] = content.split(" → ");
   const label = (c: string) => stages.find((s) => s.code === c)?.label ?? c;
   return `${label(from)} → ${label(to)}`;
+}
+
+/** De dónde sale el valor del deal (ADR-061): estimación, cotización o pedido; en USD, también en pesos. */
+function DealValueNote({ row }: { row: Row }) {
+  const source = String(row.value_source ?? "manual");
+  if (source === "manual") {
+    return <p className="mt-2 px-2 text-[11px] text-(--ink-muted)">Valor estimado por la vendedora. Se llena solo al enviar una cotización.</p>;
+  }
+  const ref = String(row.value_ref ?? "");
+  const href = row.value_order_id
+    ? `/erp/sales/pedidos/${String(row.value_order_id)}`
+    : row.value_quote_id
+      ? `/erp/sales/cotizaciones/${String(row.value_quote_id)}`
+      : null;
+  const usd = row.value_currency === "USD";
+  return (
+    <div className="mt-2 space-y-0.5 rounded-(--radius-nested) bg-(--surface-subtle) px-3 py-2 text-[11px] text-(--ink-muted)">
+      <p>
+        Bloqueado · viene de{" "}
+        {ERP_ENABLED && href ? (
+          <Link href={href} className="font-medium text-(--ink) underline">
+            {ref}
+          </Link>
+        ) : (
+          <span className="font-medium text-(--ink)">{ref}</span>
+        )}
+        . Para cambiarlo, modifica ese documento.
+      </p>
+      {usd && (
+        <p className="tabular-nums">
+          {formatMoney(row.value_usd, "USD")}
+          {row.value_mxn !== null && row.value_mxn !== undefined
+            ? ` ≈ ${formatMoney(row.value_mxn)} MXN · TC ${Number(row.value_fx_rate).toFixed(4)} del ${formatDate(row.value_fx_date as string | null)}${row.stage === "ganada" ? " (fijo desde la confirmación)" : ""}`
+            : " · sin tipo de cambio: captúralo en Administración → Catálogos generales"}
+        </p>
+      )}
+    </div>
+  );
 }
