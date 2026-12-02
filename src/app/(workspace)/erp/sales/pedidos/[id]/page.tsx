@@ -67,7 +67,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       terms={(terms.data ?? []) as { code: string; name: string }[]}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
       discountMax={Number(settings.data?.discount_max_pct ?? 0)}
-      minDepositPct={Number((settings.data as { min_deposit_pct?: number } | null)?.min_deposit_pct ?? 50)}
+      minDepositPct={Number(o.min_deposit_pct ?? (settings.data as { min_deposit_pct?: number } | null)?.min_deposit_pct ?? 50)}
+      minDepositFromDeal={o.min_deposit_pct != null}
       userId={user.id}
       topic={p.has("erp.orders.read") || p.has("crm.deals.read") || p.has("finance.receivables.manage") ? "erp:orders:all" : `erp:orders:owner:${user.id}`}
       canEdit={canEdit}

@@ -114,6 +114,7 @@ export function OrderView({
   topic,
   canEdit,
   minDepositPct,
+  minDepositFromDeal = false,
   canApprove,
   canCollect,
   canDeliver,
@@ -137,6 +138,8 @@ export function OrderView({
   topic: string;
   canEdit: boolean;
   minDepositPct: number;
+  /** El % viene del «% Anticipo» del deal (ADR-060). */
+  minDepositFromDeal?: boolean;
   canApprove: boolean;
   canCollect: boolean;
   canDeliver: boolean;
@@ -317,7 +320,7 @@ export function OrderView({
       {order.accounts?.credit_blocked && <Alert tone="danger">Crédito retenido: el cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.</Alert>}
       {order.status === "por_confirmar" && (
         <Alert tone="warning">
-          Por confirmar: queda confirmado (y el deal en «Ganada») cuando lo cobrado llega al anticipo mínimo de {minDepositPct}%: {money(Math.round(Number(order.total) * minDepositPct) / 100, cur)}
+          Por confirmar: queda confirmado (y el deal en «Ganada») cuando lo cobrado llega al anticipo mínimo de {minDepositPct}%{minDepositFromDeal ? " (del deal)" : ""}: {money(Math.round(Number(order.total) * minDepositPct) / 100, cur)}
           {Number(order.paid_total) > 0 ? ` (van ${money(order.paid_total, cur)})` : ""}.
         </Alert>
       )}
@@ -997,7 +1000,7 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
-            disabled={pending || !(Number(v.amount) > 0)}
+            disabled={pending || !(Number(v.amount) > 0) || Number(v.amount) > balance + 0.005}
             onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, deposit_to: v.deposit_to || null, notes: v.notes || null })}
           >
             Registrar
@@ -1007,7 +1010,10 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Fecha en que se recibió" htmlFor="p-date"><Input id="p-date" type="date" max={today()} value={v.received_on} onChange={set("received_on")} /></Field>
-        <Field label={`Importe (${cur})`} htmlFor="p-amount"><Input id="p-amount" type="number" inputMode="decimal" min="0" step="0.01" value={v.amount} onChange={set("amount")} /></Field>
+        <Field label={`Importe (${cur})`} htmlFor="p-amount" error={Number(v.amount) > balance + 0.005 ? "Es mayor que el saldo pendiente." : undefined}>
+          {/* Al entrar al campo se selecciona el importe sugerido: lo que se escribe lo reemplaza (no se suma al final). */}
+          <Input id="p-amount" type="number" inputMode="decimal" min="0" max={balance} step="0.01" value={v.amount} onChange={set("amount")} onFocus={(e) => e.currentTarget.select()} />
+        </Field>
         <Field label="Forma de pago" htmlFor="p-method">
           <Select id="p-method" value={v.method} onChange={set("method")}>
             {Object.entries(PAYMENT_METHOD_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
