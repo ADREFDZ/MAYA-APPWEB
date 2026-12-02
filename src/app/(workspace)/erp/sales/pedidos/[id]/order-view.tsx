@@ -984,6 +984,8 @@ function LineDialog({ line, cur, discountMax, canApprove, pending, onClose, onSa
 
 function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string; balance: number; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
   const [v, setV] = useState({ received_on: today(), amount: balance > 0 ? String(balance) : "", method: "transferencia", reference: "", deposit_to: "", exchange_rate: "", notes: "" });
+  // Una llave por diálogo abierto: si se envía dos veces (doble clic, red lenta), la base regresa el mismo anticipo.
+  const [requestKey] = useState(() => crypto.randomUUID());
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
   return (
     <Dialog
@@ -996,7 +998,7 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
             disabled={pending || !(Number(v.amount) > 0)}
-            onClick={() => onSave({ ...v, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, deposit_to: v.deposit_to || null, notes: v.notes || null })}
+            onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, deposit_to: v.deposit_to || null, notes: v.notes || null })}
           >
             Registrar
           </Button>

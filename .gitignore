@@ -40,3 +40,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# supabase (configuración local de la CLI: a qué proyecto está ligada esta máquina)
+supabase/.temp/
+
+# pruebas e2e (sesión del usuario de pruebas y resultados)
+e2e/.auth/
+test-results/
+playwright-report/

@@ -1,0 +1,26 @@
+# Configuración versionada de Supabase para MAYA Systems (ADR-051).
+# La CLI la lee en `npx supabase functions deploy` y `npx supabase start`.
+# Refleja lo que está desplegado en maya-erp (revisado el 1 dic 2026).
+project_id = "maya-erp"
+
+# ---------------------------------------------------------------------------
+# Edge Functions
+# ---------------------------------------------------------------------------
+
+# Meta llama al webhook sin JWT de Supabase: la seguridad es la firma X-Hub-Signature-256
+# (META_APP_SECRET) y el token de verificación (WHATSAPP_VERIFY_TOKEN).
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+# Asistente IA (simulador y pruebas desde Administración): exige la sesión de la persona.
+[functions.whatsapp-agent]
+verify_jwt = true
+
+# Alta del número por coexistencia (Embedded Signup): sesión + permiso crm.config.manage.
+[functions.whatsapp-conexion]
+verify_jwt = true
+
+# Diagnóstico técnico: protegido con la clave ?clave=<WHATSAPP_VERIFY_TOKEN>, no con sesión.
+# Pendiente (ADR-051): pasarlo a verify_jwt = true con permiso de administrador.
+[functions.whatsapp-diagnostico]
+verify_jwt = false

@@ -1,5 +1,19 @@
 # CLAUDE.md — MAYA STONE IMPORTS CRM + ERP
 
+## 0. Base compartida: protección de los datos del CRM (2 dic 2026, decisión de Adrian)
+
+MAYA CRM y MAYA CRM-ERP usan **la misma base** (Supabase `maya-erp`). El CRM está en uso; el ERP está en desarrollo.
+Para que el trabajo del ERP nunca afecte al CRM:
+
+1. **El CRM es dueño de sus objetos.** Solo se crean o cambian desde la carpeta **MAYA CRM**:
+   - Tablas: `leads`, `deals`, `deal_contacts`, `crm_*` (actividades, agenda `crm_tasks`, reglas, opciones, tableros, vistas, equipos, alertas), `accounts`, `contacts`, `account_*`, `notifications`, `profiles`, `roles`, `user_roles`, `role_permissions`, `permissions`, `whatsapp_*`, `routing_contacts`, `crm_sales_team`.
+   - Funciones y disparadores: `crm_*`, `private.crm_*`, `private.can_*`, `private.has_permission`, `private.audit_row`, `whatsapp_*`, `notifications_*`, y las políticas de `realtime.messages` con canales `crm:*`, `user:*`, `whatsapp:*`, `bot:*`.
+2. **Desde el ERP solo se agrega, nunca se modifica ni se borra lo del CRM.** Permitido: tablas, columnas, funciones y políticas **nuevas** (prefijo `erp_` o propias del ERP). Prohibido: `alter`/`drop` de columnas, `create or replace` de funciones o disparadores del CRM, cambiar políticas RLS del CRM, `update`/`delete` de datos del CRM.
+3. **Si el ERP necesita un cambio en un objeto del CRM**, primero se hace en MAYA CRM (con su migración) y después se copia la migración al ERP. Nunca al revés.
+4. **Antes de entregar cualquier SQL del ERP**, revisar que no toque objetos de la lista 1. Si los toca, detenerse y avisar a Adrian antes de que lo corra.
+5. **Migraciones del CRM** se copian también a `supabase/migrations` del ERP (sin modificarlas) para que su esquema siga compatible.
+6. Datos de prueba del ERP siempre con «PRUEBA» y sin borrar ni editar leads, deals, cuentas o contactos existentes.
+
 ## 1. Misión del proyecto
 
 Construir progresivamente una plataforma empresarial para MAYA STONE IMPORTS que conecte CRM, ventas, inventario, compras, finanzas, marketing y dirección. Debe resolver procesos reales de una comercializadora de piedra natural y materiales de alta especificación, con trazabilidad y controles adecuados.

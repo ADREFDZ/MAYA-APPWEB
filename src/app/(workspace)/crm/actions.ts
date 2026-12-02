@@ -103,9 +103,14 @@ export async function changeStage(
   const missing = missingForStage(kind, stage, { ...record, ...patch });
   if (missing.length) return { ok: false, error: `Falta: ${missing.map((f) => f.label).join(", ")}.` };
 
-  const { data, error } = await supabase.from(TABLE[kind]).update(patch).eq("id", id).select(SELECT[kind]).maybeSingle();
+  // Solo cambia si sigue en la etapa que se leyó: si otra persona lo movió mientras tanto, no se pisa su cambio.
+  const { data, error } = await supabase.from(TABLE[kind]).update(patch).eq("id", id).eq("stage", String(record.stage)).select(SELECT[kind]).maybeSingle();
   if (error) return { ok: false, error: friendly(error) };
-  if (!data) return { ok: false, error: NO_PERMISSION };
+  if (!data) {
+    const { data: now } = await supabase.from(TABLE[kind]).select("stage").eq("id", id).maybeSingle();
+    if (now && (now as { stage: string }).stage !== record.stage) return { ok: false, error: "Otra persona acaba de cambiar la etapa. Revisa la versión más reciente e inténtalo de nuevo." };
+    return { ok: false, error: NO_PERMISSION };
+  }
   refresh();
   return { ok: true, data: data as unknown as Record<string, unknown> };
 }
@@ -173,29 +178,11 @@ export async function addActivity(input: {
   if (!parsed.success) return { ok: false, error: "Revisa el registro." };
   const { kind, id, type, channel, content } = parsed.data;
   if (type === "nota" && !content) return { ok: false, error: "Escribe la nota." };
-  const user = await getCurrentUser();
   const supabase = await createClient();
-  const { error } = await supabase.from("crm_activities").insert({
-    [kind === "lead" ? "lead_id" : "deal_id"]: id,
-    kind: type,
-    channel,
-    content,
-    created_by: user.id,
-  });
+  // Una sola operación en la base: la actividad y, si toca, el cambio de etapa del lead
+  // (por contactar → contactado sin/con respuesta). Si algo falla, no queda nada a medias.
+  const { error } = await supabase.rpc("crm_add_activity", { p_kind: kind, p_id: id, p_type: type, p_channel: channel, p_content: content });
   if (error) return { ok: false, error: friendly(error) };
-
-  // Un lead por contactar que ya recibió el primer intento pasa a «Contactado sin respuesta»;
-  // si respondió, a «Contactado con respuesta» (propuesta, hoja L ESTATUS).
-  if (kind === "lead" && type !== "nota") {
-    const { data: lead } = await supabase.from("leads").select("stage").eq("id", id).maybeSingle();
-    const next =
-      type === "respuesta" && (lead?.stage === "por_contactar" || lead?.stage === "contactado_sin_respuesta")
-        ? "contactado_con_respuesta"
-        : type === "intento" && lead?.stage === "por_contactar"
-          ? "contactado_sin_respuesta"
-          : null;
-    if (next) await supabase.from("leads").update({ stage: next }).eq("id", id);
-  }
   // Deals: una respuesta NO cambia el estatus sola. Si solo dice «gracias», sigue en Cot. Enviada;
   // si pide cambios o precio, el vendedor lo pasa a Negociación; si pide esperar, a Pausa (hoja de estatus).
   refresh();
