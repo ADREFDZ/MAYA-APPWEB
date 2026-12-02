@@ -145,13 +145,16 @@ export type Activity = {
   content: string;
   created_at: string;
   author: string | null;
+  /** Líneas «documento» (Paso 5): documento del ERP enlazado. */
+  ref_type: string | null;
+  ref_id: string | null;
 };
 
 export async function listActivities(kind: CrmKind, id: string): Promise<Activity[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("crm_activities")
-    .select("id, kind, channel, content, created_at, author:profiles!crm_activities_created_by_fkey(full_name, email)")
+    .select("id, kind, channel, content, created_at, ref_type, ref_id, author:profiles!crm_activities_created_by_fkey(full_name, email)")
     .eq(kind === "lead" ? "lead_id" : "deal_id", id)
     .order("created_at", { ascending: false })
     .limit(100);
@@ -164,6 +167,8 @@ export async function listActivities(kind: CrmKind, id: string): Promise<Activit
       content: a.content,
       created_at: a.created_at,
       author: author?.full_name || author?.email || null,
+      ref_type: (a.ref_type as string | null) ?? null,
+      ref_id: (a.ref_id as string | null) ?? null,
     };
   });
 }

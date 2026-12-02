@@ -5,7 +5,9 @@ import {
   canMoveTo,
   columnsFor,
   daysSince,
+  docHref,
   docValueLock,
+  matchesHistoryFilter,
   followUpState,
   formatMoney,
   missingForStage,
@@ -138,5 +140,22 @@ describe("valor del deal desde documentos (ADR-061)", () => {
   });
   it("solo bloquea los campos de valor", () => {
     expect(docValueLock({ value_source: "pedido", value_ref: "Pedido 9004" }, "forecast")).toBeNull();
+  });
+});
+
+describe("bitácora unificada (ADR-062)", () => {
+  it("enlace al documento", () => {
+    expect(docHref("cotizacion", "q1")).toBe("/erp/sales/cotizaciones/q1");
+    expect(docHref("pedido", "o1")).toBe("/erp/sales/pedidos/o1");
+    expect(docHref("remision", "r1")).toBe("/erp/sales/remisiones/r1");
+    expect(docHref("pedido", null)).toBeNull();
+    expect(docHref("otro", "x")).toBeNull();
+  });
+  it("filtros del historial", () => {
+    expect(matchesHistoryFilter("documento", "todo")).toBe(true);
+    expect(matchesHistoryFilter("documento", "documentos")).toBe(true);
+    expect(matchesHistoryFilter("documento", "seguimiento")).toBe(false);
+    expect(matchesHistoryFilter("intento", "seguimiento")).toBe(true);
+    expect(matchesHistoryFilter("etapa", "documentos")).toBe(false);
   });
 });

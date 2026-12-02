@@ -10,7 +10,10 @@ import {
   ACTIVITY_CHANNELS,
   ACTIVITY_KINDS,
   daysSince,
+  docHref,
   fieldsFor,
+  matchesHistoryFilter,
+  type HistoryFilter,
   formatDate,
   formatMoney,
   type CrmKind,
@@ -32,7 +35,14 @@ const KIND_LABEL: Record<string, string> = {
   nota: "Nota",
   etapa: "Etapa",
   sistema: "Sistema",
+  documento: "ERP",
 };
+
+const HISTORY_FILTERS: { code: HistoryFilter; label: string }[] = [
+  { code: "todo", label: "Todo" },
+  { code: "seguimiento", label: "Seguimiento" },
+  { code: "documentos", label: "Documentos" },
+];
 
 export function RecordDrawer({
   row,
@@ -66,6 +76,7 @@ export function RecordDrawer({
 }) {
   const kind: CrmKind = ctx.kind;
   const [activities, setActivities] = useState<Activity[] | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("todo");
   const [type, setType] = useState<"intento" | "respuesta" | "nota">("intento");
   const [channel, setChannel] = useState("whatsapp");
   const [content, setContent] = useState("");
@@ -242,19 +253,30 @@ export function RecordDrawer({
           </section>
 
           <section>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Historial</h3>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Historial</h3>
+              {!isLead && ERP_ENABLED && (
+                <div className="flex gap-1">
+                  {HISTORY_FILTERS.map((f) => (
+                    <Button key={f.code} size="sm" variant={historyFilter === f.code ? "activePill" : "pill"} onClick={() => setHistoryFilter(f.code)}>
+                      {f.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
             {activities === null ? (
               <p className="text-xs text-(--ink-muted)">Cargando…</p>
-            ) : activities.length === 0 ? (
-              <p className="text-xs text-(--ink-muted)">Sin movimientos todavía.</p>
+            ) : activities.filter((a) => matchesHistoryFilter(a.kind, historyFilter)).length === 0 ? (
+              <p className="text-xs text-(--ink-muted)">{historyFilter === "documentos" ? "Sin movimientos del ERP todavía." : "Sin movimientos todavía."}</p>
             ) : (
               <ol className="space-y-3">
-                {activities.map((a) => (
+                {activities.filter((a) => matchesHistoryFilter(a.kind, historyFilter)).map((a) => (
                   <li key={a.id} className="flex gap-3">
                     <span
                       className={cn(
                         "mt-1.5 size-2 shrink-0 rounded-full",
-                        a.kind === "respuesta" ? "bg-ok" : a.kind === "intento" ? "bg-info" : a.kind === "sistema" ? "bg-warning" : "bg-(--ink-muted)/40",
+                        a.kind === "respuesta" ? "bg-ok" : a.kind === "intento" ? "bg-info" : a.kind === "sistema" ? "bg-warning" : a.kind === "documento" ? "bg-(--ink)" : "bg-(--ink-muted)/40",
                       )}
                     />
                     <div className="min-w-0 text-xs">
@@ -262,10 +284,15 @@ export function RecordDrawer({
                         <Badge className="mr-1.5 px-2 py-0 text-[10px]">{KIND_LABEL[a.kind] ?? a.kind}</Badge>
                         {a.channel && <span className="mr-1 text-(--ink-muted)">{ACTIVITY_CHANNELS.find((c) => c.code === a.channel)?.label}</span>}
                         {a.kind === "etapa" ? stageText(stages, a.content) : a.content}
+                        {a.kind === "documento" && ERP_ENABLED && docHref(a.ref_type, a.ref_id) && (
+                          <Link href={docHref(a.ref_type, a.ref_id) as string} className="ml-1.5 font-medium text-(--ink) underline">
+                            Ver
+                          </Link>
+                        )}
                       </p>
                       <p className="mt-0.5 text-[11px] text-(--ink-muted)">
                         {new Date(a.created_at).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
-                        {a.author ? ` · ${a.author}` : a.kind === "sistema" ? " · Automático" : ""}
+                        {a.author ? ` · ${a.author}` : a.kind === "sistema" || a.kind === "documento" ? " · Automático" : ""}
                       </p>
                     </div>
                   </li>
