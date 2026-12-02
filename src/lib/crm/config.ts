@@ -177,6 +177,22 @@ export function docValueLock(record: Record<string, unknown>, key: string): stri
   return typeof record.value_ref === "string" && record.value_ref ? record.value_ref : "una cotización o pedido";
 }
 
+/** Enlace al documento del ERP de una línea «documento» del historial (ADR-062). */
+export function docHref(refType: string | null | undefined, refId: string | null | undefined): string | null {
+  if (!refId) return null;
+  if (refType === "cotizacion") return `/erp/sales/cotizaciones/${refId}`;
+  if (refType === "pedido") return `/erp/sales/pedidos/${refId}`;
+  if (refType === "remision") return `/erp/sales/remisiones/${refId}`;
+  return null;
+}
+
+/** Filtro del historial: todo, lo que registra ventas (seguimiento) o lo del ERP (documentos). */
+export type HistoryFilter = "todo" | "seguimiento" | "documentos";
+export function matchesHistoryFilter(kind: string, filter: HistoryFilter): boolean {
+  if (filter === "todo") return true;
+  return filter === "documentos" ? kind === "documento" : kind !== "documento";
+}
+
 export function fieldsFor(kind: CrmKind): FieldDef[] {
   return kind === "lead" ? LEAD_FIELDS : DEAL_FIELDS;
 }
