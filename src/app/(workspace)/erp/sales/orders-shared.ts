@@ -47,6 +47,8 @@ export type OrderRow = {
   id: string;
   folio: string;
   quote_id: string | null;
+  /** Anticipo mínimo acordado en el deal (ADR-060); vacío = el general. */
+  min_deposit_pct?: number | null;
   deal_id: string | null;
   account_id: string;
   contact_id: string | null;
@@ -82,7 +84,7 @@ export type OrderRow = {
   quotes?: { folio: string; created_at: string } | null;
 };
 export const ORDER_SELECT =
-  "id, folio, quote_id, deal_id, account_id, contact_id, owner_id, secondary_owner_id, warehouse_id, end_use_segment, project_type, exchange_rate, fulfillment_type, status, currency_code, tax_code, payment_terms_code, subtotal, discount_total, tax_total, total, paid_total, project_name, customer_po, ship_to, requested_date, notes, confirmed_at, cancelled_at, cancel_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name, credit_blocked, code, customer_number, sales_lock_note, sales_alert_note, po_required), deals(code, name, stage), quotes(folio, created_at)";
+  "id, folio, quote_id, deal_id, min_deposit_pct, account_id, contact_id, owner_id, secondary_owner_id, warehouse_id, end_use_segment, project_type, exchange_rate, fulfillment_type, status, currency_code, tax_code, payment_terms_code, subtotal, discount_total, tax_total, total, paid_total, project_name, customer_po, ship_to, requested_date, notes, confirmed_at, cancelled_at, cancel_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name, credit_blocked, code, customer_number, sales_lock_note, sales_alert_note, po_required), deals(code, name, stage), quotes(folio, created_at)";
 
 export type OrderLine = {
   id: string;
