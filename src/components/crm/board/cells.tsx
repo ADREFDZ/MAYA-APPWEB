@@ -5,7 +5,7 @@ import { Avatar } from "@/components/ui/display";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { cn, useConfirm } from "@/components/ui";
-import { formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
+import { docValueLock, formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
 import type { FileRef } from "@/lib/crm/layout";
 import { fileDownloadUrl, updateField } from "@/app/(workspace)/crm/actions";
@@ -106,7 +106,8 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
   const [draft, setDraft] = useState("");
   const { pending, save: persist } = useSave(ctx, row, field);
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
-  const readOnly = Boolean(field.readonly) || (field.managerOnly && !ctx.canManage) || (field.type === "owner" && !ctx.canAssign);
+  const lockedBy = docValueLock(row, field.key);
+  const readOnly = Boolean(field.readonly) || Boolean(lockedBy) || (field.managerOnly && !ctx.canManage) || (field.type === "owner" && !ctx.canAssign);
 
   useEffect(() => {
     if (editing) ref.current?.focus();
@@ -208,7 +209,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
         type="button"
         onClick={open}
         disabled={readOnly}
-        title={readOnly ? undefined : `Editar ${field.label.toLowerCase()}`}
+        title={lockedBy ? `Viene de ${lockedBy}: para cambiarlo, modifica ese documento.` : readOnly ? undefined : `Editar ${field.label.toLowerCase()}`}
         className={cn(
           cellBtn,
           !readOnly && "hover:bg-(--surface-subtle)",

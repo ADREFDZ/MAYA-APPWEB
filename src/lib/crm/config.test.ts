@@ -5,6 +5,7 @@ import {
   canMoveTo,
   columnsFor,
   daysSince,
+  docValueLock,
   followUpState,
   formatMoney,
   missingForStage,
@@ -122,5 +123,20 @@ describe("valores de campos", () => {
   it("código desde el nombre", () => {
     expect(codeFromLabel("JD + AR")).toBe("jd_ar");
     expect(codeFromLabel("Prospección")).toBe("prospeccion");
+  });
+});
+
+describe("valor del deal desde documentos (ADR-061)", () => {
+  it("estimación: se edita", () => {
+    expect(docValueLock({ value_source: "manual" }, "value_mxn")).toBeNull();
+    expect(docValueLock({}, "value_usd")).toBeNull();
+  });
+  it("cotización o pedido: bloqueado y dice de dónde viene", () => {
+    expect(docValueLock({ value_source: "cotizacion", value_ref: "Cotización 9004-2" }, "value_mxn")).toBe("Cotización 9004-2");
+    expect(docValueLock({ value_source: "pedido", value_ref: "" }, "value_usd")).toBe("una cotización o pedido");
+    expect(docValueLock({ value_source: "pedido", value_ref: "Pedido 9004" }, "sps_mxn")).toBe("Pedido 9004");
+  });
+  it("solo bloquea los campos de valor", () => {
+    expect(docValueLock({ value_source: "pedido", value_ref: "Pedido 9004" }, "forecast")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 /**
  * Tablero de dirección del CRM: métricas calculadas solo con datos de la base (funciones puras).
- * Montos en MXN sin IVA (value_mxn). Los USD se reportan aparte, sin convertir.
+ * Montos en MXN sin IVA (value_mxn). Desde ADR-061, los deals con cotización o pedido en USD ya traen
+ * value_mxn convertido; solo las estimaciones capturadas en USD (sin pesos) se reportan aparte.
  */
 import { addDays } from "./agenda";
 
@@ -84,7 +85,7 @@ export function computeDashboard(input: { leads: DLead[]; deals: DDeal[]; tasks:
 
   const kpis = {
     pipelineMxn: sum(open.map(mxn)),
-    pipelineUsd: sum(open.map((d) => Number(d.value_usd ?? 0))),
+    pipelineUsd: sum(open.filter((d) => !d.value_mxn).map((d) => Number(d.value_usd ?? 0))),
     openDeals: open.length,
     wonMxn: sum(won.map(mxn)),
     wonCount: won.length,
