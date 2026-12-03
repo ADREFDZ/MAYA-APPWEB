@@ -7,7 +7,7 @@ import { Avatar } from "@/components/ui/display";
 import { stageOf } from "@/lib/crm/config";
 import { relativeDue, type AgendaItem } from "@/lib/crm/agenda";
 import { completeTask, deleteTask, rescheduleTask } from "@/app/(workspace)/crm/agenda-actions";
-import { TaskIcon, quickDates } from "./task-parts";
+import { DocChip, TaskIcon, quickDates } from "./task-parts";
 
 /** Una actividad de la agenda: completar, reprogramar o borrar. */
 export function AgendaRow({
@@ -86,13 +86,21 @@ export function AgendaRow({
       <div className="min-w-0 flex-1">
         <p className={cn("truncate text-[13px] font-medium text-(--ink)", item.done_at && "line-through")}>{item.source === "followup" ? "Sin actividad agendada" : item.title}</p>
         {showRecord ? (
-          <Link href={href} className="flex min-w-0 items-center gap-1.5 text-[11px] text-(--ink-muted) hover:text-(--ink)">
-            <span className="rounded bg-(--surface-subtle) px-1 py-px text-[10px] font-medium uppercase">{item.record.kind === "deal" ? "Deal" : "Lead"}</span>
-            <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: stage?.color }} />
-            <span className="truncate">{item.record.name}</span>
-          </Link>
+          <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <Link href={href} className="flex min-w-0 items-center gap-1.5 text-[11px] text-(--ink-muted) hover:text-(--ink)">
+              <span className="rounded bg-(--surface-subtle) px-1 py-px text-[10px] font-medium uppercase">{item.record.kind === "deal" ? "Deal" : "Lead"}</span>
+              <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: stage?.color }} />
+              <span className="truncate">{item.record.name}</span>
+            </Link>
+            {item.doc && <DocChip doc={item.doc} auto={item.auto} />}
+          </span>
         ) : (
-          item.notes && <p className="truncate text-[11px] text-(--ink-muted)">{item.notes}</p>
+          (item.doc || item.notes) && (
+            <span className="mt-0.5 flex min-w-0 items-center gap-2">
+              {item.doc && <DocChip doc={item.doc} auto={item.auto} className="shrink-0" />}
+              {item.notes && <span className="truncate text-[11px] text-(--ink-muted)">{item.notes}</span>}
+            </span>
+          )
         )}
       </div>
       {ownerName !== undefined && (

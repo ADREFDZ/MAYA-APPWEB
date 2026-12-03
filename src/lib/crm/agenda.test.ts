@@ -17,3 +17,21 @@ describe("agenda", () => {
     expect(weekStart("2026-12-06")).toBe("2026-11-30"); // domingo → lunes anterior
   });
 });
+
+describe("agenda en documentos del ERP (ADR-063)", () => {
+  it("documento ligado desde las columnas", async () => {
+    const { taskDoc } = await import("./agenda");
+    expect(taskDoc("pedido", "o1", "Pedido 9006")).toEqual({ type: "pedido", id: "o1", label: "Pedido 9006" });
+    expect(taskDoc("cotizacion", "q1", null)).toEqual({ type: "cotizacion", id: "q1", label: "Cotización" });
+    expect(taskDoc(null, null, null)).toBeNull();
+    expect(taskDoc("otro", "x", "X")).toBeNull();
+  });
+  it("atajos según el estado del documento", async () => {
+    const { docSuggestions } = await import("./agenda");
+    expect(docSuggestions("pedido", "por_confirmar", "Pedido 9006")[0]).toEqual({ kind: "llamada", title: "Llamar para el anticipo del Pedido 9006" });
+    expect(docSuggestions("pedido", "confirmado", "Pedido 9006").map((s) => s.title)).toContain("Cobrar el saldo del Pedido 9006");
+    expect(docSuggestions("cotizacion", "enviada", "Cotización 9011-1")[0].title).toBe("Dar seguimiento a la Cotización 9011-1");
+    expect(docSuggestions("cotizacion", "borrador", "Cotización 9011-1")[0].kind).toBe("tarea");
+    expect(docSuggestions("remision", "por_surtir", "Remisión SAL-1")).toHaveLength(1);
+  });
+});

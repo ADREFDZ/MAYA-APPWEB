@@ -24,7 +24,54 @@ export type AgendaItem = {
   owner_id: string | null;
   done_at: string | null;
   record: { kind: "lead" | "deal"; id: string; name: string; stage: string };
+  /** Documento del ERP al que se refiere (Paso 6): «Pedido 9006», «Cotización 9011-1». */
+  doc?: TaskDoc | null;
+  /** La creó el sistema (anticipo, cotización por vencer) y se quita sola cuando ya no aplica. */
+  auto?: boolean;
 };
+
+export type DocType = "cotizacion" | "pedido" | "remision";
+export type TaskDoc = { type: DocType; id: string; label: string };
+
+/** Documento ligado a una actividad, desde las columnas de crm_tasks. */
+export function taskDoc(refType: unknown, refId: unknown, refLabel: unknown): TaskDoc | null {
+  if (typeof refId !== "string" || !refId) return null;
+  if (refType !== "cotizacion" && refType !== "pedido" && refType !== "remision") return null;
+  return { type: refType, id: refId, label: typeof refLabel === "string" && refLabel ? refLabel : refType === "pedido" ? "Pedido" : refType === "cotizacion" ? "Cotización" : "Remisión" };
+}
+
+/** Atajos para agendar desde un documento, según su estado (un clic llena tipo y texto). */
+export type TaskSuggestion = { kind: TaskKind; title: string };
+export function docSuggestions(type: DocType, status: string, label: string): TaskSuggestion[] {
+  if (type === "cotizacion") {
+    if (status === "enviada")
+      return [
+        { kind: "llamada", title: `Dar seguimiento a la ${label}` },
+        { kind: "whatsapp", title: `Confirmar que recibió la ${label}` },
+        { kind: "reunion", title: `Revisar la ${label} con el cliente` },
+      ];
+    return [
+      { kind: "tarea", title: `Terminar y enviar la ${label}` },
+      { kind: "llamada", title: `Confirmar medidas y material para la ${label}` },
+    ];
+  }
+  if (type === "pedido") {
+    if (status === "por_confirmar")
+      return [
+        { kind: "llamada", title: `Llamar para el anticipo del ${label}` },
+        { kind: "whatsapp", title: `Enviar datos bancarios para el ${label}` },
+        { kind: "correo", title: `Mandar el ${label} para firma` },
+      ];
+    if (status === "confirmado")
+      return [
+        { kind: "llamada", title: `Confirmar fecha de entrega del ${label}` },
+        { kind: "llamada", title: `Cobrar el saldo del ${label}` },
+        { kind: "visita", title: `Visita de obra · ${label}` },
+      ];
+    return [{ kind: "llamada", title: `Dar seguimiento al ${label}` }];
+  }
+  return [{ kind: "llamada", title: `Coordinar la entrega · ${label}` }];
+}
 
 export type Bucket = "vencidas" | "hoy" | "manana" | "semana" | "despues";
 export const BUCKETS: { key: Bucket; label: string }[] = [

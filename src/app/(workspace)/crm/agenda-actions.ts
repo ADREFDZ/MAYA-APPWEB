@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { isTaskKind, type AgendaItem } from "@/lib/crm/agenda";
+import { isTaskKind, taskDoc, type AgendaItem } from "@/lib/crm/agenda";
 
 /** Agenda: actividades agendadas por lead o deal (tabla crm_tasks; RLS = permisos del registro). */
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -10,7 +10,7 @@ const uuid = z.uuid();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
-const TASK_SELECT = "id, lead_id, deal_id, kind, title, due_date, due_time, notes, owner_id, done_at, lead:leads(id, name, stage), deal:deals(id, name, stage)";
+const TASK_SELECT = "id, lead_id, deal_id, kind, title, due_date, due_time, notes, owner_id, done_at, ref_type, ref_id, ref_label, auto_key, lead:leads(id, name, stage), deal:deals(id, name, stage)";
 
 type TaskRow = {
   id: string;
@@ -23,6 +23,10 @@ type TaskRow = {
   notes: string | null;
   owner_id: string | null;
   done_at: string | null;
+  ref_type: string | null;
+  ref_id: string | null;
+  ref_label: string | null;
+  auto_key: string | null;
   lead: { id: string; name: string; stage: string } | null;
   deal: { id: string; name: string; stage: string } | null;
 };
@@ -40,6 +44,8 @@ function toItem(t: TaskRow): AgendaItem {
     owner_id: t.owner_id,
     done_at: t.done_at,
     record: { kind: t.deal_id ? "deal" : "lead", id: rec?.id ?? (t.deal_id ?? t.lead_id ?? ""), name: rec?.name ?? "Registro", stage: rec?.stage ?? "" },
+    doc: taskDoc(t.ref_type, t.ref_id, t.ref_label),
+    auto: Boolean(t.auto_key),
   };
 }
 
@@ -57,6 +63,29 @@ export async function listRecordTasks(kind: "lead" | "deal", id: string): Promis
   return ((data ?? []) as unknown as TaskRow[]).map(toItem);
 }
 
+const DOC_TYPES = ["cotizacion", "pedido", "remision"] as const;
+
+/**
+ * Actividades de un documento del ERP (cotización, pedido o remisión) y cuántas más tiene
+ * abiertas su deal. Se agendan en el deal: el documento solo las etiqueta (Paso 6).
+ */
+export async function listDocTasks(dealId: string, refType: (typeof DOC_TYPES)[number], refId: string): Promise<{ items: AgendaItem[]; otherOpen: number }> {
+  if (!uuid.safeParse(dealId).success || !uuid.safeParse(refId).success || !DOC_TYPES.includes(refType)) return { items: [], otherOpen: 0 };
+  const supabase = await createClient();
+  const [mine, others] = await Promise.all([
+    supabase
+      .from("crm_tasks")
+      .select(TASK_SELECT)
+      .eq("deal_id", dealId)
+      .eq("ref_id", refId)
+      .order("done_at", { ascending: false, nullsFirst: true })
+      .order("due_date")
+      .limit(30),
+    supabase.from("crm_tasks").select("id", { count: "exact", head: true }).eq("deal_id", dealId).is("done_at", null).or(`ref_id.is.null,ref_id.neq.${refId}`),
+  ]);
+  return { items: ((mine.data ?? []) as unknown as TaskRow[]).map(toItem), otherOpen: others.count ?? 0 };
+}
+
 const taskInput = z.object({
   recordKind: z.enum(["lead", "deal"]),
   recordId: z.uuid(),
@@ -65,6 +94,8 @@ const taskInput = z.object({
   dueDate: z.string().regex(DATE, "Elige la fecha."),
   dueTime: z.string().regex(TIME).nullable().optional(),
   notes: z.string().trim().max(2000).optional(),
+  /** Documento del ERP del mismo deal (la base valida que sea suyo). */
+  ref: z.object({ type: z.enum(DOC_TYPES), id: z.uuid() }).nullable().optional(),
 });
 
 export async function createTask(input: z.input<typeof taskInput>): Promise<Result<AgendaItem>> {
@@ -81,10 +112,15 @@ export async function createTask(input: z.input<typeof taskInput>): Promise<Resu
       due_date: v.dueDate,
       due_time: v.dueTime || null,
       notes: v.notes || null,
+      ...(v.ref && v.recordKind === "deal" ? { ref_type: v.ref.type, ref_id: v.ref.id } : {}),
     })
     .select(TASK_SELECT)
     .single();
-  if (error) return { ok: false, error: error.code === "42501" ? "No puedes agendar en este registro." : "No se pudo agendar." };
+  if (error)
+    return {
+      ok: false,
+      error: error.code === "42501" ? "No puedes agendar en este registro." : error.message?.includes("no pertenece") ? "Ese documento no es de este deal." : "No se pudo agendar.",
+    };
   return { ok: true, data: toItem(data as unknown as TaskRow) };
 }
 

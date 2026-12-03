@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Alert, Badge, Button, Checkbox, Combobox, Dialog, Field, Input, Select, Textarea, cn, useConfirm, useToast } from "@/components/ui";
 import { realtimeClient } from "@/lib/realtime";
+import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { approveQuote, closeQuote, deleteDraftQuote, createQuote, markQuoteSent, saveQuote, submitQuote } from "../../actions";
 import { acceptQuote } from "../../orders-actions";
@@ -32,6 +33,7 @@ export function QuoteEditor({
   canApprove,
   canSeeStock,
   order,
+  taskTopic,
 }: {
   quote: QuoteRow;
   initialLines: QuoteLine[];
@@ -47,6 +49,8 @@ export function QuoteEditor({
   canApprove: boolean;
   canSeeStock: boolean;
   order: { id: string; folio: string } | null;
+  /** Canal de actividades (Agenda) que puede escuchar quien ve. */
+  taskTopic: string;
 }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -297,6 +301,19 @@ export function QuoteEditor({
           <Field label="Enviar a" htmlFor="q-ship" className="sm:col-span-2 lg:col-span-4"><Input id="q-ship" maxLength={500} {...hd("ship_to")} /></Field>
         )}
       </section>
+
+      {/* Próximo paso (Agenda del deal ligada a esta cotización) */}
+      {quote.deal_id && !["reemplazada", "cancelada", "rechazada"].includes(quote.status) && (
+        <DocNextStep
+          dealId={quote.deal_id}
+          dealCode={quote.deals?.code}
+          doc={{ type: "cotizacion", id: quote.id, label: `Cotización ${quote.folio}` }}
+          status={quote.status}
+          today={today}
+          canEdit={canEdit}
+          realtimeTopic={taskTopic}
+        />
+      )}
 
       {/* Líneas */}
       <section className="space-y-2">

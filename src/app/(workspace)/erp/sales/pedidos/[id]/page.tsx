@@ -77,6 +77,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       canDeliver={p.has("erp.deliveries.manage")}
       canNote={["erp.orders.manage", "erp.orders.read", "finance.receivables.manage"].some((x) => p.has(x))}
       canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
+      taskTopic={p.has("crm.deals.read") ? "crm:tasks:all" : `crm:tasks:owner:${user.id}`}
     />
   );
 }

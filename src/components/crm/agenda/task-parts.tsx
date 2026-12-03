@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Alert, Button, Input, cn, useToast } from "@/components/ui";
-import { TASK_KINDS, addBusinessDays, addDays, nextMonday, taskKind, type AgendaItem, type TaskKind } from "@/lib/crm/agenda";
+import { ERP_ENABLED } from "@/config/features";
+import { docHref } from "@/lib/crm/config";
+import { TASK_KINDS, addBusinessDays, addDays, nextMonday, taskKind, type AgendaItem, type TaskDoc, type TaskKind } from "@/lib/crm/agenda";
 import { createTask } from "@/app/(workspace)/crm/agenda-actions";
 
 const ICONS: Record<TaskKind | "seguimiento", React.ReactNode> = {
@@ -49,6 +52,38 @@ export function TaskIcon({ kind, className, tone = true }: { kind: TaskKind | "s
   );
 }
 
+const DOC_ICON: Record<TaskDoc["type"], React.ReactNode> = {
+  cotizacion: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" />,
+  pedido: <path d="M5 7h14l-1.5 10.5a2 2 0 0 1-2 1.5h-7a2 2 0 0 1-2-1.5zM9 7V5a3 3 0 0 1 6 0v2" />,
+  remision: <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />,
+};
+
+/** Etiqueta del documento del ERP de una actividad («Pedido 9006»), con enlace si el ERP está activo. */
+export function DocChip({ doc, auto, className }: { doc: TaskDoc; auto?: boolean; className?: string }) {
+  const href = ERP_ENABLED ? docHref(doc.type, doc.id) : null;
+  const body = (
+    <>
+      <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {DOC_ICON[doc.type]}
+      </svg>
+      <span className="truncate">{doc.label}</span>
+      {auto && <span className="rounded-full bg-white/80 px-1.5 text-[9px] font-semibold uppercase tracking-wide text-(--ink-muted)">auto</span>}
+    </>
+  );
+  const cls = cn(
+    "inline-flex max-w-full items-center gap-1 rounded-full border border-(--border-card) bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium text-(--ink)",
+    href && "transition-colors hover:border-(--ink)/30 hover:bg-white",
+    className,
+  );
+  return href ? (
+    <Link href={href} className={cls} title={`Abrir ${doc.label}`} onClick={(e) => e.stopPropagation()}>
+      {body}
+    </Link>
+  ) : (
+    <span className={cls}>{body}</span>
+  );
+}
+
 /** Fechas rápidas como en Pipedrive. */
 export function quickDates(today: string) {
   return [
@@ -75,6 +110,9 @@ export function TaskComposer({
   recordId,
   today,
   title,
+  doc,
+  initialKind,
+  initialTitle,
   onCreated,
   onCancel,
 }: {
@@ -82,12 +120,16 @@ export function TaskComposer({
   recordId: string;
   today: string;
   title?: string;
+  /** Agendar desde un documento del ERP: la actividad queda ligada a él. */
+  doc?: TaskDoc | null;
+  initialKind?: TaskKind;
+  initialTitle?: string;
   onCreated: (item: AgendaItem) => void;
   onCancel?: () => void;
 }) {
   const toast = useToast();
-  const [kind, setKind] = useState<TaskKind>("llamada");
-  const [text, setText] = useState("");
+  const [kind, setKind] = useState<TaskKind>(initialKind ?? "llamada");
+  const [text, setText] = useState(initialTitle ?? "");
   const [date, setDate] = useState(addBusinessDays(today, 1));
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
@@ -98,7 +140,16 @@ export function TaskComposer({
     e.preventDefault();
     setError(null);
     start(async () => {
-      const r = await createTask({ recordKind, recordId, kind, title: text.trim() || SUGGESTED[kind], dueDate: date, dueTime: time || null, notes });
+      const r = await createTask({
+        recordKind,
+        recordId,
+        kind,
+        title: text.trim() || SUGGESTED[kind],
+        dueDate: date,
+        dueTime: time || null,
+        notes,
+        ref: doc ? { type: doc.type, id: doc.id } : null,
+      });
       if (!r.ok) return setError(r.error);
       toast.ok("Agendado.");
       onCreated(r.data!);
@@ -107,7 +158,16 @@ export function TaskComposer({
 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-(--border-card) bg-white p-3 shadow-xs" style={{ animation: "maya-fade-up 200ms ease-out" }}>
-      {title && <p className="text-xs font-medium text-(--ink)">{title}</p>}
+      {(title || doc) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {title && <p className="text-xs font-medium text-(--ink)">{title}</p>}
+          {doc && (
+            <span className="ml-auto flex items-center gap-1.5 text-[11px] text-(--ink-muted)">
+              Ligada a <DocChip doc={doc} />
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tipo de actividad">
         {TASK_KINDS.map((k) => (
           <button
@@ -126,7 +186,7 @@ export function TaskComposer({
           </button>
         ))}
       </div>
-      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={SUGGESTED[kind]} aria-label="Qué hay que hacer" maxLength={160} />
+      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={SUGGESTED[kind]} aria-label="Qué hay que hacer" maxLength={160} autoFocus={Boolean(initialTitle)} />
       <div className="flex flex-wrap items-center gap-1.5">
         {quickDates(today).map((q) => (
           <button

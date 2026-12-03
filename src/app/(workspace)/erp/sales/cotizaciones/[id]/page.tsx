@@ -92,6 +92,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       canApprove={p.has("erp.discounts.approve")}
       canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
       order={(order.data as { id: string; folio: string } | null) ?? null}
+      taskTopic={p.has("crm.deals.read") ? "crm:tasks:all" : `crm:tasks:owner:${user.id}`}
     />
   );
 }
