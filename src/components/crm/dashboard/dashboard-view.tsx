@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-import { Alert, InfoHint, SegmentedControl, Select, cn } from "@/components/ui";
+import { Alert, InfoHint, Notice, SegmentedControl, Select, cn } from "@/components/ui";
 import { Avatar } from "@/components/ui/display";
 import { stageOf } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
 import { FORECAST_SERIES, PERIODS, type Dashboard, type PeriodKey } from "@/lib/crm/dashboard";
+import type { ErpSales } from "@/lib/crm/dashboard-erp";
 import { OptionTag } from "../board/cells";
 
 const mxnFull = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -30,6 +31,7 @@ export function DashboardView({
   sellers,
   options,
   error,
+  erp = null,
 }: {
   data: Dashboard;
   period: PeriodKey;
@@ -40,6 +42,8 @@ export function DashboardView({
   sellers: Seller[];
   options: CrmOption[];
   error: string | null;
+  /** Cifras del ERP (Paso 7); null si el ERP está apagado. */
+  erp?: ErpSales | null;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -89,6 +93,8 @@ export function DashboardView({
         <Kpi label="Lead → Deal" value={pct(k.leadToDeal)} sub="De los leads nuevos" />
       </div>
 
+      {erp && <ErpSection erp={erp} />}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Embudo de leads" hint="Leads activos por etapa hoy; No calificado cuenta solo los descartados en el periodo.">
           <Funnel rows={data.leadFunnel.map((r) => ({ key: r.stage, label: stageOf("lead", r.stage)?.label ?? r.stage, color: stageOf("lead", r.stage)?.color, value: r.count, text: String(r.count) }))} />
@@ -99,7 +105,7 @@ export function DashboardView({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3" title="Pronóstico de cierre" hint="Valor de los deals abiertos por mes de «Fecha estimada de cierre», según su pronóstico.">
+        <Card className="lg:col-span-3" title="Pronóstico de cierre" hint="Valor de los deals abiertos por mes de «Fecha estimada de cierre», según su pronóstico. «Pedidos por confirmar» son pedidos del ERP esperando anticipo (en el mes estimado del deal o en este mes).">
           <ForecastChart rows={data.forecastByMonth} />
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-(--ink-muted)">
             {data.overdueClose.count > 0 && (
@@ -130,6 +136,8 @@ export function DashboardView({
                 <th className="px-3 py-2 text-right font-medium">Deals abiertos</th>
                 <th className="px-3 py-2 text-right font-medium">Pipeline</th>
                 <th className="px-3 py-2 text-right font-medium">Ganado</th>
+                {erp && <th className="px-3 py-2 text-right font-medium">Vendido (ERP)</th>}
+                {erp && <th className="px-3 py-2 text-right font-medium">Cobrado</th>}
                 <th className="px-3 py-2 text-right font-medium">Cierre</th>
                 <th className="px-5 py-2 text-right font-medium">Vencidos</th>
               </tr>
@@ -148,6 +156,8 @@ export function DashboardView({
                   <Num>{s.openDeals}</Num>
                   <Num>{money(s.pipelineMxn)}</Num>
                   <Num strong>{money(s.wonMxn)}</Num>
+                  {erp && <Num strong>{money(erp.bySeller[s.id]?.soldMxn ?? 0)}</Num>}
+                  {erp && <Num>{money(erp.bySeller[s.id]?.paidMxn ?? 0)}</Num>}
                   <Num>{pct(s.winRate)}</Num>
                   <td className="px-5 py-2.5 text-right tabular-nums">
                     {s.overdue ? <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">{s.overdue}</span> : <span className="text-(--ink-muted)">0</span>}
@@ -156,7 +166,7 @@ export function DashboardView({
               ))}
               {!data.bySeller.length && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-8 text-center text-xs text-(--ink-muted)">
+                  <td colSpan={erp ? 10 : 8} className="px-5 py-8 text-center text-xs text-(--ink-muted)">
                     Sin datos todavía.
                   </td>
                 </tr>
@@ -342,8 +352,8 @@ function ColumnChart({ rows, current }: { rows: { key: string; label: string; va
 }
 
 /** Columnas apiladas por pronóstico (Commit, Probably, Sin pronóstico), con leyenda y globo. */
-function ForecastChart({ rows }: { rows: { month: string; commit: number; probable: number; sin: number }[] }) {
-  const total = (r: (typeof rows)[number]) => r.commit + r.probable + r.sin;
+function ForecastChart({ rows }: { rows: { month: string; pedido: number; commit: number; probable: number; sin: number }[] }) {
+  const total = (r: (typeof rows)[number]) => r.pedido + r.commit + r.probable + r.sin;
   const max = Math.max(1, ...rows.map(total));
   return (
     <div>
@@ -364,7 +374,7 @@ function ForecastChart({ rows }: { rows: { month: string; commit: number; probab
             return (
               <div key={r.month} className="group relative flex h-full flex-1 flex-col items-center justify-end">
                 <span className="pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-[11px] !text-white opacity-0 transition-opacity group-hover:opacity-100">
-                  {money(t)} · C {money(r.commit)} · P {money(r.probable)}
+                  {money(t)}{r.pedido ? ` · Pedidos ${money(r.pedido)}` : ""} · C {money(r.commit)} · P {money(r.probable)}
                 </span>
                 <div className="flex w-full max-w-12 flex-col-reverse gap-[2px] transition-all duration-500" style={{ height: `${(t / max) * 100}%` }}>
                   {FORECAST_SERIES.map((s, i) =>
@@ -385,5 +395,60 @@ function ForecastChart({ rows }: { rows: { month: string; commit: number; probab
       )}
       <div className="h-5" />
     </div>
+  );
+}
+
+/** Paso 7 (ADR-065): lo que dice el ERP — vendido, por confirmar, cobrado, por cobrar — y si cuadra con el CRM. */
+function ErpSection({ erp }: { erp: ErpSales }) {
+  const r = erp.reconcile;
+  return (
+    <Card title="Ventas en el ERP" hint="Sale de los pedidos y anticipos del ERP. Vendido: pedidos confirmados por fecha de confirmación (sin IVA, tipo de cambio de ese día). Cobrado y por cobrar: con IVA. Por confirmar y por cobrar en dólares, al tipo de cambio de hoy.">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Vendido" value={money(erp.sold.mxn)} sub={`${erp.sold.count} ${erp.sold.count === 1 ? "pedido confirmado" : "pedidos confirmados"} · sin IVA`} tone="ok" />
+        <Kpi label="Por confirmar" value={money(erp.pending.mxn)} sub={erp.pending.count ? `${erp.pending.count} esperando anticipo · el más viejo de ${erp.pending.oldestDays} días` : "Ningún pedido esperando anticipo"} />
+        <Kpi label="Cobrado" value={money(erp.paid.mxn)} sub={`${erp.paid.count} ${erp.paid.count === 1 ? "anticipo o pago" : "anticipos y pagos"} · con IVA`} />
+        <Kpi label="Por cobrar" value={money(erp.receivable.mxn)} sub={`Saldo de ${erp.receivable.count} ${erp.receivable.count === 1 ? "pedido" : "pedidos"} · con IVA`} />
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        {r.ok ? (
+          <Notice tone="ok" title="Cuadra con el CRM">Lo ganado en el CRM coincide con los pedidos confirmados del ERP en este periodo.</Notice>
+        ) : (
+          <Notice tone="warning" title="No cuadra con el CRM">
+            <ul className="mt-1 space-y-1">
+              {r.wonNoOrder.map((x) => (
+                <li key={x.dealId}>
+                  <Link href={`/crm/deals?deal=${x.dealId}`} className="font-medium text-(--ink) underline">{x.name}</Link> · deal ganado a mano, sin pedido confirmado
+                </li>
+              ))}
+              {r.orderDealNotWon.map((x) => (
+                <li key={x.orderId}>
+                  <Link href={`/erp/sales/pedidos/${x.orderId}`} className="font-medium text-(--ink) underline">Pedido {x.folio}</Link> confirmado · su deal{" "}
+                  <Link href={`/crm/deals?deal=${x.dealId}`} className="underline">{x.name}</Link> no está en Ganada ({stageOf("deal", x.stage)?.label ?? x.stage})
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+
+        <div className="rounded-xl border border-(--border-card) p-3">
+          <p className="mb-2 text-xs font-medium text-(--ink-muted)">Pedidos esperando anticipo</p>
+          {erp.pending.list.length ? (
+            <ul className="divide-y divide-(--border-card)">
+              {erp.pending.list.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-1.5 text-xs">
+                  <Link href={`/erp/sales/pedidos/${p.id}`} className="font-medium text-(--ink) hover:underline">Pedido {p.folio}</Link>
+                  <span className="min-w-0 flex-1 truncate text-(--ink-muted)">{p.name}</span>
+                  <span className="tabular-nums text-(--ink)">{money(p.mxn)}</span>
+                  <span className={cn("w-16 text-right tabular-nums", p.days >= 7 ? "font-medium text-danger" : "text-(--ink-muted)")}>{p.days} {p.days === 1 ? "día" : "días"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-3 text-center text-xs text-(--ink-muted)">Ninguno por ahora.</p>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }

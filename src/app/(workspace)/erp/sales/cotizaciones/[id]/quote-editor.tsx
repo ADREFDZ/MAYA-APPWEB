@@ -333,7 +333,7 @@ export function QuoteEditor({
       </section>
 
       {/* Próximo paso (Agenda del deal ligada a esta cotización) */}
-      {quote.deal_id && !["reemplazada", "cancelada", "rechazada"].includes(quote.status) && (
+      {quote.deal_id && !["reemplazada", "cancelada", "rechazada", "aceptada"].includes(quote.status) && (
         <DocNextStep
           dealId={quote.deal_id}
           dealCode={quote.deals?.code}

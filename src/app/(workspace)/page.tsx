@@ -7,6 +7,9 @@ import { loadPeople } from "@/lib/crm/data";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
+import { ERP_ENABLED } from "@/config/features";
+import { periodRange } from "@/lib/crm/dashboard";
+import { computeErpSales, type DOrder, type DPayment, type DRate } from "@/lib/crm/dashboard-erp";
 
 export const metadata = { title: "Inicio" };
 
@@ -65,6 +68,20 @@ export default async function Home() {
       ])
     : [null, null, null, null, null];
 
+  // Paso 7 (ADR-065): la vendedora ve su Vendido y Cobrado del mes desde el ERP (RLS: solo sus pedidos).
+  const sellerErp =
+    crm && persona === "vendedor" && ERP_ENABLED
+      ? await Promise.all([
+          supabase.from("sales_orders").select("id, folio, deal_id, owner_id, status, currency_code, subtotal, discount_total, total, paid_total, confirmed_at, created_at").eq("owner_id", user.id).neq("status", "cancelado").limit(5000),
+          supabase.from("sales_order_payments").select("order_id, amount, currency_code, exchange_rate, received_on, status").eq("status", "registrado").limit(10000),
+          supabase.from("exchange_rates").select("rate_date, rate, source").eq("currency_code", "USD").eq("base_currency_code", "MXN").order("rate_date").limit(5000),
+        ]).then(([o, p, fx]) => {
+          const rank: Record<string, number> = { documento: 0, manual: 1, banxico: 2, dof: 3 };
+          const rates = ((fx.data ?? []) as (DRate & { source: string })[]).sort((a, b) => a.rate_date.localeCompare(b.rate_date) || (rank[a.source] ?? 0) - (rank[b.source] ?? 0));
+          return computeErpSales({ orders: (o.data ?? []) as DOrder[], payments: (p.data ?? []) as DPayment[], rates, deals: [], today, range: periodRange("mes", today) });
+        })
+      : null;
+
   const leads = (leadsRes?.data ?? []) as LeadRow[];
   const deals = (dealsRes?.data ?? []) as DealRow[];
   const alerts = (alertsRes?.data ?? []) as AlertRow[];
@@ -86,9 +103,17 @@ export default async function Home() {
     persona === "vendedor"
       ? [
           { label: "Seguimientos pendientes", value: alerts.length, context: overdue.length ? `${overdue.length} vencidos` : "Nada vencido", href: "/crm/seguimiento", icon: "follow" },
-          { label: "Mis leads activos", value: activeLeads.length, context: `${newLeadsWeek.length} nuevos esta semana`, href: "/crm/leads", icon: "leads" },
-          { label: "Mis deals abiertos", value: openDeals.length, context: "Cotización a negociación", href: "/crm/deals", icon: "deals" },
-          { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals ganados (sin IVA)`, href: "/crm/deals", icon: "finance" },
+          ...(sellerErp
+            ? ([
+                { label: "Mis deals abiertos", value: openDeals.length, context: `${activeLeads.length} leads activos`, href: "/crm/deals", icon: "deals" },
+                { label: "Vendido este mes", value: sellerErp.sold.mxn, format: "money", context: `${sellerErp.sold.count} pedidos confirmados (sin IVA)`, href: "/erp/sales/pedidos", icon: "finance" },
+                { label: "Cobrado este mes", value: sellerErp.paid.mxn, format: "money", context: sellerErp.pending.count ? `${sellerErp.pending.count} pedidos esperando anticipo` : "Anticipos y pagos (con IVA)", href: "/erp/sales/pedidos", icon: "finance" },
+              ] as Kpi[])
+            : ([
+                { label: "Mis leads activos", value: activeLeads.length, context: `${newLeadsWeek.length} nuevos esta semana`, href: "/crm/leads", icon: "leads" },
+                { label: "Mis deals abiertos", value: openDeals.length, context: "Cotización a negociación", href: "/crm/deals", icon: "deals" },
+                { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals ganados (sin IVA)`, href: "/crm/deals", icon: "finance" },
+              ] as Kpi[])),
         ]
       : persona === "marketing"
         ? [
