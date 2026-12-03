@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Notice } from "@/components/ui";
 import type { AgendaItem } from "@/lib/crm/agenda";
 import { listRecordTasks } from "@/app/(workspace)/crm/agenda-actions";
 import { AgendaRow } from "./agenda-row";
@@ -51,16 +51,19 @@ export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }
             </div>
           )}
           {open.length === 0 && !composing && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-danger/25 bg-danger/5 px-3 py-2.5">
-              <p className="text-xs text-(--ink)">
-                <span className="font-medium text-danger">Sin próximo paso.</span> Agenda cuándo y cómo vas a contactarlo.
-              </p>
-              {canEdit && (
-                <Button size="sm" onClick={() => setComposing("new")}>
-                  Agendar
-                </Button>
-              )}
-            </div>
+            <Notice
+              tone="warning"
+              title="Sin próximo paso"
+              action={
+                canEdit ? (
+                  <Button size="sm" onClick={() => setComposing("new")}>
+                    Agendar
+                  </Button>
+                ) : undefined
+              }
+            >
+              Agenda cuándo y cómo vas a contactarlo.
+            </Notice>
           )}
           {composing && (
             <TaskComposer

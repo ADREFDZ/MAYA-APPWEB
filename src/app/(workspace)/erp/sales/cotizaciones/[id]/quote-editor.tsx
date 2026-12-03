@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { Alert, Badge, Button, Checkbox, Combobox, Dialog, Field, Input, Select, Textarea, cn, useConfirm, useToast } from "@/components/ui";
 import { realtimeClient } from "@/lib/realtime";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
+import { Notice, NoticeStack } from "@/components/ui";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { approveQuote, closeQuote, deleteDraftQuote, createQuote, markQuoteSent, saveQuote, submitQuote } from "../../actions";
 import { acceptQuote } from "../../orders-actions";
@@ -233,27 +234,56 @@ export function QuoteEditor({
         </div>
       </div>
 
-      {quote.status === "por_aprobar" && (
-        <Alert tone="warning">
-          Hay un descuento mayor a {discountMax}%: lo aprueba Gerencia de ventas o Dirección.
-          {canApprove && (
-            <span className="mt-2 flex flex-wrap items-center gap-2">
-              <Input aria-label="Comentario" placeholder="Comentario (obligatorio para rechazar)" value={decision} onChange={(e) => setDecision(e.target.value)} className="h-8 w-72 text-xs" />
-              <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => approveQuote(quote.id, false, decision), "Descuento rechazado; regresó a borrador")}>Rechazar</Button>
-              <Button size="sm" disabled={pending} onClick={() => run(() => approveQuote(quote.id, true, decision), "Descuento aprobado")}>Aprobar</Button>
-            </span>
-          )}
-        </Alert>
-      )}
-      {quote.approval_notes && quote.status === "borrador" && <Alert tone="danger">Descuento rechazado: {quote.approval_notes}</Alert>}
-      {provisional && !order && quote.status !== "reemplazada" && (
-        <Alert tone="warning">Cliente provisional (Público en general). Cambia al cliente real con sus datos fiscales antes de aceptar: desde el deal, en «Cliente y cotizaciones» → «Cambiar».</Alert>
-      )}
-      {quote.status === "reemplazada" && <Alert tone="info">Otra versión de este deal fue aceptada. Esta queda como historial y ya no se puede aceptar.</Alert>}
-      {expired && !order && <Alert tone="warning">Venció el {quote.expiry_date}. Para aceptarla, duplícala como nueva versión y revisa los precios.</Alert>}
-      {!editable && quote.status !== "por_aprobar" && quote.status !== "aprobada" && quote.status !== "reemplazada" && (
-        <Alert tone="info">Esta cotización ya no se edita. Para cambiar algo, duplícala como nueva versión.</Alert>
-      )}
+      <NoticeStack>
+        {quote.status === "por_aprobar" && (
+          <Notice
+            tone="warning"
+            title="Descuento en revisión"
+            action={
+              canApprove ? (
+                <>
+                  <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => approveQuote(quote.id, false, decision), "Descuento rechazado; regresó a borrador")}>
+                    Rechazar
+                  </Button>
+                  <Button size="sm" disabled={pending} onClick={() => run(() => approveQuote(quote.id, true, decision), "Descuento aprobado")}>
+                    Aprobar
+                  </Button>
+                </>
+              ) : undefined
+            }
+          >
+            Hay un descuento mayor a {discountMax}%: lo aprueba Gerencia de ventas o Dirección.
+            {canApprove && (
+              <Input aria-label="Comentario" placeholder="Comentario (obligatorio para rechazar)" value={decision} onChange={(e) => setDecision(e.target.value)} className="mt-2 h-8 w-full max-w-sm text-xs" />
+            )}
+          </Notice>
+        )}
+        {quote.approval_notes && quote.status === "borrador" && (
+          <Notice tone="danger" title="Descuento rechazado">
+            {quote.approval_notes}
+          </Notice>
+        )}
+        {provisional && !order && quote.status !== "reemplazada" && (
+          <Notice tone="warning" title="Cliente provisional (Público en general)">
+            Antes de aceptar, cambia al cliente real con sus datos fiscales: en el deal, «Cliente y cotizaciones» → «Cambiar».
+          </Notice>
+        )}
+        {expired && !order && (
+          <Notice tone="warning" title={`Venció el ${quote.expiry_date}`}>
+            Para aceptarla, duplícala como nueva versión y revisa los precios.
+          </Notice>
+        )}
+        {quote.status === "reemplazada" && (
+          <Notice tone="info" title="Otra versión fue aceptada">
+            Esta queda como historial y ya no se puede aceptar.
+          </Notice>
+        )}
+        {!editable && quote.status !== "por_aprobar" && quote.status !== "aprobada" && quote.status !== "reemplazada" && (
+          <Notice tone="info" title="Esta cotización ya no se edita">
+            Para cambiar algo, duplícala como nueva versión.
+          </Notice>
+        )}
+      </NoticeStack>
 
       {/* Datos */}
       <section className="grid gap-3 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-4">

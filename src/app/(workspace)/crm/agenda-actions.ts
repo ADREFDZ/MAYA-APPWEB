@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { accentOr, cleanSearchTerm } from "@/lib/search";
 import { isTaskKind, taskDoc, type AgendaItem } from "@/lib/crm/agenda";
 
 /** Agenda: actividades agendadas por lead o deal (tabla crm_tasks; RLS = permisos del registro). */
@@ -158,4 +159,33 @@ export async function deleteTask(id: string): Promise<Result> {
   const { error } = await supabase.from("crm_tasks").delete().eq("id", id);
   if (error) return { ok: false, error: "No se pudo borrar." };
   return { ok: true };
+}
+
+export type AgendaRecordHit = { kind: "lead" | "deal"; id: string; name: string; stage: string };
+
+/** Buscar un lead o deal activo para agendar desde un hueco del calendario (RLS: solo los que ve quien busca). */
+export async function searchAgendaRecords(q: string): Promise<AgendaRecordHit[]> {
+  const term = cleanSearchTerm(q);
+  if (term.length < 2) return [];
+  const supabase = await createClient();
+  const [leads, deals] = await Promise.all([
+    supabase
+      .from("leads")
+      .select("id, name, stage")
+      .in("stage", ["por_contactar", "contactado_sin_respuesta", "contactado_con_respuesta", "calificado"])
+      .or(accentOr(["name"], term))
+      .order("updated_at", { ascending: false })
+      .limit(6),
+    supabase
+      .from("deals")
+      .select("id, name, stage")
+      .in("stage", ["cotizacion_solicitada", "cotizacion_enviada", "en_negociacion", "en_pausa", "ganada"])
+      .or(accentOr(["name"], term))
+      .order("updated_at", { ascending: false })
+      .limit(8),
+  ]);
+  return [
+    ...((deals.data ?? []) as { id: string; name: string; stage: string }[]).map((r) => ({ kind: "deal" as const, ...r })),
+    ...((leads.data ?? []) as { id: string; name: string; stage: string }[]).map((r) => ({ kind: "lead" as const, ...r })),
+  ];
 }

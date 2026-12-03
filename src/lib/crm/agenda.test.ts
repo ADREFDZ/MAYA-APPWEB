@@ -35,3 +35,24 @@ describe("agenda en documentos del ERP (ADR-063)", () => {
     expect(docSuggestions("remision", "por_surtir", "Remisión SAL-1")).toHaveLength(1);
   });
 });
+
+describe("calendario (ADR-064)", () => {
+  it("horas a minutos", async () => {
+    const { timeToMinutes } = await import("./agenda");
+    expect(timeToMinutes("09:30")).toBe(570);
+    expect(timeToMinutes("00:00")).toBe(0);
+  });
+  it("carriles: separadas, encimadas y en cadena", async () => {
+    const { calendarLanes } = await import("./agenda");
+    const lanes = calendarLanes([
+      { id: "a", due_time: "09:00" },
+      { id: "b", due_time: "09:15" },
+      { id: "c", due_time: "09:50" },
+      { id: "d", due_time: "12:00" },
+    ]);
+    expect(lanes.get("a")).toEqual({ index: 0, count: 2 });
+    expect(lanes.get("b")).toEqual({ index: 1, count: 2 });
+    expect(lanes.get("c")).toEqual({ index: 0, count: 2 });
+    expect(lanes.get("d")).toEqual({ index: 0, count: 1 });
+  });
+});
