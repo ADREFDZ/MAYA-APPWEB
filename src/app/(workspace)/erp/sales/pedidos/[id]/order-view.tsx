@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
@@ -120,6 +121,7 @@ export function OrderView({
   canDeliver,
   canNote,
   canSeeStock,
+  taskTopic,
 }: {
   order: OrderRow;
   lines: OrderLine[];
@@ -145,6 +147,8 @@ export function OrderView({
   canDeliver: boolean;
   canNote: boolean;
   canSeeStock: boolean;
+  /** Canal de actividades (Agenda) que puede escuchar quien ve. */
+  taskTopic: string;
 }) {
   const toast = useToast();
   const router = useRouter();
@@ -424,6 +428,19 @@ export function OrderView({
           <Info label="Fecha solicitada" edit={editing && <Input aria-label="Fecha solicitada" type="date" className="h-8 text-xs" {...bind("requested_date")} />}>{order.requested_date ? fmtDate(order.requested_date) : "—"}</Info>
         </dl>
       </section>
+
+      {/* Próximo paso (Agenda del deal ligada a este pedido) */}
+      {order.deal_id && order.status !== "cancelado" && (
+        <DocNextStep
+          dealId={order.deal_id}
+          dealCode={order.deals?.code}
+          doc={{ type: "pedido", id: order.id, label: `Pedido ${order.folio}` }}
+          status={order.status}
+          today={new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })}
+          canEdit={canEdit}
+          realtimeTopic={taskTopic}
+        />
+      )}
 
       {/* Notas internas (bitácora) y notas impresas */}
       <section className="grid gap-4 lg:grid-cols-2">

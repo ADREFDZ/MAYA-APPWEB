@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { isTaskKind, type AgendaItem } from "./agenda";
+import { isTaskKind, taskDoc, type AgendaItem } from "./agenda";
 
 const ACTIVE_LEAD = ["por_contactar", "contactado_sin_respuesta", "contactado_con_respuesta", "calificado"];
 const ACTIVE_DEAL = ["cotizacion_solicitada", "cotizacion_enviada", "en_negociacion", "en_pausa"];
@@ -11,7 +11,7 @@ const ACTIVE_DEAL = ["cotizacion_solicitada", "cotizacion_enviada", "en_negociac
  */
 export async function loadAgenda(owner: string | null, today: string): Promise<{ items: AgendaItem[]; doneToday: AgendaItem[] }> {
   const supabase = await createClient();
-  const sel = "id, lead_id, deal_id, kind, title, due_date, due_time, notes, owner_id, done_at, lead:leads(id, name, stage, owner_id), deal:deals(id, name, stage, owner_id)";
+  const sel = "id, lead_id, deal_id, kind, title, due_date, due_time, notes, owner_id, done_at, ref_type, ref_id, ref_label, auto_key, lead:leads(id, name, stage, owner_id), deal:deals(id, name, stage, owner_id)";
   let open = supabase.from("crm_tasks").select(sel).is("done_at", null).order("due_date").limit(1000);
   let done = supabase.from("crm_tasks").select(sel).gte("done_at", `${today}T00:00:00-06:00`).order("done_at", { ascending: false }).limit(100);
   let leads = supabase.from("leads").select("id, name, stage, owner_id, next_follow_up").in("stage", ACTIVE_LEAD).not("next_follow_up", "is", null).limit(2000);
@@ -27,6 +27,7 @@ export async function loadAgenda(owner: string | null, today: string): Promise<{
   type T = {
     id: string; lead_id: string | null; deal_id: string | null; kind: string; title: string; due_date: string; due_time: string | null;
     notes: string | null; owner_id: string | null; done_at: string | null;
+    ref_type: string | null; ref_id: string | null; ref_label: string | null; auto_key: string | null;
     lead: { id: string; name: string; stage: string } | null; deal: { id: string; name: string; stage: string } | null;
   };
   const toItem = (t: T): AgendaItem => {
@@ -35,6 +36,8 @@ export async function loadAgenda(owner: string | null, today: string): Promise<{
       id: t.id, source: "task", kind: isTaskKind(t.kind) ? t.kind : "tarea", title: t.title, due_date: t.due_date,
       due_time: t.due_time ? t.due_time.slice(0, 5) : null, notes: t.notes, owner_id: t.owner_id, done_at: t.done_at,
       record: { kind: t.deal_id ? "deal" : "lead", id: rec?.id ?? t.deal_id ?? t.lead_id ?? "", name: rec?.name ?? "Registro", stage: rec?.stage ?? "" },
+      doc: taskDoc(t.ref_type, t.ref_id, t.ref_label),
+      auto: Boolean(t.auto_key),
     };
   };
   const tasks = ((o.data ?? []) as unknown as T[]).map(toItem);
