@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { SegmentedControl, Select, cn } from "@/components/ui";
+import { SegmentedControl, Select, cn, useToast } from "@/components/ui";
 import { Dialog } from "@/components/ui/overlay";
-import { BUCKETS, TASK_KINDS, addDays, bucketOf, sortAgenda, weekStart, type AgendaItem, type Bucket } from "@/lib/crm/agenda";
+import { BUCKETS, TASK_KINDS, bucketOf, sortAgenda, type AgendaItem, type Bucket } from "@/lib/crm/agenda";
+import { rescheduleTask } from "@/app/(workspace)/crm/agenda-actions";
 import { AgendaRow } from "./agenda-row";
-import { TaskComposer, TaskIcon } from "./task-parts";
+import { CalendarView, type CalendarMode } from "./calendar-view";
+import { TaskComposer } from "./task-parts";
+
+type View = CalendarMode | "lista";
+const VIEW_KEY = "maya:agenda:vista";
+const VIEWS: View[] = ["dia", "semana", "mes", "lista"];
 
 type Seller = { id: string; name: string };
 
@@ -42,12 +48,30 @@ export function AgendaView({
   useEffect(() => setItems(initial), [initial]);
   useEffect(() => setDoneToday(initialDone), [initialDone]);
 
-  const [view, setView] = useState<"lista" | "semana">("lista");
+  const toast = useToast();
+  // Semana por defecto (decisión de Adrian); cada quien puede quedarse con otra vista en su navegador.
+  const [view, setViewState] = useState<View>("semana");
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(VIEW_KEY) as View | null;
+      if (v && VIEWS.includes(v)) setViewState(v);
+    } catch {
+      /* sin almacenamiento: se queda en semana */
+    }
+  }, []);
+  const setView = (v: View) => {
+    setViewState(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* ignorar */
+    }
+  };
+  const [cursor, setCursor] = useState(today);
   const [who, setWho] = useState<string>(owner ?? (canSeeAll ? "todos" : currentUserId));
   const [type, setType] = useState<string>("todas");
   const [focus, setFocus] = useState<Bucket | "sin" | null>(null);
   const [scheduling, setScheduling] = useState<{ item: AgendaItem; next: boolean } | null>(null);
-  const [week, setWeek] = useState(weekStart(today));
   const [showDone, setShowDone] = useState(false);
 
   const visible = useMemo(
@@ -83,6 +107,33 @@ export function AgendaView({
   };
   const ownerName = (id: string | null) => (id ? (names[id] ?? null) : null);
 
+  // Arrastrar en el calendario: se ve al instante y se revierte si no se pudo guardar.
+  const move = (item: AgendaItem, date: string, time: string | null) => {
+    const before = item;
+    const moved = { ...item, due_date: date, due_time: time };
+    setItems((prev) => prev.map((i) => (i.id === item.id ? moved : i)));
+    void rescheduleTask(item.id, date, time).then((r) => {
+      if (r.ok) return void toast.ok(`Reprogramada: ${new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}${time ? ` ${time}` : ""}`);
+      setItems((prev) => prev.map((i) => (i.id === item.id ? before : i)));
+      toast.error(r.error);
+    });
+  };
+
+  const switcher = (
+    <SegmentedControl
+      label="Vista"
+      size="sm"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "dia", label: "Día" },
+        { value: "semana", label: "Semana" },
+        { value: "mes", label: "Mes" },
+        { value: "lista", label: "Lista" },
+      ]}
+    />
+  );
+
   const cards: { key: Bucket | "sin"; label: string; value: number; tone: string }[] = [
     { key: "vencidas", label: "Vencidas", value: counts.vencidas, tone: "text-danger" },
     { key: "hoy", label: "Para hoy", value: counts.hoy, tone: "text-ok" },
@@ -108,16 +159,7 @@ export function AgendaView({
                 ))}
             </Select>
           )}
-          <SegmentedControl
-            label="Vista"
-            size="sm"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "lista", label: "Lista" },
-              { value: "semana", label: "Semana" },
-            ]}
-          />
+
         </div>
       </div>
 
@@ -126,7 +168,10 @@ export function AgendaView({
           <button
             key={c.key}
             type="button"
-            onClick={() => setFocus((f) => (f === c.key ? null : c.key))}
+            onClick={() => {
+              setFocus((f) => (f === c.key ? null : c.key));
+              if (view !== "lista") setView("lista");
+            }}
             aria-pressed={focus === c.key}
             className={cn(
               "rounded-(--radius-card) border bg-white p-4 text-left shadow-(--shadow-card) transition-all hover:-translate-y-0.5",
@@ -164,6 +209,10 @@ export function AgendaView({
 
       {view === "lista" ? (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-(--ink)">Pendientes por fecha</h2>
+            <div className="ml-auto">{switcher}</div>
+          </div>
           {BUCKETS.map((b) => {
             const rows = listed.filter((i) => bucketOf(i.due_date, today) === b.key);
             if (!rows.length) return null;
@@ -211,7 +260,21 @@ export function AgendaView({
           )}
         </div>
       ) : (
-        <WeekView items={listed} today={today} week={week} onWeek={setWeek} onOpen={(it) => it.source === "followup" && setScheduling({ item: it, next: false })} />
+        <CalendarView
+          mode={view}
+          items={visible}
+          today={today}
+          cursor={cursor}
+          onCursor={setCursor}
+          onMode={setView}
+          onMove={move}
+          onChanged={(id, n) => change(id)(n)}
+          onDone={(it) => setScheduling({ item: it, next: true })}
+          onScheduleFollowup={(it) => setScheduling({ item: it, next: false })}
+          onCreated={(created) => setItems((prev) => [...prev.filter((i) => i.id !== `fu:${created.record.kind}:${created.record.id}`), created])}
+          ownerName={canSeeAll ? ownerName : undefined}
+          switcher={switcher}
+        />
       )}
 
       <Dialog
@@ -233,66 +296,6 @@ export function AgendaView({
           />
         )}
       </Dialog>
-    </div>
-  );
-}
-
-function WeekView({ items, today, week, onWeek, onOpen }: { items: AgendaItem[]; today: string; week: string; onWeek: (w: string) => void; onOpen: (i: AgendaItem) => void }) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const overdue = items.filter((i) => i.due_date < today && i.due_date < week);
-  const fmt = (d: string) => new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
-  const range = `${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${week}T12:00:00Z`))} – ${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${days[6]}T12:00:00Z`))}`;
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => onWeek(addDays(week, -7))} className="flex size-8 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink) hover:bg-(--surface-subtle)" aria-label="Semana anterior">
-          ‹
-        </button>
-        <button type="button" onClick={() => onWeek(addDays(week, 7))} className="flex size-8 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink) hover:bg-(--surface-subtle)" aria-label="Semana siguiente">
-          ›
-        </button>
-        <button type="button" onClick={() => onWeek(weekStart(today))} className="rounded-full border border-(--border-card) bg-white px-3 py-1 text-xs font-medium hover:bg-(--surface-subtle)">
-          Hoy
-        </button>
-        <span className="ml-2 text-sm font-medium capitalize text-(--ink)">{range}</span>
-        {overdue.length > 0 && <span className="ml-auto rounded-full bg-danger/10 px-2.5 py-1 text-xs font-medium text-danger">{overdue.length} vencidas antes de esta semana</span>}
-      </div>
-      <div className="grid grid-cols-7 gap-2">
-        {days.map((d) => {
-          const dayItems = items.filter((i) => i.due_date === d);
-          const isToday = d === today;
-          return (
-            <div key={d} className={cn("min-h-64 rounded-xl border bg-white p-2", isToday ? "border-ok/50 ring-2 ring-ok/10" : "border-(--border-card)")}>
-              <p className={cn("mb-2 px-1 text-xs font-medium capitalize", isToday ? "text-ok" : d < today ? "text-(--ink-muted)" : "text-(--ink)")}>{fmt(d)}</p>
-              <div className="space-y-1.5">
-                {dayItems.map((i) => (
-                  <a
-                    key={i.id}
-                    href={i.record.kind === "deal" ? `/crm/deals?deal=${i.record.id}` : `/crm/leads?lead=${i.record.id}`}
-                    onClick={(e) => {
-                      if (i.source === "followup") {
-                        e.preventDefault();
-                        onOpen(i);
-                      }
-                    }}
-                    className={cn("block rounded-lg border px-2 py-1.5 transition-colors hover:bg-(--surface-canvas)", i.due_date < today ? "border-danger/30 bg-danger/5" : "border-(--border-card)")}
-                    title={`${i.title} · ${i.record.name}`}
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <TaskIcon kind={i.kind} className="size-5 rounded-md" />
-                      <span className="truncate text-[11px] font-medium text-(--ink)">{i.source === "followup" ? "Agendar" : i.title}</span>
-                    </span>
-                    <span className="mt-0.5 block truncate text-[10px] text-(--ink-muted)">
-                      {i.due_time ? `${i.due_time} · ` : ""}
-                      {i.record.name}
-                    </span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { cn, useToast } from "@/components/ui";
+import { useTransition } from "react";
+import { MenuItem, MenuLabel, MenuSeparator, Popover, cn, useToast } from "@/components/ui";
 import { Avatar } from "@/components/ui/display";
 import { stageOf } from "@/lib/crm/config";
 import { relativeDue, type AgendaItem } from "@/lib/crm/agenda";
@@ -31,7 +31,6 @@ export function AgendaRow({
 }) {
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [menu, setMenu] = useState(false);
   const overdue = !item.done_at && item.due_date < today;
   const isToday = item.due_date === today;
   const stage = stageOf(item.record.kind, item.record.stage);
@@ -46,14 +45,12 @@ export function AgendaRow({
     });
   const move = (date: string) =>
     start(async () => {
-      setMenu(false);
       const r = await rescheduleTask(item.id, date);
       if (!r.ok) return void toast.error(r.error);
       onChanged?.({ ...item, due_date: date });
     });
   const remove = () =>
     start(async () => {
-      setMenu(false);
       const r = await deleteTask(item.id);
       if (!r.ok) return void toast.error(r.error);
       onChanged?.(null);
@@ -122,37 +119,49 @@ export function AgendaRow({
           Agendar
         </button>
       ) : !item.done_at ? (
-        <span className="relative shrink-0">
-          <button
-            type="button"
-            aria-label="Más opciones"
-            onClick={() => setMenu((m) => !m)}
-            className="flex size-7 items-center justify-center rounded-full text-(--ink-muted) opacity-60 transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) group-hover/ag:opacity-100"
+        <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+          <Popover
+            label="Más opciones"
+            align="right"
+            trigger={(open) => (
+              <span
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full text-(--ink-muted) transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) group-hover/ag:opacity-100",
+                  open ? "bg-(--surface-subtle) opacity-100" : "opacity-60",
+                )}
+              >
+                ⋯
+              </span>
+            )}
           >
-            ⋯
-          </button>
-          {menu && (
-            <span
-              className="absolute right-0 top-8 z-30 w-48 rounded-xl border border-(--border-card) bg-white p-1.5 shadow-(--shadow-card)"
-              style={{ animation: "maya-fade-up 140ms ease-out" }}
-              onMouseLeave={() => setMenu(false)}
-            >
-              <span className="block px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Reprogramar</span>
-              {quickDates(today).map((q) => (
-                <button key={q.label} type="button" onClick={() => move(q.value)} className="block w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-(--surface-subtle)">
-                  {q.label}
-                </button>
-              ))}
-              <label className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-(--surface-subtle)">
-                Otra fecha
-                <input type="date" min={today} className="ml-auto w-28 bg-transparent text-xs" onChange={(e) => e.target.value && move(e.target.value)} />
-              </label>
-              <span className="my-1 block h-px bg-(--border-card)" />
-              <button type="button" onClick={remove} className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-danger hover:bg-danger/5">
-                Borrar actividad
-              </button>
-            </span>
-          )}
+            {(close) => (
+              <div className="w-52">
+                <MenuLabel>Reprogramar</MenuLabel>
+                {quickDates(today).map((q) => (
+                  <MenuItem key={q.label} onClick={() => move(q.value)} hint={q.value === item.due_date ? "actual" : undefined}>
+                    {q.label}
+                  </MenuItem>
+                ))}
+                <label className="flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">
+                  Otra fecha
+                  <input
+                    type="date"
+                    min={today}
+                    className="ml-auto w-32 bg-transparent text-xs"
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      move(e.target.value);
+                      close();
+                    }}
+                  />
+                </label>
+                <MenuSeparator />
+                <MenuItem tone="danger" onClick={remove}>
+                  Borrar actividad
+                </MenuItem>
+              </div>
+            )}
+          </Popover>
         </span>
       ) : (
         <span className="size-7 shrink-0" />

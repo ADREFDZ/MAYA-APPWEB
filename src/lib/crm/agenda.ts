@@ -132,3 +132,39 @@ export function relativeDue(due: string, today: string): string {
   const d = new Date(`${due}T12:00:00Z`);
   return new Intl.DateTimeFormat("es-MX", { weekday: days < 7 ? "long" : undefined, day: "numeric", month: "short", timeZone: "UTC" }).format(d);
 }
+
+/** «09:30» → 570 */
+export function timeToMinutes(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+/**
+ * Calendario: carriles para actividades con hora que se enciman (cada una ocupa ~45 min).
+ * Devuelve, por id, su carril y cuántos carriles tiene su grupo. Espera la lista ordenada por hora.
+ */
+export function calendarLanes(timed: { id: string; due_time: string | null }[], length = 45): Map<string, { index: number; count: number }> {
+  const out = new Map<string, { index: number; count: number }>();
+  let cluster: { id: string; end: number; lane: number }[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const count = Math.max(1, ...cluster.map((c) => c.lane + 1));
+    for (const c of cluster) out.set(c.id, { index: c.lane, count });
+    cluster = [];
+  };
+  for (const i of timed) {
+    if (!i.due_time) continue;
+    const s = timeToMinutes(i.due_time);
+    const e = s + length;
+    if (s >= clusterEnd) {
+      flush();
+      clusterEnd = e;
+    } else clusterEnd = Math.max(clusterEnd, e);
+    const used = new Set(cluster.filter((c) => c.end > s).map((c) => c.lane));
+    let lane = 0;
+    while (used.has(lane)) lane++;
+    cluster.push({ id: i.id, end: e, lane });
+  }
+  flush();
+  return out;
+}

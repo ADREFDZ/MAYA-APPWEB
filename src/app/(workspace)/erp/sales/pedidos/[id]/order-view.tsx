@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
+import { Notice, NoticeStack } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
@@ -317,18 +318,52 @@ export function OrderView({
         </div>
       </div>
 
-      {stale && <Alert tone="info">Otra persona actualizó este pedido; ya ves la versión más reciente.</Alert>}
-      {order.accounts?.sales_lock_note && <Alert tone="danger">Ventas bloqueadas para este cliente: {order.accounts.sales_lock_note}</Alert>}
-      {order.accounts?.sales_alert_note && <Alert tone="warning">{order.accounts.sales_alert_note}</Alert>}
-      {order.accounts?.po_required && !order.customer_po && <Alert tone="warning">Este cliente pide OC: captura la OC del cliente en la cabecera.</Alert>}
-      {order.accounts?.credit_blocked && <Alert tone="danger">Crédito retenido: el cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.</Alert>}
-      {order.status === "por_confirmar" && (
-        <Alert tone="warning">
-          Por confirmar: queda confirmado (y el deal en «Ganada») cuando lo cobrado llega al anticipo mínimo de {minDepositPct}%{minDepositFromDeal ? " (del deal)" : ""}: {money(Math.round(Number(order.total) * minDepositPct) / 100, cur)}
-          {Number(order.paid_total) > 0 ? ` (van ${money(order.paid_total, cur)})` : ""}.
-        </Alert>
-      )}
-      {order.status === "cancelado" && <Alert tone="danger">Cancelado{order.cancel_reason ? `: ${order.cancel_reason}` : "."}</Alert>}
+      <NoticeStack>
+        {order.status === "cancelado" && (
+          <Notice tone="danger" title="Pedido cancelado">
+            {order.cancel_reason ? `Motivo: ${order.cancel_reason}` : "Ya no se puede surtir ni cobrar."}
+          </Notice>
+        )}
+        {order.accounts?.sales_lock_note && (
+          <Notice tone="danger" title="Ventas bloqueadas para este cliente">
+            {order.accounts.sales_lock_note}
+          </Notice>
+        )}
+        {order.accounts?.credit_blocked && (
+          <Notice tone="danger" title="Crédito retenido">
+            El cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.
+          </Notice>
+        )}
+        {order.status === "por_confirmar" && (() => {
+          const min = Math.round(Number(order.total) * minDepositPct) / 100;
+          const paid = Number(order.paid_total);
+          return (
+            <Notice
+              tone="warning"
+              title={paid > 0 ? "Falta completar el anticipo para confirmar" : "Falta el anticipo para confirmar"}
+              progress={{ value: paid, max: min, label: `${money(paid, cur)} de ${money(min, cur)}` }}
+              action={canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>Registrar anticipo</Button> : undefined}
+            >
+              Al cobrar el {minDepositPct}%{minDepositFromDeal ? " (del deal)" : ""} el pedido se confirma y el deal pasa a Ganada.
+            </Notice>
+          );
+        })()}
+        {order.accounts?.po_required && !order.customer_po && (
+          <Notice tone="warning" title="Este cliente pide OC">
+            Captura la OC del cliente en la cabecera antes de surtir.
+          </Notice>
+        )}
+        {order.accounts?.sales_alert_note && (
+          <Notice tone="warning" title="Nota del cliente">
+            {order.accounts.sales_alert_note}
+          </Notice>
+        )}
+        {stale && (
+          <Notice tone="info" title="Otra persona actualizó este pedido" onDismiss={() => setStale(false)}>
+            Ya ves la versión más reciente.
+          </Notice>
+        )}
+      </NoticeStack>
 
       {/* Cabecera en tres columnas como SPS */}
       <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 lg:grid-cols-[1.1fr_1fr_1fr]">

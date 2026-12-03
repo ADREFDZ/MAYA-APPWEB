@@ -113,6 +113,8 @@ export function TaskComposer({
   doc,
   initialKind,
   initialTitle,
+  initialDate,
+  initialTime,
   onCreated,
   onCancel,
 }: {
@@ -124,14 +126,17 @@ export function TaskComposer({
   doc?: TaskDoc | null;
   initialKind?: TaskKind;
   initialTitle?: string;
+  /** Desde un hueco del calendario: fecha y hora ya elegidas. */
+  initialDate?: string;
+  initialTime?: string | null;
   onCreated: (item: AgendaItem) => void;
   onCancel?: () => void;
 }) {
   const toast = useToast();
   const [kind, setKind] = useState<TaskKind>(initialKind ?? "llamada");
   const [text, setText] = useState(initialTitle ?? "");
-  const [date, setDate] = useState(addBusinessDays(today, 1));
-  const [time, setTime] = useState("");
+  const [date, setDate] = useState(initialDate ?? addBusinessDays(today, 1));
+  const [time, setTime] = useState(initialTime ?? "");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import {
   Alert,
+  Notice,
+  NoticeStack,
   Badge,
   Button,
   Card,
@@ -139,6 +141,18 @@ export default function EstilosPage() {
           <Alert tone="info">
             La cotización usa el tipo de cambio del día.
           </Alert>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-ink-muted">Aviso (Notice): ícono, título, explicación y acción. Varios avisos van en NoticeStack (por gravedad; más de dos se agrupan).</p>
+          <NoticeStack>
+            <Notice tone="danger" title="Crédito retenido">El cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.</Notice>
+            <Notice tone="warning" title="Falta el anticipo para confirmar" progress={{ value: 0, max: 100, label: "$0 de $14,500.00" }} action={<Button size="sm">Registrar anticipo</Button>}>
+              Al cobrar el 50% el pedido se confirma y el deal pasa a Ganada.
+            </Notice>
+            <Notice tone="info" title="Otra persona actualizó este pedido" >Ya ves la versión más reciente (en pantallas reales se puede cerrar).</Notice>
+            <Notice tone="ok" title="Pedido confirmado">Anticipo cubierto. El deal está en Ganada.</Notice>
+          </NoticeStack>
         </div>
       </Card>
 
