@@ -108,7 +108,7 @@ export function computeDashboard(input: { leads: DLead[]; deals: DDeal[]; tasks:
   const forecastByMonth = months.map((month) => {
     const xs = open.filter((d) => d.expected_close && monthKey(d.expected_close) === month);
     const by = (code: string | null) => sum(xs.filter((d) => (code === null ? !d.forecast || d.forecast === "sin_pronostico" : d.forecast === code)).map(mxn));
-    return { month, commit: by("compromiso_pago"), probable: by("probable"), sin: by(null) };
+    return { month, pedido: 0, commit: by("compromiso_pago"), probable: by("probable"), sin: by(null) };
   });
   const overdueClose = open.filter((d) => d.expected_close && d.expected_close < `${months[0]}-01`);
   const noClose = open.filter((d) => !d.expected_close);
@@ -170,8 +170,9 @@ export function computeDashboard(input: { leads: DLead[]; deals: DDeal[]; tasks:
 }
 export type Dashboard = ReturnType<typeof computeDashboard>;
 
-/** Colores del pronóstico (3 categorías; validados para daltonismo, siempre con leyenda y montos). */
+/** Colores del pronóstico (siempre con leyenda y montos). «Pedidos por confirmar» viene del ERP (ADR-065). */
 export const FORECAST_SERIES = [
+  { key: "pedido", label: "Pedidos por confirmar", color: "#2D3436" },
   { key: "commit", label: "Commit", color: "#257DE0" },
   { key: "probable", label: "Probably", color: "#F47230" },
   { key: "sin", label: "Sin pronóstico", color: "#00B894" },

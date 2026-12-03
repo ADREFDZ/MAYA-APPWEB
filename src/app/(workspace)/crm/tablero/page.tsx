@@ -3,7 +3,9 @@ import { getCurrentUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayInMexico } from "@/lib/crm/config";
 import { loadPeople, type CrmOption } from "@/lib/crm/data";
-import { PERIODS, computeDashboard, type DDeal, type DLead, type DTask, type PeriodKey } from "@/lib/crm/dashboard";
+import { PERIODS, computeDashboard, periodRange, type DDeal, type DLead, type DTask, type PeriodKey } from "@/lib/crm/dashboard";
+import { computeErpSales, type DErpDeal, type DOrder, type DPayment, type DRate } from "@/lib/crm/dashboard-erp";
+import { ERP_ENABLED } from "@/config/features";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { DashboardView } from "@/components/crm/dashboard/dashboard-view";
 
@@ -25,23 +27,49 @@ export default async function TableroPage({ searchParams }: { searchParams: Prom
     .select("id, name, stage, owner_id, lead_id, value_mxn, value_usd, forecast, expected_close, closed_at, created_at, stage_changed_at, loss_reason, next_follow_up")
     .limit(10000);
   let tasks = supabase.from("crm_tasks").select("owner_id, due_date").is("done_at", null).lt("due_date", today).limit(10000);
+  // Paso 7 (ADR-065): cifras del ERP (pedidos, anticipos y tipo de cambio).
+  let orders = supabase
+    .from("sales_orders")
+    .select("id, folio, deal_id, owner_id, status, currency_code, subtotal, discount_total, total, paid_total, confirmed_at, created_at")
+    .neq("status", "cancelado")
+    .limit(10000);
+  const payments = supabase.from("sales_order_payments").select("order_id, amount, currency_code, exchange_rate, received_on, status").eq("status", "registrado").limit(20000);
+  const rates = supabase.from("exchange_rates").select("rate_date, rate, source").eq("currency_code", "USD").eq("base_currency_code", "MXN").order("rate_date").limit(5000);
+  if (owner) orders = orders.eq("owner_id", owner);
   if (owner) {
     leads = leads.eq("owner_id", owner);
     deals = deals.eq("owner_id", owner);
     tasks = tasks.eq("owner_id", owner);
   }
-  const [l, d, t, people, opts] = await Promise.all([
+  const [l, d, t, people, opts, o, pay, fx] = await Promise.all([
     leads,
     deals,
     tasks,
     loadPeople(),
     supabase.from("crm_options").select("id, list, code, label, position, is_active, color").order("position"),
+    ERP_ENABLED ? orders : Promise.resolve({ data: [] }),
+    ERP_ENABLED ? payments : Promise.resolve({ data: [] }),
+    ERP_ENABLED ? rates : Promise.resolve({ data: [] }),
   ]);
   const data = computeDashboard({ leads: (l.data ?? []) as DLead[], deals: (d.data ?? []) as DDeal[], tasks: (t.data ?? []) as DTask[], today, period, stallDays });
+  // Mismo día con varias fuentes: gana el DOF (queda al final).
+  const rank: Record<string, number> = { documento: 0, manual: 1, banxico: 2, dof: 3 };
+  const rateRows = ((fx.data ?? []) as (DRate & { source: string })[]).sort((a, b) => a.rate_date.localeCompare(b.rate_date) || (rank[a.source] ?? 0) - (rank[b.source] ?? 0));
+  const erp = ERP_ENABLED
+    ? computeErpSales({
+        orders: (o.data ?? []) as DOrder[],
+        payments: (pay.data ?? []) as DPayment[],
+        rates: rateRows,
+        deals: (d.data ?? []) as unknown as DErpDeal[],
+        today,
+        range: periodRange(period, today),
+      })
+    : null;
+  if (erp) for (const row of data.forecastByMonth) row.pedido = erp.pendingByMonth[row.month] ?? 0;
 
   return (
     <>
-      <LiveRefresh topics={["crm:lead:all", "crm:deal:all", "crm:tasks:all"]} delay={2500} />
+      <LiveRefresh topics={ERP_ENABLED ? ["crm:lead:all", "crm:deal:all", "crm:tasks:all", "erp:orders:all"] : ["crm:lead:all", "crm:deal:all", "crm:tasks:all"]} delay={2500} />
       <DashboardView
         data={data}
         period={period}
@@ -51,6 +79,7 @@ export default async function TableroPage({ searchParams }: { searchParams: Prom
         names={people.names}
         sellers={people.sellers}
         options={(opts.data ?? []) as CrmOption[]}
+        erp={erp}
         error={l.error || d.error ? "No se pudieron cargar todos los datos." : null}
       />
     </>
