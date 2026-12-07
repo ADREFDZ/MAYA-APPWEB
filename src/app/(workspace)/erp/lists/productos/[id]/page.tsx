@@ -9,7 +9,7 @@ export const metadata = { title: "Producto" };
 
 const READERS = ["erp.catalog.read", "erp.catalog.manage", "erp.inventory.read", "erp.inventory.manage"];
 const UNIT_SELECT =
-  "id, serial, barcode, block, bundle, supplier_ref, supplier_barcode, length_cm, width_cm, rec_length_cm, rec_width_cm, pl_length_cm, pl_width_cm, qty_on_hand, unit_code, status, logistics_status, condition_status, is_remnant, warehouse_code, location_code, received_on, hold_id, hold_customer, hold_by, held_at, alloc_order_id";
+  "id, serial, barcode, block, bundle, supplier_ref, supplier_barcode, length_cm, width_cm, rec_length_cm, rec_width_cm, pl_length_cm, pl_width_cm, qty_on_hand, unit_code, status, logistics_status, condition_status, is_remnant, warehouse_code, location_code, received_on, hold_id, hold_customer, hold_by, held_at, alloc_order_id, alloc_order_folio";
 
 /** Ficha del producto (vItem de SPS): datos, precios, costos (solo con permiso), existencia y pestañas. */
 export default async function ProductoPage({ params }: { params: Promise<{ id: string }> }) {

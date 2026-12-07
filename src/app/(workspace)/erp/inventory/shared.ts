@@ -45,10 +45,13 @@ export type StockRow = {
   hold_by: string | null;
   held_at: string | null;
   alloc_order_id: string | null;
+  alloc_order_folio?: string | null;
+  alloc_order_status?: string | null;
+  alloc_hold_until?: string | null;
 };
 
 export const STOCK_SELECT =
-  "id, serial, barcode, product_id, warehouse_id, location_id, block, bundle, length_cm, width_cm, area_m2, status, supplier_id, received_on, notes, created_at, updated_at, sku, product_name, product_type, material, finish, thickness_mm, unit_code, warehouse_code, location_code, qty_on_hand, supplier_ref, logistics_status, condition_status, is_remnant, supplier_barcode, pl_length_cm, pl_width_cm, pl_qty, rec_length_cm, rec_width_cm, rec_qty, hold_id, hold_customer, hold_by, held_at, alloc_order_id";
+  "id, serial, barcode, product_id, warehouse_id, location_id, block, bundle, length_cm, width_cm, area_m2, status, supplier_id, received_on, notes, created_at, updated_at, sku, product_name, product_type, material, finish, thickness_mm, unit_code, warehouse_code, location_code, qty_on_hand, supplier_ref, logistics_status, condition_status, is_remnant, supplier_barcode, pl_length_cm, pl_width_cm, pl_qty, rec_length_cm, rec_width_cm, rec_qty, hold_id, hold_customer, hold_by, held_at, alloc_order_id, alloc_order_folio, alloc_order_status, alloc_hold_until";
 
 export type MovementRow = {
   id: string;

@@ -10,7 +10,7 @@ import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { BackLink } from "@/components/layout/back-link";
 import { money } from "../../shared";
-import { addOrderNote, addPayment, allocateUnits, cancelOrder, deallocateUnits, updateOrder, updateOrderLine, voidPayment } from "../../orders-actions";
+import { addOrderNote, addPayment, allocateUnits, cancelOrder, deallocateUnits, extendOrderHold, updateOrder, updateOrderLine, voidPayment } from "../../orders-actions";
 import { closeOrder, createDelivery } from "../../deliveries-actions";
 import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from "../../deliveries-shared";
 import {
@@ -59,6 +59,9 @@ const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short
 const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const noteFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
+/** Días de `from` a `to` (fechas AAAA-MM-DD); negativo si `to` ya pasó. */
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const daysSince = (d: string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000));
 const TYPE_TITLE: Record<FulfillmentType, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
 
@@ -115,6 +118,7 @@ export function OrderView({
   userId,
   topic,
   canEdit,
+  canExtendHold = false,
   minDepositPct,
   minDepositFromDeal = false,
   canApprove,
@@ -140,6 +144,8 @@ export function OrderView({
   userId: string;
   topic: string;
   canEdit: boolean;
+  /** Alargar la fecha límite de las placas (vendedor dueño o Gerencia; ADR-066). */
+  canExtendHold?: boolean;
   minDepositPct: number;
   /** El % viene del «% Anticipo» del deal (ADR-060). */
   minDepositFromDeal?: boolean;
@@ -169,6 +175,7 @@ export function OrderView({
   const [closing, setClosing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [stale, setStale] = useState(false);
+  const [extending, setExtending] = useState(false);
 
   const open = !["cerrado", "cancelado"].includes(order.status);
   const editable = canEdit && open;
@@ -234,6 +241,9 @@ export function OrderView({
   const deliveredTotal = lines.reduce((s, l) => s + Math.min(Number(l.qty), deliveredByLine.get(l.id) ?? 0) / Number(l.qty), 0);
   const deliveredPct = lines.length ? Math.round((deliveredTotal / lines.length) * 100) : 0;
   const canPick = open && (editable || canDeliver);
+  // Fecha límite de las placas mientras el pedido está por confirmar (ADR-066).
+  const heldSlabs = allocations.filter((a) => a.status === "activa").length;
+  const holdDays = order.hold_until ? daysBetween(today(), order.hold_until) : null;
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string, after?: () => void) =>
     start(async () => {
@@ -332,6 +342,26 @@ export function OrderView({
         {order.accounts?.credit_blocked && (
           <Notice tone="danger" title="Crédito retenido">
             El cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.
+          </Notice>
+        )}
+        {order.status === "por_confirmar" && heldSlabs > 0 && order.hold_until && holdDays !== null && (
+          <Notice
+            tone={holdDays < 0 ? "danger" : holdDays <= 2 ? "warning" : "info"}
+            title={
+              holdDays < 0
+                ? `Venció el apartado de las placas (${fmtDate(order.hold_until)})`
+                : holdDays === 0
+                  ? "Las placas vencen hoy"
+                  : holdDays === 1
+                    ? "Las placas vencen mañana"
+                    : `Placas apartadas hasta el ${fmtDate(order.hold_until)}`
+            }
+            progress={holdDays >= 0 ? { value: holdDays, max: Math.max(holdDays, 15), label: `${holdDays} ${holdDays === 1 ? "día restante" : "días restantes"}` } : undefined}
+            action={canExtendHold && open ? <Button size="sm" variant={holdDays <= 2 ? "primary" : "secondary"} onClick={() => setExtending(true)}>Alargar fecha</Button> : undefined}
+          >
+            {holdDays < 0
+              ? `${heldSlabs} ${heldSlabs === 1 ? "placa sigue asignada" : "placas siguen asignadas"} a este cliente. No se liberan solas: Gerencia decide si se liberan o se alarga la fecha.`
+              : `${heldSlabs} ${heldSlabs === 1 ? "placa queda reservada" : "placas quedan reservadas"} para este cliente mientras se cobra el anticipo. Al confirmarse el pedido ya no vencen.`}
           </Notice>
         )}
         {order.status === "por_confirmar" && (() => {
@@ -652,7 +682,15 @@ export function OrderView({
         />
       )}
       {closing && <ReasonDialog title={`Cerrar pedido ${order.folio}`} description="Las placas asignadas que no han salido quedan disponibles. No debe haber hojas de surtido abiertas." pending={pending} onClose={() => setClosing(false)} onSave={(reason) => run(() => closeOrder(order.id, reason), "Pedido cerrado", () => setClosing(false))} />}
-      {cancelling && <ReasonDialog title={`Cancelar pedido ${order.folio}`} description="Las placas asignadas quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero." pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), "Pedido cancelado", () => setCancelling(false))} />}
+      {extending && order.hold_until && (
+        <ExtendHoldDialog
+          current={order.hold_until}
+          pending={pending}
+          onClose={() => setExtending(false)}
+          onSave={(until) => run(() => extendOrderHold(order.id, until), `Placas apartadas hasta el ${fmtDate(until)}`, () => setExtending(false))}
+        />
+      )}
+      {cancelling && <ReasonDialog title={`Cancelar pedido ${order.folio}`} description="Las placas regresan al apartado que tenían antes del pedido o quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero." pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), "Pedido cancelado", () => setCancelling(false))} />}
     </div>
   );
 }
@@ -1099,6 +1137,57 @@ function ReasonDialog({ title, description, withDate, pending, onClose, onSave }
       <div className="grid gap-3">
         <Field label="Motivo" htmlFor="r-reason"><Textarea id="r-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         {withDate && <Field label="Fecha" htmlFor="r-date"><Input id="r-date" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} /></Field>}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Alargar la fecha límite de las placas: atajos +7 / +15 / +30 días o una fecha (máximo 90 días desde hoy). */
+function ExtendHoldDialog({ current, pending, onClose, onSave }: { current: string; pending: boolean; onClose: () => void; onSave: (until: string) => void }) {
+  const t = today();
+  const base = current > t ? current : t;
+  const min = addDays(t, 1);
+  const max = addDays(t, 90);
+  const [until, setUntil] = useState(() => (addDays(base, 15) > max ? max : addDays(base, 15)));
+  const valid = until >= min && until <= max;
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Alargar fecha de las placas"
+      description={`Hoy vencen el ${fmtDate(current)}. Queda en el historial del deal.`}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button disabled={pending || !valid} onClick={() => onSave(until)}>Guardar</Button>
+        </div>
+      }
+    >
+      <div className="grid gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Atajos">
+          {[7, 15, 30].map((n) => {
+            const d = addDays(base, n);
+            const off = d > max;
+            return (
+              <button
+                key={n}
+                type="button"
+                disabled={off}
+                aria-pressed={until === d}
+                onClick={() => setUntil(d)}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40",
+                  until === d ? "border-(--ink) bg-(--ink) text-(--ink-on-inverse)" : "border-(--border-card) text-(--ink) hover:bg-(--surface-subtle)",
+                )}
+              >
+                +{n} días
+              </button>
+            );
+          })}
+        </div>
+        <Field label="Nueva fecha" htmlFor="h-until" hint="Hasta 90 días a partir de hoy.">
+          <Input id="h-until" type="date" min={min} max={max} value={until} onChange={(e) => setUntil(e.target.value)} />
+        </Field>
       </div>
     </Dialog>
   );

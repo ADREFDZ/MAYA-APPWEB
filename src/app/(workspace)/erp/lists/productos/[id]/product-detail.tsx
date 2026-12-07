@@ -40,7 +40,7 @@ export type DetailData = {
     id: string; serial: string; barcode: string | null; block: string | null; bundle: string | null; supplier_ref: string | null; supplier_barcode: string | null;
     length_cm: number | null; width_cm: number | null; rec_length_cm: number | null; rec_width_cm: number | null; pl_length_cm: number | null; pl_width_cm: number | null; qty_on_hand: number | null; unit_code: string; status: StockStatus; logistics_status: "en_transito" | "recibida";
     condition_status: ConditionStatus; is_remnant: boolean; warehouse_code: string | null; location_code: string | null; received_on: string | null;
-    hold_id: string | null; hold_customer: string | null; hold_by: string | null; held_at: string | null; alloc_order_id: string | null;
+    hold_id: string | null; hold_customer: string | null; hold_by: string | null; held_at: string | null; alloc_order_id: string | null; alloc_order_folio?: string | null;
   }[];
   holds: { id: string; stock_unit_id: string; customer_name: string; project: string | null; created_at: string; stock_units: { serial: string; block: string | null; bundle: string | null } | null }[];
   quotes: { id: string; qty: number; unit_code: string; unit_price: number; line_total: number; quotes: { id: string; folio: string; version: number; status: keyof typeof QUOTE_STATUS_LABEL; created_at: string; expiry_date: string | null; currency_code: string; project_name: string | null; accounts: Acc } }[];
@@ -334,7 +334,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
                   <TD className="font-mono text-xs">{u.serial}</TD>
                   <TD className="text-sm">{[u.block, u.bundle].filter(Boolean).join(" / ") || "—"}</TD>
                   <TD className="text-right tabular-nums">{formatQty(u.qty_on_hand, u.unit_code)}</TD>
-                  <TD className="text-sm">{u.alloc_order_id ? <Link href={`/erp/sales/pedidos/${u.alloc_order_id}`} className="hover:underline">Ver pedido</Link> : "—"}</TD>
+                  <TD className="text-sm">{u.alloc_order_id ? <Link href={`/erp/sales/pedidos/${u.alloc_order_id}`} className="hover:underline">{u.alloc_order_folio ? `Pedido ${u.alloc_order_folio}` : "Ver pedido"}</Link> : "—"}</TD>
                 </TR>
               ))}
               {!allocated.length && <EmptyRow colSpan={4}>No hay placas asignadas a pedidos.</EmptyRow>}
