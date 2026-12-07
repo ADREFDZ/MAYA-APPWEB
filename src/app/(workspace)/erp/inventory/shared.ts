@@ -122,7 +122,23 @@ export type HoldRow = {
   released_at: string | null;
   released_by: string | null;
   release_reason: string | null;
-  stock_units?: { serial: string; block: string | null; bundle: string | null; products?: { sku: string; name: string; unit_code: string } | null } | null;
+  stock_units?: { serial: string; block: string | null; bundle: string | null; area_m2?: number | null; products?: { sku: string; name: string; unit_code: string } | null } | null;
 };
 export const HOLD_SELECT =
-  "id, stock_unit_id, held_by, customer_name, project, notes, status, created_at, released_at, released_by, release_reason, stock_units(serial, block, bundle, products(sku, name, unit_code))";
+  "id, stock_unit_id, held_by, customer_name, project, notes, status, created_at, released_at, released_by, release_reason, stock_units(serial, block, bundle, area_m2, products(sku, name, unit_code))";
+
+/** Placas asignadas a pedidos (pestaña «En pedido» de Apartados, UX-3). */
+export const ORDER_SLAB_SELECT = "id, serial, product_name, sku, unit_code, qty_on_hand, block, alloc_order_id, alloc_order_folio, alloc_order_status, alloc_hold_until";
+export type OrderSlab = {
+  id: string;
+  serial: string;
+  product_name: string;
+  sku: string;
+  unit_code: string;
+  qty_on_hand: number;
+  block: string | null;
+  alloc_order_id: string | null;
+  alloc_order_folio: string | null;
+  alloc_order_status: string | null;
+  alloc_hold_until: string | null;
+};

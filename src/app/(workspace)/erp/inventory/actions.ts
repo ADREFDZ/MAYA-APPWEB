@@ -117,6 +117,17 @@ export async function holdStockUnit(id: string, values: Record<string, unknown>)
   return { ok: true, data: { id: data as string } };
 }
 
+/** Pasar apartados a otra vendedora (solo Gerencia; la base lo vuelve a validar). ADR-069. */
+export async function transferHolds(holdIds: string[], to: string, reason?: string): Promise<ActionResult<number>> {
+  const user = await getCurrentUser();
+  if (!user.permissions.has("erp.holds.release_any")) return { ok: false, error: "Solo Gerencia puede pasar apartados a otra vendedora." };
+  if (!holdIds.length || holdIds.length > 200 || holdIds.some((x) => !z.uuid().safeParse(x).success) || !z.uuid().safeParse(to).success) return { ok: false, error: "Datos inválidos." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_hold_transfer", { p_holds: holdIds, p_to: to, p_reason: reason?.trim().slice(0, 200) || null });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudieron pasar los apartados.") };
+  return { ok: true, data: Number(data ?? 0) };
+}
+
 export async function releaseHold(holdId: string, reason?: string): Promise<ActionResult> {
   const user = await getCurrentUser();
   if (!user.permissions.has("erp.holds.manage") && !user.permissions.has("erp.holds.release_any")) return { ok: false, error: "No tienes permiso para liberar apartados." };
