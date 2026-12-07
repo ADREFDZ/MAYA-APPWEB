@@ -7,6 +7,7 @@ import {
   Button,
   Combobox,
   Dialog,
+  Drawer,
   EmptyRow,
   Field,
   Input,
@@ -43,6 +44,8 @@ import {
 import { receiveStockUnit, registerStockUnit, relocateStockUnit, setStockUnitCondition, setStockUnitMeasure, updateStockUnitInfo } from "./actions";
 import { KindBadge, QtyCell, formatWhen, whereText } from "./movement-ui";
 import { MaterialView } from "./material-view";
+import { lifeSteps, type LifeStep } from "@/lib/erp/inventory-search";
+import { productImageUrl } from "@/lib/erp/product-image";
 import { MOVEMENT_SELECT, STOCK_SELECT, type MovementRow, type ProductInfo, type StockPerms, type StockRow } from "./shared";
 import { AdjustBlock, HoldBlock } from "./stock-actions";
 
@@ -296,6 +299,7 @@ export function InventoryView({
 
       <UnitDrawer
         row={open}
+        imageUrl={open ? productImageUrl(catalog.find((c) => c.id === open.product_id)?.image_path) : null}
         rows={rows}
         onOpen={setOpenId}
         warehouses={warehouses}
@@ -474,6 +478,7 @@ type UnitTab = "detalle" | "historial" | "lote" | "costos";
 
 function UnitDrawer({
   row,
+  imageUrl = null,
   rows,
   onOpen,
   warehouses,
@@ -487,6 +492,8 @@ function UnitDrawer({
   onChanged,
 }: {
   row: StockRow | null;
+  /** Foto del material (la placa todavía no tiene foto propia; llega con I-7). */
+  imageUrl?: string | null;
   rows: StockRow[];
   onOpen: (id: string) => void;
   warehouses: Option[];
@@ -509,6 +516,8 @@ function UnitDrawer({
   const loadedFor = useRef<string | null>(null);
   const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null);
   const [tab, setTab] = useState<UnitTab>("detalle");
+  const [editing, setEditing] = useState(false);
+  const [delivery, setDelivery] = useState<{ status: string; folio: string | null; date: string | null } | null>(null);
 
   // Datos editables: se reinician al abrir otra placa (no mientras se escribe).
   useEffect(() => {
@@ -516,6 +525,7 @@ function UnitDrawer({
     loadedFor.current = row.id;
     setBaseUpdatedAt(row.updated_at);
     setTab("detalle");
+    setEditing(false);
     setInfo({ block: row.block ?? "", bundle: row.bundle ?? "", barcode: row.barcode ?? "", notes: row.notes ?? "", received_on: row.received_on ?? "", supplier_id: row.supplier_id ?? "", supplier_ref: row.supplier_ref ?? "", supplier_barcode: row.supplier_barcode ?? "" });
   }, [row]);
 
@@ -524,17 +534,25 @@ function UnitDrawer({
       loadedFor.current = null;
       setMoves(null);
       setCosts(null);
+      setDelivery(null);
       return;
     }
     let cancelled = false;
     const sb = realtimeClient();
     (async () => {
-      const [m, c, p] = await Promise.all([
+      const [m, c, p, d] = await Promise.all([
         sb.from("inventory_movements").select(MOVEMENT_SELECT).eq("stock_unit_id", id).order("occurred_at", { ascending: false }).limit(200),
         canSeeCosts ? sb.from("stock_unit_costs").select("currency_code, fob_cost, landed_cost").eq("stock_unit_id", id).maybeSingle() : null,
         people.size ? null : sb.rpc("crm_people"),
+        // Hoja de surtido o remisión más reciente de la placa (para la línea de vida).
+        sb.from("sales_delivery_lines").select("sales_deliveries(folio, status, created_at, delivered_on)").eq("stock_unit_id", id).limit(20),
       ]);
       if (cancelled) return;
+      const dels = ((d.data ?? []) as unknown as { sales_deliveries: { folio: string | null; status: string; created_at: string; delivered_on: string | null } | null }[])
+        .map((x) => x.sales_deliveries)
+        .filter((x): x is NonNullable<typeof x> => !!x && x.status !== "cancelada")
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      setDelivery(dels[0] ? { status: dels[0].status, folio: dels[0].folio, date: dels[0].delivered_on } : null);
       setMoves((m.data ?? []) as unknown as MovementRow[]);
       setCosts((c?.data as Costs) ?? null);
       if (p?.data) setPeople(new Map((p.data as { id: string; name: string }[]).map((x) => [x.id, x.name])));
@@ -543,7 +561,7 @@ function UnitDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, movesVersion, canSeeCosts]);
 
-  if (!row) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
+  if (!row) return null;
   const whLocations = locations.filter((l) => l.warehouse_id === row.warehouse_id);
   const original: Record<string, string> = { block: row.block ?? "", bundle: row.bundle ?? "", barcode: row.barcode ?? "", notes: row.notes ?? "", received_on: row.received_on ?? "", supplier_id: row.supplier_id ?? "", supplier_ref: row.supplier_ref ?? "", supplier_barcode: row.supplier_barcode ?? "" };
   const changed = Object.fromEntries(Object.entries(info).filter(([k, v]) => v !== original[k]));
@@ -569,25 +587,80 @@ function UnitDrawer({
 
   const supplierName = suppliers.find((x) => x.value === row.supplier_id)?.label ?? null;
   const transit = row.logistics_status === "en_transito";
+  // Serie, material, bloque, bundle, núm. del proveedor y fecha ya están en la cabecera del panel.
   const facts: [string, React.ReactNode][] = [
-    ["Serie", <span key="s" className="font-mono">{row.serial}</span>],
-    ["Material", row.product_name],
     ["Ubicación", transit ? "En tránsito" : [row.warehouse_code, row.location_code].filter(Boolean).join(" · ") || "—"],
     ["Proveedor", supplierName ?? "—"],
     ["Tipo", PRODUCT_TYPE_LABEL[row.product_type as ProductType] ?? row.product_type],
     ["Acabado y espesor", [row.finish, row.thickness_mm ? `${Number(row.thickness_mm)} mm` : null].filter(Boolean).join(" · ") || "—"],
     ["Código de barras", row.barcode ?? "—"],
     ["Código anterior", row.supplier_barcode ?? "—"],
-    ["Bloque", row.block ?? "—"],
-    ["Bundle", row.bundle ?? "—"],
-    ["Núm. del proveedor", row.supplier_ref ?? "—"],
-    ["Recibida el", row.received_on ?? "—"],
+    ["SKU", <span key="k" className="font-mono text-xs">{row.sku}</span>],
   ];
 
+  const lotKey = row.block ? "block" : row.bundle ? "bundle" : null;
+  const lotCount = lotKey ? rows.filter((r) => r.product_id === row.product_id && r[lotKey] === row[lotKey]).length : 0;
+  const steps = lifeSteps({
+    transit,
+    receivedOn: row.received_on ?? (moves ?? []).filter((m) => m.kind === "recepcion" || m.kind === "alta").map((m) => m.occurred_at.slice(0, 10)).sort()[0] ?? null,
+    status: row.status,
+    heldAt: row.held_at,
+    orderFolio: row.alloc_order_folio ?? null,
+    delivery,
+    exitDate: (moves ?? []).find((m) => m.kind === "salida")?.occurred_at.slice(0, 10) ?? null,
+  });
+  const len = row.length_cm ?? row.rec_length_cm ?? row.pl_length_cm;
+  const wid = row.width_cm ?? row.rec_width_cm ?? row.pl_width_cm;
+  const goTo = (t: UnitTab, anchor: string) => {
+    setTab(t);
+    requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   return (
-    <Dialog open={!!row} onClose={onClose} size="xl" title={`Placa ${row.serial}`} description={`${row.product_name} · ${row.sku}`}>
-      <div className="space-y-5 pb-3">
+    <Drawer
+      open={!!row}
+      onClose={onClose}
+      width="sm:max-w-2xl"
+      label={`Placa ${row.serial}`}
+      header={
+        <div className="border-b border-(--border-card) px-6 pb-4 pt-5">
+          <div className="flex items-start gap-4">
+            <span className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-(--surface-subtle)">
+              {imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageUrl} alt="" className="size-full object-cover" />
+              ) : (
+                <svg className="absolute inset-0 m-auto size-6 text-(--ink-muted)" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="m4 16 4.5-4.5 3.5 3.5 2.5-2.5L20 18" /></svg>
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-mono text-lg font-medium text-(--ink)">{row.serial}</h2>
+                <StateBadges row={row} />
+              </div>
+              <p className="truncate text-sm font-medium text-(--ink)">{row.product_name}</p>
+              <p className="truncate text-xs text-(--ink-muted)">{[row.block && `Bloque ${row.block}`, row.bundle && `Bundle ${row.bundle}`, row.supplier_ref && `Prov. ${row.supplier_ref}`, row.barcode].filter(Boolean).join(" · ") || row.sku}</p>
+              <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                <div><dt className="text-[11px] text-(--ink-muted)">Medidas</dt><dd className="font-medium tabular-nums">{len && wid ? formatDims(len, wid) : "—"}</dd></div>
+                <div><dt className="text-[11px] text-(--ink-muted)">Cantidad</dt><dd className="font-medium tabular-nums">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</dd></div>
+                <div><dt className="text-[11px] text-(--ink-muted)">{transit ? "Llega" : "Recibida"}</dt><dd className="font-medium">{transit ? "En tránsito" : row.received_on ? fmtDay(row.received_on) : "—"}</dd></div>
+              </dl>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
+              <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" /></svg>
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-5 px-6 py-5">
         {remoteChanged && <Alert tone="warning">Otra persona acaba de cambiar esta placa. Revisa antes de guardar o descarta tus cambios para ver la versión más reciente.</Alert>}
+
+        {/* Quién la tiene y hasta cuándo (apartado o pedido), visible en todas las pestañas. */}
+        <HoldBlock row={row} perms={perms} people={people} onChanged={onChanged} />
+
+        <LifeLine steps={steps} />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl
             label="Sección de la ficha"
@@ -596,21 +669,20 @@ function UnitDrawer({
             onChange={setTab}
             options={[
               { value: "detalle" as UnitTab, label: "Detalle" },
-              { value: "historial" as UnitTab, label: "Ubicación, ajustes e historial" },
-              { value: "lote" as UnitTab, label: "Mismo lote" },
+              { value: "historial" as UnitTab, label: "Historial" },
+              { value: "lote" as UnitTab, label: lotKey ? `Mismo ${lotKey === "block" ? "bloque" : "bundle"} (${lotCount})` : "Mismo lote" },
               ...(canSeeCosts ? [{ value: "costos" as UnitTab, label: "Costos" }] : []),
             ]}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <StateBadges row={row} />
-            <a href={`/imprimir/etiquetas?placas=${row.id}`} target="_blank" rel="noreferrer" className="rounded-full px-2.5 py-1 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Etiqueta</a>
-            <Badge tone="inverse">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</Badge>
+          <div className="flex flex-wrap items-center gap-1">
+            <a href={`/imprimir/etiquetas?placas=${row.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Etiqueta</a>
+            {canManage && row.unit_code === "M2" && !transit && <button type="button" onClick={() => goTo("detalle", "ficha-medidas")} className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Remedir</button>}
+            {perms.adjust && !transit && row.condition_status !== "baja" && <button type="button" onClick={() => goTo("historial", "ficha-ajuste")} className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Proponer ajuste</button>}
           </div>
         </div>
 
         {tab === "detalle" && (
           <>
-            <HoldBlock row={row} perms={perms} people={people} onChanged={onChanged} />
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-4">
               {facts.map(([label, value]) => (
                 <div key={label} className="min-w-0">
@@ -620,10 +692,16 @@ function UnitDrawer({
               ))}
             </dl>
 
-            <MeasuresBlock row={row} costs={canSeeCosts ? costs : null} canManage={canManage} onChanged={onChanged} />
+            <div id="ficha-medidas" className="scroll-mt-4">
+              <MeasuresBlock row={row} costs={canSeeCosts ? costs : null} canManage={canManage} onChanged={onChanged} />
+            </div>
 
+            {canManage && !editing && (
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Editar datos de la placa</Button>
+            )}
+            {(editing || (!canManage && row.notes)) && (
             <section className="space-y-3">
-              <h3 className="text-sm font-medium text-(--ink)">Editar datos de la placa</h3>
+              <h3 className="text-sm font-medium text-(--ink)">{canManage ? "Editar datos de la placa" : "Notas"}</h3>
               <div className="grid gap-3 sm:grid-cols-3">
                 {([["block", "Bloque"], ["bundle", "Bundle"], ["barcode", "Código de barras"], ["supplier_barcode", "Código del proveedor (anterior)"], ["supplier_ref", "Núm. del proveedor"]] as const).map(([k, label]) => (
                   <Field key={k} label={label} htmlFor={`d-${k}`}>
@@ -645,13 +723,14 @@ function UnitDrawer({
                   <Textarea id="d-notes" value={info.notes ?? ""} disabled={!canManage} onChange={(e) => setInfo((x) => ({ ...x, notes: e.target.value }))} />
                 </Field>
               </div>
-              {canManage && Object.keys(changed).length > 0 && (
+              {canManage && (
                 <div className="flex justify-end gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => { setInfo(original); setBaseUpdatedAt(row.updated_at); }}>Descartar</Button>
-                  <Button size="sm" onClick={saveInfo} disabled={pending}>Guardar cambios</Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setInfo(original); setBaseUpdatedAt(row.updated_at); setEditing(false); }}>{Object.keys(changed).length ? "Descartar" : "Cerrar"}</Button>
+                  {Object.keys(changed).length > 0 && <Button size="sm" onClick={saveInfo} disabled={pending}>Guardar cambios</Button>}
                 </div>
               )}
             </section>
+            )}
           </>
         )}
 
@@ -659,7 +738,7 @@ function UnitDrawer({
           <>
             {transit ? (
               canManage ? <ReceiveBlock row={row} warehouses={warehouses} locations={locations} onChanged={onChanged} /> : <Alert tone="info">Esta placa viene en tránsito: todavía no se recibe en bodega.</Alert>
-            ) : (
+            ) : whLocations.length === 0 && !row.location_id ? null : (
               <section className="space-y-2">
                 <h3 className="text-sm font-medium text-(--ink)">Ubicación actual</h3>
                 {canManage ? (
@@ -673,7 +752,9 @@ function UnitDrawer({
                 {canManage && !whLocations.length && <p className="text-xs text-(--ink-muted)">Agrega racks o zonas en Catálogos del ERP → Ubicaciones.</p>}
               </section>
             )}
-            <AdjustBlock row={row} perms={perms} people={people} onChanged={onChanged} />
+            <div id="ficha-ajuste" className="scroll-mt-4">
+              <AdjustBlock row={row} perms={perms} people={people} onChanged={onChanged} />
+            </div>
             <section className="space-y-2">
               <h3 className="text-sm font-medium text-(--ink)">Historial de movimientos</h3>
               {moves === null ? (
@@ -717,7 +798,35 @@ function UnitDrawer({
           </section>
         )}
       </div>
-    </Dialog>
+    </Drawer>
+  );
+}
+
+const dayFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const fmtDay = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(".", "");
+
+/** Línea de vida: recibida → apartada → pedido → surtida → entregada. */
+function LifeLine({ steps }: { steps: LifeStep[] }) {
+  return (
+    <ol className="flex items-start" aria-label="Línea de vida de la placa">
+      {steps.map((s, i) => {
+        const on = s.state === "hecho" || s.state === "actual";
+        return (
+          <li key={s.key} className="relative flex flex-1 flex-col items-center text-center" aria-current={s.state === "actual" ? "step" : undefined}>
+            {i > 0 && <span aria-hidden className={cn("absolute right-1/2 top-[5px] h-0.5 w-full", on ? "bg-(--ink)/70" : "bg-(--border-card)")} />}
+            <span
+              aria-hidden
+              className={cn(
+                "relative z-10 size-3 rounded-full border-2",
+                s.state === "actual" ? "border-(--ink) bg-(--ink) ring-4 ring-(--ink)/10" : s.state === "hecho" ? "border-(--ink)/70 bg-(--ink)/70" : "border-(--border-card) bg-(--surface)",
+              )}
+            />
+            <span className={cn("mt-1.5 text-[11px] leading-tight", on ? "font-medium text-(--ink)" : s.state === "omitido" ? "text-(--ink-muted) line-through decoration-(--ink-muted)/40" : "text-(--ink-muted)")}>{s.label}</span>
+            <span className="text-[10px] text-(--ink-muted)">{s.date ? fmtDay(s.date) : s.state === "omitido" ? "no aplicó" : "—"}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
