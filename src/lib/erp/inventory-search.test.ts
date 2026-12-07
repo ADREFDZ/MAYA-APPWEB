@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, exactSlab, holdEndsSoon, isCurrent, pickable, productMatches, slabMatches, slabState, stateCounts, type SearchSlab } from "./inventory-search";
+import { daysUntil, exactSlab, lifeSteps, holdEndsSoon, isCurrent, pickable, productMatches, slabMatches, slabState, stateCounts, type SearchSlab } from "./inventory-search";
 
 const base: SearchSlab = {
   id: "a",
@@ -93,5 +93,27 @@ describe("qué se puede elegir", () => {
     expect(pickable(s({ logistics_status: "en_transito", pl_qty: 4 }), "yo").quote).toBe(false);
     expect(pickable(s({ condition_status: "danada" }), "yo").hold).toBe(false);
     expect(pickable(s({ condition_status: "pendiente_inspeccion" }), "yo").quote).toBe(false);
+  });
+});
+
+
+describe("línea de vida", () => {
+  const base = { transit: false, receivedOn: "2025-02-28", status: "disponible" as const, heldAt: null, orderFolio: null, delivery: null, exitDate: null };
+  it("disponible: solo recibida, y es el paso actual", () => {
+    expect(lifeSteps(base).map((s) => s.state)).toEqual(["actual", "pendiente", "pendiente", "pendiente", "pendiente"]);
+  });
+  it("en tránsito: el primer paso dice «En tránsito»", () => {
+    const s = lifeSteps({ ...base, transit: true });
+    expect(s[0]).toMatchObject({ label: "En tránsito", state: "actual" });
+  });
+  it("en pedido sin apartado: apartada queda omitida", () => {
+    const s = lifeSteps({ ...base, status: "asignada", orderFolio: "9009" });
+    expect(s.map((x) => x.state)).toEqual(["hecho", "omitido", "actual", "pendiente", "pendiente"]);
+    expect(s[2].label).toBe("Pedido 9009");
+  });
+  it("entregada con remisión", () => {
+    const s = lifeSteps({ ...base, status: "entregada", orderFolio: "9009", delivery: { status: "entregada", folio: "R-1", date: "2026-12-10" }, exitDate: null });
+    expect(s.map((x) => x.state)).toEqual(["hecho", "omitido", "hecho", "hecho", "actual"]);
+    expect(s[4].date).toBe("2026-12-10");
   });
 });

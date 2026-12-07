@@ -119,3 +119,51 @@ export function pickable(r: SearchSlab, userId: string): Pickable {
   if (r.status === "apartada" && r.hold_by === userId) return { hold: false, quote: true };
   return { hold: false, quote: false };
 }
+
+// ---------------------------------------------------------------------------
+// Línea de vida de la placa (ficha, UX-2): recibida → apartada → pedido → surtida → entregada
+// ---------------------------------------------------------------------------
+export type LifeStepState = "hecho" | "actual" | "pendiente" | "omitido";
+export type LifeStep = { key: "recibida" | "apartada" | "pedido" | "surtida" | "entregada"; label: string; date: string | null; state: LifeStepState };
+
+export type LifeInput = {
+  transit: boolean;
+  receivedOn: string | null;
+  status: StockStatus;
+  heldAt: string | null;
+  orderFolio: string | null;
+  delivery: { status: string; folio: string | null; date: string | null } | null;
+  exitDate: string | null;
+};
+
+/**
+ * Dónde va la placa. «Omitido» = un paso que no se dio (p. ej. pasó directo al pedido sin apartarse);
+ * «actual» = el último paso dado.
+ */
+export function lifeSteps(x: LifeInput): LifeStep[] {
+  const delivered = x.status === "entregada" || x.status === "vendida" || x.delivery?.status === "entregada";
+  const picked = delivered || x.delivery?.status === "surtida" || x.delivery?.status === "por_surtir";
+  const ordered = picked || x.status === "asignada" || !!x.orderFolio;
+  const held = x.status === "apartada";
+  const done = {
+    recibida: !x.transit,
+    apartada: held,
+    pedido: ordered,
+    surtida: delivered || x.delivery?.status === "surtida",
+    entregada: delivered,
+  };
+  const steps: LifeStep[] = [
+    { key: "recibida", label: x.transit ? "En tránsito" : "Recibida", date: x.transit ? null : x.receivedOn, state: "pendiente" },
+    { key: "apartada", label: "Apartada", date: held ? x.heldAt : null, state: "pendiente" },
+    { key: "pedido", label: x.orderFolio ? `Pedido ${x.orderFolio}` : "Pedido", date: null, state: "pendiente" },
+    { key: "surtida", label: x.delivery?.status === "por_surtir" ? "Por surtir" : "Surtida", date: null, state: "pendiente" },
+    { key: "entregada", label: "Entregada", date: delivered ? (x.delivery?.date ?? x.exitDate) : null, state: "pendiente" },
+  ];
+  let last = -1;
+  steps.forEach((s, i) => { if (done[s.key]) last = i; });
+  return steps.map((s, i) => {
+    if (i === 0 && x.transit) return { ...s, state: "actual" };
+    if (done[s.key]) return { ...s, state: i === last ? "actual" : "hecho" };
+    return { ...s, state: i < last ? "omitido" : "pendiente" };
+  });
+}
