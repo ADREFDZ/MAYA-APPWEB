@@ -2,6 +2,7 @@
 
 import { ORIGIN_COUNTRIES, OriginMap } from "@/components/erp/origin-map";
 import Link from "next/link";
+import { productImageUrl } from "@/lib/erp/product-image";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -111,8 +112,7 @@ const COL_OPS: { value: ColOp; label: string }[] = [
 ];
 const colValue = (p: ProductRow, f: ColField): string | null => (f === "supplier" ? p.sps_supplier_name : f === "price" ? null : (p[f] as string | null));
 
-const IMAGE_BASE = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/`;
-export const productImageUrl = (path: string | null | undefined) => (path ? IMAGE_BASE + path : null);
+export { productImageUrl };
 
 /** Foto del producto (como «Picture» en SPS); sin foto, el tono del material y el aviso para subirla. */
 function ProductPhoto({ product, className, small }: { product: ProductRow; className?: string; small?: boolean }) {

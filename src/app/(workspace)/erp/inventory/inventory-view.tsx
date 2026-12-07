@@ -62,6 +62,9 @@ export function InventoryView({
   canManage,
   canSeeCosts,
   perms,
+  canQuote = false,
+  people = {},
+  initialQuery = "",
   initialFilter = "existencia",
   initialView = "material",
   initialOpenId = null,
@@ -78,6 +81,11 @@ export function InventoryView({
   canManage: boolean;
   canSeeCosts: boolean;
   perms: StockPerms;
+  /** Puede agregar placas a cotizaciones (erp.orders.manage). */
+  canQuote?: boolean;
+  people?: Record<string, string>;
+  /** Texto inicial del buscador (?q= en la dirección). */
+  initialQuery?: string;
   initialFilter?: StatusFilter;
   initialView?: "material" | "placa";
   initialOpenId?: string | null;
@@ -86,7 +94,7 @@ export function InventoryView({
 }) {
   const toast = useToast();
   const [rows, setRows] = useState(initialRows);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState<StatusFilter>(initialFilter);
   const [view, setView] = useState<"material" | "placa">(initialView);
   const [flash, setFlash] = useState<Set<string>>(new Set());
@@ -187,7 +195,18 @@ export function InventoryView({
       </div>
       {canManage && !products.length && <Alert tone="info">Para dar de alta placas primero crea los productos en el Catálogo de productos.</Alert>}
       {view === "material" ? (
-        <MaterialView rows={rows} catalog={catalog} flash={flash} onOpen={setOpenId} />
+        <MaterialView
+          rows={rows}
+          catalog={catalog}
+          flash={flash}
+          onOpen={setOpenId}
+          onChanged={(id) => void refreshRow(id)}
+          userId={perms.userId}
+          people={people}
+          canHold={perms.hold}
+          canQuote={canQuote}
+          initialQuery={initialQuery}
+        />
       ) : (
       <>
       <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por serie, producto, bloque, bundle o ubicación…" aria-label="Buscar en inventario" />
