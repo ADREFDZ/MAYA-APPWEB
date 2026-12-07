@@ -7,8 +7,11 @@ import { QuoteEditor, type ProductOpt } from "./quote-editor";
 export const metadata = { title: "Cotización" };
 
 /** Cotización (Fase 2, ADR-038): encabezado, líneas, totales y su flujo (revisión, aprobación, envío). */
-export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ placas?: string }> }) {
   const { id } = await params;
+  const sp = await searchParams;
+  // Placas elegidas en Inventario → «Agregar a cotización» (UX-1): se ponen en sus líneas sin guardar.
+  const addUnitIds = typeof sp.placas === "string" ? sp.placas.split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 200) : [];
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const user = await getCurrentUser();
   const p = user.permissions;
@@ -93,6 +96,8 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
       order={(order.data as { id: string; folio: string } | null) ?? null}
       taskTopic={p.has("crm.deals.read") ? "crm:tasks:all" : `crm:tasks:owner:${user.id}`}
+      userId={user.id}
+      addUnitIds={addUnitIds}
     />
   );
 }

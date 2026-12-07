@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Checkbox, Combobox, Dialog, Field, Input, Select, Textarea, cn, useConfirm, useToast } from "@/components/ui";
 import { realtimeClient } from "@/lib/realtime";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
@@ -14,7 +14,7 @@ import { FULFILLMENT_LABEL, PROJECT_TYPE_LABEL, SEGMENT_LABEL } from "../../orde
 import { LINE_KIND_LABEL, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, lineAmounts, money, type LineKind, type QuoteLine, type QuoteRow } from "../../shared";
 
 export type ProductOpt = { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string; prices: Record<string, number>; special: Record<string, number> };
-type Slab = { id: string; serial: string; block: string | null; bundle: string | null; length_cm: number | null; width_cm: number | null; qty_on_hand: number; location_code: string | null };
+type Slab = { id: string; serial: string; block: string | null; bundle: string | null; length_cm: number | null; width_cm: number | null; qty_on_hand: number; location_code: string | null; status: string; hold_by: string | null; hold_customer: string | null };
 
 const kindFor = (p: ProductOpt): LineKind =>
   p.stock_kind === "sobre_pedido" ? "sobre_pedido" : p.product_type === "accesorio" || p.product_type === "tarja" ? "accesorio" : "piedra";
@@ -35,6 +35,8 @@ export function QuoteEditor({
   canSeeStock,
   order,
   taskTopic,
+  userId,
+  addUnitIds = [],
 }: {
   quote: QuoteRow;
   initialLines: QuoteLine[];
@@ -52,6 +54,9 @@ export function QuoteEditor({
   order: { id: string; folio: string } | null;
   /** Canal de actividades (Agenda) que puede escuchar quien ve. */
   taskTopic: string;
+  userId: string;
+  /** Placas que llegan de Inventario («Agregar a cotización»): se ponen en sus líneas sin guardar. */
+  addUnitIds?: string[];
 }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -123,6 +128,57 @@ export function QuoteEditor({
       ]),
     );
   };
+  // Placas que llegan de Inventario: se suman a la línea de su material (o a una línea nueva) y queda sin guardar.
+  const added = useRef(false);
+  useEffect(() => {
+    if (added.current || !addUnitIds.length) return;
+    added.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (!editable) return void toast.error("Esta cotización ya no se puede editar: elige otra o crea una nueva desde el deal.");
+    realtimeClient()
+      .from("v_stock_units")
+      .select("id, product_id, qty_on_hand, status, hold_by, logistics_status, condition_status")
+      .in("id", addUnitIds)
+      .then(({ data }) => {
+        const ok = ((data ?? []) as { id: string; product_id: string; qty_on_hand: number; status: string; hold_by: string | null; logistics_status: string; condition_status: string }[]).filter(
+          (u) => u.logistics_status === "recibida" && u.condition_status === "buena" && Number(u.qty_on_hand) > 0 && (u.status === "disponible" || (u.status === "apartada" && u.hold_by === userId)),
+        );
+        const skipped = addUnitIds.length - ok.length;
+        if (!ok.length) return void toast.error("Esas placas ya no están disponibles.");
+        const byProduct = new Map<string, typeof ok>();
+        for (const u of ok) byProduct.set(u.product_id, [...(byProduct.get(u.product_id) ?? []), u]);
+        const known = new Map(ok.map((u) => [u.id, Number(u.qty_on_hand)]));
+        const qtyOf = (ids: string[]) => ids.reduce((t, id) => t + (known.get(id) ?? 0), 0);
+        change(() =>
+          setLines((ls) => {
+            let next = [...ls];
+            for (const [pid, list] of byProduct) {
+              const p = productById.get(pid);
+              const ids = list.map((u) => u.id);
+              const i = next.findIndex((l) => l.product_id === pid && l.line_kind === "piedra");
+              if (i >= 0) {
+                const merged = [...new Set([...next[i].stock_unit_ids, ...ids])];
+                const extra = qtyOf(ids.filter((id) => !next[i].stock_unit_ids.includes(id)));
+                const base = next[i].stock_unit_ids.length ? Number(next[i].qty) : 0;
+                next[i] = { ...next[i], stock_unit_ids: merged, qty: Math.round((base + extra) * 100) / 100 };
+              } else if (p) {
+                next = [...next, {
+                  line_kind: kindFor(p), product_id: p.id, description: p.name, unit_code: p.unit_code,
+                  qty: Math.round(qtyOf(ids) * 100) / 100,
+                  unit_price: p.special[cur] ?? p.prices[cur] ?? 0, discount_pct: 0,
+                  notes: p.special[cur] !== undefined ? "Precio especial del cliente" : p.prices[cur] === undefined ? `Sin precio de lista en ${cur}` : null,
+                  stock_unit_ids: ids, sold_as: false, hide_line: false, purchasing_note: null,
+                }];
+              }
+            }
+            return next;
+          }),
+        );
+        toast.ok(`${ok.length} ${ok.length === 1 ? "placa agregada" : "placas agregadas"}${skipped ? ` (${skipped} ya no estaban disponibles)` : ""}. Revisa precios y guarda.`);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const addFree = () => change(() => setLines((ls) => [...ls, { line_kind: "otro", product_id: null, description: "", unit_code: units.includes("PZA") ? "PZA" : units[0], qty: 1, unit_price: 0, discount_pct: 0, notes: null, stock_unit_ids: [], sold_as: true, hide_line: false, purchasing_note: null }]));
 
   const payload = () => ({
@@ -492,6 +548,7 @@ export function QuoteEditor({
 
       {slabsFor !== null && lines[slabsFor] && (
         <SlabPicker
+          userId={userId}
           line={lines[slabsFor]}
           onClose={() => setSlabsFor(null)}
           editable={editable}
@@ -505,25 +562,28 @@ export function QuoteEditor({
   );
 }
 
-/** Placas exactas que eligió el cliente: solo disponibles y recibidas. La cantidad de la línea = suma de sus m². */
-function SlabPicker({ line, editable, onClose, onDone }: { line: QuoteLine; editable: boolean; onClose: () => void; onDone: (ids: string[], qty: number) => void }) {
+/**
+ * Placas exactas que eligió el cliente: disponibles y recibidas, más las que apartó quien cotiza (al aceptar, su
+ * apartado pasa al pedido). La cantidad de la línea = suma de sus m².
+ */
+function SlabPicker({ line, editable, userId, onClose, onDone }: { line: QuoteLine; editable: boolean; userId: string; onClose: () => void; onDone: (ids: string[], qty: number) => void }) {
   const [slabs, setSlabs] = useState<Slab[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set(line.stock_unit_ids));
   useEffect(() => {
     if (!line.product_id) return void setSlabs([]);
     realtimeClient()
       .from("v_stock_units")
-      .select("id, serial, block, bundle, length_cm, width_cm, qty_on_hand, location_code, status")
+      .select("id, serial, block, bundle, length_cm, width_cm, qty_on_hand, location_code, status, hold_by, hold_customer")
       .eq("product_id", line.product_id)
       .eq("logistics_status", "recibida")
       .neq("condition_status", "baja")
       .gt("qty_on_hand", 0)
       .order("serial")
       .then(({ data }) => {
-        const rows = (data ?? []) as (Slab & { status: string })[];
-        setSlabs(rows.filter((r) => r.status === "disponible" || line.stock_unit_ids.includes(r.id)));
+        const rows = (data ?? []) as Slab[];
+        setSlabs(rows.filter((r) => r.status === "disponible" || (r.status === "apartada" && r.hold_by === userId) || line.stock_unit_ids.includes(r.id)));
       });
-  }, [line.product_id, line.stock_unit_ids]);
+  }, [line.product_id, line.stock_unit_ids, userId]);
   const qty = (slabs ?? []).filter((s) => sel.has(s.id)).reduce((a, s) => a + Number(s.qty_on_hand), 0);
   return (
     <Dialog
@@ -545,7 +605,7 @@ function SlabPicker({ line, editable, onClose, onDone }: { line: QuoteLine; edit
       {slabs === null ? (
         <p className="text-sm text-(--ink-muted)">Cargando placas…</p>
       ) : !slabs.length ? (
-        <p className="text-sm text-(--ink-muted)">No hay placas disponibles de este material.</p>
+        <p className="text-sm text-(--ink-muted)">No hay placas disponibles ni apartadas por ti de este material.</p>
       ) : (
         <ul className="divide-y divide-(--border-card) rounded-2xl border border-(--border-card)">
           {slabs.map((s) => (
@@ -558,6 +618,7 @@ function SlabPicker({ line, editable, onClose, onDone }: { line: QuoteLine; edit
                   onChange={(e) => setSel((x) => { const n = new Set(x); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n; })}
                 />
                 <span className="font-mono text-xs">{s.serial}</span>
+                {s.status === "apartada" && <Badge tone="warning" className="px-2 py-0 text-[10px]">Tu apartado · {s.hold_customer ?? "—"}</Badge>}
                 <span className="text-xs text-(--ink-muted)">{[s.block && `Bloque ${s.block}`, s.bundle && `Bundle ${s.bundle}`, s.location_code].filter(Boolean).join(" · ")}</span>
                 <span className="ml-auto text-xs tabular-nums">{formatDims(s.length_cm, s.width_cm)} · {formatQty(s.qty_on_hand, line.unit_code)}</span>
               </label>

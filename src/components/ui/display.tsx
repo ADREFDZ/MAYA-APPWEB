@@ -241,3 +241,99 @@ export function EmptyState({
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// StatFilter · SegmentBar · SelectionBar (rediseño de inventario, UX-1)
+// ---------------------------------------------------------------------------
+export type StatTone = "ok" | "warning" | "info" | "neutral";
+
+const STAT_TONE: Record<StatTone, { base: string; active: string; text: string; bar: string }> = {
+  ok: { base: "bg-ok/8 hover:bg-ok/12", active: "bg-ok/15 ring-2 ring-ok/50", text: "text-ok", bar: "bg-ok" },
+  warning: { base: "bg-warning/10 hover:bg-warning/15", active: "bg-warning/20 ring-2 ring-warning/50", text: "text-warning", bar: "bg-warning" },
+  info: { base: "bg-info/8 hover:bg-info/12", active: "bg-info/15 ring-2 ring-info/50", text: "text-info", bar: "bg-info" },
+  neutral: { base: "bg-(--surface-subtle) hover:bg-(--surface-subtle)/70", active: "bg-(--surface-subtle) ring-2 ring-(--ink)/30", text: "text-(--ink)", bar: "bg-(--ink-muted)" },
+};
+
+/**
+ * Cifra que también es filtro: tocarla filtra la lista por ese estado y tocarla otra vez lo quita.
+ * Úsala en fila (2–4) arriba de una lista; `hint` da contexto corto («3 vencen pronto»).
+ */
+export function StatFilter({
+  label,
+  value,
+  hint,
+  tone = "neutral",
+  active = false,
+  onClick,
+  className,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  tone?: StatTone;
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}) {
+  const t = STAT_TONE[tone];
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "flex min-w-0 flex-col items-start rounded-(--radius-card) px-4 py-3 text-left transition-[background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)",
+        active ? t.active : t.base,
+        className,
+      )}
+    >
+      <span className={cn("text-xs font-medium", t.text)}>{label}</span>
+      <span className={cn("mt-0.5 text-2xl font-medium tabular-nums tracking-tight", t.text)}>{value}</span>
+      {hint && <span className={cn("mt-0.5 truncate text-[11px] opacity-90", t.text)}>{hint}</span>}
+    </button>
+  );
+}
+
+/** Barra partida en tramos de color (p. ej. disponible / apartada / en pedido). Los tramos en 0 no se dibujan. */
+export function SegmentBar({
+  segments,
+  label,
+  className,
+}: {
+  segments: { value: number; tone: StatTone; label: string }[];
+  label?: string;
+  className?: string;
+}) {
+  const total = segments.reduce((s, x) => s + Math.max(0, x.value), 0);
+  return (
+    <div
+      role="img"
+      aria-label={label ?? segments.filter((s) => s.value > 0).map((s) => `${s.value} ${s.label}`).join(", ")}
+      className={cn("flex h-1.5 w-full overflow-hidden rounded-full bg-(--surface-subtle)", className)}
+    >
+      {total > 0 &&
+        segments.filter((s) => s.value > 0).map((s) => (
+          <span key={s.label} className={cn("h-full transition-[width] duration-300", STAT_TONE[s.tone].bar)} style={{ width: `${(s.value / total) * 100}%` }} />
+        ))}
+    </div>
+  );
+}
+
+/**
+ * Barra de acciones para lo seleccionado: aparece pegada abajo mientras hay algo elegido.
+ * `children` son los botones (usa variant="secondary" sobre fondo oscuro con `inverse` o el primario claro).
+ */
+export function SelectionBar({ summary, onClear, children, className }: { summary: React.ReactNode; onClear: () => void; children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      role="region"
+      aria-label="Acciones de lo seleccionado"
+      className={cn("sticky bottom-4 z-30 flex flex-wrap items-center gap-2 rounded-(--radius-card) bg-(--maya-neutral-black) px-4 py-3 text-white shadow-(--shadow-card)", className)}
+      style={{ animation: `maya-pop ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }}
+    >
+      <span className="text-sm font-medium tabular-nums">{summary}</span>
+      <button type="button" onClick={onClear} className="rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10 hover:text-white">Quitar selección</button>
+      <span className="ml-auto flex flex-wrap items-center gap-2">{children}</span>
+    </div>
+  );
+}

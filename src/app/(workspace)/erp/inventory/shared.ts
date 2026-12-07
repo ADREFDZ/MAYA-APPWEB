@@ -82,6 +82,7 @@ export type ProductInfo = {
   color: string | null;
   collection: string | null;
   aliases: string[] | null;
+  image_path?: string | null;
 };
 
 /** Permisos de la persona para las acciones de la ficha de placa. */

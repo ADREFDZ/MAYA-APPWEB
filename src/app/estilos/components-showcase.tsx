@@ -19,6 +19,9 @@ import {
   MultiSelect,
   Popover,
   SearchField,
+  SegmentBar,
+  SelectionBar,
+  StatFilter,
   SegmentedControl,
   Skeleton,
   SkeletonRows,
@@ -61,6 +64,8 @@ function Inner() {
   const [city, setCity] = useState<string | null>(null);
   const [lines, setLines] = useState<string[]>(["piedra"]);
   const [value, setValue] = useState(1_284_500);
+  const [stat, setStat] = useState<string | null>(null);
+  const [picked, setPicked] = useState(2);
 
   return (
     <section className="space-y-4">
@@ -68,6 +73,24 @@ function Inner() {
         <h2 className="text-lg font-medium text-(--ink)">Componentes interactivos</h2>
         <p className="text-sm text-(--ink-muted)">Propios de MAYA, sin dependencias. Animaciones con resorte en src/lib/motion.ts; respetan «reducir movimiento».</p>
       </div>
+
+      <Demo title="StatFilter · SegmentBar · SelectionBar" note="Cifras que también filtran (tócalas), barra partida por estado y barra de acciones de lo seleccionado (Inventario, UX-1). Cifras de ejemplo.">
+        <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatFilter tone="ok" label="Disponibles" value={24} hint="118.5 m²" active={stat === "d"} onClick={() => setStat(stat === "d" ? null : "d")} />
+          <StatFilter tone="warning" label="Apartadas" value={3} hint="1 tuya" active={stat === "a"} onClick={() => setStat(stat === "a" ? null : "a")} />
+          <StatFilter tone="info" label="En pedido" value={5} hint="2 vencen pronto" active={stat === "p"} onClick={() => setStat(stat === "p" ? null : "p")} />
+          <StatFilter tone="neutral" label="En tránsito" value={0} hint="Nada en camino" active={stat === "t"} onClick={() => setStat(stat === "t" ? null : "t")} />
+        </div>
+        <SegmentBar className="max-w-md" segments={[{ value: 6, tone: "ok", label: "disponibles" }, { value: 2, tone: "warning", label: "apartadas" }, { value: 1, tone: "info", label: "en pedido" }]} />
+        {picked > 0 ? (
+          <SelectionBar className="w-full" summary={`${picked} placas · 13.00 m²`} onClear={() => setPicked(0)}>
+            <button type="button" className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10">Apartar</button>
+            <button type="button" className="h-8 rounded-full bg-white px-4 text-xs font-medium text-(--maya-neutral-black)">Agregar a cotización</button>
+          </SelectionBar>
+        ) : (
+          <Button size="sm" variant="secondary" onClick={() => setPicked(2)}>Elegir 2 placas</Button>
+        )}
+      </Demo>
       <div className="grid gap-4 lg:grid-cols-2">
         <Demo title="Avisos (Toast)" note="Pila abajo a la derecha. Pasa el mouse para abrirla en abanico; desliza a la derecha para descartar.">
           <Button size="sm" onClick={() => toast.ok("Se guardó el lead.")}>Éxito</Button>
