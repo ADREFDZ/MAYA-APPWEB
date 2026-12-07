@@ -95,6 +95,15 @@ export async function deallocateUnits(allocationIds: string[], reason?: string):
   return { ok: true };
 }
 
+/** Alargar la fecha límite de las placas de un pedido por confirmar (vendedor dueño o Gerencia; ADR-066). */
+export async function extendOrderHold(orderId: string, until: string): Promise<ActionResult> {
+  if (!uuid.safeParse(orderId).success || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_order_extend_hold", { p_order: orderId, p_until: until });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cambiar la fecha.") };
+  return { ok: true };
+}
+
 const paymentSchema = z.object({
   received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
   amount: z.coerce.number().positive("Captura el importe").max(1_000_000_000),

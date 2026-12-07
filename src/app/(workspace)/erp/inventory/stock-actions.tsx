@@ -33,7 +33,14 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
   if (row.status === "asignada" && row.alloc_order_id) {
     return (
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--border-card) bg-(--surface-subtle) p-4 text-sm">
-        <p className="text-(--ink)">Asignada a un pedido de venta. Para liberarla, hazlo desde el pedido.</p>
+        <div className="min-w-0">
+          <p className="font-medium text-(--ink)">Asignada al {row.alloc_order_folio ? `Pedido ${row.alloc_order_folio}` : "pedido de venta"}</p>
+          <p className="text-xs text-(--ink-muted)">
+            {row.alloc_order_status === "por_confirmar" && row.alloc_hold_until
+              ? `Por confirmar · apartada hasta el ${new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${row.alloc_hold_until}T12:00:00`))}`
+              : "Para liberarla, hazlo desde el pedido."}
+          </p>
+        </div>
         <Link href={`/erp/sales/pedidos/${row.alloc_order_id}`} className="font-medium text-(--ink) underline">Ver pedido</Link>
       </section>
     );

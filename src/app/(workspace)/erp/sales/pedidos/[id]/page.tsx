@@ -72,6 +72,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       userId={user.id}
       topic={p.has("erp.orders.read") || p.has("crm.deals.read") || p.has("finance.receivables.manage") ? "erp:orders:all" : `erp:orders:owner:${user.id}`}
       canEdit={canEdit}
+      canExtendHold={canEdit || p.has("erp.holds.release_any")}
       canApprove={p.has("erp.discounts.approve")}
       canCollect={p.has("finance.receivables.manage")}
       canDeliver={p.has("erp.deliveries.manage")}
