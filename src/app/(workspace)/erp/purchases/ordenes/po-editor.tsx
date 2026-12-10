@@ -46,6 +46,11 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
   const setHead = (k: keyof typeof h) => ({ value: h[k], onChange: (e: { target: { value: string } }) => setH((x) => ({ ...x, [k]: e.target.value })) });
   const setLine = (k: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
 
+  const defaultTax = (country: string) => {
+    const has = (c: string) => data.taxes.some((t) => t.code === c);
+    if (country !== "MX" && has("EXENTO")) return "EXENTO";
+    return has("IVA16") ? "IVA16" : (data.taxes[0]?.code ?? "");
+  };
   const pickSupplier = (id: string | null) => {
     const s = data.suppliers.find((x) => x.id === id);
     setH((x) => ({
@@ -53,6 +58,9 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
       supplier_id: id ?? "",
       currency_code: s && !po ? s.currency : x.currency_code,
       payment_terms_text: s && !x.payment_terms_text ? (s.terms ?? "") : x.payment_terms_text,
+      // OC nueva a proveedor extranjero: empieza Exenta (como «Tax-Exempt» de SPS); el IVA de importación
+      // se paga en aduana con el pedimento. Se puede cambiar a mano.
+      tax_code: s && !po ? defaultTax(s.country) : x.tax_code,
     }));
   };
   const addProduct = (id: string | null) => {
@@ -107,7 +115,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
         {h.currency_code !== "MXN" && (
           <Field label={`Tipo de cambio (MXN por ${h.currency_code})`} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>
         )}
-        <Field label="Impuesto" htmlFor="po-tax" hint="Importaciones: normalmente sin IVA en la OC.">
+        <Field label="Impuesto" htmlFor="po-tax" hint="Proveedor extranjero: empieza Exenta (el IVA de importación va en el pedimento).">
           <Select id="po-tax" {...setHead("tax_code")}>{data.taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Select>
         </Field>
         <Field label="Ubicación de compra" htmlFor="po-pwh">
@@ -181,7 +189,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
       </section>
 
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <p className="text-xs text-(--ink-muted)">Se guarda en borrador. Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL.</p>
+        <p className="text-xs text-(--ink-muted)">{po ? "Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL." : "Se guarda en borrador; después la emites desde aquí."}</p>
         <div className="flex gap-2">
           <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? "Guardar cambios" : "Crear OC"}</Button>
           {po && <Button disabled={pending || !h.supplier_id || !lines.length} onClick={issue}>Emitir OC</Button>}

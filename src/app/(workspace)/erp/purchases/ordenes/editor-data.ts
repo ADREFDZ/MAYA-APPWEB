@@ -1,6 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 
-export type SupplierOpt = { id: string; name: string; currency: string; terms: string | null; kind: string | null };
+export type SupplierOpt = { id: string; name: string; currency: string; terms: string | null; kind: string | null; country: string };
 export type ProductOpt = { id: string; sku: string; name: string; unit_code: string };
 export type WarehouseOpt = { id: string; code: string; name: string };
 export type EditorData = { suppliers: SupplierOpt[]; products: ProductOpt[]; warehouses: WarehouseOpt[]; taxes: { code: string; name: string; rate: number }[]; units: string[]; usdRate: number | null };
@@ -8,7 +8,7 @@ export type EditorData = { suppliers: SupplierOpt[]; products: ProductOpt[]; war
 /** Catálogos del editor de OC en una sola ronda. */
 export async function loadEditorData(supabase: Awaited<ReturnType<typeof createClient>>): Promise<EditorData> {
   const [sup, prod, wh, tax, units, rate] = await Promise.all([
-    supabase.from("accounts").select("id, legal_name, trade_name, preferred_currency, supplier_terms_text, supplier_kind").eq("is_supplier", true).eq("is_active", true).order("legal_name").limit(2000),
+    supabase.from("accounts").select("id, legal_name, trade_name, preferred_currency, supplier_terms_text, supplier_kind, country").eq("is_supplier", true).eq("is_active", true).order("legal_name").limit(2000),
     supabase.from("products").select("id, sku, name, unit_code").eq("is_active", true).order("name").limit(5000),
     supabase.from("warehouses").select("id, code, name").eq("is_active", true).eq("holds_stock", true).order("code"),
     supabase.from("tax_rates").select("code, name, rate").eq("is_active", true).order("rate", { ascending: false }),
@@ -16,8 +16,8 @@ export async function loadEditorData(supabase: Awaited<ReturnType<typeof createC
     supabase.from("exchange_rates").select("rate").eq("currency_code", "USD").eq("base_currency_code", "MXN").order("rate_date", { ascending: false }).limit(1).maybeSingle(),
   ]);
   return {
-    suppliers: ((sup.data ?? []) as { id: string; legal_name: string; trade_name: string | null; preferred_currency: string; supplier_terms_text: string | null; supplier_kind: string | null }[]).map((s) => ({
-      id: s.id, name: s.trade_name || s.legal_name, currency: s.preferred_currency, terms: s.supplier_terms_text, kind: s.supplier_kind,
+    suppliers: ((sup.data ?? []) as { id: string; legal_name: string; trade_name: string | null; preferred_currency: string; supplier_terms_text: string | null; supplier_kind: string | null; country: string | null }[]).map((s) => ({
+      id: s.id, name: s.trade_name || s.legal_name, currency: s.preferred_currency, terms: s.supplier_terms_text, kind: s.supplier_kind, country: (s.country ?? "MX").trim().toUpperCase(),
     })),
     products: (prod.data ?? []) as ProductOpt[],
     warehouses: (wh.data ?? []) as WarehouseOpt[],

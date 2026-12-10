@@ -181,35 +181,6 @@ export async function removeSlab(unitId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-const receiveSchema = z.object({
-  warehouse_id: z.uuid({ message: "Elige el almacén" }),
-  location_id: optUuid,
-  received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
-  condition: z.enum(["buena", "pendiente_inspeccion", "danada"]),
-  slabs: z
-    .array(
-      z.object({
-        id: z.uuid(),
-        length_cm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(2000).nullable()),
-        width_cm: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(2000).nullable()),
-        qty: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(1_000_000).nullable()),
-        condition: z.preprocess((v) => (v === "" ? null : v ?? null), z.enum(["buena", "pendiente_inspeccion", "danada"]).nullable()),
-      }),
-    )
-    .max(500),
-});
-
-/** Receive Inventory: todas las placas en tránsito de la SIPL entran al almacén (Almacén). */
-export async function receiveSipl(id: string, values: unknown): Promise<ActionResult<{ count: number }>> {
-  if (!uuid.safeParse(id).success) return bad;
-  const parsed = receiveSchema.safeParse(values);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la recepción." };
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("erp_sipl_receive", { p_sipl: id, p: parsed.data });
-  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo registrar la recepción.") };
-  return { ok: true, data: { count: Number(data ?? 0) } };
-}
-
 export async function cancelSipl(id: string, reason: string): Promise<ActionResult> {
   if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe el motivo." };
   const supabase = await createClient();

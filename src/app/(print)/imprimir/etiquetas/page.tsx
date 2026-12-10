@@ -50,7 +50,10 @@ export default async function PrintLabels({ searchParams }: { searchParams: Prom
         block: u.block,
         bundle: u.bundle,
         dims: l && w ? formatDims(l, w) : null,
-        qty: u.qty_on_hand != null ? formatQty(u.qty_on_hand, u.unit_code) : null,
+        // En tránsito el saldo es 0: se usa el área de las medidas (packing list o recibidas).
+        qty: Number(u.qty_on_hand) > 0
+          ? formatQty(u.qty_on_hand, u.unit_code)
+          : u.unit_code === "M2" && l && w ? formatQty(Math.round(((Number(l) * Number(w)) / 10000) * 10000) / 10000, "M2") : null,
         extra: [u.thickness_mm ? (Number(u.thickness_mm) % 10 === 0 ? `${Number(u.thickness_mm) / 10} cm` : `${u.thickness_mm} mm`) : null, u.finish].filter(Boolean).join(" · "),
       };
     });

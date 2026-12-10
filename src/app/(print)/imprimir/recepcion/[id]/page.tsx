@@ -15,6 +15,7 @@ import {
   type SiplRow,
   type SiplSlab,
 } from "@/app/(workspace)/erp/purchases/shared";
+import { DEFAULT_RULES, sampleIds } from "@/lib/erp/receiving";
 import { PrintSheet, PrintTable } from "../../doc";
 
 export const metadata = { title: "Hoja de recepción" };
@@ -26,9 +27,10 @@ export default async function PrintRecepcion({ params }: { params: Promise<{ id:
   const user = await getCurrentUser();
   if (![...PURCHASING_PERMS, "erp.inventory.read"].some((x) => user.permissions.has(x))) redirect("/");
   const supabase = await createClient();
-  const [sipl, lines] = await Promise.all([
+  const [sipl, lines, rules] = await Promise.all([
     supabase.from("supplier_invoices").select(SIPL_SELECT).eq("id", id).maybeSingle(),
     supabase.from("supplier_invoice_lines").select(SIPL_LINE_SELECT).eq("sipl_id", id).order("position"),
+    supabase.from("inventory_settings").select("sample_per_block").maybeSingle(),
   ]);
   if (!sipl.data) notFound();
   const s = sipl.data as unknown as SiplRow;
@@ -40,6 +42,9 @@ export default async function PrintRecepcion({ params }: { params: Promise<{ id:
   const lineOf = new Map(list.map((l) => [l.id, l]));
   const m = (u: SiplSlab, stage: "packing_list" | "recibida") => u.stock_unit_measures.find((x) => x.stage === stage);
   const received = s.status === "recibida";
+  // Las mismas placas sugeridas que en «Recibir contenedor» (Configuración → Reglas de recepción).
+  const perBlock = (rules.data as { sample_per_block: number } | null)?.sample_per_block ?? DEFAULT_RULES.sample_per_block;
+  const sample = received ? new Set<string>() : sampleIds(slabs.filter((u) => u.logistics_status === "en_transito"), perBlock);
 
   return (
     <PrintSheet
@@ -65,7 +70,7 @@ export default async function PrintRecepcion({ params }: { params: Promise<{ id:
           const line = lineOf.get(u.supplier_invoice_line_id);
           const unit = line?.unit_code ?? "M2";
           return [
-            u.serial,
+            sample.has(u.id) ? `${u.serial} ● medir` : u.serial,
             u.barcode ?? "",
             line?.products?.name ?? line?.description ?? "",
             u.block ?? "",
@@ -77,7 +82,10 @@ export default async function PrintRecepcion({ params }: { params: Promise<{ id:
           ];
         })}
       />
-      <p className="mt-2 text-right font-semibold">{slabs.length} placas</p>
+      <p className="mt-2 flex justify-between gap-4">
+        <span className="text-[11px] text-(--ink-muted)">{sample.size ? `● medir: ${perBlock} por bloque, repartidas a lo largo del bloque.` : ""}</span>
+        <span className="font-semibold">{slabs.length} placas</span>
+      </p>
       <div className="mt-6 space-y-1 text-[11px]">
         <p className="font-semibold">Faltantes, daños u observaciones:</p>
         <div className="h-16 border border-(--border-card)" />

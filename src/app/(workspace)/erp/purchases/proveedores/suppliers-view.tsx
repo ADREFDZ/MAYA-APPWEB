@@ -105,9 +105,12 @@ export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: Sup
           row={editing === "new" ? null : editing}
           defaultKind={tipo ?? "mercancia"}
           onClose={() => setEditing(null)}
-          onSaved={() => {
+          onSaved={async (id) => {
             toast.ok(editing === "new" ? "Proveedor dado de alta" : "Proveedor guardado");
             setEditing(null);
+            // Se ve al momento en la lista (además del aviso en tiempo real para las demás personas).
+            const { data } = await realtimeClient().from("accounts").select(SUPPLIER_SELECT).eq("id", id).maybeSingle();
+            if (data) upsert(data as unknown as SupplierRow);
           }}
         />
       )}
@@ -115,7 +118,7 @@ export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: Sup
   );
 }
 
-function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierRow | null; defaultKind: string; onClose: () => void; onSaved: () => void }) {
+function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierRow | null; defaultKind: string; onClose: () => void; onSaved: (id: string) => void }) {
   const toast = useToast();
   const [pending, start] = useTransition();
   const [v, setV] = useState<Form>(row ? toForm(row) : { ...EMPTY, supplier_kind: defaultKind });
@@ -124,7 +127,7 @@ function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierR
     start(async () => {
       const r = await saveSupplier(row?.id ?? null, { ...v, country: v.country.toUpperCase() });
       if (!r.ok) return void toast.error(r.error);
-      onSaved();
+      onSaved(r.data!.id);
     });
   return (
     <Drawer
