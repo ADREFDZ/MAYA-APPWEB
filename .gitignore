@@ -48,3 +48,6 @@ supabase/.temp/
 e2e/.auth/
 test-results/
 playwright-report/
+
+# Archivos de trabajo de Claude (pueden traer datos reales: nunca al repositorio)
+Claude outputs/
