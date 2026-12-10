@@ -269,3 +269,42 @@ export async function cancelBill(id: string, reason: string): Promise<ActionResu
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cancelar.") };
   return { ok: true };
 }
+
+// ---------------------------------------------------------------- recepción guiada (I-3, ADR-072)
+const measure = (max: number) => z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(max).nullable());
+const checkSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(2000),
+  result: z.enum(["bien", "danada", "falta"]).nullable(),
+  length_cm: measure(2000).optional(),
+  width_cm: measure(2000).optional(),
+  qty: measure(1_000_000).optional(),
+  notes: opt(500).optional(),
+});
+
+/** Marca una o varias placas de la SIPL (llegó bien, dañada, no llegó) o quita la marca (`result` null). */
+export async function checkSlabs(siplId: string, ids: string[], result: string | null, extra: Record<string, unknown> = {}): Promise<ActionResult> {
+  if (!uuid.safeParse(siplId).success) return bad;
+  const parsed = checkSchema.safeParse({ ids, result, ...extra });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la medida." };
+  const { ids: list, result: r, ...p } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_check", { p_sipl: siplId, p_units: list, p_result: r, p });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar la revisión.") };
+  return { ok: true };
+}
+
+const finishSchema = z.object({
+  warehouse_id: z.uuid({ message: "Elige el almacén" }),
+  received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
+});
+
+/** Termina la recepción guiada: entran las placas revisadas; las faltantes se quedan y se avisa a Compras. */
+export async function finishReceipt(siplId: string, values: unknown): Promise<ActionResult<{ received: number; ok: number; damaged: number; missing: number }>> {
+  if (!uuid.safeParse(siplId).success) return bad;
+  const parsed = finishSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la recepción." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_sipl_receive_checked", { p_sipl: siplId, p: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo terminar la recepción.") };
+  return { ok: true, data: data as { received: number; ok: number; damaged: number; missing: number } };
+}

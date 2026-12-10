@@ -8,28 +8,28 @@ import { useRealtime } from "@/lib/realtime";
 import { BackLink } from "@/components/layout/back-link";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { money } from "../../../sales/shared";
-import { addSlabs, cancelSipl, receiveSipl, removeSlab, updateSipl } from "../../actions";
+import { addSlabs, cancelSipl, removeSlab, updateSipl } from "../../actions";
 import {
   INCOTERMS, SHIPMENT_METHOD_LABEL, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, TRANSIT_STATUSES,
   fmtDate, measureOf, supplierName, today, type LandedData, type SiplLine, type SiplRow, type SiplSlab, type TransitStatus,
 } from "../../shared";
 
 type Wh = { id: string; code: string; name: string };
-type Loc = { id: string; warehouse_id: string; code: string };
+type Check = { result: "bien" | "danada" | "falta"; notes: string | null };
 const whenFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /**
  * SIPL como en SPS: 1 captura del packing list (placas en tránsito con serie SIPL-n y código MSI) → 2 etiquetas →
  * 3 recibir inventario (Almacén) → 4 pagos (parte 2). Compras actualiza el estado del viaje mientras llega.
  */
-export function SiplView({ sipl: s, lines, slabs, warehouses, locations, people, userId, canPurchase, canPackingList, canReceive, showCosts, landed = null, canBills = false }: {
-  sipl: SiplRow; lines: SiplLine[]; slabs: SiplSlab[]; warehouses: Wh[]; locations: Loc[]; people: Record<string, string>; userId: string;
+export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, canPurchase, canPackingList, canReceive, showCosts, landed = null, canBills = false }: {
+  sipl: SiplRow; lines: SiplLine[]; slabs: SiplSlab[]; warehouses?: Wh[]; checks?: Record<string, Check>; people: Record<string, string>; userId: string;
   canPurchase: boolean; canPackingList: boolean; canReceive: boolean; showCosts: boolean; landed?: LandedData | null; canBills?: boolean;
 }) {
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [dialog, setDialog] = useState<{ kind: "slabs"; line: SiplLine } | { kind: "receive" | "cancel" | "shipment" } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "slabs"; line: SiplLine } | { kind: "cancel" | "shipment" } | null>(null);
   const [transit, setTransit] = useState<TransitStatus>(s.transit_status);
   const [stale, setStale] = useState(false);
   const own = useRef(0);
@@ -41,6 +41,8 @@ export function SiplView({ sipl: s, lines, slabs, warehouses, locations, people,
     return m;
   }, [slabs]);
   const inTransit = slabs.filter((u) => u.logistics_status === "en_transito");
+  const reviewed = inTransit.filter((u) => checks[u.id]).length;
+  const missing = slabs.filter((u) => u.logistics_status === "en_transito" && checks[u.id]?.result === "falta");
   const step = s.status === "recibida" ? 3 : slabs.length ? 2 : 1;
 
   useRealtime<Record<string, unknown>>(
@@ -132,7 +134,10 @@ export function SiplView({ sipl: s, lines, slabs, warehouses, locations, people,
         <Alert tone="danger">Cancelada{s.cancel_reason ? `: ${s.cancel_reason}` : "."}</Alert>
       )}
       {stale && <Alert tone="info">Otra persona actualizó esta SIPL; ya ves la versión más reciente.</Alert>}
-      {s.status === "recibida" && <Alert tone="info">Recibida por {name(s.received_by)} el {fmtDate(s.received_on)}. Las placas ya están en existencia con su costo FOB; el costo aterrizado llega en la siguiente parte.</Alert>}
+      {s.status === "recibida" && <Alert tone="info">Recibida por {name(s.received_by)} el {fmtDate(s.received_on)}. Las placas ya están en existencia con su costo.</Alert>}
+      {s.status === "recibida" && missing.length > 0 && (
+        <Alert tone="warning">{missing.length} placa{missing.length === 1 ? "" : "s"} no llegaron ({missing.map((u) => u.serial).join(", ")}): quedan como faltantes para el reclamo al proveedor.</Alert>
+      )}
 
       <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Info label="Proveedor" value={supplierName(s.accounts)} />
@@ -213,7 +218,10 @@ export function SiplView({ sipl: s, lines, slabs, warehouses, locations, people,
                             <td className="px-3 py-2">{u.supplier_ref ?? ""}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{pl ? <MeasureCell m={pl} unit={l.unit_code} /> : "—"}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{rc ? <MeasureCell m={rc} unit={l.unit_code} /> : ""}</td>
-                            <td className="px-3 py-2">{u.logistics_status === "en_transito" ? "En tránsito" : "En existencia"}</td>
+                            <td className="px-3 py-2">
+                              {u.logistics_status === "en_transito" ? (checks[u.id]?.result === "falta" ? <span className="font-medium text-info">No llegó</span> : "En tránsito") : u.condition_status === "danada" ? <span className="font-medium text-warning">En existencia · dañada</span> : "En existencia"}
+                              {checks[u.id]?.notes && <span className="block text-(--ink-muted)">{checks[u.id]?.notes}</span>}
+                            </td>
                             <td className="px-1 py-2">
                               {open && canPackingList && u.logistics_status === "en_transito" && (
                                 <Button size="sm" variant="ghost" aria-label={`Quitar ${u.serial}`} disabled={pending} onClick={() => run(() => removeSlab(u.id), `Placa ${u.serial} quitada`)}>×</Button>
@@ -237,17 +245,21 @@ export function SiplView({ sipl: s, lines, slabs, warehouses, locations, people,
 
       {open && (
         <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <p className="text-xs text-(--ink-muted)">{canReceive ? `Almacén: cuando llegue el contenedor, recibe las ${inTransit.length} placas (puedes corregir medidas).` : "Almacén recibe el inventario cuando llega."}</p>
-          {canReceive && <Button size="sm" disabled={pending || !inTransit.length} onClick={() => setDialog({ kind: "receive" })}>Recibir inventario</Button>}
+          <p className="text-xs text-(--ink-muted)">
+            {reviewed > 0
+              ? `Recepción en curso: ${reviewed} de ${inTransit.length} placas revisadas.`
+              : canReceive ? `Almacén: cuando llegue el contenedor, revisa las ${inTransit.length} placas una por una.` : "Almacén recibe el inventario cuando llega."}
+          </p>
+          {canReceive && inTransit.length > 0 && (
+            <Link href={`/erp/purchases/sipl/${s.id}/recibir`} className="rounded-full bg-(--maya-neutral-black) px-4 py-2 text-sm font-medium text-white">
+              {reviewed > 0 ? "Seguir recepción" : "Recibir contenedor"}
+            </Link>
+          )}
         </div>
       )}
 
       {dialog?.kind === "slabs" && (
         <SlabsDialog line={dialog.line} pending={pending} onClose={() => setDialog(null)} onSave={(rows) => run(() => addSlabs(dialog.line.id, rows), `${rows.length} placa${rows.length === 1 ? "" : "s"} en tránsito`)} />
-      )}
-      {dialog?.kind === "receive" && (
-        <ReceiveDialog sipl={s} units={inTransit} lines={lines} warehouses={warehouses} locations={locations} pending={pending} onClose={() => setDialog(null)}
-          onSave={(v) => run(() => receiveSipl(s.id, v), "Inventario recibido: las placas ya están en existencia")} />
       )}
       {dialog?.kind === "shipment" && <ShipmentDialog sipl={s} pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => updateSipl(s.id, v), "Embarque guardado")} />}
       {dialog?.kind === "cancel" && <CancelDialog folio={s.folio} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => cancelSipl(s.id, t), "SIPL cancelada")} />}
@@ -359,95 +371,6 @@ function SlabsDialog({ line, pending, onClose, onSave }: { line: SiplLine; pendi
           </table>
         </div>
         <Button size="sm" variant="ghost" onClick={() => setRows((rs) => [...rs, { ...EMPTY_SLAB, block: rs.at(-1)?.block ?? "", bundle: rs.at(-1)?.bundle ?? "", thickness_mm: rs.at(-1)?.thickness_mm ?? "" }])}>+ Renglón</Button>
-      </div>
-    </Dialog>
-  );
-}
-
-// ------------------------------------------------------------------ recepción
-function ReceiveDialog({ sipl, units, lines, warehouses, locations, pending, onClose, onSave }: {
-  sipl: SiplRow; units: SiplSlab[]; lines: SiplLine[]; warehouses: Wh[]; locations: Loc[]; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void;
-}) {
-  const unitOf = useMemo(() => new Map(lines.map((l) => [l.id, l.unit_code])), [lines]);
-  const [h, setH] = useState({ warehouse_id: sipl.warehouse_id ?? warehouses[0]?.id ?? "", location_id: "", received_on: today(), condition: "buena" });
-  const [over, setOver] = useState<Record<string, { length_cm: string; width_cm: string; qty: string; condition: string }>>({});
-  const locs = locations.filter((l) => l.warehouse_id === h.warehouse_id);
-  const setO = (id: string, k: "length_cm" | "width_cm" | "qty" | "condition", v: string) =>
-    setOver((o) => ({ ...o, [id]: { ...(o[id] ?? { length_cm: "", width_cm: "", qty: "", condition: "" }), [k]: v } }));
-  const save = () =>
-    onSave({
-      ...h,
-      location_id: h.location_id || null,
-      slabs: Object.entries(over)
-        .filter(([, v]) => v.length_cm || v.width_cm || v.qty || v.condition)
-        .map(([id, v]) => ({ id, length_cm: n(v.length_cm) || null, width_cm: n(v.width_cm) || null, qty: n(v.qty) || null, condition: v.condition || null })),
-    });
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={`Recibir inventario · SIPL ${sipl.folio}`}
-      description="Cada placa entra al almacén con un movimiento de recepción. Si la medida real no coincide con el packing list, escríbela; si no, se usa la del packing list."
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button disabled={pending || !h.warehouse_id} onClick={save}>Recibir {units.length} placas</Button>
-        </div>
-      }
-    >
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Almacén" htmlFor="rc-wh">
-            <Select id="rc-wh" value={h.warehouse_id} onChange={(e) => setH((x) => ({ ...x, warehouse_id: e.target.value, location_id: "" }))}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</Select>
-          </Field>
-          <Field label="Rack (todas)" htmlFor="rc-loc">
-            <Select id="rc-loc" value={h.location_id} onChange={(e) => setH((x) => ({ ...x, location_id: e.target.value }))}><option value="">Sin rack</option>{locs.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}</Select>
-          </Field>
-          <Field label="Fecha" htmlFor="rc-date"><Input id="rc-date" type="date" max={today()} value={h.received_on} onChange={(e) => setH((x) => ({ ...x, received_on: e.target.value }))} /></Field>
-          <Field label="Condición" htmlFor="rc-cond">
-            <Select id="rc-cond" value={h.condition} onChange={(e) => setH((x) => ({ ...x, condition: e.target.value }))}><option value="buena">Buena</option><option value="pendiente_inspeccion">Por inspeccionar</option><option value="danada">Dañada</option></Select>
-          </Field>
-        </div>
-        <div className="max-h-[45vh] overflow-auto rounded-xl border border-(--border-card)">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-(--surface-subtle) text-(--ink-muted)">
-              <tr>
-                <th className="px-2 py-2 text-left font-medium">Serie</th>
-                <th className="px-2 py-2 text-right font-medium">Packing list</th>
-                <th className="px-2 py-2 text-left font-medium">Medida recibida (si cambia)</th>
-                <th className="px-2 py-2 text-left font-medium">Condición</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-(--border-card)">
-              {units.map((u) => {
-                const unit = unitOf.get(u.supplier_invoice_line_id) ?? "M2";
-                const pl = measureOf(u, "packing_list");
-                const o = over[u.id];
-                return (
-                  <tr key={u.id}>
-                    <td className="px-2 py-1 font-mono">{u.serial}</td>
-                    <td className="px-2 py-1 text-right tabular-nums">{pl ? <MeasureCell m={pl} unit={unit} /> : "—"}</td>
-                    <td className="px-1 py-1">
-                      {unit === "M2" ? (
-                        <div className="flex gap-1">
-                          <Input aria-label={`Largo recibido ${u.serial}`} className="h-9 w-24" inputMode="decimal" placeholder="Largo" value={o?.length_cm ?? ""} onChange={(e) => setO(u.id, "length_cm", e.target.value)} />
-                          <Input aria-label={`Ancho recibido ${u.serial}`} className="h-9 w-24" inputMode="decimal" placeholder="Ancho" value={o?.width_cm ?? ""} onChange={(e) => setO(u.id, "width_cm", e.target.value)} />
-                        </div>
-                      ) : (
-                        <Input aria-label={`Cantidad recibida ${u.serial}`} className="h-9 w-28" inputMode="decimal" value={o?.qty ?? ""} onChange={(e) => setO(u.id, "qty", e.target.value)} />
-                      )}
-                    </td>
-                    <td className="px-1 py-1">
-                      <Select aria-label={`Condición ${u.serial}`} className="h-9" value={o?.condition ?? ""} onChange={(e) => setO(u.id, "condition", e.target.value)}>
-                        <option value="">Igual que todas</option><option value="buena">Buena</option><option value="pendiente_inspeccion">Por inspeccionar</option><option value="danada">Dañada</option>
-                      </Select>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
       </div>
     </Dialog>
   );

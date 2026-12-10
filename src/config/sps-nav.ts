@@ -29,6 +29,7 @@ export const SPS_SECTIONS: SpsSection[] = [
         es: "Sistema", en: "System",
         links: [
           { es: "Ubicaciones", en: "Locations", href: "/erp/setup/ubicaciones", permission: CONFIG },
+          { es: "Reglas de recepción", en: "Receiving Rules", href: "/erp/setup/recepcion", permission: CONFIG },
           { es: "Usuarios", en: "User Admin", href: "/erp/setup/usuarios", permission: "admin.users.read" },
           { es: "Roles y permisos", en: "Roles & Permissions", href: "/erp/setup/roles", permission: "admin.users.read" },
           { es: "Herramientas de administración", en: "Admin Tools", href: "/erp/setup/avance", permission: CONFIG },
