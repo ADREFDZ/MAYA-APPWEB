@@ -164,7 +164,8 @@ export function formatMoney(amount: number | string | null | undefined, currency
 
 export function formatDims(lengthCm: number | null | undefined, widthCm: number | null | undefined): string {
   if (!lengthCm || !widthCm) return "—";
-  return `${nf(0).format(Number(lengthCm))} × ${nf(0).format(Number(widthCm))} cm`;
+  const cm = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
+  return `${cm.format(Number(lengthCm))} × ${cm.format(Number(widthCm))} cm`;
 }
 
 // ---------------------------------------------------------------------------

@@ -52,6 +52,20 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  // «Vence» se calcula con la fecha de la factura y los días de las condiciones, mientras nadie lo cambie a mano.
+  const [dueAuto, setDueAuto] = useState(() => !bill?.due_date);
+  const dueFor = (date: string, terms: string) => {
+    const days = data.terms.find((t) => t.code === terms)?.days;
+    if (!date || days == null) return "";
+    const d = new Date(`${date}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const setDated = (k: "invoice_date" | "payment_terms_code", v: string) =>
+    setF((x) => {
+      const next = { ...x, [k]: v };
+      return dueAuto ? { ...next, due_date: dueFor(next.invoice_date, next.payment_terms_code) || x.due_date } : next;
+    });
   const setRow = (i: number, patch: Partial<LineForm>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   const taxRate = data.taxes.find((t) => t.code === f.tax_code)?.rate ?? 0;
@@ -130,14 +144,14 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
           </Select>
         </Field>
         <Field label="Factura #" htmlFor="b-inv"><Input id="b-inv" value={f.invoice_number} disabled={readOnly} onChange={(e) => set("invoice_number", e.target.value)} /></Field>
-        <Field label="Fecha de la factura" htmlFor="b-date"><Input id="b-date" type="date" value={f.invoice_date} disabled={readOnly} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
-        <Field label="Condiciones de pago" htmlFor="b-terms">
-          <Select id="b-terms" value={f.payment_terms_code} disabled={readOnly} onChange={(e) => set("payment_terms_code", e.target.value)}>
+        <Field label="Fecha de la factura" htmlFor="b-date"><Input id="b-date" type="date" value={f.invoice_date} disabled={readOnly} onChange={(e) => setDated("invoice_date", e.target.value)} /></Field>
+        <Field label="Condiciones de pago *" htmlFor="b-terms">
+          <Select id="b-terms" value={f.payment_terms_code} disabled={readOnly} onChange={(e) => setDated("payment_terms_code", e.target.value)}>
             <option value="">Elige…</option>
             {data.terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label="Vence" htmlFor="b-due"><Input id="b-due" type="date" value={f.due_date} disabled={readOnly} onChange={(e) => set("due_date", e.target.value)} /></Field>
+        <Field label="Vence" htmlFor="b-due"><Input id="b-due" type="date" value={f.due_date} disabled={readOnly} onChange={(e) => { setDueAuto(false); set("due_date", e.target.value); }} /></Field>
         <Field label="Impuesto" htmlFor="b-tax">
           <Select id="b-tax" value={f.tax_code} disabled={readOnly} onChange={(e) => set("tax_code", e.target.value)}>
             <option value="">Sin impuesto</option>

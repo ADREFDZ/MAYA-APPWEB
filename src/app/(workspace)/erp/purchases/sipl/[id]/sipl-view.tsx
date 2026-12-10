@@ -11,7 +11,7 @@ import { money } from "../../../sales/shared";
 import { addSlabs, cancelSipl, removeSlab, updateSipl } from "../../actions";
 import {
   INCOTERMS, SHIPMENT_METHOD_LABEL, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, TRANSIT_STATUSES,
-  fmtDate, measureOf, supplierName, today, type LandedData, type SiplLine, type SiplRow, type SiplSlab, type TransitStatus,
+  fmtDate, measureOf, supplierName, type LandedData, type SiplLine, type SiplRow, type SiplSlab, type TransitStatus,
 } from "../../shared";
 
 type Wh = { id: string; code: string; name: string };
@@ -122,9 +122,9 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
                 <span className="font-medium">{i + 1}. {label}</span>
                 <span className="block text-(--ink-muted)">
                   {i === 0 && `${slabs.length} placa${slabs.length === 1 ? "" : "s"}`}
-                  {i === 1 && "Próximamente"}
+                  {i === 1 && (slabs.length ? "Listas para imprimir" : "Después del packing list")}
                   {i === 2 && (s.received_on ? fmtDate(s.received_on) : open ? "Almacén" : "")}
-                  {i === 3 && "Próximamente"}
+                  {i === 3 && "Con Cuentas por pagar"}
                 </span>
               </li>
             );
@@ -248,6 +248,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
           <p className="text-xs text-(--ink-muted)">
             {reviewed > 0
               ? `Recepción en curso: ${reviewed} de ${inTransit.length} placas revisadas.`
+              : !inTransit.length ? "Captura el packing list para poder recibir el contenedor."
               : canReceive ? `Almacén: cuando llegue el contenedor, revisa las ${inTransit.length} placas una por una.` : "Almacén recibe el inventario cuando llega."}
           </p>
           {canReceive && inTransit.length > 0 && (
