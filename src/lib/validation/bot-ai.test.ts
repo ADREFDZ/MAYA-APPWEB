@@ -11,6 +11,15 @@ const base = {
   closing_instruction: "c",
   max_turns: "20",
   required_fields: [{ key: "nombre", label: "Nombre", required: true }],
+  // Seguridad y límites (ADR-047).
+  test_only: true,
+  daily_budget_usd: "5",
+  max_msgs_per_minute: "6",
+  max_msgs_per_day: "40",
+  max_catalogs: "2",
+  max_strikes: "3",
+  allowed_domains: "",
+  allowed_phones: "",
 };
 
 describe("asistente IA: validación", () => {
