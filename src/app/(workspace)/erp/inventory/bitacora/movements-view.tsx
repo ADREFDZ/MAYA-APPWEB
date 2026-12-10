@@ -1,16 +1,34 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { EmptyRow, SearchInput, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+/**
+ * Bitácora de movimientos (UX-4, ADR-070): solo crece y no se edita. Filtros rápidos por tipo de movimiento y
+ * periodo, la serie abre la ficha de la placa y la referencia enlaza a la remisión o al pedido.
+ */
+import Link from "next/link";
+import { Fragment, useMemo, useState } from "react";
+import { Button, EmptyState, SearchInput, cn } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { MOVEMENT_KINDS, MOVEMENT_KIND_LABEL } from "@/lib/erp/inventory";
-import { KindBadge, QtyCell, formatWhen, whereText } from "../movement-ui";
+import { MOVEMENT_KIND_LABEL, type MovementKind } from "@/lib/erp/inventory";
+import { KindBadge, QtyCell, whereText } from "../movement-ui";
 import { MOVEMENT_SELECT, type MovementRow } from "../shared";
 
-export function MovementsView({ initialRows, people }: { initialRows: MovementRow[]; people: Record<string, string> }) {
+type Period = "todo" | "hoy" | "7d" | "mes";
+const PERIODS: { value: Period; label: string }[] = [
+  { value: "hoy", label: "Hoy" },
+  { value: "7d", label: "7 días" },
+  { value: "mes", label: "Este mes" },
+  { value: "todo", label: "Todo" },
+];
+const mxDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const firstUpper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+export function MovementsView({ initialRows, people, deliveries = {}, orders = {} }: { initialRows: MovementRow[]; people: Record<string, string>; deliveries?: Record<string, string>; orders?: Record<string, string> }) {
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
+  const [kinds, setKinds] = useState<Set<MovementKind>>(new Set());
+  const [period, setPeriod] = useState<Period>("todo");
   const [fresh, setFresh] = useState<Set<string>>(new Set());
 
   // Tiempo real: cada movimiento nuevo llega arriba sin recargar (la bitácora solo crece).
@@ -32,58 +50,120 @@ export function MovementsView({ initialRows, people }: { initialRows: MovementRo
     },
   );
 
+  const today = mxDay(new Date().toISOString());
+  const since = useMemo(() => {
+    if (period === "hoy") return today;
+    if (period === "mes") return `${today.slice(0, 7)}-01`;
+    if (period === "7d") return new Date(Date.parse(`${today}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
+    return null;
+  }, [period, today]);
+
+  const kindCounts = useMemo(() => {
+    const m = new Map<MovementKind, number>();
+    for (const r of rows) if (!since || mxDay(r.occurred_at) >= since) m.set(r.kind, (m.get(r.kind) ?? 0) + 1);
+    return m;
+  }, [rows, since]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((m) => {
-      if (kind && m.kind !== kind) return false;
+      if (kinds.size && !kinds.has(m.kind)) return false;
+      if (since && mxDay(m.occurred_at) < since) return false;
       if (!q) return true;
       return [m.stock_units?.serial, m.products?.sku, m.products?.name, m.reference, m.notes, m.loc?.code].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, query, kind]);
+  }, [rows, query, kinds, since]);
 
+  const toggleKind = (k: MovementKind) => setKinds((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const filtering = kinds.size > 0 || period !== "todo" || query.trim() !== "";
+
+  /** Referencia con enlaces: «SAL-000001» → remisión; «pedido 9001» → pedido. */
+  const reference = (text: string) => {
+    const parts = text.split(/(\bSAL-\d+\b|\bpedido \d+\b)/i);
+    return parts.map((p, i) => {
+      const del = p.match(/^SAL-\d+$/i) ? deliveries[p] : null;
+      const ord = p.match(/^pedido (\d+)$/i);
+      const ordId = ord ? orders[ord[1]] : null;
+      if (del) return <Link key={i} href={`/erp/sales/remisiones/${del}`} className="font-medium text-(--ink) hover:underline">{p}</Link>;
+      if (ordId) return <Link key={i} href={`/erp/sales/pedidos/${ordId}`} className="font-medium text-(--ink) hover:underline">{p}</Link>;
+      return <Fragment key={i}>{p}</Fragment>;
+    });
+  };
+
+  let lastDay = "";
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[240px] flex-1">
-          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por serie, producto, referencia o ubicación…" aria-label="Buscar movimientos" />
-        </div>
-        <Select aria-label="Tipo de movimiento" value={kind} onChange={(e) => setKind(e.target.value)} className="h-10 w-48">
-          <option value="">Todos los movimientos</option>
-          {MOVEMENT_KINDS.map((k) => <option key={k} value={k}>{MOVEMENT_KIND_LABEL[k]}</option>)}
-        </Select>
-      </div>
-      <Table>
-        <THead>
-          <tr>
-            <TH>Fecha</TH>
-            <TH>Movimiento</TH>
-            <TH>Serie</TH>
-            <TH>Producto</TH>
-            <TH className="text-right">Cantidad</TH>
-            <TH>Ubicación</TH>
-            <TH>Quién</TH>
-            <TH>Referencia</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.map((m) => (
-            <TR key={m.id} className={cn(fresh.has(m.id) && "maya-row-flash")}>
-              <TD className="whitespace-nowrap text-xs text-(--ink-muted)">{formatWhen(m.occurred_at)}</TD>
-              <TD><KindBadge kind={m.kind} /></TD>
-              <TD className="font-mono text-xs">{m.stock_units?.serial ?? "—"}</TD>
-              <TD>
-                <span className="text-(--ink)">{m.products?.name ?? "—"}</span>
-                {m.products?.sku && <span className="block text-xs text-(--ink-muted)">{m.products.sku}</span>}
-              </TD>
-              <TD className="text-right tabular-nums whitespace-nowrap"><QtyCell qty={m.qty} unit={m.unit_code} /></TD>
-              <TD className="whitespace-nowrap">{whereText(m)}</TD>
-              <TD className="text-sm">{m.created_by ? people[m.created_by] ?? "—" : "Sistema"}</TD>
-              <TD className="text-sm text-(--ink-muted)">{[m.reference, m.notes].filter(Boolean).join(" · ") || "—"}</TD>
-            </TR>
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Serie, producto, referencia o nota…" aria-label="Buscar movimientos" />
+      <div className="flex flex-wrap items-center gap-2">
+        {([...kindCounts.keys()].sort((a, b) => (kindCounts.get(b) ?? 0) - (kindCounts.get(a) ?? 0))).map((k) => (
+          <Button key={k} size="sm" variant={kinds.has(k) ? "activePill" : "pill"} aria-pressed={kinds.has(k)} onClick={() => toggleKind(k)}>
+            {MOVEMENT_KIND_LABEL[k] ?? k} <span className="tabular-nums opacity-70">{kindCounts.get(k)}</span>
+          </Button>
+        ))}
+        <span className="mx-1 h-5 w-px bg-(--border-card)" aria-hidden />
+        <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1">
+          {PERIODS.map((p) => (
+            <Button key={p.value} size="sm" variant={period === p.value ? "activePill" : "ghost"} aria-pressed={period === p.value} onClick={() => setPeriod(p.value)}>{p.label}</Button>
           ))}
-          {!visible.length && <EmptyRow colSpan={8}>{rows.length ? "Ningún movimiento coincide." : "Aún no hay movimientos."}</EmptyRow>}
-        </tbody>
-      </Table>
+        </div>
+        {filtering && <Button size="sm" variant="ghost" onClick={() => { setKinds(new Set()); setPeriod("todo"); setQuery(""); }}>Limpiar</Button>}
+        <span className="ml-auto text-xs tabular-nums text-(--ink-muted)">{visible.length} {visible.length === 1 ? "movimiento" : "movimientos"}</span>
+      </div>
+
+      {visible.length > 0 ? (
+        <div className="overflow-x-auto rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
+          <table className="w-full min-w-[860px] text-sm">
+            <thead className="border-b border-(--border-card) text-left text-xs text-(--ink-muted)">
+              <tr>
+                <th className="w-20 px-4 py-2.5 font-medium">Hora</th>
+                <th className="px-4 py-2.5 font-medium">Movimiento</th>
+                <th className="px-4 py-2.5 font-medium">Placa</th>
+                <th className="px-4 py-2.5 text-right font-medium">Cantidad</th>
+                <th className="px-4 py-2.5 font-medium">Quién</th>
+                <th className="px-4 py-2.5 font-medium">Referencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((m) => {
+                const day = mxDay(m.occurred_at);
+                const header = day !== lastDay;
+                lastDay = day;
+                const where = m.kind === "reubicacion" ? whereText(m) : null;
+                return (
+                  <Fragment key={m.id}>
+                    {header && (
+                      <tr className="bg-(--surface-subtle)">
+                        <td colSpan={6} className="px-4 py-1.5 text-xs font-medium text-(--ink-muted)">{day === today ? "Hoy" : firstUpper(dayFmt.format(new Date(`${day}T12:00:00Z`)))}</td>
+                      </tr>
+                    )}
+                    <tr className={cn("border-t border-(--border-card) align-top", fresh.has(m.id) && "maya-row-flash")}>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-(--ink-muted)">{timeFmt.format(new Date(m.occurred_at))}</td>
+                      <td className="px-4 py-2.5"><KindBadge kind={m.kind} />{where && <span className="block pt-1 text-xs text-(--ink-muted)">{where}</span>}</td>
+                      <td className="px-4 py-2.5">
+                        {m.stock_units?.serial ? (
+                          <Link href={`/erp/inventory/busqueda?placa=${m.stock_unit_id}`} className="whitespace-nowrap font-mono text-sm font-medium text-(--ink) hover:underline">{m.stock_units.serial}</Link>
+                        ) : "—"}
+                        <span className="block max-w-[18rem] truncate text-xs text-(--ink-muted)">{m.products?.name ?? "—"}</span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums"><QtyCell qty={m.qty} unit={m.unit_code} /></td>
+                      <td className="whitespace-nowrap px-4 py-2.5">{m.created_by ? people[m.created_by] ?? "—" : "Sistema"}</td>
+                      <td className="px-4 py-2.5 text-xs text-(--ink-muted)">
+                        {m.reference ? <span className="block">{reference(m.reference)}</span> : null}
+                        {m.notes ? <span className="block">{m.notes}</span> : null}
+                        {!m.reference && !m.notes ? "—" : null}
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
+          <EmptyState title={rows.length ? "Ningún movimiento coincide" : "Aún no hay movimientos"} description={rows.length ? "Prueba con otro periodo o quita filtros." : "Cada entrada, salida, ajuste y remedición de una placa aparece aquí."} />
+        </div>
+      )}
       {rows.length >= 500 && <p className="text-xs text-(--ink-muted)">Se muestran los 500 movimientos más recientes.</p>}
     </div>
   );

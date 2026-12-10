@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Badge, Button, Combobox, Dialog, EmptyRow, Field, Table, TD, TH, THead, TR, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, Combobox, Dialog, EmptyState, Field, SegmentedControl, Textarea, cn, useToast } from "@/components/ui";
 import { formatDate } from "@/lib/crm/config";
 import { startCount } from "./actions";
 
@@ -27,6 +27,9 @@ export function CountsView({ counts, warehouses, products, people, canCount }: {
   const [product, setProduct] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [pending, start] = useTransition();
+  const [scope, setScope] = useState<"abiertos" | "todos">(counts.some((c) => c.status === "abierto") ? "abiertos" : "todos");
+  const shown = counts.filter((c) => scope === "todos" || c.status === "abierto");
+  const openCount = counts.filter((c) => c.status === "abierto").length;
 
   const submit = () =>
     start(async () => {
@@ -45,32 +48,69 @@ export function CountsView({ counts, warehouses, products, people, canCount }: {
 
   return (
     <div className="space-y-3">
-      {canCount && (
-        <div className="flex justify-end">
-          <Button size="sm" onClick={() => setOpen(true)}>+ Nuevo conteo</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {counts.length > 0 ? (
+          <SegmentedControl
+            label="Conteos"
+            size="sm"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "abiertos" as const, label: `Abiertos ${openCount}` },
+              { value: "todos" as const, label: "Todos" },
+            ]}
+          />
+        ) : <span />}
+        {canCount && <Button size="sm" onClick={() => setOpen(true)}>+ Nuevo conteo</Button>}
+      </div>
+
+      {/* Cada conteo es una sesión, como en SPS: avance de escaneo y botón para continuar. */}
+      {shown.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((c) => {
+            const scanned = c.inventory_count_scans?.[0]?.count ?? 0;
+            const pct = c.expected_units > 0 ? Math.min(100, Math.round((scanned / c.expected_units) * 100)) : 0;
+            const left = Math.max(0, c.expected_units - scanned);
+            const isOpen = c.status === "abierto";
+            return (
+              <article key={c.id} className="flex flex-col rounded-(--radius-card) border border-(--border-card) bg-(--surface) p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link href={`/erp/inventory/conteo/${c.id}`} className="font-mono text-sm font-medium text-(--ink) hover:underline">{c.folio}</Link>
+                    <p className="truncate text-sm text-(--ink)">{c.products ? c.products.name : "Toda la bodega"} · {c.warehouses?.code ?? "—"}</p>
+                    {c.notes && <p className="truncate text-xs text-(--ink-muted)">{c.notes}</p>}
+                  </div>
+                  <Badge tone={COUNT_STATUS[c.status].tone} className="shrink-0">{COUNT_STATUS[c.status].label}</Badge>
+                </div>
+                <div className="mt-4">
+                  <div className="flex items-baseline justify-between text-xs">
+                    <span className="text-(--ink-muted)">Escaneadas</span>
+                    <span className="tabular-nums text-(--ink)"><span className="text-base font-medium">{scanned}</span> de {c.expected_units}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-(--surface-subtle)" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Avance del conteo ${c.folio}`}>
+                    <div className={cn("h-full rounded-full transition-[width]", c.status === "cerrado" ? "bg-ok" : "bg-(--ink)")} style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="mt-1 text-[11px] text-(--ink-muted)">
+                    {isOpen ? (left ? `Faltan ${left} por escanear` : "Todas escaneadas: ya se puede cerrar") : c.closed_at ? `Cerrado el ${formatDate(c.closed_at)}${c.closed_by && people[c.closed_by] ? ` por ${people[c.closed_by]}` : ""}` : "—"}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-(--border-card) pt-3 text-xs text-(--ink-muted)">
+                  <span>Abierto el {formatDate(c.started_at)}{c.started_by && people[c.started_by] ? ` · ${people[c.started_by]}` : ""}</span>
+                  <Button size="sm" variant={isOpen ? "primary" : "secondary"} onClick={() => router.push(`/erp/inventory/conteo/${c.id}`)}>{isOpen ? "Continuar" : "Ver"}</Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
+          <EmptyState
+            title={counts.length ? "No hay conteos abiertos" : "Empieza el conteo del mes"}
+            description="El conteo físico es mensual: abre un conteo, escanea cada placa con el lector y ciérralo. Lo que falte se propone como ajuste para que Gerencia lo apruebe."
+            action={canCount ? <Button size="sm" onClick={() => setOpen(true)}>+ Nuevo conteo</Button> : undefined}
+          />
         </div>
       )}
-      <Table>
-        <THead>
-          <tr><TH>Folio</TH><TH>Bodega</TH><TH>Alcance</TH><TH>Abierto</TH><TH>Por</TH><TH className="text-right">Esperadas</TH><TH className="text-right">Escaneadas</TH><TH>Estado</TH><TH>Cerrado</TH></tr>
-        </THead>
-        <tbody>
-          {counts.map((c) => (
-            <TR key={c.id} className="cursor-pointer" onClick={() => router.push(`/erp/inventory/conteo/${c.id}`)}>
-              <TD className="font-mono text-xs font-semibold"><Link href={`/erp/inventory/conteo/${c.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{c.folio}</Link></TD>
-              <TD className="text-sm">{c.warehouses?.code ?? "—"}</TD>
-              <TD className="text-sm">{c.products ? c.products.name : "Toda la bodega"}</TD>
-              <TD className="text-sm">{formatDate(c.started_at)}</TD>
-              <TD className="text-sm">{(c.started_by && people[c.started_by]) || "—"}</TD>
-              <TD className="text-right tabular-nums">{c.expected_units}</TD>
-              <TD className="text-right tabular-nums">{c.inventory_count_scans?.[0]?.count ?? 0}</TD>
-              <TD><Badge tone={COUNT_STATUS[c.status].tone}>{COUNT_STATUS[c.status].label}</Badge></TD>
-              <TD className="text-sm">{c.closed_at ? formatDate(c.closed_at) : "—"}</TD>
-            </TR>
-          ))}
-          {!counts.length && <EmptyRow colSpan={9}>Aún no hay conteos. El conteo físico es mensual: abre uno y escanea las placas con el lector.</EmptyRow>}
-        </tbody>
-      </Table>
 
       <Dialog
         open={open}

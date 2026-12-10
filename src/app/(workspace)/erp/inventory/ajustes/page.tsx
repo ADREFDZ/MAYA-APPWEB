@@ -25,7 +25,7 @@ export default async function AjustesPage() {
     <div className="space-y-6">
       <PageHeader
         title={en ? "Inventory Adjustments" : "Ajustes de inventario"}
-        description={en ? "To propose an adjustment, open the slab in Inventory → Location, adjustments and history." : "Para proponer un ajuste abre la placa en Inventario → «Ubicación, ajustes e historial»."}
+        description={en ? "Warehouse proposes, management approves. Nothing is deducted until approved." : "Almacén propone y Gerencia aprueba. Nada se descuenta hasta que se aprueba."}
       />
       {adjs.error && <Alert tone="danger">No se pudieron cargar los ajustes. Intenta de nuevo.</Alert>}
       <AdjustmentsView
@@ -33,6 +33,7 @@ export default async function AjustesPage() {
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
         userId={user.id}
         canApprove={p.has("erp.inventory.approve")}
+        perms={{ userId: user.id, hold: p.has("erp.holds.manage"), releaseAny: p.has("erp.holds.release_any"), adjust: p.has("erp.inventory.adjust"), approve: p.has("erp.inventory.approve") }}
       />
     </div>
   );
