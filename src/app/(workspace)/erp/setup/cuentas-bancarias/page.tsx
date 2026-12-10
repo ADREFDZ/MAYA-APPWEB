@@ -1,0 +1,24 @@
+import { redirect } from "next/navigation";
+import { Alert, PageHeader } from "@/components/ui";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
+import { BanksView, type BankRow } from "./banks-view";
+
+export const metadata = { title: "Cuentas bancarias" };
+
+/** Cuentas bancarias de MAYA (ADR-075): fuente única para documentos impresos, cobros, pagos y pólizas. */
+export default async function CuentasBancariasPage() {
+  const user = await getCurrentUser();
+  const p = user.permissions;
+  const canEdit = p.has("erp.config.manage") || p.has("admin.config.manage") || p.has("finance.payables.manage");
+  if (!canEdit && !p.has("finance.read") && !p.has("erp.orders.read")) redirect("/");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("bank_accounts").select("id, bank_name, currency_code, account_number, clabe, ledger_account, show_on_documents, position, notes, is_active").order("is_active", { ascending: false }).order("position").order("bank_name");
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Cuentas bancarias" description="Se dan de alta una vez y de aquí las toman la cotización y el pedido impresos; después, cobros, pagos y pólizas." />
+      {error && <Alert tone="danger">No se pudieron cargar. Revisa que se haya corrido la migración 20261210160000.</Alert>}
+      <BanksView initial={(data ?? []) as BankRow[]} canEdit={canEdit} />
+    </div>
+  );
+}

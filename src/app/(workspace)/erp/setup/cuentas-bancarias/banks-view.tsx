@@ -1,0 +1,101 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Badge, Button, Checkbox, Dialog, EmptyState, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { realtimeClient, useRealtime } from "@/lib/realtime";
+import { saveBankAccount } from "../actions";
+
+export type BankRow = { id: string; bank_name: string; currency_code: string; account_number: string | null; clabe: string | null; ledger_account: string | null; show_on_documents: boolean; position: number; notes: string | null; is_active: boolean };
+const SELECT = "id, bank_name, currency_code, account_number, clabe, ledger_account, show_on_documents, position, notes, is_active";
+const sort = (l: BankRow[]) => [...l].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.position - b.position || a.bank_name.localeCompare(b.bank_name, "es"));
+
+export function BanksView({ initial, canEdit }: { initial: BankRow[]; canEdit: boolean }) {
+  const toast = useToast();
+  const [rows, setRows] = useState(initial);
+  const [editing, setEditing] = useState<BankRow | "new" | null>(null);
+  const upsert = (r: BankRow) => setRows((l) => sort(l.some((x) => x.id === r.id) ? l.map((x) => (x.id === r.id ? r : x)) : [...l, r]));
+  const refetch = async (id: string) => {
+    const { data } = await realtimeClient().from("bank_accounts").select(SELECT).eq("id", id).maybeSingle();
+    if (data) upsert(data as BankRow);
+    else setRows((l) => l.filter((x) => x.id !== id));
+  };
+  useRealtime<{ id?: string }>(["erp:config"], ({ table, record, old }) => {
+    if (table !== "bank_accounts") return;
+    const id = record?.id ?? old?.id;
+    if (id) void refetch(id);
+  }, {
+    onResync: async () => {
+      const { data } = await realtimeClient().from("bank_accounts").select(SELECT);
+      if (data) setRows(sort(data as BankRow[]));
+    },
+  });
+
+  return (
+    <div className="max-w-4xl space-y-3">
+      {canEdit && <div className="flex justify-end"><Button size="sm" onClick={() => setEditing("new")}>+ Nueva cuenta</Button></div>}
+      {rows.length ? (
+        <ul className="divide-y divide-(--border-card) rounded-2xl border border-(--border-card)">
+          {rows.map((b) => (
+            <li key={b.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 text-sm ${b.is_active ? "" : "opacity-60"}`}>
+              <div className="min-w-[200px] flex-1">
+                <p className="font-semibold text-(--ink)">{b.bank_name} · {b.currency_code}</p>
+                <p className="text-xs text-(--ink-muted)">{[b.account_number && `Cuenta ${b.account_number}`, b.clabe && `CLABE ${b.clabe}`].filter(Boolean).join(" · ") || "Sin número"}</p>
+              </div>
+              <span className="text-xs text-(--ink-muted)">{b.ledger_account ? `Cuenta contable ${b.ledger_account}` : "Sin cuenta contable"}</span>
+              {b.show_on_documents && b.is_active && <Badge tone="info">Sale en documentos</Badge>}
+              {!b.is_active && <Badge>Inactiva</Badge>}
+              {canEdit && <Button size="sm" variant="ghost" onClick={() => setEditing(b)}>Editar</Button>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title="Sin cuentas bancarias" description="Da de alta las cuentas donde los clientes pagan para que salgan en la cotización y el pedido." />
+      )}
+      {editing && (
+        <BankDialog
+          row={editing === "new" ? null : editing}
+          nextPosition={rows.length ? Math.max(...rows.map((r) => r.position)) + 1 : 0}
+          onClose={() => setEditing(null)}
+          onSaved={async (id, isNew) => {
+            toast.ok(isNew ? "Cuenta dada de alta" : "Cuenta guardada");
+            setEditing(null);
+            await refetch(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function BankDialog({ row, nextPosition, onClose, onSaved }: { row: BankRow | null; nextPosition: number; onClose: () => void; onSaved: (id: string, isNew: boolean) => void }) {
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  const [v, setV] = useState({
+    bank_name: row?.bank_name ?? "", currency_code: row?.currency_code ?? "MXN", account_number: row?.account_number ?? "", clabe: row?.clabe ?? "",
+    ledger_account: row?.ledger_account ?? "", show_on_documents: row?.show_on_documents ?? true, is_active: row?.is_active ?? true,
+    position: String(row?.position ?? nextPosition), notes: row?.notes ?? "",
+  });
+  const f = (k: "bank_name" | "account_number" | "clabe" | "ledger_account" | "position" | "notes") => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
+  const save = () =>
+    start(async () => {
+      const r = await saveBankAccount(row?.id ?? null, v);
+      if (!r.ok) return void toast.error(r.error);
+      onSaved(r.data!.id, !row);
+    });
+  return (
+    <Dialog open onClose={onClose} title={row ? `${row.bank_name} · ${row.currency_code}` : "Nueva cuenta bancaria"}
+      footer={<div className="flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Regresar</Button><Button disabled={pending || v.bank_name.trim().length < 2} onClick={save}>Guardar</Button></div>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Banco *" htmlFor="ba-bank"><Input id="ba-bank" maxLength={80} {...f("bank_name")} /></Field>
+        <Field label="Moneda" htmlFor="ba-cur"><Select id="ba-cur" value={v.currency_code} onChange={(e) => setV((x) => ({ ...x, currency_code: e.target.value }))}><option>MXN</option><option>USD</option><option>EUR</option></Select></Field>
+        <Field label="Número de cuenta" htmlFor="ba-acc"><Input id="ba-acc" inputMode="numeric" maxLength={30} {...f("account_number")} /></Field>
+        <Field label="CLABE (18 dígitos)" htmlFor="ba-clabe"><Input id="ba-clabe" inputMode="numeric" maxLength={22} {...f("clabe")} /></Field>
+        <Field label="Cuenta contable" htmlFor="ba-gl" hint="Como en el catálogo, p. ej. 102.010. Se usará para las pólizas."><Input id="ba-gl" maxLength={30} {...f("ledger_account")} /></Field>
+        <Field label="Orden en documentos" htmlFor="ba-pos"><Input id="ba-pos" type="number" min={0} max={999} {...f("position")} /></Field>
+        <Field label="Notas" htmlFor="ba-notes" className="sm:col-span-2"><Textarea id="ba-notes" rows={2} maxLength={500} {...f("notes")} /></Field>
+        <Checkbox label="Sale en cotizaciones y pedidos impresos" checked={v.show_on_documents} onChange={(e) => setV((x) => ({ ...x, show_on_documents: e.target.checked }))} />
+        <Checkbox label="Activa" checked={v.is_active} onChange={(e) => setV((x) => ({ ...x, is_active: e.target.checked }))} />
+      </div>
+    </Dialog>
+  );
+}

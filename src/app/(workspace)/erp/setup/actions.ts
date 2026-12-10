@@ -131,3 +131,54 @@ export async function saveReceivingRules(values: unknown): Promise<ErpResult> {
   if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// Documentos impresos y cuentas bancarias (ADR-075)
+// ---------------------------------------------------------------------------
+const optText = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v ?? null), z.string().max(max).nullable());
+
+export async function saveDocumentSettings(values: unknown): Promise<ErpResult> {
+  if (!(await canManageErp())) return { ok: false, error: "Solo quien administra el ERP cambia los documentos impresos." };
+  const parsed = z
+    .object({
+      branch_id: z.uuid().nullable(),
+      rfc: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() || null : null), z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, "RFC inválido").nullable()),
+      quote_terms: optText(8000),
+      order_terms: optText(8000),
+    })
+    .safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
+  const supabase = await createClient();
+  const { data: s } = await supabase.from("sales_settings").select("id").limit(1).maybeSingle();
+  if (!s) return { ok: false, error: "No hay configuración de ventas." };
+  const r1 = await supabase.from("sales_settings").update({ quote_terms: parsed.data.quote_terms, order_terms: parsed.data.order_terms }).eq("id", (s as { id: string }).id);
+  if (r1.error) return { ok: false, error: r1.error.message };
+  if (parsed.data.branch_id) {
+    const r2 = await supabase.from("branches").update({ rfc: parsed.data.rfc }).eq("id", parsed.data.branch_id);
+    if (r2.error) return { ok: false, error: r2.error.message };
+  }
+  return { ok: true };
+}
+
+const bankSchema = z.object({
+  bank_name: z.string().trim().min(2, "Escribe el banco").max(80),
+  currency_code: z.enum(["MXN", "USD", "EUR"]),
+  account_number: optText(30),
+  clabe: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "") || null : null), z.string().regex(/^[0-9]{18}$/, "La CLABE lleva 18 dígitos").nullable()),
+  ledger_account: optText(30),
+  show_on_documents: z.boolean(),
+  is_active: z.boolean(),
+  position: z.coerce.number().int().min(0).max(999),
+  notes: optText(500),
+});
+
+export async function saveBankAccount(id: string | null, values: unknown): Promise<ErpResult<{ id: string }>> {
+  const parsed = bankSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la cuenta." };
+  if (id && !z.uuid().safeParse(id).success) return { ok: false, error: "Datos inválidos." };
+  const supabase = await createClient();
+  const q = id ? supabase.from("bank_accounts").update(parsed.data).eq("id", id).select("id").single() : supabase.from("bank_accounts").insert(parsed.data).select("id").single();
+  const { data, error } = await q;
+  if (error || !data) return { ok: false, error: error?.code === "42501" ? "Sin permiso para cambiar cuentas bancarias." : (error?.message ?? "No se pudo guardar.") };
+  return { ok: true, data: { id: (data as { id: string }).id } };
+}
