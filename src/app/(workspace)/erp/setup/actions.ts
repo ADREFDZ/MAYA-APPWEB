@@ -112,3 +112,22 @@ export async function saveCatalogRow(
   if (!data?.length) return { ok: false, error: "No tienes permiso para cambiar este registro." };
   return { ok: true, data: data[0] as Record<string, unknown> };
 }
+
+// ---------------------------------------------------------------------------
+// Reglas de recepción (I-3, ADR-072)
+// ---------------------------------------------------------------------------
+export async function saveReceivingRules(values: unknown): Promise<ErpResult> {
+  if (!(await canManageErp())) return { ok: false, error: "Solo quien administra el ERP cambia estas reglas." };
+  const parsed = z
+    .object({
+      sample_per_block: z.coerce.number().int().min(0, "Mínimo 0").max(50, "Máximo 50"),
+      measure_wins: z.enum(["real", "packing_list"]),
+      damaged_to: z.enum(["danada", "pendiente_inspeccion"]),
+    })
+    .safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa las reglas." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_inventory_settings_save", { p: parsed.data });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}

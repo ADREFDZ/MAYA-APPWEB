@@ -14,12 +14,13 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
   const p = user.permissions;
   if (!PURCHASING_PERMS.some((x) => p.has(x))) redirect("/");
   const supabase = await createClient();
-  const [sipl, lines, people, wh, locs] = await Promise.all([
+  const [sipl, lines, people, wh, checks] = await Promise.all([
     supabase.from("supplier_invoices").select(SIPL_SELECT).eq("id", id).maybeSingle(),
     supabase.from("supplier_invoice_lines").select(SIPL_LINE_SELECT).eq("sipl_id", id).order("position"),
     supabase.rpc("crm_people"),
     supabase.from("warehouses").select("id, code, name").eq("is_active", true).eq("holds_stock", true).order("code"),
-    supabase.from("warehouse_locations").select("id, warehouse_id, code").eq("is_active", true).order("code"),
+    // Revisión de la recepción guiada (I-3): quién marcó qué, y qué placas no llegaron.
+    supabase.from("sipl_receipt_checks").select("stock_unit_id, result, notes").eq("sipl_id", id),
   ]);
   if (!sipl.data) notFound();
   const showCosts = canSeePurchaseCosts(p);
@@ -40,7 +41,7 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
       lines={list}
       slabs={((slabs.data ?? []) as unknown as SiplSlab[]).sort((a, b) => serialNo(a.serial) - serialNo(b.serial))}
       warehouses={(wh.data ?? []) as { id: string; code: string; name: string }[]}
-      locations={(locs.data ?? []) as { id: string; warehouse_id: string; code: string }[]}
+      checks={Object.fromEntries(((checks.data ?? []) as { stock_unit_id: string; result: "bien" | "danada" | "falta"; notes: string | null }[]).map((c) => [c.stock_unit_id, c]))}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
       userId={user.id}
       canPurchase={canPurchase}
