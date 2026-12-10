@@ -30,6 +30,8 @@ export const SPS_SECTIONS: SpsSection[] = [
         links: [
           { es: "Ubicaciones", en: "Locations", href: "/erp/setup/ubicaciones", permission: CONFIG },
           { es: "Reglas de recepción", en: "Receiving Rules", href: "/erp/setup/recepcion", permission: CONFIG },
+          { es: "Documentos impresos", en: "Printed Documents", href: "/erp/setup/documentos", permission: CONFIG },
+          { es: "Cuentas bancarias", en: "Bank Accounts", href: "/erp/setup/cuentas-bancarias", permission: CONFIG },
           { es: "Usuarios", en: "User Admin", href: "/erp/setup/usuarios", permission: "admin.users.read" },
           { es: "Roles y permisos", en: "Roles & Permissions", href: "/erp/setup/roles", permission: "admin.users.read" },
           { es: "Herramientas de administración", en: "Admin Tools", href: "/erp/setup/avance", permission: CONFIG },
@@ -310,6 +312,7 @@ export const SPS_SECTIONS: SpsSection[] = [
       {
         es: "Bancos", en: "Banking",
         links: [
+          { es: "Cuentas bancarias", en: "Bank Accounts", href: "/erp/setup/cuentas-bancarias", permission: ["erp.config.manage", "admin.config.manage", "finance.payables.manage", "finance.read"] },
           { es: "Depósitos", en: "Deposits", phase: 4 },
           { es: "Traspasos", en: "Transfers", phase: 4 },
           { es: "Conciliación", en: "Reconciliation", phase: 4 },
