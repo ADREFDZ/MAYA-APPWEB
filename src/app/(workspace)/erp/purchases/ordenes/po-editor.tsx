@@ -6,7 +6,7 @@ import { Alert, Button, Combobox, Field, Input, Select, Textarea, useToast } fro
 import { BackLink } from "@/components/layout/back-link";
 import { UNIT_SHORT } from "@/lib/erp/inventory";
 import { money } from "../../sales/shared";
-import { savePo } from "../actions";
+import { issuePo, savePo } from "../actions";
 import type { PoLine, PoRow } from "../shared";
 import type { EditorData } from "./editor-data";
 
@@ -63,14 +63,26 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
   };
   const addCharge = () => setLines((ls) => [...ls, { key: key(), line_kind: "cargo", product_id: null, description: "", unit_code: data.units.includes("PZA") ? "PZA" : data.units[0], qty: "1", unit_cost: "", eta: "", notes: "" }]);
 
+  const payload = () => ({
+    ...h,
+    exchange_rate: h.currency_code === "MXN" ? null : h.exchange_rate,
+    sales_order_id: po?.sales_order_id ?? null,
+    lines: lines.map((l) => ({ line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: l.qty, unit_cost: l.unit_cost, eta: l.eta, notes: l.notes })),
+  });
+  // Emitir = aprobar la OC: primero se guarda lo que esté en pantalla y luego se emite (erp_po_issue valida permisos).
+  const issue = () =>
+    start(async () => {
+      if (!po) return;
+      const r = await savePo(po.id, payload());
+      if (!r.ok) return void toast.error(r.error);
+      const i = await issuePo(po.id);
+      if (!i.ok) return void toast.error(i.error);
+      toast.ok("OC emitida");
+      router.refresh();
+    });
   const save = () =>
     start(async () => {
-      const r = await savePo(po?.id ?? null, {
-        ...h,
-        exchange_rate: h.currency_code === "MXN" ? null : h.exchange_rate,
-        sales_order_id: po?.sales_order_id ?? null,
-        lines: lines.map((l) => ({ line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: l.qty, unit_cost: l.unit_cost, eta: l.eta, notes: l.notes })),
-      });
+      const r = await savePo(po?.id ?? null, payload());
       if (!r.ok) return void toast.error(r.error);
       toast.ok(po ? "OC guardada" : "OC creada en borrador");
       router.replace(`/erp/purchases/ordenes/${r.data!.id}`);
@@ -169,8 +181,11 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
       </section>
 
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <p className="text-xs text-(--ink-muted)">Se guarda en borrador. La emites desde la OC cuando esté lista: eso la aprueba.</p>
-        <Button disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? "Guardar cambios" : "Crear OC"}</Button>
+        <p className="text-xs text-(--ink-muted)">Se guarda en borrador. Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL.</p>
+        <div className="flex gap-2">
+          <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? "Guardar cambios" : "Crear OC"}</Button>
+          {po && <Button disabled={pending || !h.supplier_id || !lines.length} onClick={issue}>Emitir OC</Button>}
+        </div>
       </div>
     </div>
   );
