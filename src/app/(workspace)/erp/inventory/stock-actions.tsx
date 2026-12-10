@@ -131,12 +131,12 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
 type Reason = { code: string; name: string; direction: "entrada" | "salida" | "ambos" };
 
 /** Ajustes de la placa: proponer (Almacén), aprobar o rechazar (Dirección / Operaciones) y su historial. */
-export function AdjustBlock({ row, perms, people, onChanged }: { row: StockRow; perms: StockPerms; people: Map<string, string>; onChanged: (id: string) => void }) {
+export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false }: { row: StockRow; perms: StockPerms; people: Map<string, string>; onChanged: (id: string) => void; /** Abre el formulario de una vez (desde «+ Nuevo ajuste»). */ initialOpen?: boolean }) {
   const toast = useToast();
   const [pending, start] = useTransition();
   const [list, setList] = useState<AdjustmentRow[] | null>(null);
   const [reasons, setReasons] = useState<Reason[]>([]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [dir, setDir] = useState<"salida" | "entrada">("salida");
   const [qty, setQty] = useState("");
   const [reason, setReason] = useState("");

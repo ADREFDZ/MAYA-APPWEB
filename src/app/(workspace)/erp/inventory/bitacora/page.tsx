@@ -17,6 +17,16 @@ export default async function BitacoraPage() {
     supabase.rpc("crm_people"),
   ]);
 
+  // Referencias de salidas («SAL-000001 · pedido 9001 · …»): enlace a la remisión y al pedido.
+  const refs = ((moves.data ?? []) as unknown as MovementRow[]).map((m) => m.reference ?? "");
+  const delFolios = [...new Set(refs.map((r) => r.match(/\b(SAL-\d+)\b/)?.[1]).filter(Boolean))] as string[];
+  const orderFolios = [...new Set(refs.map((r) => r.match(/\bpedido (\d+)\b/i)?.[1]).filter(Boolean))] as string[];
+  const [dels, ords] = await Promise.all([
+    delFolios.length ? supabase.from("sales_deliveries").select("id, folio").in("folio", delFolios) : { data: [] },
+    orderFolios.length ? supabase.from("sales_orders").select("id, folio").in("folio", orderFolios) : { data: [] },
+  ]);
+  const toMap = (d: { id: string; folio: string }[] | null) => Object.fromEntries((d ?? []).map((x) => [x.folio, x.id]));
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -27,6 +37,8 @@ export default async function BitacoraPage() {
       <MovementsView
         initialRows={(moves.data ?? []) as unknown as MovementRow[]}
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]))}
+        deliveries={toMap(dels.data as { id: string; folio: string }[] | null)}
+        orders={toMap(ords.data as { id: string; folio: string }[] | null)}
       />
     </div>
   );

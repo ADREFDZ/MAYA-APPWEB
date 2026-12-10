@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Card, EmptyRow, SearchInput, Table, TD, TH, THead, TR } from "@/components/ui";
+import { EmptyRow, SearchInput, SegmentBar, StatFilter, Table, TD, TH, THead, TR, type StatTone } from "@/components/ui";
 import { formatMoney, formatQty } from "@/lib/erp/inventory";
 
 export type AgingUnit = { id: string; product_id: string; product_name: string; sku: string; unit_code: string; received_on: string | null; created_at: string; qty_on_hand: number; status: string; warehouse_code: string | null };
@@ -16,12 +16,15 @@ const BUCKETS = [
   { key: "b4", label: "Más de 2 años", max: Infinity },
 ] as const;
 type BucketKey = (typeof BUCKETS)[number]["key"];
+/** Color por antigüedad: lo reciente en verde, lo viejo en amarillo (para la barra y las tarjetas). */
+const BUCKET_TONE: Record<BucketKey, StatTone> = { b0: "ok", b1: "info", b2: "neutral", b3: "warning", b4: "warning" };
 const DAY = 86_400_000;
 
 type Row = { product_id: string; name: string; sku: string; unit: string; slabs: number; qty: number; value: number; currency: string | null; oldest: number; byBucket: Record<BucketKey, number>; avgDays: number };
 
 export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<string, { landed: number; currency: string }> | null }) {
   const [query, setQuery] = useState("");
+  const [bucket, setBucket] = useState<BucketKey | null>(null);
   const [sort, setSort] = useState<"oldest" | "qty" | "value" | "name">("oldest");
   const [today] = useState(() => Date.now());
 
@@ -56,21 +59,26 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows
-      .filter((r) => !q || r.name.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q))
+      .filter((r) => (!bucket || r.byBucket[bucket] > 0) && (!q || r.name.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q)))
       .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name, "es") : sort === "qty" ? b.qty - a.qty : sort === "value" ? b.value - a.value : b.avgDays - a.avgDays));
-  }, [rows, query, sort]);
+  }, [rows, query, sort, bucket]);
   const totalQty = BUCKETS.reduce((a, b) => a + totals.qty[b.key], 0);
   const currency = rows.find((r) => r.currency)?.currency ?? "MXN";
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-5">
+      {/* Los rangos también filtran: tocar «1–2 años» deja solo los materiales con placas de esa edad. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {BUCKETS.map((b) => (
-          <Card key={b.key} className="p-4">
-            <p className="text-xs text-(--ink-muted)">{b.label}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-(--ink)">{formatQty(totals.qty[b.key], "M2")}</p>
-            <p className="text-xs tabular-nums text-(--ink-muted)">{totalQty ? Math.round((totals.qty[b.key] / totalQty) * 100) : 0}% del inventario</p>
-          </Card>
+          <StatFilter
+            key={b.key}
+            tone={BUCKET_TONE[b.key]}
+            label={b.label}
+            value={formatQty(totals.qty[b.key], "M2")}
+            hint={`${totalQty ? Math.round((totals.qty[b.key] / totalQty) * 100) : 0}% del inventario`}
+            active={bucket === b.key}
+            onClick={() => setBucket((cur) => (cur === b.key ? null : b.key))}
+          />
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -101,12 +109,13 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
           {visible.map((r) => (
             <TR key={r.product_id}>
               <TD>
-                <Link href={`/erp/lists/productos/${r.product_id}`} className="font-medium text-(--ink) hover:underline">{r.name}</Link>
+                <Link href={`/erp/inventory/busqueda?q=${encodeURIComponent(r.sku)}`} className="font-medium text-(--ink) hover:underline" title="Ver sus placas en Búsqueda de inventario">{r.name}</Link>
                 <span className="block font-mono text-xs text-(--ink-muted)">{r.sku}</span>
+                <SegmentBar className="mt-1.5 w-40" segments={BUCKETS.map((b) => ({ value: r.byBucket[b.key], tone: BUCKET_TONE[b.key], label: b.label }))} />
               </TD>
               <TD className="text-right tabular-nums">{r.slabs}</TD>
               {BUCKETS.map((b) => (
-                <TD key={b.key} className={`whitespace-nowrap text-right tabular-nums ${r.byBucket[b.key] ? "" : "text-(--ink-muted)"}`}>{r.byBucket[b.key] ? formatQty(r.byBucket[b.key], r.unit) : "—"}</TD>
+                <TD key={b.key} className={`whitespace-nowrap text-right tabular-nums ${r.byBucket[b.key] ? (bucket === b.key ? "font-medium text-(--ink)" : "") : "text-(--ink-muted)"}`}>{r.byBucket[b.key] ? formatQty(r.byBucket[b.key], r.unit) : "—"}</TD>
               ))}
               <TD className="whitespace-nowrap text-right font-medium tabular-nums">{formatQty(r.qty, r.unit)}</TD>
               <TD className="text-right tabular-nums">{r.avgDays}</TD>
@@ -114,7 +123,7 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
               {costs && <TD className="text-right tabular-nums">{r.currency ? formatMoney(r.value, r.currency) : "—"}</TD>}
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={costs ? 11 : 10}>{rows.length ? "Ningún material coincide." : "No hay inventario en bodega."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={costs ? 11 : 10}>{rows.length ? (bucket ? "Ningún material tiene placas en ese rango." : "Ningún material coincide.") : "No hay inventario en bodega."}</EmptyRow>}
         </tbody>
       </Table>
       {costs && totals.value > 0 && <p className="text-right text-sm text-(--ink-muted)">Valor total a costo aterrizado: <span className="font-semibold text-(--ink)">{formatMoney(totals.value, currency)}</span></p>}
