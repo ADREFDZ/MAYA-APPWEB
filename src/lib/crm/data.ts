@@ -8,7 +8,7 @@ export type BoardAlert = { id: string; severity: string; title: string };
 
 const SELECT: Record<CrmKind, string> = {
   lead: "id, code, name, stage, stage_changed_at, next_follow_up, owner_id, origin, client_type, location, whatsapp_e164, email, instagram, quote_sps, disqualify_reason, comments, comments_aa, project, company, contact_name, assigned_at, assigned_by, past_comments, updated_at, updated_by, created_by, deal_id, source_request_id, custom_fields, created_at, deal:deals!leads_deal_fk(code, stage)",
-  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, location, sps_mxn, closed_at, negocio, project_type, advance_pct, custom_fields, created_at, created_by, updated_at, updated_by, account_id, contact_id, opportunity_number, value_source, value_ref, value_quote_id, value_order_id, value_currency, value_fx_rate, value_fx_date",
+  deal: "id, code, lead_id, name, stage, stage_changed_at, next_follow_up, owner_id, business_line, value_mxn, value_usd, expected_close, forecast, samples, quote_sps, contact_name, amount_paid, so_sps, loss_reason, quote_sent_at, comments, comments_aa, location, sps_mxn, closed_at, negocio, project_type, advance_pct, custom_fields, created_at, created_by, updated_at, updated_by, account_id, contact_id, opportunity_number, value_source, value_ref, value_quote_id, value_order_id, value_currency, value_fx_rate, value_fx_date, contact:contacts!deals_contact_id_fkey(first_name, last_name)",
 };
 
 /** Registros, listas, vendedores y alertas para un tablero (RLS decide qué ve cada quien). */

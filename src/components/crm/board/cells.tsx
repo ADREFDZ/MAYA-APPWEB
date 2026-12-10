@@ -34,6 +34,12 @@ export function optionLabel(options: CrmOption[], list: string | undefined, code
 }
 
 export function cellValue(row: Row, key: string): unknown {
+  // Deals: «Contacto» muestra el contacto principal del proyecto; si no hay, el texto que venía de Monday.
+  if (key === "contact_name") {
+    const c = row.contact as { first_name?: string | null; last_name?: string | null } | null | undefined;
+    const name = c ? [c.first_name, c.last_name].filter(Boolean).join(" ") : "";
+    return name || row.contact_name;
+  }
   return key.startsWith("c_") ? (row.custom_fields as Record<string, unknown> | undefined)?.[key] : row[key];
 }
 
