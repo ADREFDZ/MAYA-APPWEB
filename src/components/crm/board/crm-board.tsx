@@ -134,7 +134,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         const i = prev.findIndex((r) => r.id === rec.id);
         if (i < 0) return [rec, ...prev];
         const next = prev.slice();
-        next[i] = { ...prev[i], ...rec, deal: prev[i].deal };
+        // El aviso trae la fila sin sus datos ligados: se conservan (el contacto, solo si no cambió).
+        next[i] = { ...prev[i], ...rec, deal: prev[i].deal, contact: rec.contact_id === prev[i].contact_id ? prev[i].contact : null };
         return next;
       });
       if (!mine) {

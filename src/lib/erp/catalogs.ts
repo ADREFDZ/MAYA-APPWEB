@@ -132,12 +132,26 @@ export const CATALOGS: CatalogDef[] = [
     orderBy: "rate_date",
     editors: ["finance.fx.manage"],
     canCreate: true,
-    defaults: { base_currency_code: "MXN" },
+    defaults: { base_currency_code: "MXN", source: "manual" },
     columns: [
       { key: "rate_date", label: "Fecha", type: "date", required: true, width: "w-36" },
       { key: "currency_code", label: "Moneda", type: "select", required: true, width: "w-28" },
       { key: "rate", label: "Pesos por unidad", type: "number", required: true, min: 0.0001, max: 1000 },
-      { key: "source", label: "Fuente", type: "text", maxLength: 40, hint: "Ej. DOF, Banxico, banco" },
+      {
+        key: "source",
+        label: "Fuente",
+        type: "select",
+        required: true,
+        width: "w-36",
+        hint: "El DOF llega solo cada día hábil; si hay dos el mismo día, gana el DOF.",
+        // Los mismos valores que acepta la base (exchange_rates_source_check).
+        options: [
+          { value: "manual", label: "Captura manual" },
+          { value: "dof", label: "DOF (Banxico FIX)" },
+          { value: "banxico", label: "Banxico (otro)" },
+          { value: "documento", label: "De un documento" },
+        ],
+      },
     ],
   },
   {
