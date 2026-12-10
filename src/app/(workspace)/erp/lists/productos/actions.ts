@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { PRODUCT_COLUMNS } from "./shared";
 import { friendlyDbError, priceSchema, productSchema, PRODUCT_TYPES, STOCK_KINDS } from "@/lib/erp/inventory";
+import { imageFiles, isOriginalPath } from "@/lib/erp/product-image";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string; fields?: Record<string, string> };
 
@@ -159,13 +160,20 @@ export async function importSpsCatalog(payload: unknown): Promise<ActionResult<I
   return { ok: true, data: data as ImportResult };
 }
 
-/** Foto del producto ya subida al almacenamiento «product-images»: se guarda su ruta en la ficha. */
+/**
+ * Foto del producto ya subida a «product-images» (original + copias, ADR-076): se guarda su ruta en la ficha
+ * y se borran los archivos de la foto anterior.
+ */
 export async function setProductImage(id: string, path: string): Promise<ActionResult> {
   if (!(await canManage())) return { ok: false, error: "No tienes permiso para editar el catálogo." };
-  if (!z.uuid().safeParse(id).success || !new RegExp(`^${id}/[0-9]+\\.(jpg|png|webp)$`).test(path)) return { ok: false, error: "Foto inválida." };
+  if (!z.uuid().safeParse(id).success || !isOriginalPath(id, path)) return { ok: false, error: "Foto inválida." };
   const supabase = await createClient();
+  const { data: before } = await supabase.from("products").select("image_path").eq("id", id).maybeSingle();
   const { error } = await supabase.from("products").update({ image_path: path }).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar la foto.") };
+  const old = before?.image_path as string | null | undefined;
+  // Limpieza de la foto anterior: si falla, la ficha ya quedó con la nueva y solo sobra espacio.
+  if (old && old !== path && isOriginalPath(id, old)) await supabase.storage.from("product-images").remove(imageFiles(old));
   return { ok: true };
 }
 

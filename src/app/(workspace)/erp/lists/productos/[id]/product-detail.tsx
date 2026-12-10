@@ -132,8 +132,15 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
         <Card className="space-y-4 p-5">
           <div className="flex gap-4">
             {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt={p.name} className="size-28 shrink-0 rounded-2xl object-cover" />
+              <div className="shrink-0 space-y-1 text-center">
+                <a href={productImageUrl(p.image_path, "lg") ?? undefined} target="_blank" rel="noreferrer" title="Ver en grande">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo} alt={p.name} className="size-28 rounded-2xl object-cover" />
+                </a>
+                <a href={productImageUrl(p.image_path, "original") ?? undefined} target="_blank" rel="noreferrer" className="block text-[11px] text-(--ink-muted) underline-offset-2 hover:underline">
+                  Ver original
+                </a>
+              </div>
             ) : (
               <span className="flex size-28 shrink-0 items-center justify-center rounded-2xl bg-(--surface-subtle) text-xs text-(--ink-muted)">Sin foto</span>
             )}

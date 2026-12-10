@@ -2,7 +2,8 @@
 
 import { ORIGIN_COUNTRIES, OriginMap } from "@/components/erp/origin-map";
 import Link from "next/link";
-import { productImageUrl } from "@/lib/erp/product-image";
+import { imageVariantPath, productImageUrl } from "@/lib/erp/product-image";
+import { PHOTO_COPIES, makeCopy } from "@/lib/erp/image-optimize";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -882,24 +883,45 @@ function fillFromSku(f: FormState, key: SkuPartKey, name: string): FormState {
   return f;
 }
 
-/** Foto del producto: se sube al almacenamiento de fotos y se guarda en la ficha. */
+/**
+ * Foto del producto (ADR-076): la original se sube intacta y, junto, una copia para ver en grande y una
+ * miniatura hechas en el navegador. Si algo falla, se borra lo que alcanzó a subir.
+ */
 function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; canManage: boolean; onSaved: (path: string) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) return void toast.error("Usa una foto JPG, PNG o WebP de máximo 5 MB.");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15 * 1024 * 1024) return void toast.error("Usa una foto JPG, PNG o WebP de máximo 15 MB.");
     setBusy(true);
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = `${product.id}/${Date.now()}.${ext}`;
-    const { error } = await realtimeClient().storage.from("product-images").upload(path, file, { contentType: file.type, upsert: false });
-    if (error) {
+    const bucket = realtimeClient().storage.from("product-images");
+    const uploaded: string[] = [];
+    const fail = async (msg: string) => {
+      if (uploaded.length) await bucket.remove(uploaded);
       setBusy(false);
-      return void toast.error("No se pudo subir la foto.");
+      toast.error(msg);
+    };
+    let copies;
+    try {
+      copies = { lg: await makeCopy(file, PHOTO_COPIES.lg.max, PHOTO_COPIES.lg.quality), sm: await makeCopy(file, PHOTO_COPIES.sm.max, PHOTO_COPIES.sm.quality) };
+    } catch {
+      return void fail("No se pudo leer la foto. Prueba con otra.");
+    }
+    const parts: [string, Blob, string][] = [
+      [path, file, file.type],
+      [imageVariantPath(path, "lg"), copies.lg.blob, copies.lg.type],
+      [imageVariantPath(path, "sm"), copies.sm.blob, copies.sm.type],
+    ];
+    for (const [to, blob, contentType] of parts) {
+      const { error } = await bucket.upload(to, blob, { contentType, upsert: false, cacheControl: "31536000" });
+      if (error) return void fail("No se pudo subir la foto.");
+      uploaded.push(to);
     }
     const r = await setProductImage(product.id, path);
+    if (!r.ok) return void fail(r.error);
     setBusy(false);
-    if (!r.ok) return void toast.error(r.error);
     toast.ok("Foto guardada");
     onSaved(path);
   };
