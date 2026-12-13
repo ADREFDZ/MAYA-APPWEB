@@ -19,6 +19,7 @@ export type AiSettingsRow = {
   price_input_per_mtok: number;
   price_output_per_mtok: number;
   max_msgs_per_minute: number;
+  burst_wait_seconds: number;
   max_msgs_per_day: number;
   max_catalogs: number;
   max_strikes: number;

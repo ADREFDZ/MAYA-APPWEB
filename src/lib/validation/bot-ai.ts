@@ -33,6 +33,7 @@ export const aiSettingsSchema = z
     test_only: z.boolean(),
     daily_budget_usd: z.coerce.number().min(0, "Mínimo 0").max(200, "Máximo 200 USD"),
     max_msgs_per_minute: z.coerce.number().int().min(1).max(30),
+    burst_wait_seconds: z.coerce.number().int().min(3, "Mínimo 3 segundos").max(30, "Máximo 30 segundos").optional(),
     max_msgs_per_day: z.coerce.number().int().min(5).max(300),
     max_catalogs: z.coerce.number().int().min(0).max(5),
     max_strikes: z.coerce.number().int().min(1).max(10),

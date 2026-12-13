@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "src/app/(workspace)/whatsapp/**/*.tsx",
+    "src/app/(workspace)/whatsapp/**/*.ts",
+    "src/app/(workspace)/crm/bandeja/*.tsx",
+    "src/components/whatsapp/*.tsx",
+    "src/lib/whatsapp/*.ts",
+    "src/config/navigation.ts",
+    "src/components/layout/app-shell.tsx",
+    "src/app/(workspace)/page.tsx",
+    "src/app/(workspace)/admin/whatsapp/**/*.tsx",
+    "src/app/(workspace)/admin/whatsapp/**/*.ts",
+    "src/app/(workspace)/admin/bot-mensajes/*.ts*",
+    "src/app/(workspace)/admin/ruteo/*.ts*"
+  ],
+  "exclude": [
+    "node_modules",
+    "src/lib/whatsapp/*.test.ts"
+  ]
+}

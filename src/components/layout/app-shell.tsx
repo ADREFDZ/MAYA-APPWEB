@@ -61,7 +61,7 @@ export function AppShell({
     });
   }
 
-  const spaces = SPACES.filter((s) => s.key === "inicio" || (s.key === "crm" ? access.crm : s.key === "erp" ? access.erp : false));
+  const spaces = SPACES.filter((s) => s.key === "inicio" || (s.key === "crm" ? access.crm : s.key === "whatsapp" ? access.whatsapp : s.key === "erp" ? access.erp : false));
   const space = SPACES.find((s) => s.key === current);
   // En el ERP el menú lateral solo aparece en pantallas con pestañas (Productos, Inventario…), con esas pestañas.
   const screen = current === "erp" ? findScreen(pathname) : undefined;

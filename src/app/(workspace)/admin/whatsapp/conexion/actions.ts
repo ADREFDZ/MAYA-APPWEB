@@ -23,7 +23,7 @@ const syncSchema = channelSchema.extend({ kind: z.enum(["contacts", "history"]) 
 
 async function invoke<T>(body: Record<string, unknown>): Promise<ConnResult<T>> {
   const user = await getCurrentUser();
-  if (!user.permissions.has("crm.config.manage")) return { ok: false, error: DENIED };
+  if (!user.permissions.has("crm.whatsapp.manage")) return { ok: false, error: DENIED };
   const supabase = await createClient();
   const { data, error } = await supabase.functions.invoke("whatsapp-conexion", { body });
   if (error) {

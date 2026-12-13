@@ -42,7 +42,7 @@ export type NavItem = {
   description?: string;
 };
 
-export type SpaceKey = "inicio" | "crm" | "erp" | "admin";
+export type SpaceKey = "inicio" | "crm" | "whatsapp" | "erp" | "admin";
 
 export type Space = {
   key: SpaceKey;
@@ -72,6 +72,23 @@ export const SPACES: Space[] = [
       { href: "/crm/cuentas", label: "Cuentas y contactos", labelEn: "Accounts & contacts", ready: true, icon: "accounts", mobileLabel: "Cuentas" },
       // Consulta de existencias con foto para vendedores: abre la ficha del producto (placas, apartados, precio).
       { href: "/erp/lists/productos?kind=existencia", label: "Existencias", labelEn: "Stock", ready: true, icon: "stock", mobileLabel: "Stock", permission: ["erp.inventory.read", "erp.catalog.read"] },
+    ],
+  },
+  {
+    // WhatsApp (ADR-078): Bandeja, solicitudes del bot y su configuración. Solo Administración y Marketing.
+    key: "whatsapp",
+    label: "WhatsApp",
+    title: "WhatsApp",
+    icon: "whatsapp",
+    match: ["/whatsapp"],
+    items: [
+      { href: "/whatsapp", label: "Bandeja", labelEn: "Inbox", ready: true, icon: "whatsapp", mobileLabel: "Bandeja", permission: "crm.inbox.manage" },
+      { href: "/whatsapp/solicitudes", label: "Solicitudes", labelEn: "Requests", ready: true, icon: "leads", mobileLabel: "Solicitudes", permission: "crm.whatsapp.manage" },
+      { href: "/whatsapp/asistente", label: "Asistente IA", labelEn: "AI assistant", ready: true, icon: "automation", permission: "crm.whatsapp.manage" },
+      { href: "/whatsapp/flujo", label: "Menú del bot", labelEn: "Bot menu", ready: true, icon: "lists", permission: "crm.whatsapp.manage" },
+      { href: "/whatsapp/responsables", label: "Responsables", labelEn: "Owners", ready: true, icon: "users", permission: "crm.whatsapp.manage" },
+      { href: "/whatsapp/mensajes", label: "Mensajes y horario", labelEn: "Messages & hours", ready: true, icon: "follow", permission: "crm.whatsapp.manage" },
+      { href: "/whatsapp/conexion", label: "Conexión", labelEn: "Connection", ready: true, icon: "transfer", permission: "crm.whatsapp.manage" },
     ],
   },
   {
@@ -144,14 +161,6 @@ export const ADMIN_ITEMS: NavItem[] = [
     icon: "lists",
     description: "Orígenes, tipos de cliente, motivos y demás opciones.",
   },
-  {
-    href: "/admin/whatsapp",
-    label: "WhatsApp",
-    ready: true,
-    permission: "crm.config.manage",
-    icon: "whatsapp",
-    description: "Bandeja de solicitudes, responsables y mensajes del bot.",
-  },
 ];
 
 /**
@@ -164,10 +173,12 @@ export function spaceAccess(perms: Set<string>) {
   const has = (p?: string | string[]) => !p || (Array.isArray(p) ? p.some((x) => perms.has(x)) : perms.has(p));
   const crm = ["crm.deals.read", "crm.deals.read_own", "crm.leads.read", "crm.config.manage"].some((p) => perms.has(p));
   const erp = Array.from(perms).some((p) => p.startsWith("erp.") || p.startsWith("finance."));
+  const whatsapp = perms.has("crm.inbox.manage") || perms.has("crm.whatsapp.manage");
   // Con el ERP apagado se ocultan también sus catálogos en Administración.
   const allowItem = (i: NavItem) => (ERP_ENABLED || i.href !== "/admin/catalogos") && (sysAdmin || has(i.permission));
   return {
     crm: sysAdmin || crm,
+    whatsapp: sysAdmin || whatsapp,
     erp: ERP_ENABLED && (sysAdmin || erp),
     admin: ADMIN_ITEMS.some(allowItem),
     allowItem,

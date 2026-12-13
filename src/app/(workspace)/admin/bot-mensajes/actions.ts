@@ -11,7 +11,7 @@ const DENIED: BotFormState = { error: "Tu rol no tiene permiso para configurar e
 
 export async function updateBotMessage(_prev: BotFormState, formData: FormData): Promise<BotFormState> {
   const user = await getCurrentUser();
-  if (!user.permissions.has("crm.config.manage")) return DENIED;
+  if (!user.permissions.has("crm.whatsapp.manage")) return DENIED;
 
   const supabase = await createClient();
   const key = String(formData.get("key") ?? "");
@@ -40,13 +40,13 @@ export async function updateBotMessage(_prev: BotFormState, formData: FormData):
     .eq("key", key);
   if (error) return { error: error.code === "42501" ? DENIED.error : "No se pudo guardar. Intenta de nuevo." };
 
-  revalidatePath("/admin/whatsapp");
+  revalidatePath("/whatsapp", "layout");
   return { ok: true };
 }
 
 export async function updateBotSettings(_prev: BotFormState, formData: FormData): Promise<BotFormState> {
   const user = await getCurrentUser();
-  if (!user.permissions.has("crm.config.manage")) return DENIED;
+  if (!user.permissions.has("crm.whatsapp.manage")) return DENIED;
 
   const parsed = botSettingsFromFormData(formData);
   if (!parsed.success) {
@@ -58,6 +58,6 @@ export async function updateBotSettings(_prev: BotFormState, formData: FormData)
   const { error } = await supabase.from("bot_settings").update(parsed.data).eq("id", 1);
   if (error) return { error: error.code === "42501" ? DENIED.error : "No se pudo guardar. Intenta de nuevo." };
 
-  revalidatePath("/admin/whatsapp");
+  revalidatePath("/whatsapp", "layout");
   return { ok: true };
 }

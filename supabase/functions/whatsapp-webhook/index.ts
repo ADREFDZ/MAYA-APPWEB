@@ -49,6 +49,7 @@ import {
   type Json,
   type SimpleMessage,
 } from "./coexistence.ts";
+import { describeRich, downloadInboundMedia, inboundMediaFields } from "./media.ts";
 import { type LiveConversation, loadLiveConfig, processWithAi } from "./live-ai.ts";
 import { parseReferral } from "../whatsapp-agent/context.ts";
 
@@ -273,16 +274,28 @@ async function storeInbound(channelId: string, isTest: boolean, phoneNumberId: s
       direction: "in",
       author: "customer",
       msg_type: m.type,
-      body: describeInbound(inbound, m),
+      body: describeRich(m as unknown as Json) ?? describeInbound(inbound, m),
       payload: m,
       external_id: m.id,
       status: "received",
+      ...inboundMediaFields(m as unknown as Json),
     })
     .select("id")
     .single();
   if (msgErr) {
     if (msgErr.code === "23505") return null; // ya recibido (reintento de Meta)
     throw msgErr;
+  }
+
+  // Archivo del cliente (foto, PDF, audio, video, sticker): se guarda en el bucket privado sin frenar al bot.
+  const media = inboundMediaFields(m as unknown as Json);
+  if (media.media_id) {
+    const job = downloadInboundMedia(db, {
+      graphBase: graph(), token: env("WHATSAPP_TOKEN"), messageRowId: msg.id, conversationId: conv.id,
+      mediaId: String(media.media_id), mime: (media.media_mime as string | null) ?? null, filename: (media.media_filename as string | null) ?? null,
+    });
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job);
+    else await job;
   }
 
   const at = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
@@ -457,9 +470,9 @@ async function insertSimple(conversationId: string, m: SimpleMessage, author: "c
   return true;
 }
 
-/** Aviso en la campana para quienes administran la configuración del CRM. */
+/** Aviso en la campana para quienes administran WhatsApp y el bot (crm.whatsapp.manage). */
 async function notifyAdmins(title: string, body: string) {
-  const { data: perms } = await db.from("role_permissions").select("role_id").eq("permission_code", "crm.config.manage");
+  const { data: perms } = await db.from("role_permissions").select("role_id").eq("permission_code", "crm.whatsapp.manage");
   const roleIds = (perms ?? []).map((r) => r.role_id);
   if (!roleIds.length) return;
   const { data: links } = await db.from("user_roles").select("user_id").in("role_id", roleIds);
@@ -468,7 +481,7 @@ async function notifyAdmins(title: string, body: string) {
   const { data: active } = await db.from("profiles").select("id").in("id", candidates).eq("is_active", true);
   const ids = (active ?? []).map((p) => p.id as string);
   if (!ids.length) return;
-  await db.from("notifications").insert(ids.map((user_id) => ({ user_id, kind: "sistema", title, body, link: "/admin/whatsapp?tab=conexion" })));
+  await db.from("notifications").insert(ids.map((user_id) => ({ user_id, kind: "sistema", title, body, link: "/whatsapp/conexion" })));
 }
 
 function parseInbound(m: MetaMessage): Inbound {

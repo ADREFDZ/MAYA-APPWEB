@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Badge, Button, Panel, PanelHeader, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Field, Input, Panel, PanelHeader, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { checkChannel, connectNumber, retrySync } from "./actions";
 
@@ -76,6 +76,17 @@ export function ConnectionView({
   const toast = useToast();
   const [rows, setRows] = useState<ChannelRow[]>(initial);
   const [sdkReady, setSdkReady] = useState(false);
+  const [sdkError, setSdkError] = useState<string | null>(null);
+  // Portafolio comercial que será dueño del número (distinto al portafolio dueño de la app; error #3441170).
+  const [portfolioId, setPortfolioId] = useState("");
+  useEffect(() => {
+    try { setPortfolioId(localStorage.getItem("maya-wa-portfolio") ?? ""); } catch { /* sin almacenamiento */ }
+  }, []);
+  const savePortfolio = (v: string) => {
+    const clean = v.replace(/\D/g, "");
+    setPortfolioId(clean);
+    try { localStorage.setItem("maya-wa-portfolio", clean); } catch { /* sin almacenamiento */ }
+  };
   const [busy, setBusy] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const session = useRef<Session | null>(null);
@@ -92,26 +103,41 @@ export function ConnectionView({
     });
   });
 
-  // SDK de Facebook (solo en esta pantalla)
+  // SDK de Facebook (solo en esta pantalla). Si no carga en 15 s, se explica por qué (p. ej. un bloqueador de anuncios).
   useEffect(() => {
     if (!configured) return;
-    if (window.FB) {
-      setSdkReady(true);
-      return;
-    }
-    window.fbAsyncInit = () => {
-      window.FB?.init({ appId, autoLogAppEvents: true, xfbml: false, version: graphVersion });
+    let done = false;
+    const ready = () => {
+      if (done || !window.FB) return;
+      done = true;
+      window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version: graphVersion });
+      setSdkError(null);
       setSdkReady(true);
     };
-    if (!document.getElementById("facebook-jssdk")) {
-      const s = document.createElement("script");
-      s.id = "facebook-jssdk";
-      s.async = true;
-      s.defer = true;
-      s.crossOrigin = "anonymous";
-      s.src = "https://connect.facebook.net/es_LA/sdk.js";
-      document.body.appendChild(s);
+    if (window.FB) {
+      ready();
+      return;
     }
+    window.fbAsyncInit = ready;
+    let script = document.getElementById("facebook-jssdk") as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = "facebook-jssdk";
+      script.async = true;
+      script.defer = true;
+      script.crossOrigin = "anonymous";
+      script.src = "https://connect.facebook.net/es_LA/sdk.js";
+      document.body.appendChild(script);
+    }
+    const blocked = () => setSdkError("El navegador no dejó cargar el inicio de sesión de Meta. Desactiva el bloqueador de anuncios o la prevención de seguimiento para localhost, o prueba en otra ventana de Chrome, y recarga la página.");
+    script.addEventListener("error", blocked);
+    const poll = window.setInterval(ready, 500);
+    const timeout = window.setTimeout(() => { if (!done) blocked(); }, 15000);
+    return () => {
+      script?.removeEventListener("error", blocked);
+      window.clearInterval(poll);
+      window.clearTimeout(timeout);
+    };
   }, [configured, appId, graphVersion]);
 
   // Evento de sesión del registro: trae la WABA y el número elegidos
@@ -186,7 +212,12 @@ export function ConnectionView({
         config_id: configId,
         response_type: "code",
         override_default_response_type: true,
-        extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+        extras: {
+          // Con el ID, Meta usa ese portafolio (si eres su dueño) en lugar de elegir el de la app.
+          setup: portfolioId ? { business: { id: portfolioId } } : {},
+          featureType: "whatsapp_business_app_onboarding",
+          sessionInfoVersion: "3",
+        },
       },
     );
   };
@@ -232,10 +263,27 @@ export function ConnectionView({
               reinicia la app.
             </Alert>
           ) : (
+            <>
+            <Field label="ID del portafolio que será dueño del número (opcional)" htmlFor="portfolio-id">
+              <Input
+                id="portfolio-id"
+                inputMode="numeric"
+                placeholder="Ej. 1234567890123456"
+                value={portfolioId}
+                onChange={(e) => savePortfolio(e.target.value)}
+              />
+            </Field>
+            <p className="text-xs text-ink-muted">
+              Debe ser un portafolio distinto al dueño de la app de Meta. Lo encuentras en business.facebook.com → Configuración → Información del negocio, o en la dirección del navegador (business_id=…).
+            </p>
+            </>
+          )}
+          {configured && (
             <Button onClick={connect} disabled={!sdkReady || busy}>
               {busy ? "Conectando…" : sdkReady ? "Conectar número de WhatsApp Business" : "Cargando Meta…"}
             </Button>
           )}
+          {sdkError && <Alert tone="danger">{sdkError}</Alert>}
           {warnings.map((w) => (
             <Alert key={w} tone="warning">
               {w}
