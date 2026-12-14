@@ -18,8 +18,6 @@ export const LOCALES = ["es", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "es";
 export const LANG_COOKIE = "maya_lang";
-/** Cookie de pocos segundos: «vengo de cambiar de idioma», para dibujar la cortina ya cerrada al recargar. */
-export const CURTAIN_COOKIE = "maya_curtain";
 export const LOCALE_NAME: Record<Locale, string> = { es: "Español", en: "English" };
 /** Formato regional de fechas y números para cada idioma. */
 export const INTL_LOCALE: Record<Locale, string> = { es: "es-MX", en: "en-US" };

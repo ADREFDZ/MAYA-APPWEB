@@ -164,45 +164,38 @@ body {
   .maya-page-enter, .maya-stagger, .maya-row-in, .maya-row-flash, .maya-row-flash > td { animation: none; }
 }
 
-/* ── Cortina al cambiar de idioma (ADR-079). Fases: enter (baja), covered (cerrada al recargar), exit (se levanta). ── */
+/* ── Cortina al cambiar de idioma (ADR-079): velo carbón que se funde, logo, línea de carga; fases in / out. ── */
 .maya-curtain {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--maya-neutral-black) 88%, var(--maya-white)) 0%, var(--maya-neutral-black) 55%, var(--maya-black) 100%);
-  clip-path: inset(0 0 0 0);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 90% at 50% 42%, color-mix(in srgb, var(--maya-neutral-black) 90%, var(--maya-white)) 0%, var(--maya-neutral-black) 58%, var(--maya-black) 100%);
   cursor: progress;
+  will-change: opacity;
 }
-.maya-curtain[data-phase="enter"] { animation: maya-curtain-down 620ms cubic-bezier(0.76, 0, 0.24, 1) both; }
-.maya-curtain[data-phase="exit"] { animation: maya-curtain-up 760ms cubic-bezier(0.76, 0, 0.24, 1) 120ms both; }
-/* Red de seguridad: si el navegador no termina de cargar la app, la cortina se levanta sola a los 8 s. */
-.maya-curtain[data-phase="covered"] { animation: maya-curtain-up 760ms cubic-bezier(0.76, 0, 0.24, 1) 8s both; }
-.maya-curtain__center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
-.maya-curtain__logo { width: 230px; height: auto; }
-.maya-curtain__line { position: relative; width: 150px; height: 1px; overflow: hidden; background: color-mix(in srgb, var(--maya-warm-gray-1) 18%, transparent); }
-.maya-curtain__line::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 0; background: var(--maya-warm-gray-1); }
-.maya-curtain__caption { font-size: 10.5px; letter-spacing: 0.32em; text-transform: uppercase; color: color-mix(in srgb, var(--maya-warm-gray-1) 70%, transparent); }
+.maya-curtain[data-phase="in"] { animation: maya-curtain-in 380ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.maya-curtain[data-phase="out"] { animation: maya-curtain-out 520ms cubic-bezier(0.4, 0, 0.2, 1) both; pointer-events: none; }
+.maya-curtain__center { display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.maya-curtain__logo { width: 220px; height: auto; }
+.maya-curtain__line { position: relative; width: 140px; height: 1px; overflow: hidden; background: color-mix(in srgb, var(--maya-warm-gray-1) 16%, transparent); }
+.maya-curtain__line::before { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(90deg, transparent, var(--maya-warm-gray-1), transparent); animation: maya-curtain-sweep 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.maya-curtain__caption { font-size: 10.5px; letter-spacing: 0.32em; text-transform: uppercase; color: color-mix(in srgb, var(--maya-warm-gray-1) 65%, transparent); }
 .maya-curtain__caption strong { font-weight: 500; color: var(--maya-warm-gray-1); }
+.maya-curtain[data-phase="in"] .maya-curtain__logo { animation: maya-curtain-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both; }
+.maya-curtain[data-phase="in"] .maya-curtain__line,
+.maya-curtain[data-phase="in"] .maya-curtain__caption { animation: maya-curtain-in 500ms ease 360ms both; }
+.maya-curtain[data-phase="out"] .maya-curtain__center { animation: maya-curtain-lift 420ms cubic-bezier(0.4, 0, 0.2, 1) both; }
 
-.maya-curtain[data-phase="enter"] .maya-curtain__logo { animation: maya-curtain-logo 700ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both; }
-.maya-curtain[data-phase="enter"] .maya-curtain__line,
-.maya-curtain[data-phase="enter"] .maya-curtain__caption { animation: maya-curtain-fade 400ms ease 620ms both; }
-/* Mientras carga: la línea avanza hasta 70 % y espera; al llegar la página se completa. */
-.maya-curtain[data-phase="enter"] .maya-curtain__line::before { animation: maya-curtain-load 1600ms cubic-bezier(0.65, 0, 0.35, 1) 700ms both; }
-.maya-curtain[data-phase="covered"] .maya-curtain__line::before { width: 70%; animation: maya-curtain-done 420ms cubic-bezier(0.65, 0, 0.35, 1) both; }
-.maya-curtain[data-phase="exit"] .maya-curtain__line::before { width: 100%; }
-.maya-curtain[data-phase="exit"] .maya-curtain__center { animation: maya-curtain-out 280ms ease both; }
-
-@keyframes maya-curtain-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes maya-curtain-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
-@keyframes maya-curtain-logo { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes maya-curtain-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes maya-curtain-load { from { width: 0; } to { width: 70%; } }
-@keyframes maya-curtain-done { from { width: 70%; } to { width: 100%; } }
-@keyframes maya-curtain-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes maya-curtain-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes maya-curtain-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes maya-curtain-rise { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes maya-curtain-lift { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes maya-curtain-sweep { from { left: -40%; } to { left: 100%; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .maya-curtain[data-phase="enter"], .maya-curtain[data-phase="enter"] * { animation: maya-curtain-fade 150ms ease both !important; }
-  .maya-curtain[data-phase="exit"] { animation: maya-curtain-out 200ms ease both; }
-  .maya-curtain__line::before { width: 100% !important; animation: none !important; }
+  .maya-curtain[data-phase="in"], .maya-curtain[data-phase="in"] * { animation: maya-curtain-in 120ms ease both !important; }
+  .maya-curtain[data-phase="out"] { animation: maya-curtain-out 150ms ease both; }
+  .maya-curtain__line::before { left: 0; width: 100%; animation: none; }
 }
