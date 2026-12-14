@@ -17,9 +17,10 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type LineProgress = { billed: number; received: number };
-const whenFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /** Orden de compra emitida: renglones con su avance, sus SIPL y las acciones de Compras (nueva SIPL, cerrar, cancelar). */
 export function PoView({ po, lines, progress, people, userId, canEdit, showCosts }: {
@@ -33,7 +34,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
   const [dialog, setDialog] = useState<"sipl" | "close" | "cancel" | null>(null);
   const [stale, setStale] = useState(false);
   const own = useRef(0);
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
   const open = po.status === "emitida" || po.status === "parcial";
   const sipls = po.supplier_invoices.slice().sort((a, b) => a.folio.localeCompare(b.folio));
   const live = sipls.filter((s) => s.status !== "cancelada");
@@ -53,7 +54,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
     start(async () => {
       own.current = Date.now();
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       setDialog(null);
       if (goTo && r.data?.id) router.push(goTo(r.data.id));
@@ -178,13 +179,13 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
 
       {dialog === "sipl" && (
         <SiplDialog po={po} lines={lines} progress={progress} pending={pending} showCosts={showCosts} onClose={() => setDialog(null)}
-          onSave={(v) => run(() => createSipl(po.id, v), "SIPL creada: ahora captura el packing list", (id) => `/erp/purchases/sipl/${id}`)} />
+          onSave={(v) => run(() => createSipl(po.id, v), tr("SIPL creada: ahora captura el packing list"), (id) => `/erp/purchases/sipl/${id}`)} />
       )}
       {dialog === "close" && (
-        <ReasonDialog title={`Cerrar OC ${po.folio}`} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia.")} confirm="Cerrar OC" pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), "OC cerrada")} />
+        <ReasonDialog title={tr("Cerrar OC {folio}", { folio: po.folio })} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia.")} confirm={tr("Cerrar OC")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), "OC cerrada")} />
       )}
       {dialog === "cancel" && (
-        <ReasonDialog title={`Cancelar OC ${po.folio}`} description={tr("Solo se cancela si no tiene SIPL.")} confirm="Cancelar OC" danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, true, t), "OC cancelada")} />
+        <ReasonDialog title={tr("Cancelar OC {folio}", { folio: po.folio })} description={tr("Solo se cancela si no tiene SIPL.")} confirm={tr("Cancelar OC")} danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, true, t), "OC cancelada")} />
       )}
     </div>
   );
@@ -221,7 +222,7 @@ function SiplDialog({ po, lines, progress, pending, showCosts, onClose, onSave }
     <Dialog
       open
       onClose={onClose}
-      title={`Nueva SIPL de la OC ${po.folio}`}
+      title={tr("Nueva SIPL de la OC {folio}", { folio: po.folio })}
       description={tr("Factura del proveedor y packing list. El folio es el de la OC (o con letra si ya hay otra). Las placas se capturan en el siguiente paso.")}
       footer={
         <div className="flex justify-end gap-2">

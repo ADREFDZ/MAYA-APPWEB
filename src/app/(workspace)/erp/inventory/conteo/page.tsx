@@ -6,8 +6,12 @@ import { getCurrentUser } from "@/lib/session";
 import { CountsView, type CountRow } from "./counts-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Conteo físico" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Conteo físico") };
+}
 const READERS = ["erp.inventory.read", "erp.inventory.manage", "erp.inventory.adjust", "erp.inventory.approve"];
 
 /** Conteo físico (Physical Count de SPS): mensual, con el lector de códigos de barras. */

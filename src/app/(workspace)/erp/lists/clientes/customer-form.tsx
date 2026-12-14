@@ -89,7 +89,7 @@ export function CustomerForm({
       setError(null);
       const r = await saveCustomer(i?.id ?? null, { ...v, billing: bill, shipping: ship, credit: canCredit ? { ...credit } : null });
       if (!r.ok) return void setError(r.error);
-      toast.ok(i ? "Cliente actualizado" : "Cliente dado de alta");
+      toast.ok(i ? tr("Cliente actualizado") : tr("Cliente dado de alta"));
       // Se queda en el espacio desde el que se editó (CRM → /crm/cuentas, ERP → /erp/lists/clientes).
       router.push(scopeHref(`/erp/lists/clientes/${r.data!.id}`, pathname));
       router.refresh();
@@ -243,7 +243,7 @@ export function CustomerForm({
       </Section>
 
       {/* Crédito */}
-      <Section title={tr("Crédito")} note={canCredit ? undefined : "Solo Crédito y cobranza cambia estos datos."}>
+      <Section title={tr("Crédito")} note={canCredit ? undefined : tr("Solo Crédito y cobranza cambia estos datos.")}>
         <Field label={tr("Límite de crédito")} htmlFor="cr-lim"><Input id="cr-lim" type="number" min="0" step="0.01" disabled={!canCredit} {...cr("credit_limit")} /></Field>
         <Field label={tr("Moneda del crédito")} htmlFor="cr-cur">
           <Select id="cr-cur" disabled={!canCredit} {...cr("credit_currency")}><option value="MXN">{tr("MXN")}</option><option value="USD">{tr("USD")}</option><option value="EUR">{tr("EUR")}</option></Select>
@@ -266,7 +266,7 @@ export function CustomerForm({
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <BackButton fallback={scopeHref(i ? `/erp/lists/clientes/${i.id}` : "/erp/lists/clientes", pathname)}>{tr("Cancelar")}</BackButton>
-        <Button type="submit" disabled={pending}>{pending ? "Guardando…" : i ? "Guardar cambios" : "Dar de alta"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Guardando…" : i ? tr("Guardar cambios") : tr("Dar de alta")}</Button>
       </div>
     </form>
   );

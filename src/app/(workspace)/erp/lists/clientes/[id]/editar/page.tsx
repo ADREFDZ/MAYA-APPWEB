@@ -7,10 +7,15 @@ import { CustomerForm } from "../../customer-form";
 import { CUSTOMER_SELECT, pickAddress, type Address, type CustomerRow } from "../../shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Editar cliente" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Editar cliente") };
+}
 
 export default async function EditarClientePage({ params }: { params: Promise<{ id: string }> }) {
+  const tr = await getTr(ERP_LISTS);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const user = await getCurrentUser();
@@ -25,7 +30,7 @@ export default async function EditarClientePage({ params }: { params: Promise<{ 
   const list = (addresses.data ?? []) as Address[];
   return (
     <div className="space-y-5">
-      <PageHeader title={`Editar · ${c.trade_name || c.legal_name}`} />
+      <PageHeader title={tr("Editar · {legal_name}", { legal_name: c.trade_name || c.legal_name })} />
       <CustomerForm
         initial={c}
         billing={pickAddress(list, "fiscal")}

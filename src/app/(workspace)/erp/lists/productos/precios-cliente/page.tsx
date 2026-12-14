@@ -6,8 +6,12 @@ import { getLocale } from "@/lib/i18n/server";
 import { CustomerPricesView, type CustomerPrice } from "./customer-prices-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Precios por cliente" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Precios por cliente") };
+}
 
 /**
  * Precios por cliente (Customer Price List / Special Prices de SPS): precio especial de un producto para una

@@ -352,7 +352,7 @@ export function ProductsView({
   const tabTitle = applied.status === "inactivos" ? "Inactivos" : applied.kinds.length === 1 ? KIND_TITLE[applied.kinds[0]] : "Todos";
 
   const exportCsv = () => {
-    const head = ["Nombre", "AKA", "SKU", "SKU anterior", "Manejo", "Tipo/Forma", "Categoría", "Subcategoría", "Grupo", "Origen", "Espesor", "Acabado", "Color", ...(canSeePrices ? ["Rango de precio"] : []), "Proveedor preferido", "Estado"];
+    const head = ["Nombre", "AKA", "SKU", "SKU anterior", "Manejo", "Tipo/Forma", "Categoría", "Subcategoría", "Grupo", "Origen", "Espesor", "Acabado", "Color", ...(canSeePrices ? [tr("Rango de precio")] : []), "Proveedor preferido", "Estado"];
     const body = visible.map((p) => [
       p.name, (p.aliases ?? []).join(", "), p.sku, p.legacy_sku ?? "", KIND_LABEL[p.stock_kind as Kind] ?? p.stock_kind,
       tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type, p.category ?? "", p.material ?? "", p.collection ?? "", p.origin ?? "",
@@ -531,7 +531,7 @@ export function ProductsView({
           })}
           {!rows.length && (
             <EmptyRow colSpan={colSpan}>
-              {products.length ? "Ningún producto coincide con la búsqueda." : canManage ? "Aún no hay productos. Crea el primero o impórtalos desde SPS." : "Aún no hay productos en el catálogo."}
+              {products.length ? tr("Ningún producto coincide con la búsqueda.") : canManage ? tr("Aún no hay productos. Crea el primero o impórtalos desde SPS.") : tr("Aún no hay productos en el catálogo.")}
             </EmptyRow>
           )}
         </tbody>
@@ -641,12 +641,12 @@ export function ProductDialog({
       size="lg"
       dismissible={false}
       title={product ? product.name : "Nuevo producto"}
-      description={product ? `SKU ${product.sku}` : "Los campos con * son obligatorios para este tipo de producto."}
+      description={product ? `SKU ${product.sku}` : tr("Los campos con * son obligatorios para este tipo de producto.")}
       footer={
         canManage ? (
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
-            <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : product ? "Guardar cambios" : "Crear producto"}</Button>
+            <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : product ? tr("Guardar cambios") : "Crear producto"}</Button>
           </div>
         ) : (
           <Button variant="secondary" onClick={onClose}>{tr("Cerrar")}</Button>
@@ -659,15 +659,15 @@ export function ProductDialog({
         {product && state && (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-(--surface-subtle) px-4 py-3 text-sm">
             <Badge tone={STOCK_STATE_TONE[state]}>{tl(STOCK_STATE_LABEL[state])}</Badge>
-            <span>{tr("Disponible:")} <strong className="font-medium">{formatQty(stock?.qty_available, product.unit_code)}</strong>{stock?.units_available ? ` en ${stock.units_available} ${product.product_type === "placa" ? "placas" : "lotes"}` : ""}</span>
+            <span>{tr("Disponible:")} <strong className="font-medium">{formatQty(stock?.qty_available, product.unit_code)}</strong>{stock?.units_available ? tr(" en {units_available} {lotes}", { units_available: stock.units_available, lotes: product.product_type === "placa" ? "placas" : "lotes" }) : ""}</span>
             {Number(stock?.qty_reserved ?? 0) > 0 && <span>Apartado o en pedido: {formatQty(stock?.qty_reserved, product.unit_code)}</span>}
             {Number(stock?.qty_transit ?? 0) > 0 && <span>En tránsito: {formatQty(stock?.qty_transit, product.unit_code)}</span>}
           </div>
         )}
         {product?.source === "sps" && (
           <p className="text-xs text-(--ink-muted)">
-            Viene del catálogo de SPS{product.sps_supplier_name ? ` · proveedor en SPS: ${product.sps_supplier_name}` : ""}
-            {product.aliases?.length ? ` · también se llama: ${product.aliases.join(", ")}` : ""}. Al volver a importar se actualiza por SKU; lo que corrijas aquí de material, acabado, espesor o medidas se respeta.
+            Viene del catálogo de SPS{product.sps_supplier_name ? tr(" · proveedor en SPS: {sps_supplier_name}", { sps_supplier_name: product.sps_supplier_name }) : ""}
+            {product.aliases?.length ? tr(" · también se llama: {aliases}", { aliases: product.aliases.join(", ") }) : ""}. Al volver a importar se actualiza por SKU; lo que corrijas aquí de material, acabado, espesor o medidas se respeta.
           </p>
         )}
 
@@ -676,12 +676,12 @@ export function ProductDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           {product ? (
-            <Field label={tr("SKU")} htmlFor="p-sku" hint={product.sku_generated ? "Generado por MAYA Systems. No se cambia." : "SKU de SPS. No se cambia."}>
+            <Field label={tr("SKU")} htmlFor="p-sku" hint={product.sku_generated ? tr("Generado por MAYA Systems. No se cambia.") : tr("SKU de SPS. No se cambia.")}>
               <Input id="p-sku" value={product.sku} readOnly disabled className="font-mono" />
             </Field>
           ) : null}
           {text("name", "Nombre *")}
-          {product && text("legacy_sku", "SKU anterior", { placeholder: "SKU de SPS o del archivo V2" }, "Se puede buscar por este SKU.")}
+          {product && text("legacy_sku", "SKU anterior", { placeholder: tr("SKU de SPS o del archivo V2") }, tr("Se puede buscar por este SKU."))}
           <Field label={tr("Tipo *")} htmlFor="p-type" error={errors.product_type}>
             <Select
               id="p-type"
@@ -707,24 +707,24 @@ export function ProductDialog({
           </Field>
           {text(
             "reorder_min_qty",
-            `Mínimo para resurtir (${unitShort})`,
-            { inputMode: "decimal", placeholder: "Vacío = no se resurte" },
-            "Si lo llenas, avisa «Por resurtir» cuando lo disponible llegue a este mínimo. Déjalo vacío en materiales que ya no se piden.",
+            tr("Mínimo para resurtir ({unitShort})", { unitShort: unitShort }),
+            { inputMode: "decimal", placeholder: tr("Vacío = no se resurte") },
+            tr("Si lo llenas, avisa «Por resurtir» cuando lo disponible llegue a este mínimo. Déjalo vacío en materiales que ya no se piden."),
           )}
-          {text("material", "Material", { placeholder: "Ej. Mármol, Cuarcita, Granito" })}
-          {text("collection", "Colección", { placeholder: "Ej. ALEXIA, URBAN CHIC" })}
+          {text("material", "Material", { placeholder: tr("Ej. Mármol, Cuarcita, Granito") })}
+          {text("collection", tr("Colección"), { placeholder: "Ej. ALEXIA, URBAN CHIC" })}
           <Field label={required.has("finish") ? "Acabado *" : "Acabado"} htmlFor="p-finish" error={errors.finish}>
             <Input id="p-finish" list="maya-finishes" value={form.finish} disabled={readOnly} onChange={(e) => set("finish", e.target.value)} aria-invalid={!!errors.finish} />
             <datalist id="maya-finishes">{FINISHES.map((f) => <option key={f} value={f} />)}</datalist>
           </Field>
-          {text("origin", "Origen", { placeholder: "País", list: "maya-countries" })}
+          {text("origin", "Origen", { placeholder: tr("País"), list: "maya-countries" })}
           <datalist id="maya-countries">{ORIGIN_COUNTRIES.map((c) => <option key={c.label} value={c.label} />)}</datalist>
           {text("thickness_mm", "Espesor (mm)", { inputMode: "decimal" })}
           {text("color", "Color")}
           {text("category", "Categoría")}
           {text("weight_kg", "Peso (kg)", { inputMode: "decimal" })}
-          {text("default_length_cm", "Largo típico (cm)", { inputMode: "decimal" })}
-          {text("default_width_cm", "Ancho típico (cm)", { inputMode: "decimal" })}
+          {text("default_length_cm", tr("Largo típico (cm)"), { inputMode: "decimal" })}
+          {text("default_width_cm", tr("Ancho típico (cm)"), { inputMode: "decimal" })}
         </div>
         <OriginMap origin={form.origin} />
         <Field label={tr("Notas")} htmlFor="p-notes" error={errors.notes}>
@@ -878,7 +878,7 @@ function SkuGenerator({
         ))}
       </div>
       <p className="text-xs text-(--ink-muted)">
-        {base ? `Código base ${base}. ` : ""}El consecutivo (últimos 3 dígitos) se asigna al guardar y el SKU ya no cambia.
+        {base ? tr("Código base {base}. ", { base: base }) : ""}El consecutivo (últimos 3 dígitos) se asigna al guardar y el SKU ya no cambia.
       </p>
     </section>
   );
@@ -898,11 +898,12 @@ function fillFromSku(f: FormState, key: SkuPartKey, name: string): FormState {
  * miniatura hechas en el navegador. Si algo falla, se borra lo que alcanzó a subir.
  */
 function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; canManage: boolean; onSaved: (path: string) => void }) {
+  const tr = useTr(ERP_LISTS);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15 * 1024 * 1024) return void toast.error("Usa una foto JPG, PNG o WebP de máximo 15 MB.");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15 * 1024 * 1024) return void toast.error(tr("Usa una foto JPG, PNG o WebP de máximo 15 MB."));
     setBusy(true);
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = `${product.id}/${Date.now()}.${ext}`;
@@ -917,7 +918,7 @@ function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; can
     try {
       copies = { lg: await makeCopy(file, PHOTO_COPIES.lg.max, PHOTO_COPIES.lg.quality), sm: await makeCopy(file, PHOTO_COPIES.sm.max, PHOTO_COPIES.sm.quality) };
     } catch {
-      return void fail("No se pudo leer la foto. Prueba con otra.");
+      return void fail(tr("No se pudo leer la foto. Prueba con otra."));
     }
     const parts: [string, Blob, string][] = [
       [path, file, file.type],
@@ -926,7 +927,7 @@ function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; can
     ];
     for (const [to, blob, contentType] of parts) {
       const { error } = await bucket.upload(to, blob, { contentType, upsert: false, cacheControl: "31536000" });
-      if (error) return void fail("No se pudo subir la foto.");
+      if (error) return void fail(tr("No se pudo subir la foto."));
       uploaded.push(to);
     }
     const r = await setProductImage(product.id, path);

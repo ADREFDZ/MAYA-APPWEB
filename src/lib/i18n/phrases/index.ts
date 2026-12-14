@@ -16,6 +16,7 @@ import { ERP_LISTS } from "./erp-lists";
 import { ERP_PURCHASES } from "./erp-purchases";
 import { ERP_SALES } from "./erp-sales";
 import { ADMIN } from "./admin";
+import { TITLES } from "./titles";
 
 export const ALL_PHRASES: Record<string, Phrases> = {
   home: HOME,
@@ -34,4 +35,5 @@ export const ALL_PHRASES: Record<string, Phrases> = {
   erpPurchases: ERP_PURCHASES,
   erpSales: ERP_SALES,
   admin: ADMIN,
+  titles: TITLES,
 };

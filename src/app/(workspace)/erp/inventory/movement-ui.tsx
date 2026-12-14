@@ -5,8 +5,9 @@ import { MOVEMENT_KIND_LABEL, formatQty, type MovementKind } from "@/lib/erp/inv
 import type { MovementRow } from "./shared";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 export const formatWhen = (iso: string) => dateFmt.format(new Date(iso));
 
 export function KindBadge({ kind }: { kind: MovementKind }) {

@@ -3,8 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { AccountForm } from "./account-form";
 import { getTr } from "@/lib/i18n/server";
 import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Nueva cuenta" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Nueva cuenta") };
+}
 
 export default async function NuevaCuentaPage() {
   const tr = await getTr(CRM_ACCOUNTS);

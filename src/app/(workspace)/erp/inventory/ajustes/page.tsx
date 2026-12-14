@@ -7,8 +7,12 @@ import { ADJUSTMENT_SELECT, type AdjustmentRow } from "../shared";
 import { AdjustmentsView } from "./adjustments-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Ajustes de inventario" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Ajustes de inventario") };
+}
 
 /** Ajustes de inventario (Inventory Adjustments de SPS): Almacén propone, Dirección u Operaciones aprueba (ADR-035). */
 export default async function AjustesPage() {
@@ -28,7 +32,7 @@ export default async function AjustesPage() {
     <div className="space-y-6">
       <PageHeader
         title={en ? "Inventory Adjustments" : "Ajustes de inventario"}
-        description={en ? "Warehouse proposes, management approves. Nothing is deducted until approved." : "Almacén propone y Gerencia aprueba. Nada se descuenta hasta que se aprueba."}
+        description={en ? "Warehouse proposes, management approves. Nothing is deducted until approved." : tr("Almacén propone y Gerencia aprueba. Nada se descuenta hasta que se aprueba.")}
       />
       {adjs.error && <Alert tone="danger">{tr("No se pudieron cargar los ajustes. Intenta de nuevo.")}</Alert>}
       <AdjustmentsView

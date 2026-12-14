@@ -7,8 +7,12 @@ import { QUOTE_SELECT, type QuoteRow } from "../shared";
 import { QuotesView } from "./quotes-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Cotizaciones" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Cotizaciones") };
+}
 
 /** Cotizaciones (Quotes de SPS). Se crean desde el deal; aquí se ven todas las que la persona puede ver. */
 export default async function CotizacionesPage({ searchParams }: { searchParams: Promise<{ estado?: string; mias?: string }> }) {

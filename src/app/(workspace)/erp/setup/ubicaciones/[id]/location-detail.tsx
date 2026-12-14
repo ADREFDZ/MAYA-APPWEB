@@ -57,7 +57,7 @@ export function LocationDetail({ location: l, warehouse, racks, terms, users, ca
         <section className="rounded-2xl border border-(--border-card) p-4 text-sm">
           <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Valores por defecto para ventas")}</h2>
           <p>{tr("Condición de pago:")} <strong className="font-medium">{term}</strong></p>
-          <p className="mt-2 text-(--ink-muted)">{l.is_profit_center ? "Es centro de utilidad" : "No es centro de utilidad"}</p>
+          <p className="mt-2 text-(--ink-muted)">{l.is_profit_center ? tr("Es centro de utilidad") : tr("No es centro de utilidad")}</p>
           <p className="text-(--ink-muted)">{warehouse?.holds_stock ? "Es bodega (maneja inventario)" : "No maneja inventario"}</p>
         </section>
       </div>

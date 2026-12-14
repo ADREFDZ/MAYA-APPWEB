@@ -7,13 +7,14 @@ import { ProfileForm } from "./profile-form";
 import { SessionsControl } from "./sessions-control";
 import { getTr } from "@/lib/i18n/server";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
+import { dateFormat } from "@/lib/i18n/format";
 
 export async function generateMetadata() {
   return { title: (await getTr(PROFILE))("Mi perfil") };
 }
 
 const fmtDate = (iso: string | null | undefined) =>
-  iso ? new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "—";
+  iso ? dateFormat({ timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "—";
 
 export default async function PerfilPage() {
   const tr = await getTr(PROFILE);

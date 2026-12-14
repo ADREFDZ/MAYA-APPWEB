@@ -111,7 +111,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
     ...(perms.canSeeInventory ? [{ value: "apartadas" as Tab, label: `Apartadas y asignadas · ${d.holds.length + allocated.length}` }] : []),
     ...(perms.canSeeSales ? [{ value: "cotizaciones" as Tab, label: `Cotizaciones · ${d.quotes.length}` }, { value: "pedidos" as Tab, label: `Pedidos abiertos · ${d.orders.length}` }] : []),
     ...(perms.canSeePurchases ? [{ value: "oc" as Tab, label: `OC abiertas · ${d.pos.length}` }] : []),
-    ...(perms.canSeeInventory || perms.canSeePurchases ? [{ value: "transito" as Tab, label: `En tránsito · ${transitUnits.length + d.sipl.length}` }] : []),
+    ...(perms.canSeeInventory || perms.canSeePurchases ? [{ value: "transito" as Tab, label: tr("En tránsito · {sipl}", { sipl: transitUnits.length + d.sipl.length }) }] : []),
     { value: "info", label: "Info" },
   ];
 
@@ -125,11 +125,11 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
         <div className="flex items-center gap-3 text-sm">
           <Link href="/erp/lists/productos" className="text-(--ink-muted) hover:text-(--ink)">{tr("← Productos")}</Link>
           <span className="text-(--ink-muted)">/</span>
-          <span className="font-medium text-(--ink)">{p.stock_kind === "existencia" ? "Producto de stock" : p.stock_kind === "sobre_pedido" ? "Producto sobre pedido" : "Insumo"}</span>
+          <span className="font-medium text-(--ink)">{p.stock_kind === "existencia" ? tr("Producto de stock") : p.stock_kind === "sobre_pedido" ? "Producto sobre pedido" : "Insumo"}</span>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => window.print()}>{tr("Imprimir")}</Button>
-          <Button size="sm" variant={perms.canManage ? "primary" : "secondary"} onClick={() => setEditing(true)}>{perms.canManage ? "Editar" : "Ver ficha completa"}</Button>
+          <Button size="sm" variant={perms.canManage ? "primary" : "secondary"} onClick={() => setEditing(true)}>{perms.canManage ? tr("Editar") : tr("Ver ficha completa")}</Button>
         </div>
       </div>
 
@@ -208,7 +208,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
             <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Unidades")}</h2>
             <dl>
               <Attr label={tr("Unidad base")}>{`${p.unit_code} (${unit})`}</Attr>
-              <Attr label={tr("Se vende por")}>{isSlab ? "Placa completa, medida en m²" : unit}</Attr>
+              <Attr label={tr("Se vende por")}>{isSlab ? tr("Placa completa, medida en m²") : unit}</Attr>
             </dl>
           </section>
         </Card>
@@ -224,14 +224,14 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
               <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Saldo de inventario")}</h2>
               <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-sm">
                 <span />
-                <span className="text-right text-xs font-medium text-(--ink-muted)">{isSlab ? "Placas" : "Piezas"}</span>
+                <span className="text-right text-xs font-medium text-(--ink-muted)">{isSlab ? tr("Placas") : "Piezas"}</span>
                 <span className="text-right text-xs font-medium text-(--ink-muted)">{unit}</span>
                 {([
                   ["En bodega", balance.inStock],
                   ["Disponible", balance.available],
                   ["Apartada", balance.held],
                   ["Asignada a pedido", balance.allocated],
-                  ["En tránsito", balance.transit],
+                  [tr("En tránsito"), balance.transit],
                 ] as const).map(([label, v]) => (
                   <div key={label} className="contents">
                     <span className="border-b border-(--border-card) py-1.5 text-(--ink-muted)">{label}</span>
@@ -299,7 +299,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
                   <TD><Badge tone={CONDITION_TONE[u.condition_status]}>{tl(CONDITION_LABEL[u.condition_status])}</Badge></TD>
                 </TR>
               ))}
-              {!shownUnits.length && <EmptyRow colSpan={9}>{onHand.length ? "Ninguna placa coincide." : "No hay existencia de este producto."}</EmptyRow>}
+              {!shownUnits.length && <EmptyRow colSpan={9}>{onHand.length ? "Ninguna placa coincide." : tr("No hay existencia de este producto.")}</EmptyRow>}
             </tbody>
           </Table>
         </section>
@@ -313,7 +313,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
               <TR key={c.id}>
                 <TD className="text-sm font-medium">{accName(c.accounts)}</TD>
                 <TD className="whitespace-nowrap text-right tabular-nums">{formatMoney(c.price, c.currency_code)} / {UNIT_SHORT[c.unit_code] ?? c.unit_code}</TD>
-                <TD className="text-sm">{c.valid_from ? formatDate(c.valid_from) : "—"} – {c.valid_to ? formatDate(c.valid_to) : "sin fin"}</TD>
+                <TD className="text-sm">{c.valid_from ? formatDate(c.valid_from) : "—"} – {c.valid_to ? formatDate(c.valid_to) : tr("sin fin")}</TD>
                 <TD className="text-sm text-(--ink-muted)">{c.notes ?? ""}</TD>
               </TR>
             ))}
@@ -347,7 +347,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
                   <TD className="font-mono text-xs">{u.serial}</TD>
                   <TD className="text-sm">{[u.block, u.bundle].filter(Boolean).join(" / ") || "—"}</TD>
                   <TD className="text-right tabular-nums">{formatQty(u.qty_on_hand, u.unit_code)}</TD>
-                  <TD className="text-sm">{u.alloc_order_id ? <Link href={`/erp/sales/pedidos/${u.alloc_order_id}`} className="hover:underline">{u.alloc_order_folio ? `Pedido ${u.alloc_order_folio}` : "Ver pedido"}</Link> : "—"}</TD>
+                  <TD className="text-sm">{u.alloc_order_id ? <Link href={`/erp/sales/pedidos/${u.alloc_order_id}`} className="hover:underline">{u.alloc_order_folio ? tr("Pedido {alloc_order_folio}", { alloc_order_folio: u.alloc_order_folio }) : tr("Ver pedido")}</Link> : "—"}</TD>
                 </TR>
               ))}
               {!allocated.length && <EmptyRow colSpan={4}>{tr("No hay placas asignadas a pedidos.")}</EmptyRow>}
@@ -461,7 +461,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
           <dl className="grid gap-x-8 sm:grid-cols-2">
             <Attr label={tr("SKU")}>{p.sku}</Attr>
             <Attr label={tr("SKU anterior (SPS)")}>{p.legacy_sku}</Attr>
-            <Attr label={tr("Origen del registro")}>{p.source === "sps" ? "Importado de SPS" : p.source === "manual" ? "Captura manual" : p.source}</Attr>
+            <Attr label={tr("Origen del registro")}>{p.source === "sps" ? tr("Importado de SPS") : p.source === "manual" ? "Captura manual" : p.source}</Attr>
             <Attr label={tr("Última modificación")}>{formatDate(p.updated_at)}</Attr>
             <Attr label={tr("Notas")}>{p.notes}</Attr>
           </dl>

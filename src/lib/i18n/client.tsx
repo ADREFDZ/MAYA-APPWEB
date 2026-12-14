@@ -5,11 +5,13 @@
  * de la persona; cualquier componente lo lee con `useLocale()` o traduce con `useT(DICT)`, sin pasarlo por props.
  */
 import { createContext, useContext, useMemo } from "react";
+import { setFormatLocale } from "./format";
 import { DEFAULT_LOCALE, makeT, makeTr, trLoose, type Dict, type Locale, type Phrases, type Vars } from "./index";
 
 const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
 
 export function I18nProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+  setFormatLocale(locale);
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
 }
 

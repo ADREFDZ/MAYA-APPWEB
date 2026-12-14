@@ -6,8 +6,12 @@ import { DEFAULT_RULES, type ReceivingRules } from "@/lib/erp/receiving";
 import { RulesForm } from "./rules-form";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Reglas de recepción" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Reglas de recepción") };
+}
 
 /** Reglas de la recepción guiada de contenedores (I-3, ADR-072). Valores iniciales hasta que el equipo los confirme. */
 export default async function ReglasRecepcionPage() {

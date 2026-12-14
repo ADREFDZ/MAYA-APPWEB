@@ -181,7 +181,7 @@ export function HoldButton({
       onPointerCancel={stop}
       onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !e.repeat && start()}
       onKeyUp={stop}
-      aria-label={typeof children === "string" ? `${children} (mantén presionado)` : undefined}
+      aria-label={typeof children === "string" ? tr("{children} (mantén presionado)", { children: children }) : undefined}
       title={tr("Mantén presionado para confirmar")}
       className={cn(
         "relative inline-flex h-8 select-none items-center justify-center overflow-hidden rounded-full border px-4 text-xs font-medium transition-transform active:scale-[0.97] disabled:opacity-40",

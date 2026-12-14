@@ -6,8 +6,12 @@ import { roleRank } from "@/lib/roles";
 import { UsersView, type UserRow } from "./users-view";
 import { getTr } from "@/lib/i18n/server";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Usuarios" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Usuarios") };
+}
 
 /** Usuarios: quién entra, con qué rol, en qué equipos y si es una cuenta de prueba. */
 export default async function UsuariosPage() {

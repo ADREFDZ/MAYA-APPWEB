@@ -7,8 +7,12 @@ import { PURCHASING_PERMS, SIPL_SELECT, canSeePurchaseCosts, type PurchaseTotals
 import { SiplListView } from "./sipl-list-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES as TAB_TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Facturas y packing lists" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TAB_TITLES))("Facturas y packing lists") };
+}
 
 const TITLES: Record<string, [string, string]> = {
   transito: ["Sin recibir (en tránsito)", "Inventory Not Received"],
@@ -32,7 +36,7 @@ export default async function SiplPage({ searchParams }: { searchParams: Promise
   const en = locale === "en";
   return (
     <div className="space-y-5">
-      <PageHeader title={estado ? TITLES[estado][en ? 1 : 0] : en ? "Supplier Invoices / Packing Lists" : "Facturas de proveedor y packing lists"} />
+      <PageHeader title={estado ? TITLES[estado][en ? 1 : 0] : en ? "Supplier Invoices / Packing Lists" : tr("Facturas de proveedor y packing lists")} />
       {error && <Alert tone="danger">{tr("No se pudieron cargar las SIPL. Si es la primera vez, falta correr la migración de compras.")}</Alert>}
       <SiplListView key={estado ?? "todas"} initialRows={(data ?? []) as unknown as SiplRow[]} estado={estado} showCosts={showCosts} initialTotals={((totals.data as PurchaseTotals | null)?.sipl ?? {})} />
     </div>

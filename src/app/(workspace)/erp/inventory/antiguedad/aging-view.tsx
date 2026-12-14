@@ -78,7 +78,7 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
             tone={BUCKET_TONE[b.key]}
             label={b.label}
             value={formatQty(totals.qty[b.key], "M2")}
-            hint={`${totalQty ? Math.round((totals.qty[b.key] / totalQty) * 100) : 0}% del inventario`}
+            hint={tr("{totalQty}% del inventario", { totalQty: totalQty ? Math.round((totals.qty[b.key] / totalQty) * 100) : 0 })}
             active={bucket === b.key}
             onClick={() => setBucket((cur) => (cur === b.key ? null : b.key))}
           />
@@ -126,7 +126,7 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
               {costs && <TD className="text-right tabular-nums">{r.currency ? formatMoney(r.value, r.currency) : "—"}</TD>}
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={costs ? 11 : 10}>{rows.length ? (bucket ? "Ningún material tiene placas en ese rango." : "Ningún material coincide.") : "No hay inventario en bodega."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={costs ? 11 : 10}>{rows.length ? (bucket ? tr("Ningún material tiene placas en ese rango.") : tr("Ningún material coincide.")) : tr("No hay inventario en bodega.")}</EmptyRow>}
         </tbody>
       </Table>
       {costs && totals.value > 0 && <p className="text-right text-sm text-(--ink-muted)">{tr("Valor total a costo aterrizado:")} <span className="font-semibold text-(--ink)">{formatMoney(totals.value, currency)}</span></p>}

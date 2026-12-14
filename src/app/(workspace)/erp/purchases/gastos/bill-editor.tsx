@@ -95,7 +95,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
         toast.error(r.error);
         return;
       }
-      toast.ok(f.sipl_id ? "Factura guardada: el costo aterrizado de la SIPL se recalculó" : "Factura guardada");
+      toast.ok(f.sipl_id ? tr("Factura guardada: el costo aterrizado de la SIPL se recalculó") : tr("Factura guardada"));
       if (!bill) router.push(`/erp/purchases/gastos/${r.data!.id}`);
       else router.refresh();
     });
@@ -107,7 +107,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
         return;
       }
       setCancelling(false);
-      toast.ok("Factura cancelada");
+      toast.ok(tr("Factura cancelada"));
       router.refresh();
     });
 
@@ -117,14 +117,14 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            {bill ? <>Factura {bill.invoice_number || "sin número"} <span className="text-base font-normal text-(--ink-muted)">· Transacción {bill.folio}</span></> : "Nueva factura de flete"}
+            {bill ? <>Factura {bill.invoice_number || tr("sin número")} <span className="text-base font-normal text-(--ink-muted)">· Transacción {bill.folio}</span></> : "Nueva factura de flete"}
           </h1>
           {bill && <p className="mt-1 text-xs text-(--ink-muted)">Capturada por {(bill.created_by && people[bill.created_by]) || "—"} el {fmtDate(bill.created_at)}</p>}
         </div>
         <div className="flex items-center gap-2">
           {bill?.status === "cancelada" && <Badge tone="danger">{tr("Cancelada")}</Badge>}
           {bill && !readOnly && <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}>{tr("Cancelar factura")}</Button>}
-          {!readOnly && <Button size="sm" onClick={submit} disabled={pending}>{pending ? "Guardando…" : "Guardar"}</Button>}
+          {!readOnly && <Button size="sm" onClick={submit} disabled={pending}>{pending ? "Guardando…" : tr("Guardar")}</Button>}
         </div>
       </div>
       {bill?.status === "cancelada" && <Alert tone="danger">Cancelada el {fmtDate(bill.cancelled_at)} por {(bill.cancelled_by && people[bill.cancelled_by]) || "—"}: {bill.cancel_reason}</Alert>}
@@ -167,7 +167,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
           </Select>
         </Field>
         {f.currency_code !== "MXN" && (
-          <Field label={`Tipo de cambio (1 ${f.currency_code} = MXN)`} htmlFor="b-rate">
+          <Field label={tr("Tipo de cambio (1 {currency_code} = MXN)", { currency_code: f.currency_code })} htmlFor="b-rate">
             <Input id="b-rate" inputMode="decimal" value={f.exchange_rate} disabled={readOnly} onChange={(e) => set("exchange_rate", e.target.value)} placeholder={data.usdRate ? String(data.usdRate) : ""} />
           </Field>
         )}
@@ -242,7 +242,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
         open={cancelling}
         onClose={() => setCancelling(false)}
         title={tr("Cancelar factura")}
-        description={f.sipl_id ? "Se quita del costo aterrizado y las placas de la SIPL se recalculan." : undefined}
+        description={f.sipl_id ? tr("Se quita del costo aterrizado y las placas de la SIPL se recalculan.") : undefined}
         footer={<><Button variant="ghost" onClick={() => setCancelling(false)}>{tr("Regresar")}</Button><Button variant="danger" disabled={pending || !reason.trim()} onClick={doCancel}>{tr("Cancelar factura")}</Button></>}
       >
         <Field label={tr("Motivo")} htmlFor="b-reason"><Textarea id="b-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>

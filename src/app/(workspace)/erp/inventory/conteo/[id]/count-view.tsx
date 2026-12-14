@@ -13,6 +13,7 @@ import { useTr } from "@/lib/i18n/client";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type CountDetail = Omit<CountRow, "inventory_count_scans"> & { close_notes: string | null };
 export type ExpectedRow = {
@@ -31,7 +32,7 @@ const RESULT: Record<ScanRow["result"], { label: string; tone: "ok" | "warning" 
   no_esperada: { label: "No esperada", tone: "warning" },
   desconocida: { label: "No registrada", tone: "danger" },
 };
-const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const timeFmt = dateFormat({ hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export function CountView({ count, expected, initialScans, locations, people, perms }: {
   count: CountDetail; expected: ExpectedRow[]; initialScans: ScanRow[]; locations: { value: string; label: string }[]; people: Record<string, string>; perms: { count: boolean; close: boolean };
@@ -100,8 +101,8 @@ export function CountView({ count, expected, initialScans, locations, people, pe
       d.result === "encontrada"
         ? { tone: "ok", text: `✓ ${d.serial} · ${d.product}` }
         : d.result === "no_esperada"
-          ? { tone: "warning", text: `${d.serial} · ${d.product}: no estaba en lo esperado (${d.status ? tl(STOCK_STATUS_LABEL[d.status as StockStatus]) ?? d.status : "otra bodega"}).` }
-          : { tone: "danger", text: `«${d.code}» no existe en el sistema. Apártala para revisarla.` },
+          ? { tone: "warning", text: tr("{serial} · {product}: no estaba en lo esperado ({bodega}).", { serial: d.serial ?? "", product: d.product ?? "", bodega: d.status ? tl(STOCK_STATUS_LABEL[d.status as StockStatus]) ?? d.status : tr("otra bodega") }) }
+          : { tone: "danger", text: tr("«{code}» no existe en el sistema. Apártala para revisarla.", { code: d.code }) },
     );
     // Optimista: el eco del tiempo real reemplaza el id temporal.
     const tmp: ScanRow = { id: `tmp-${Date.now()}`, code: d.code, stock_unit_id: null, result: d.result, scanned_at: new Date().toISOString(), scanned_by: null, stock_units: d.serial ? { serial: d.serial, status: (d.status as StockStatus) ?? "disponible", products: d.product ? { name: d.product } : null } : null };
@@ -153,13 +154,13 @@ export function CountView({ count, expected, initialScans, locations, people, pe
 
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/inventory/conteo" fallbackLabel="Conteos físicos" />
+      <BackLink fallback="/erp/inventory/conteo" fallbackLabel={tr("Conteos físicos")} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{tr("Conteo")} <span className="font-mono">{count.folio}</span></h1>
           <p className="mt-1 text-xs text-(--ink-muted)">
-            {count.warehouses?.code} · {count.products ? count.products.name : "Toda la bodega"} · abierto el {formatDate(count.started_at)} por {(count.started_by && people[count.started_by]) || "—"}
-            {count.closed_at && ` · ${count.status === "cerrado" ? "cerrado" : "cancelado"} el ${formatDate(count.closed_at)} por ${(count.closed_by && people[count.closed_by]) || "—"}`}
+            {count.warehouses?.code} · {count.products ? count.products.name : tr("Toda la bodega")} · abierto el {formatDate(count.started_at)} por {(count.started_by && people[count.started_by]) || "—"}
+            {count.closed_at && tr(" · {cancelado} el {date} por {closed_by}", { cancelado: count.status === "cerrado" ? "cerrado" : "cancelado", date: formatDate(count.closed_at), closed_by: (count.closed_by && people[count.closed_by]) || "—" })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -233,7 +234,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
                 <TD className="text-right tabular-nums">{formatQty(e.qty, e.stock_units?.products?.unit_code ?? "M2")}</TD>
               </TR>
             ))}
-            {!missing.length && <EmptyRow colSpan={7}>{expected.length ? "Se encontraron todas las placas esperadas." : "No había placas esperadas."}</EmptyRow>}
+            {!missing.length && <EmptyRow colSpan={7}>{expected.length ? tr("Se encontraron todas las placas esperadas.") : tr("No había placas esperadas.")}</EmptyRow>}
           </tbody>
         </Table>
       ) : (
@@ -261,18 +262,18 @@ export function CountView({ count, expected, initialScans, locations, people, pe
       <Dialog
         open={closing}
         onClose={() => setClosing(false)}
-        title={`Cerrar conteo ${count.folio}`}
-        description={`Encontradas ${found} de ${count.expected_units}. Faltan ${missing.length}.`}
+        title={tr("Cerrar conteo {folio}", { folio: count.folio })}
+        description={tr("Encontradas {found} de {expected_units}. Faltan {missing}.", { found: found, expected_units: count.expected_units, missing: missing.length })}
         footer={
           <>
             <Button variant="ghost" onClick={() => setClosing(false)}>{tr("Seguir contando")}</Button>
-            <Button onClick={finish} disabled={pending}>{pending ? "Cerrando…" : "Cerrar conteo"}</Button>
+            <Button onClick={finish} disabled={pending}>{pending ? "Cerrando…" : tr("Cerrar conteo")}</Button>
           </>
         }
       >
         <div className="space-y-4">
           <Checkbox
-            label={`Proponer ajuste «No se encontró el material» por las ${missing.length} placas que faltan`}
+            label={tr("Proponer ajuste «No se encontró el material» por las {missing} placas que faltan", { missing: missing.length })}
             checked={propose}
             onChange={(e) => setPropose(e.target.checked)}
           />

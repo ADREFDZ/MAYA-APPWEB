@@ -92,7 +92,7 @@ export function CustomerPricesView({ initialRows, products, units, canManage }: 
               </TR>
             );
           })}
-          {!visible.length && <EmptyRow colSpan={10}>{initialRows.length ? "Nada coincide con la búsqueda." : "Aún no hay precios especiales (en SPS tampoco hay ninguno hoy)."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={10}>{initialRows.length ? tr("Nada coincide con la búsqueda.") : tr("Aún no hay precios especiales (en SPS tampoco hay ninguno hoy).")}</EmptyRow>}
         </tbody>
       </Table>
       {editing && (
@@ -138,7 +138,7 @@ function PriceDialog({ row, products, units, onClose, onSaved }: { row: Customer
       open
       onClose={onClose}
       dismissible={false}
-      title={row ? "Editar precio especial" : "Nuevo precio especial"}
+      title={row ? tr("Editar precio especial") : "Nuevo precio especial"}
       footer={
         <div className="flex w-full justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>

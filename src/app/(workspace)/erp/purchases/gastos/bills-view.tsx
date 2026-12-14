@@ -89,7 +89,7 @@ export function BillsView({ rows }: { rows: BillRow[] }) {
               <TD className="font-mono text-xs">{r.sales_order_id && r.sales_orders ? <Link href={`/erp/sales/pedidos/${r.sales_order_id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{r.sales_orders.folio}</Link> : ""}</TD>
             </TR>
           ))}
-          {!list.length && <EmptyRow colSpan={13}>{rows.length ? "Ninguna factura coincide." : "Aún no hay facturas de fletes. Captúralas desde aquí o desde la SIPL del contenedor."}</EmptyRow>}
+          {!list.length && <EmptyRow colSpan={13}>{rows.length ? "Ninguna factura coincide." : tr("Aún no hay facturas de fletes. Captúralas desde aquí o desde la SIPL del contenedor.")}</EmptyRow>}
         </tbody>
       </Table>
       {visible.length > 0 && <p className="text-right text-sm text-(--ink-muted)">{tr("Total (MXN):")} <span className="font-semibold tabular-nums text-(--ink)">{money(totalHc, "MXN")}</span></p>}

@@ -5,8 +5,12 @@ import { getCurrentUser } from "@/lib/session";
 import { UserForm } from "./user-form";
 import { getTr } from "@/lib/i18n/server";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Editar usuario" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Editar usuario") };
+}
 
 export default async function UsuarioPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

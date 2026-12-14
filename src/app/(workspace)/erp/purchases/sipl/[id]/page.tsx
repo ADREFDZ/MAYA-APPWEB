@@ -5,8 +5,12 @@ import { PURCHASING_PERMS, canManageBills, type LandedData, SIPL_LINE_SELECT, SI
 import { SiplView } from "./sipl-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "SIPL" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("SIPL") };
+}
 
 /** Supplier Invoice / Packing List (SPS): pasos 1 packing list → 2 etiquetas → 3 recibir inventario. */
 export default async function SiplDetailPage({ params }: { params: Promise<{ id: string }> }) {

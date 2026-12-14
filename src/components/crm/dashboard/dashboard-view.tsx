@@ -194,7 +194,7 @@ export function DashboardView({
               return (
                 <div key={o.code} className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-3 text-xs">
                   <OptionTag label={meta?.label ?? tr("Sin origen")} color={meta?.color ?? null} />
-                  <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)" title={`${o.toDeal} de ${o.leads} con deal`}>
+                  <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)" title={tr("{toDeal} de {leads} con deal", { toDeal: o.toDeal, leads: o.leads })}>
                     <div className="h-full rounded-full bg-(--ink)" style={{ width: `${Math.round(o.rate * 100)}%` }} />
                   </div>
                   <span className="w-40 text-right tabular-nums text-(--ink-muted)">
@@ -422,7 +422,7 @@ function ErpSection({ erp }: { erp: ErpSales }) {
     <Card title={tr("Ventas en el ERP")} hint={tr("Sale de los pedidos y anticipos del ERP. Vendido: pedidos confirmados por fecha de confirmación (sin IVA, tipo de cambio de ese día). Cobrado y por cobrar: con IVA. Por confirmar y por cobrar en dólares, al tipo de cambio de hoy.")}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label={tr("Vendido")} value={money(erp.sold.mxn)} sub={tr(erp.sold.count === 1 ? "{n} pedido confirmado · sin IVA" : "{n} pedidos confirmados · sin IVA", { n: erp.sold.count })} tone="ok" />
-        <Kpi label={tr("Por confirmar")} value={money(erp.pending.mxn)} sub={erp.pending.count ? tr("{n} esperando anticipo · el más viejo de {d} días", { n: erp.pending.count, d: erp.pending.oldestDays }) : "Ningún pedido esperando anticipo"} />
+        <Kpi label={tr("Por confirmar")} value={money(erp.pending.mxn)} sub={erp.pending.count ? tr("{n} esperando anticipo · el más viejo de {d} días", { n: erp.pending.count, d: erp.pending.oldestDays }) : tr("Ningún pedido esperando anticipo")} />
         <Kpi label={tr("Cobrado")} value={money(erp.paid.mxn)} sub={tr(erp.paid.count === 1 ? "{n} anticipo o pago · con IVA" : "{n} anticipos y pagos · con IVA", { n: erp.paid.count })} />
         <Kpi label={tr("Por cobrar")} value={money(erp.receivable.mxn)} sub={tr(erp.receivable.count === 1 ? "Saldo de {n} pedido · con IVA" : "Saldo de {n} pedidos · con IVA", { n: erp.receivable.count })} />
       </div>
@@ -457,7 +457,7 @@ function ErpSection({ erp }: { erp: ErpSales }) {
                   <Link href={`/erp/sales/pedidos/${p.id}`} className="font-medium text-(--ink) hover:underline">{tr("Pedido {folio}", { folio: p.folio })}</Link>
                   <span className="min-w-0 flex-1 truncate text-(--ink-muted)">{p.name}</span>
                   <span className="tabular-nums text-(--ink)">{money(p.mxn)}</span>
-                  <span className={cn("w-16 text-right tabular-nums", p.days >= 7 ? "font-medium text-danger" : "text-(--ink-muted)")}>{p.days} {p.days === 1 ? "día" : "días"}</span>
+                  <span className={cn("w-16 text-right tabular-nums", p.days >= 7 ? "font-medium text-danger" : "text-(--ink-muted)")}>{p.days} {p.days === 1 ? tr("día") : tr("días")}</span>
                 </li>
               ))}
             </ul>

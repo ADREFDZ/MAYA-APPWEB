@@ -42,7 +42,7 @@ export function BanksView({ initial, canEdit }: { initial: BankRow[]; canEdit: b
             <li key={b.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 text-sm ${b.is_active ? "" : "opacity-60"}`}>
               <div className="min-w-[200px] flex-1">
                 <p className="font-semibold text-(--ink)">{b.bank_name} · {b.currency_code}</p>
-                <p className="text-xs text-(--ink-muted)">{[b.account_number && `Cuenta ${b.account_number}`, b.clabe && `CLABE ${b.clabe}`].filter(Boolean).join(" · ") || "Sin número"}</p>
+                <p className="text-xs text-(--ink-muted)">{[b.account_number && `Cuenta ${b.account_number}`, b.clabe && `CLABE ${b.clabe}`].filter(Boolean).join(" · ") || tr("Sin número")}</p>
               </div>
               <span className="text-xs text-(--ink-muted)">{b.ledger_account ? `Cuenta contable ${b.ledger_account}` : "Sin cuenta contable"}</span>
               {b.show_on_documents && b.is_active && <Badge tone="info">{tr("Sale en documentos")}</Badge>}
@@ -60,7 +60,7 @@ export function BanksView({ initial, canEdit }: { initial: BankRow[]; canEdit: b
           nextPosition={rows.length ? Math.max(...rows.map((r) => r.position)) + 1 : 0}
           onClose={() => setEditing(null)}
           onSaved={async (id, isNew) => {
-            toast.ok(isNew ? "Cuenta dada de alta" : "Cuenta guardada");
+            toast.ok(isNew ? tr("Cuenta dada de alta") : "Cuenta guardada");
             setEditing(null);
             await refetch(id);
           }}

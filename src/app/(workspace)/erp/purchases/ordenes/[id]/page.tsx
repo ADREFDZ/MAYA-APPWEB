@@ -7,8 +7,12 @@ import { PoEditor } from "../po-editor";
 import { PoView, type LineProgress } from "./po-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Orden de compra" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Orden de compra") };
+}
 
 /** Orden de compra (vPO de SPS). En borrador y con permiso, se abre el editor. */
 export default async function OcPage({ params }: { params: Promise<{ id: string }> }) {

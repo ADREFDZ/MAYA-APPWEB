@@ -6,6 +6,7 @@ import { Switch } from "./controls";
 import { EmptyState } from "./display";
 import { useTr } from "@/lib/i18n/client";
 import { UI } from "@/lib/i18n/phrases/ui";
+import { intlLocale } from "@/lib/i18n/format";
 
 export type EditableColumn = {
   key: string;
@@ -74,7 +75,7 @@ export function EditableTable({
     if (v === null || v === undefined || v === "") return <span className="text-(--ink-muted)">—</span>;
     if (c.type === "select") return optionsFor(c).find((o) => o.value === v)?.label ?? String(v);
     if (c.type === "number") return <span className="tabular-nums">{Number(v).toLocaleString("es-MX", { maximumFractionDigits: 4 })}</span>;
-    if (c.type === "date") return new Date(`${String(v)}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+    if (c.type === "date") return new Date(`${String(v)}T12:00:00`).toLocaleDateString(intlLocale(), { day: "numeric", month: "short", year: "numeric" });
     return String(v);
   };
 

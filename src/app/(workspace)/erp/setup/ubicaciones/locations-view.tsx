@@ -164,10 +164,10 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
       onClose={onClose}
       size="lg"
       dismissible={false}
-      title={location ? location.legal_name || location.name : "Nueva ubicación"}
+      title={location ? location.legal_name || location.name : tr("Nueva ubicación")}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{canEdit ? "Cancelar" : "Cerrar"}</Button>
+          <Button variant="ghost" onClick={onClose}>{canEdit ? tr("Cancelar") : tr("Cerrar")}</Button>
           {canEdit && (
             <Button
               disabled={pending}
@@ -175,7 +175,7 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
                 start(async () => {
                   const r = await saveLocation(location?.id ?? null, f);
                   if (!r.ok) return void toast.error(r.error);
-                  toast.ok(location ? "Ubicación guardada" : "Ubicación creada");
+                  toast.ok(location ? tr("Ubicación guardada") : tr("Ubicación creada"));
                   onClose();
                   router.refresh();
                 })
@@ -189,7 +189,7 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
     >
       <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          {text("legal_name", "Razón social", "sm:col-span-2")}
+          {text("legal_name", tr("Razón social"), "sm:col-span-2")}
           {text("name", "Nombre *")}
           <Field label={tr("Nombre corto (código) *")} htmlFor="l-code" hint={tr("Como en SPS: MSI, MSI-SURESTE")}>
             <Input id="l-code" value={f.code} disabled={!canEdit || !!location} onChange={(e) => set("code", e.target.value.toUpperCase())} />
@@ -205,19 +205,19 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
               {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
             </Select>
           </Field>
-          {text("address_line1", "Calle y número", "sm:col-span-2")}
+          {text("address_line1", tr("Calle y número"), "sm:col-span-2")}
           {text("address_line2", "Colonia / referencia", "sm:col-span-2")}
           {text("city", "Ciudad")}
           {text("state", "Estado")}
-          {text("postal_code", "Código postal")}
-          {text("country", "País")}
-          {text("phone", "Teléfono")}
+          {text("postal_code", tr("Código postal"))}
+          {text("country", tr("País"))}
+          {text("phone", tr("Teléfono"))}
           {text("email", "Correo")}
           {text("website", "Sitio web")}
           {text("latitude", "Latitud")}
           {text("longitude", "Longitud")}
           <p className="pt-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted) sm:col-span-2">{tr("Contacto de contabilidad")}</p>
-          {text("billing_address_line1", "Calle y número", "sm:col-span-2")}
+          {text("billing_address_line1", tr("Calle y número"), "sm:col-span-2")}
           {text("billing_address_line2", "Colonia", "sm:col-span-2")}
           {text("billing_city_line", "Ciudad, estado y CP", "sm:col-span-2")}
           <Field label={tr("Notas")} htmlFor="l-notes" className="sm:col-span-2">

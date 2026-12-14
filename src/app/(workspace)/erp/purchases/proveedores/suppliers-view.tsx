@@ -97,12 +97,12 @@ export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: Sup
               <TD className="text-xs">{r.country}</TD>
               <TD className="text-xs">{r.preferred_currency}</TD>
               <TD className="max-w-56 text-xs">{r.supplier_terms_text ?? "—"}</TD>
-              <TD className="text-right text-xs tabular-nums">{r.lead_time_days != null ? `${r.lead_time_days} días` : "—"}</TD>
+              <TD className="text-right text-xs tabular-nums">{r.lead_time_days != null ? tr("{lead_time_days} días", { lead_time_days: r.lead_time_days }) : "—"}</TD>
               <TD className="text-xs">{r.email ?? ""}{r.phone_e164 && <span className="block text-(--ink-muted)">{r.phone_e164}</span>}</TD>
               <TD>{r.is_active ? <Badge tone="ok">{tr("Activo")}</Badge> : <Badge>{tr("Inactivo")}</Badge>}</TD>
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={8}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay proveedores."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={8}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay proveedores.")}</EmptyRow>}
         </tbody>
       </Table>
 
@@ -112,7 +112,7 @@ export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: Sup
           defaultKind={tipo ?? "mercancia"}
           onClose={() => setEditing(null)}
           onSaved={async (id) => {
-            toast.ok(editing === "new" ? "Proveedor dado de alta" : "Proveedor guardado");
+            toast.ok(editing === "new" ? tr("Proveedor dado de alta") : "Proveedor guardado");
             setEditing(null);
             // Se ve al momento en la lista (además del aviso en tiempo real para las demás personas).
             const { data } = await realtimeClient().from("accounts").select(SUPPLIER_SELECT).eq("id", id).maybeSingle();

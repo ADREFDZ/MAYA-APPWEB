@@ -11,6 +11,7 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type ImportLog = { id: string; report: string | null; file_name: string | null; rows_total: number; inserted: number; updated: number; unchanged: number; created_at: string };
 
@@ -21,7 +22,7 @@ const FIELD_LABEL: Record<string, string> = {
 };
 type Tab = "nuevos" | "actualizados" | "duplicados" | "errores";
 const SHOW = 200;
-const dateFmt = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
 
 export function ImportView({ existing, imports }: { existing: ExistingProduct[]; imports: ImportLog[] }) {
   const tr = useTr(ERP_LISTS);
@@ -39,17 +40,17 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 20 * 1024 * 1024) return void toast.error("El archivo pesa más de 20 MB.");
+    if (file.size > 20 * 1024 * 1024) return void toast.error(tr("El archivo pesa más de 20 MB."));
     setReading(true);
     try {
       const text = await file.text();
       const result = parseSpsCatalog(text);
       setFileName(file.name);
       setParsed(result);
-      if (!result.report) toast.error("No se encontró la tabla de productos. Sube el archivo tal como lo exporta SPS (no lo vuelvas a guardar en Excel).");
+      if (!result.report) toast.error(tr("No se encontró la tabla de productos. Sube el archivo tal como lo exporta SPS (no lo vuelvas a guardar en Excel)."));
       else setTab(result.products.length ? "nuevos" : "errores");
     } catch {
-      toast.error("No se pudo leer el archivo.");
+      toast.error(tr("No se pudo leer el archivo."));
     } finally {
       setReading(false);
       if (input.current) input.current.value = "";
@@ -64,7 +65,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
       if (!parsed?.report || !fileName) return;
       const r = await importSpsCatalog({ fileName, report: parsed.report, rows: parsed.products });
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(`Listo: ${r.data!.inserted} nuevos, ${r.data!.updated} actualizados, ${r.data!.unchanged} sin cambios.`);
+      toast.ok(tr("Listo: {inserted} nuevos, {updated} actualizados, {unchanged} sin cambios.", { inserted: r.data!.inserted, updated: r.data!.updated, unchanged: r.data!.unchanged }));
       router.push("/erp/lists/productos");
       router.refresh();
     });
@@ -119,7 +120,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
                 { value: "nuevos", label: `Nuevos · ${preview.nuevos.length}` },
                 { value: "actualizados", label: `Se actualizan · ${preview.actualizados.length}` },
                 { value: "duplicados", label: `Posibles repetidos · ${preview.posiblesDuplicados.length}` },
-                { value: "errores", label: `No se importan · ${parsed.errors.length}` },
+                { value: "errores", label: tr("No se importan · {errors}", { errors: parsed.errors.length }) },
               ]}
             />
           </div>
@@ -129,8 +130,8 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
             <ProductsTable
               rows={preview.actualizados.map((a) => a.product)}
               extra={(p) => preview.actualizados.find((a) => a.product.sku === p.sku)?.changes.map((c) => tl(FIELD_LABEL[c]) ?? c).join(", ")}
-              extraLabel="Qué cambia"
-              empty="Ningún producto existente cambia."
+              extraLabel={tr("Qué cambia")}
+              empty={tr("Ningún producto existente cambia.")}
             />
           )}
           {tab === "duplicados" && (
@@ -158,7 +159,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
 
           <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-full bg-white/90 p-2 pl-5 shadow-[0_8px_24px_rgba(37,37,37,0.08)] backdrop-blur">
             <span className="mr-auto text-sm text-(--ink-muted)">
-              {toWrite ? `Se guardarán ${toWrite} productos. Precios, notas y mínimos capturados en MAYA no se tocan.` : "No hay nada nuevo que guardar."}
+              {toWrite ? tr("Se guardarán {toWrite} productos. Precios, notas y mínimos capturados en MAYA no se tocan.", { toWrite: toWrite }) : tr("No hay nada nuevo que guardar.")}
             </span>
             <BackButton fallback="/erp/lists/productos">{tr("Cancelar")}</BackButton>
             <Button onClick={confirm} disabled={pending || !toWrite}>{pending ? "Importando…" : `Importar ${toWrite || ""}`.trim()}</Button>

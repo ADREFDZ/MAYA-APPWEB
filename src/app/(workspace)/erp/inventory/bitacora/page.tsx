@@ -6,8 +6,12 @@ import { MOVEMENT_SELECT, type MovementRow } from "../shared";
 import { MovementsView } from "./movements-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Bitácora de movimientos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Bitácora de movimientos") };
+}
 
 export default async function BitacoraPage() {
   const tr = await getTr(ERP_INVENTORY);

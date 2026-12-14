@@ -56,7 +56,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
   const sum = receiptSummary(slabs.map((u) => ({ id: u.id, plQty: plQtyOf(u) })), checks, rules);
   const allM2 = lines.every((l) => l.unit_code === "M2");
   const measuredSample = [...sample].filter((id) => checks[id] && checks[id].result !== "falta" && (checks[id].length_cm || checks[id].qty)).length;
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
 
   // Otra persona marcó una placa: se trae solo esa fila (nunca se recarga todo).
   useRealtime<{ id?: string; sipl_id?: string }>(
@@ -112,7 +112,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
   const onScan = () => {
     const u = findByScan(slabs, scan);
     if (!u) {
-      toast.error(`No encontré «${scan.trim()}» en esta SIPL.`);
+      toast.error(tr("No encontré «{trim}» en esta SIPL.", { trim: scan.trim() }));
       return;
     }
     setScan("");
@@ -159,15 +159,15 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
         <div className="flex items-baseline justify-between text-xs">
           <span className="font-medium text-(--ink)">{sum.checked} de {sum.total} revisadas</span>
           <span className="text-(--ink-muted)">
-            {rules.sample_per_block > 0 ? `Medidas: ${measuredSample} de ${sample.size} sugeridas · ` : ""}
-            {rules.measure_wins === "real" ? "manda la medida real" : "manda el packing list"}
+            {rules.sample_per_block > 0 ? tr("Medidas: {measuredSample} de {size} sugeridas · ", { measuredSample: measuredSample, size: sample.size }) : ""}
+            {rules.measure_wins === "real" ? tr("manda la medida real") : tr("manda el packing list")}
           </span>
         </div>
         <SegmentBar
           label={tr("Avance de la recepción")}
           segments={[
             { value: sum.ok, tone: "ok", label: "Bien" },
-            { value: sum.damaged, tone: "warning", label: "Dañadas" },
+            { value: sum.damaged, tone: "warning", label: tr("Dañadas") },
             { value: sum.missing, tone: "info", label: "No llegaron" },
             { value: sum.pending, tone: "neutral", label: "Sin revisar" },
           ]}
@@ -179,7 +179,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
         <StatFilter label={tr("Llegaron bien")} value={sum.ok} tone="ok" active={filter === "bien"} onClick={() => setFilter((f) => (f === "bien" ? null : "bien"))} />
         <StatFilter label={tr("Dañadas")} value={sum.damaged} tone="warning" active={filter === "danada"} onClick={() => setFilter((f) => (f === "danada" ? null : "danada"))} />
         <StatFilter label={tr("No llegaron")} value={sum.missing} tone="info" active={filter === "falta"} onClick={() => setFilter((f) => (f === "falta" ? null : "falta"))} />
-        <StatFilter label={tr("Por medir")} value={sample.size} hint={`${rules.sample_per_block} por bloque`} active={filter === "medir"} onClick={() => setFilter((f) => (f === "medir" ? null : "medir"))} />
+        <StatFilter label={tr("Por medir")} value={sample.size} hint={tr("{sample_per_block} por bloque", { sample_per_block: rules.sample_per_block })} active={filter === "medir"} onClick={() => setFilter((f) => (f === "medir" ? null : "medir"))} />
       </div>
 
       <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-(--border-card) p-3">
@@ -251,7 +251,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
                               c?.result === r ? cn("ring-1", RESULT_TONE[r]) : "text-(--ink-muted) hover:bg-(--surface-subtle)",
                             )}
                           >
-                            {r === "bien" ? "Bien" : r === "danada" ? "Dañada" : "No llegó"}
+                            {r === "bien" ? "Bien" : r === "danada" ? tr("Dañada") : tr("No llegó")}
                           </button>
                         ))}
                         <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>{c?.notes ? "Nota ✓" : "Medir / nota"}</Button>
@@ -276,8 +276,8 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-(--ink-muted)">
             {sum.done
-              ? `Listo para entrar: ${sum.ok + sum.damaged} placas · ${qtyLabel(sum.inQty)} (packing list ${qtyLabel(sum.plQty)})`
-              : `Faltan ${sum.pending} placas por revisar. Tu avance ya está guardado.`}
+              ? tr("Listo para entrar: {damaged} placas · {inQty} (packing list {plQty})", { damaged: sum.ok + sum.damaged, inQty: qtyLabel(sum.inQty), plQty: qtyLabel(sum.plQty) })
+              : tr("Faltan {pending} placas por revisar. Tu avance ya está guardado.", { pending: sum.pending })}
           </p>
           <Button disabled={pending || !sum.done} onClick={() => setFinishing(true)}>{tr("Terminar recepción")}</Button>
         </div>
@@ -314,7 +314,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
               const r = await finishReceipt(s.id, v);
               if (!r.ok) return void toast.error(r.error);
               const d = r.data;
-              toast.ok(`Recepción terminada: ${d?.received ?? 0} placas en existencia${d?.missing ? ` · ${d.missing} faltantes avisadas a Compras` : ""}.`);
+              toast.ok(tr("Recepción terminada: {received} placas en existencia{missing}", { received: d?.received ?? 0, missing: d?.missing ? tr(" · {missing} faltantes avisadas a Compras", { missing: d.missing }) : "" }) + ".");
               router.push(`/erp/purchases/sipl/${s.id}`);
             })
           }
@@ -348,8 +348,8 @@ function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
     <Dialog
       open
       onClose={onClose}
-      title={`Placa ${slab.serial}`}
-      description={suggested ? "Es de las sugeridas para medir en su bloque. Escribe la medida real en cm." : "Medida real (opcional) y nota."}
+      title={tr("Placa {serial}", { serial: slab.serial })}
+      description={suggested ? tr("Es de las sugeridas para medir en su bloque. Escribe la medida real en cm.") : "Medida real (opcional) y nota."}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
@@ -389,7 +389,7 @@ function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
             )}
           </div>
         )}
-        <Field label={tr("Nota")} htmlFor="ed-notes" hint={result === "danada" ? "Describe el daño (esquina rota, fisura…). Queda en la ficha de la placa." : result === "falta" ? "Se manda a Compras para el reclamo." : undefined}>
+        <Field label={tr("Nota")} htmlFor="ed-notes" hint={result === "danada" ? tr("Describe el daño (esquina rota, fisura…). Queda en la ficha de la placa.") : result === "falta" ? tr("Se manda a Compras para el reclamo.") : undefined}>
           <Textarea id="ed-notes" rows={2} maxLength={500} value={v.notes} onChange={(e) => setV((x) => ({ ...x, notes: e.target.value }))} />
         </Field>
         {bad && <p className="text-xs text-danger">{tr("Revisa la medida: largo y ancho deben ser mayores a 0.")}</p>}
@@ -408,7 +408,7 @@ function FinishDialog({ sipl, sum, qtyLabel, rules, warehouses, pending, onClose
     <Dialog
       open
       onClose={onClose}
-      title={`Terminar recepción · SIPL ${sipl.folio}`}
+      title={tr("Terminar recepción · SIPL {folio}", { folio: sipl.folio })}
       description={tr("Las placas que llegaron entran a existencia con un movimiento de recepción cada una. Esto no se puede deshacer; un error se corrige con un ajuste.")}
       footer={
         <div className="flex justify-end gap-2">
@@ -425,10 +425,10 @@ function FinishDialog({ sipl, sum, qtyLabel, rules, warehouses, pending, onClose
           <Field label={tr("Fecha de recepción")} htmlFor="fn-date"><Input id="fn-date" type="date" max={today()} value={v.received_on} onChange={(e) => setV((x) => ({ ...x, received_on: e.target.value }))} /></Field>
         </div>
         <ul className="space-y-1 rounded-xl bg-(--surface-subtle) p-3 text-xs">
-          <li><b>{sum.ok}</b> {sum.ok === 1 ? "llegó bien → entra disponible" : "llegaron bien → entran disponibles"}.</li>
-          {sum.damaged > 0 && <li><b>{sum.damaged}</b> {sum.damaged === 1 ? "dañada → entra" : "dañadas → entran"} como «{rules.damaged_to === "danada" ? "dañada" : "por inspeccionar"}» y no se venden hasta que Gerencia decida.</li>}
-          {sum.missing > 0 && <li><b>{sum.missing}</b> {sum.missing === 1 ? "no llegó → no entra; se queda como faltante" : "no llegaron → no entran; se quedan como faltantes"} y se avisa a Compras para el reclamo.</li>}
-          <li>Entra {qtyLabel(sum.inQty)} contra {qtyLabel(sum.plQty)} del packing list ({rules.measure_wins === "real" ? "con la medida real donde se midió" : "con las medidas del packing list"}).</li>
+          <li><b>{sum.ok}</b> {sum.ok === 1 ? tr("llegó bien → entra disponible") : "llegaron bien → entran disponibles"}.</li>
+          {sum.damaged > 0 && <li><b>{sum.damaged}</b> {sum.damaged === 1 ? tr("dañada → entra") : tr("dañadas → entran")} como «{rules.damaged_to === "danada" ? tr("dañada") : tr("por inspeccionar")}» y no se venden hasta que Gerencia decida.</li>}
+          {sum.missing > 0 && <li><b>{sum.missing}</b> {sum.missing === 1 ? tr("no llegó → no entra; se queda como faltante") : tr("no llegaron → no entran; se quedan como faltantes")} y se avisa a Compras para el reclamo.</li>}
+          <li>Entra {qtyLabel(sum.inQty)} contra {qtyLabel(sum.plQty)} del packing list ({rules.measure_wins === "real" ? tr("con la medida real donde se midió") : tr("con las medidas del packing list")}).</li>
         </ul>
         {(sum.damaged > 0 || sum.missing > 0) && <Alert tone="info">{tr("Compras recibe un aviso con el resumen para reclamar al proveedor.")}</Alert>}
       </div>

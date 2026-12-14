@@ -92,7 +92,7 @@ export function SiplListView({ initialRows, estado, showCosts, initialTotals }: 
               <TD><Badge tone={SIPL_STATUS_TONE[r.status]}>{tl(SIPL_STATUS_LABEL[r.status])}</Badge></TD>
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={showCosts ? 11 : 10}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay SIPL. Se crean desde la orden de compra."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={showCosts ? 11 : 10}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay SIPL. Se crean desde la orden de compra.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

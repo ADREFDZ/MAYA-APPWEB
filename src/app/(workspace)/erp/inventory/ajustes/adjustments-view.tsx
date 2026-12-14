@@ -36,7 +36,7 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
   const [pending, start] = useTransition();
   const canPropose = perms.adjust || perms.approve;
   const month = monthStart();
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "Tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
 
   useRealtime<Record<string, unknown>>(
     ["erp:inventory"],
@@ -102,7 +102,7 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatFilter tone="warning" label={tr("Por aprobar")} value={counts.pendiente} hint={counts.pendiente ? (canApprove ? "Esperan tu decisión" : "Esperan a Gerencia") : "Nada pendiente"} active={scope === "pendiente"} onClick={() => toggleScope("pendiente")} />
+        <StatFilter tone="warning" label={tr("Por aprobar")} value={counts.pendiente} hint={counts.pendiente ? (canApprove ? tr("Esperan tu decisión") : "Esperan a Gerencia") : "Nada pendiente"} active={scope === "pendiente"} onClick={() => toggleScope("pendiente")} />
         <StatFilter tone="ok" label={tr("Aprobados")} value={counts.aprobado} hint={tr("Este mes")} active={scope === "aprobado"} onClick={() => toggleScope("aprobado")} />
         <StatFilter tone="neutral" label={tr("Rechazados")} value={counts.rechazado} hint={tr("Este mes")} active={scope === "rechazado"} onClick={() => toggleScope("rechazado")} />
         <StatFilter tone="info" label={tr("Todos")} value={rows.length} hint={tr("Histórico completo")} active={scope === "todos"} onClick={() => { setScope("todos"); setSelected(new Set()); }} />
@@ -180,15 +180,15 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
       ) : (
         <div className="rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
           <EmptyState
-            title={query ? "Ningún ajuste coincide" : scope === "pendiente" ? "No hay ajustes por aprobar" : rows.length ? "Nada en este filtro" : "Aún no hay ajustes"}
-            description={canPropose ? "Si una placa se rompió, se midió distinto o no aparece en el conteo, propón un ajuste: busca o escanea la placa y elige el motivo." : "Aquí aparecen los ajustes que propone Almacén y su aprobación."}
+            title={query ? tr("Ningún ajuste coincide") : scope === "pendiente" ? tr("No hay ajustes por aprobar") : rows.length ? tr("Nada en este filtro") : tr("Aún no hay ajustes")}
+            description={canPropose ? tr("Si una placa se rompió, se midió distinto o no aparece en el conteo, propón un ajuste: busca o escanea la placa y elige el motivo.") : tr("Aquí aparecen los ajustes que propone Almacén y su aprobación.")}
             action={canPropose && !query ? <Button size="sm" onClick={() => setAdding(true)}>{tr("+ Nuevo ajuste")}</Button> : undefined}
           />
         </div>
       )}
 
       {selected.size > 0 && (
-        <SelectionBar summary={`${selected.size} ${selected.size === 1 ? "ajuste" : "ajustes"} por decidir`} onClear={() => setSelected(new Set())}>
+        <SelectionBar summary={tr("{size} {ajustes} por decidir", { size: selected.size, ajustes: selected.size === 1 ? "ajuste" : "ajustes" })} onClear={() => setSelected(new Set())}>
           <button type="button" disabled={pending} onClick={() => setRejecting([...selected])} className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-40">{tr("Rechazar")}</button>
           <button type="button" disabled={pending} onClick={() => decideMany([...selected], true)} className="h-8 rounded-full bg-white px-4 text-xs font-medium text-(--maya-neutral-black) hover:opacity-90 disabled:opacity-40">Aprobar {selected.size}</button>
         </SelectionBar>
@@ -257,8 +257,8 @@ function NewAdjustmentDialog({ perms, people, onClose }: { perms: StockPerms; pe
       open
       onClose={onClose}
       size="lg"
-      title={row ? `Ajuste de la placa ${row.serial}` : "Nuevo ajuste"}
-      description={row ? `${row.product_name} · hay ${formatQty(row.qty_on_hand, row.unit_code)}` : "Busca la placa por serie o escanea su código."}
+      title={row ? tr("Ajuste de la placa {serial}", { serial: row.serial }) : "Nuevo ajuste"}
+      description={row ? `${row.product_name} · hay ${formatQty(row.qty_on_hand, row.unit_code)}` : tr("Busca la placa por serie o escanea su código.")}
       footer={
         <div className="flex justify-between gap-2">
           {row ? <Button variant="ghost" onClick={() => { setRow(null); setHits(null); }}>{tr("Elegir otra placa")}</Button> : <span />}

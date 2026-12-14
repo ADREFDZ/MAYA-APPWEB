@@ -7,8 +7,12 @@ import { getLocale } from "@/lib/i18n/server";
 import { LocationsView, type Location, type Rack, type Warehouse } from "./locations-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Ubicaciones" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Ubicaciones") };
+}
 
 /** Ubicaciones (Setup → Locations de SPS): las sucursales de MAYA en tarjetas, con su almacén y sus racks. */
 export default async function UbicacionesPage({ searchParams }: { searchParams: Promise<{ nueva?: string }> }) {

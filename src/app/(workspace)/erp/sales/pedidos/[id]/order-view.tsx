@@ -32,6 +32,7 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type AllocatedSlab = {
   id: string;
@@ -59,9 +60,9 @@ export type OrderDelivery = {
 };
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
-const noteFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const timeFmt = dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const noteFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 /** Días de `from` a `to` (fechas AAAA-MM-DD); negativo si `to` ya pasó. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
@@ -189,7 +190,7 @@ export function OrderView({
   const balance = orderBalance(order);
   const customer = order.accounts?.trade_name || order.accounts?.legal_name || "—";
   const wh = warehouses.find((w) => w.id === order.warehouse_id);
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "Tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
 
   // Datos nuevos del servidor: el encabezado toma la versión más reciente sin pisar lo que se está escribiendo.
   useEffect(() => {
@@ -255,7 +256,7 @@ export function OrderView({
     start(async () => {
       lastOwnAction.current = Date.now();
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       after?.();
       router.refresh();
@@ -314,7 +315,7 @@ export function OrderView({
               <>
                 {" · Creado desde "}
                 <Link href={`/erp/sales/cotizaciones/${order.quote_id}`} className="font-medium text-(--ink) hover:underline">Cotización {order.quotes.folio}</Link>
-                {` del ${fmtDate(order.quotes.created_at)}`}
+                {tr(" del {date}", { date: fmtDate(order.quotes.created_at) })}
               </>
             )}
             {order.deals && (
@@ -327,7 +328,7 @@ export function OrderView({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={ORDER_STATUS_TONE[order.status]}>{tl(ORDER_STATUS_LABEL[order.status])}</Badge>
-          {editable && <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((x) => !x)}>{editing ? "Listo" : "Editar"}</Button>}
+          {editable && <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((x) => !x)}>{editing ? "Listo" : tr("Editar")}</Button>}
           <a href={`/imprimir/pedido/${order.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
           {editable && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setClosing(true)}>{tr("Cerrar pedido")}</Button>}
           {editable && !liveDeliveries.some((d) => d.status === "entregada") && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setCancelling(true)}>{tr("Cancelar pedido")}</Button>}
@@ -337,7 +338,7 @@ export function OrderView({
       <NoticeStack>
         {order.status === "cancelado" && (
           <Notice tone="danger" title={tr("Pedido cancelado")}>
-            {order.cancel_reason ? `Motivo: ${order.cancel_reason}` : "Ya no se puede surtir ni cobrar."}
+            {order.cancel_reason ? `Motivo: ${order.cancel_reason}` : tr("Ya no se puede surtir ni cobrar.")}
           </Notice>
         )}
         {order.accounts?.sales_lock_note && (
@@ -355,19 +356,19 @@ export function OrderView({
             tone={holdDays < 0 ? "danger" : holdDays <= 2 ? "warning" : "info"}
             title={
               holdDays < 0
-                ? `Venció el apartado de las placas (${fmtDate(order.hold_until)})`
+                ? tr("Venció el apartado de las placas ({date})", { date: fmtDate(order.hold_until) })
                 : holdDays === 0
                   ? "Las placas vencen hoy"
                   : holdDays === 1
-                    ? "Las placas vencen mañana"
-                    : `Placas apartadas hasta el ${fmtDate(order.hold_until)}`
+                    ? tr("Las placas vencen mañana")
+                    : tr("Placas apartadas hasta el {date}", { date: fmtDate(order.hold_until) })
             }
             progress={holdDays >= 0 ? { value: holdDays, max: Math.max(holdDays, 15), label: `${holdDays} ${holdDays === 1 ? "día restante" : "días restantes"}` } : undefined}
             action={canExtendHold && open ? <Button size="sm" variant={holdDays <= 2 ? "primary" : "secondary"} onClick={() => setExtending(true)}>{tr("Alargar fecha")}</Button> : undefined}
           >
             {holdDays < 0
-              ? `${heldSlabs} ${heldSlabs === 1 ? "placa sigue asignada" : "placas siguen asignadas"} a este cliente. No se liberan solas: Gerencia decide si se liberan o se alarga la fecha.`
-              : `${heldSlabs} ${heldSlabs === 1 ? "placa queda reservada" : "placas quedan reservadas"} para este cliente mientras se cobra el anticipo. Al confirmarse el pedido ya no vencen.`}
+              ? tr("{heldSlabs} {asignadas} a este cliente. No se liberan solas: Gerencia decide si se liberan o se alarga la fecha.", { heldSlabs: heldSlabs, asignadas: heldSlabs === 1 ? "placa sigue asignada" : "placas siguen asignadas" })
+              : tr("{heldSlabs} {reservadas} para este cliente mientras se cobra el anticipo. Al confirmarse el pedido ya no vencen.", { heldSlabs: heldSlabs, reservadas: heldSlabs === 1 ? "placa queda reservada" : "placas quedan reservadas" })}
           </Notice>
         )}
         {order.status === "por_confirmar" && (() => {
@@ -376,11 +377,11 @@ export function OrderView({
           return (
             <Notice
               tone="warning"
-              title={paid > 0 ? "Falta completar el anticipo para confirmar" : "Falta el anticipo para confirmar"}
-              progress={{ value: paid, max: min, label: `${money(paid, cur)} de ${money(min, cur)}` }}
+              title={paid > 0 ? tr("Falta completar el anticipo para confirmar") : tr("Falta el anticipo para confirmar")}
+              progress={{ value: paid, max: min, label: tr("{amount} de {amount2}", { amount: money(paid, cur), amount2: money(min, cur) }) }}
               action={canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Registrar anticipo")}</Button> : undefined}
             >
-              Al cobrar el {minDepositPct}%{minDepositFromDeal ? " (del deal)" : ""} el pedido se confirma y el deal pasa a Ganada.
+              Al cobrar el {minDepositPct}%{minDepositFromDeal ? tr(" (del deal)") : ""} el pedido se confirma y el deal pasa a Ganada.
             </Notice>
           );
         })()}
@@ -456,9 +457,9 @@ export function OrderView({
             </>
           ) : (
             <div className="rounded-xl border border-(--border-card) px-3 py-2">
-              <p className="text-[11px] text-(--ink-muted)">{order.fulfillment_type === "recoge" ? "Recoge el cliente" : "Enviar a"}</p>
+              <p className="text-[11px] text-(--ink-muted)">{order.fulfillment_type === "recoge" ? tr("Recoge el cliente") : "Enviar a"}</p>
               <p className="font-medium text-(--ink)">{tl(FULFILLMENT_LABEL[order.fulfillment_type])}</p>
-              {order.fulfillment_type !== "recoge" && <p className="mt-1 whitespace-pre-line text-xs text-(--ink)">{order.ship_to ?? "Sin dirección de entrega"}</p>}
+              {order.fulfillment_type !== "recoge" && <p className="mt-1 whitespace-pre-line text-xs text-(--ink)">{order.ship_to ?? tr("Sin dirección de entrega")}</p>}
             </div>
           )}
         </div>
@@ -473,7 +474,7 @@ export function OrderView({
           )}>{terms.find((t) => t.code === order.payment_terms_code)?.name ?? "—"}</Info>
           {cur !== "MXN" ? (
             <Info label={tr("Tipo de cambio")} edit={editing && <Input aria-label={tr("Tipo de cambio")} type="number" inputMode="decimal" min="0" step="0.0001" className="h-8 text-xs" {...bind("exchange_rate")} />}>
-              {order.exchange_rate ? `1 ${cur} = ${money(order.exchange_rate, "MXN")}` : "Sin tipo de cambio"}
+              {order.exchange_rate ? `1 ${cur} = ${money(order.exchange_rate, "MXN")}` : tr("Sin tipo de cambio")}
             </Info>
           ) : (
             <Info label={tr("Moneda")}>{tr("MXN")}</Info>
@@ -505,7 +506,7 @@ export function OrderView({
         <DocNextStep
           dealId={order.deal_id}
           dealCode={order.deals?.code}
-          doc={{ type: "pedido", id: order.id, label: `Pedido ${order.folio}` }}
+          doc={{ type: "pedido", id: order.id, label: tr("Pedido {folio}", { folio: order.folio }) }}
           status={order.status}
           today={new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })}
           canEdit={canEdit}
@@ -545,9 +546,9 @@ export function OrderView({
       <section className="space-y-2">
         <div className="flex flex-wrap justify-end gap-2">
           {canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Recibir anticipo")}</Button> : soon("Recibir anticipo")}
-          {canPick ? <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{tr("Hoja de surtido")}</Button> : soon("Hoja de surtido")}
-          {soon("Factura")}
-          {soon("Orden de compra")}
+          {canPick ? <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{tr("Hoja de surtido")}</Button> : soon(tr("Hoja de surtido"))}
+          {soon(tr("Factura"))}
+          {soon(tr("Orden de compra"))}
         </div>
         <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
           <table className="w-full min-w-[760px] text-sm">
@@ -577,8 +578,8 @@ export function OrderView({
                   <td className="px-3 py-2">{fmtDate(d.delivered_on ?? d.created_at)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{daysSince(d.created_at)}</td>
                   <td className="px-3 py-2">
-                    <Link href={`/erp/sales/remisiones/${d.id}`} className="font-medium text-(--ink) hover:underline">{d.status === "entregada" ? "Remisión" : "Hoja de surtido"} <span className="font-mono text-xs">{d.folio}</span></Link>
-                    <span className="block text-xs text-(--ink-muted)">{d.sales_delivery_lines.filter((l) => l.stock_unit_id).length} placas{d.authorized_at ? " · salida con saldo autorizada" : ""}</span>
+                    <Link href={`/erp/sales/remisiones/${d.id}`} className="font-medium text-(--ink) hover:underline">{d.status === "entregada" ? tr("Remisión") : tr("Hoja de surtido")} <span className="font-mono text-xs">{d.folio}</span></Link>
+                    <span className="block text-xs text-(--ink-muted)">{d.sales_delivery_lines.filter((l) => l.stock_unit_id).length} placas{d.authorized_at ? tr(" · salida con saldo autorizada") : ""}</span>
                   </td>
                   <td className="px-3 py-2">{tl(DELIVERY_STATUS_LABEL[d.status])}</td>
                   <td />
@@ -594,7 +595,7 @@ export function OrderView({
                     Anticipo <span className="font-mono text-xs">{x.folio}</span>
                     <span className="block text-xs text-(--ink-muted)">{[tl(PAYMENT_METHOD_LABEL[x.method]) ?? x.method, x.reference, x.deposit_to].filter(Boolean).join(" · ")}</span>
                   </td>
-                  <td className="px-3 py-2">{x.status === "anulado" ? <span title={x.void_reason ?? ""}>Anulado {x.voided_on ? fmtDate(x.voided_on) : ""}{x.void_reason ? ` · ${x.void_reason}` : ""}</span> : `Registrado por ${name(x.created_by)}`}</td>
+                  <td className="px-3 py-2">{x.status === "anulado" ? <span title={x.void_reason ?? ""}>Anulado {x.voided_on ? fmtDate(x.voided_on) : ""}{x.void_reason ? ` · ${x.void_reason}` : ""}</span> : tr("Registrado por {created_by}", { created_by: name(x.created_by) })}</td>
                   <td className={cn("px-3 py-2 text-right tabular-nums", x.status === "anulado" && "line-through")}>{money(x.amount, x.currency_code)}</td>
                   <td />
                   <td className="px-3 py-2 text-right">{canCollect && x.status === "registrado" && <Button size="sm" variant="ghost" onClick={() => setVoiding(x)}>{tr("Anular")}</Button>}</td>
@@ -609,7 +610,7 @@ export function OrderView({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-card)">
           <div className="flex gap-1" role="tablist">
-            {([["lineas", "Líneas"], ["inventario", `Inventario (${activeUnits.size})`]] as const).map(([k, label]) => (
+            {([["lineas", tr("Líneas")], ["inventario", `Inventario (${activeUnits.size})`]] as const).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("-mb-px rounded-t-lg border border-b-0 px-3 py-1.5 text-sm", tab === k ? "border-(--border-card) bg-white font-medium text-(--ink)" : "border-transparent text-(--ink-muted) hover:text-(--ink)")}>
                 {label}
               </button>
@@ -637,7 +638,7 @@ export function OrderView({
             pending={pending}
             onAllocate={setAllocFor}
             onEdit={setEditLine}
-            onMatch={(l, q) => run(() => updateOrderLine(l.id, { qty: Math.round(q * 10000) / 10000 }), "Cantidad igualada a las placas")}
+            onMatch={(l, q) => run(() => updateOrderLine(l.id, { qty: Math.round(q * 10000) / 10000 }), tr("Cantidad igualada a las placas"))}
             delivered={deliveredByLine}
           />
         ) : (
@@ -663,8 +664,8 @@ export function OrderView({
       </section>
 
       {allocFor && <AllocateDialog line={allocFor} already={activeUnits} pending={pending} onClose={() => setAllocFor(null)} onSave={(ids) => run(() => allocateUnits(allocFor.id, ids), `${ids.length} placas asignadas`, () => setAllocFor(null))} />}
-      {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), "Línea actualizada", () => setEditLine(null))} />}
-      {paying && <PaymentDialog cur={cur} balance={balance} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? "Anticipo registrado (se confirma al llegar al mínimo)" : "Anticipo registrado", () => setPaying(false))} />}
+      {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), tr("Línea actualizada"), () => setEditLine(null))} />}
+      {paying && <PaymentDialog cur={cur} balance={balance} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? tr("Anticipo registrado (se confirma al llegar al mínimo)") : "Anticipo registrado", () => setPaying(false))} />}
       {voiding && <ReasonDialog title={`Anular anticipo ${voiding.folio}`} description={tr("Queda en el historial con la fecha y el motivo; el saldo vuelve a quedar pendiente.")} withDate pending={pending} onClose={() => setVoiding(null)} onSave={(reason, date) => run(() => voidPayment(voiding.id, reason, date), "Anticipo anulado", () => setVoiding(null))} />}
       {picking && (
         <PickDialog
@@ -681,22 +682,22 @@ export function OrderView({
               lastOwnAction.current = Date.now();
               const r = await createDelivery(order.id, v);
               if (!r.ok) return void toast.error(r.error);
-              toast.ok("Hoja de surtido creada: Almacén ya la ve");
+              toast.ok(tr("Hoja de surtido creada: Almacén ya la ve"));
               router.push(`/erp/sales/remisiones/${r.data!.id}`);
             })
           }
         />
       )}
-      {closing && <ReasonDialog title={`Cerrar pedido ${order.folio}`} description={tr("Las placas asignadas que no han salido quedan disponibles. No debe haber hojas de surtido abiertas.")} pending={pending} onClose={() => setClosing(false)} onSave={(reason) => run(() => closeOrder(order.id, reason), "Pedido cerrado", () => setClosing(false))} />}
+      {closing && <ReasonDialog title={tr("Cerrar pedido {folio}", { folio: order.folio })} description={tr("Las placas asignadas que no han salido quedan disponibles. No debe haber hojas de surtido abiertas.")} pending={pending} onClose={() => setClosing(false)} onSave={(reason) => run(() => closeOrder(order.id, reason), tr("Pedido cerrado"), () => setClosing(false))} />}
       {extending && order.hold_until && (
         <ExtendHoldDialog
           current={order.hold_until}
           pending={pending}
           onClose={() => setExtending(false)}
-          onSave={(until) => run(() => extendOrderHold(order.id, until), `Placas apartadas hasta el ${fmtDate(until)}`, () => setExtending(false))}
+          onSave={(until) => run(() => extendOrderHold(order.id, until), tr("Placas apartadas hasta el {date}", { date: fmtDate(until) }), () => setExtending(false))}
         />
       )}
-      {cancelling && <ReasonDialog title={`Cancelar pedido ${order.folio}`} description={tr("Las placas regresan al apartado que tenían antes del pedido o quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero.")} pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), "Pedido cancelado", () => setCancelling(false))} />}
+      {cancelling && <ReasonDialog title={tr("Cancelar pedido {folio}", { folio: order.folio })} description={tr("Las placas regresan al apartado que tenían antes del pedido o quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero.")} pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), tr("Pedido cancelado"), () => setCancelling(false))} />}
     </div>
   );
 }
@@ -976,7 +977,7 @@ function PickDialog({
             {others.map(({ l, pending: p }) => (
               <div key={l.id} className="flex items-center gap-3 text-sm">
                 <span className="flex-1">{l.description} <span className="text-xs text-(--ink-muted)">(pendiente {formatQty(p, l.unit_code)})</span></span>
-                <Input aria-label={`Cantidad de ${l.description}`} type="number" min="0" max={p} step="0.01" className="h-8 w-28 text-right" value={qty[l.id] ?? ""} onChange={(e) => setQty((x) => ({ ...x, [l.id]: e.target.value }))} />
+                <Input aria-label={tr("Cantidad de {description}", { description: l.description })} type="number" min="0" max={p} step="0.01" className="h-8 w-28 text-right" value={qty[l.id] ?? ""} onChange={(e) => setQty((x) => ({ ...x, [l.id]: e.target.value }))} />
               </div>
             ))}
           </div>
@@ -1098,7 +1099,7 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
       open
       onClose={onClose}
       title={tr("Registrar anticipo")}
-      description={`Saldo por cobrar: ${money(balance, cur)}`}
+      description={tr("Saldo por cobrar: {amount}", { amount: money(balance, cur) })}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
@@ -1113,7 +1114,7 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr("Fecha en que se recibió")} htmlFor="p-date"><Input id="p-date" type="date" max={today()} value={v.received_on} onChange={set("received_on")} /></Field>
-        <Field label={`Importe (${cur})`} htmlFor="p-amount" error={Number(v.amount) > balance + 0.005 ? "Es mayor que el saldo pendiente." : undefined}>
+        <Field label={`Importe (${cur})`} htmlFor="p-amount" error={Number(v.amount) > balance + 0.005 ? tr("Es mayor que el saldo pendiente.") : undefined}>
           {/* Al entrar al campo se selecciona el importe sugerido: lo que se escribe lo reemplaza (no se suma al final). */}
           <Input id="p-amount" type="number" inputMode="decimal" min="0" max={balance} step="0.01" value={v.amount} onChange={set("amount")} onFocus={(e) => e.currentTarget.select()} />
         </Field>
@@ -1170,7 +1171,7 @@ function ExtendHoldDialog({ current, pending, onClose, onSave }: { current: stri
       open
       onClose={onClose}
       title={tr("Alargar fecha de las placas")}
-      description={`Hoy vencen el ${fmtDate(current)}. Queda en el historial del deal.`}
+      description={tr("Hoy vencen el {date}. Queda en el historial del deal.", { date: fmtDate(current) })}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>

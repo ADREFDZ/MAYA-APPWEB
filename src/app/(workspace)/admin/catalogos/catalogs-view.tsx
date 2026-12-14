@@ -64,7 +64,7 @@ export function CatalogsView({
           options={options}
           canEdit={canEdit}
           canCreate={canEdit && def.canCreate}
-          addLabel={`Agregar ${def.singular}`}
+          addLabel={tr("Agregar {singular}", { singular: def.singular })}
           emptyText={`Sin ${def.title.toLowerCase()}`}
           onError={(m) => toast.error(m)}
           onSave={async (values, key) => {

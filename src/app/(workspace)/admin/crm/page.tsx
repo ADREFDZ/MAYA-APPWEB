@@ -7,8 +7,12 @@ import type { CrmOption } from "@/lib/crm/data";
 import { OptionsEditor } from "./options-editor";
 import { getTr } from "@/lib/i18n/server";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Listas del CRM" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Listas del CRM") };
+}
 
 export default async function CrmAdminPage() {
   const tr = await getTr(ADMIN);

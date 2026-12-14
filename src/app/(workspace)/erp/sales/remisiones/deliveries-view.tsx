@@ -10,8 +10,9 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import { dateFormat } from "@/lib/i18n/format";
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 const TYPE: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
 
@@ -100,7 +101,7 @@ export function DeliveriesView({ initialRows, people, estado, topic }: { initial
               </TR>
             );
           })}
-          {!visible.length && <EmptyRow colSpan={11}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay hojas de surtido. Se piden desde el pedido."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={11}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay hojas de surtido. Se piden desde el pedido.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

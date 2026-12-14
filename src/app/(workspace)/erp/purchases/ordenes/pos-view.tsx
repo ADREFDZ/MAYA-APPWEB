@@ -109,7 +109,7 @@ export function PosView({ initialRows, estado, showCosts, initialTotals }: { ini
               </TR>
             );
           })}
-          {!visible.length && <EmptyRow colSpan={showCosts ? 11 : 10}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay órdenes de compra."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={showCosts ? 11 : 10}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay órdenes de compra.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

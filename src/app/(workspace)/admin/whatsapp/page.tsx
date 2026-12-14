@@ -11,8 +11,13 @@ import { AssistantTab } from "./asistente/assistant-tab";
 import { ConnectionView, type ChannelRow } from "./conexion/connection-view";
 import { FlowEditor, type FlowContact, type FlowOption } from "./flow-editor";
 import { RequestsInbox, type RequestRow } from "./requests-inbox";
+import type { Metadata } from "next";
+import { getTr } from "@/lib/i18n/server";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "WhatsApp" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("WhatsApp") };
+}
 
 const TABS = [
   { key: "asistente", label: "Asistente IA" },

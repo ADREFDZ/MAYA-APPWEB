@@ -6,8 +6,12 @@ import { getCurrentUser } from "@/lib/session";
 import { AgingView, type AgingUnit } from "./aging-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Antigüedad de inventario" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Antigüedad de inventario") };
+}
 
 /** Antigüedad del inventario (Inventory Aging de SPS): días desde que se recibió cada placa, por producto. */
 export default async function AntiguedadPage() {

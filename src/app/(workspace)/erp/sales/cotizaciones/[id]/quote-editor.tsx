@@ -128,7 +128,7 @@ export function QuoteEditor({
         {
           line_kind: kindFor(p), product_id: p.id, description: p.name, unit_code: p.unit_code, qty: 1,
           unit_price: p.special[cur] ?? p.prices[cur] ?? 0, discount_pct: 0,
-          notes: p.special[cur] !== undefined ? "Precio especial del cliente" : p.prices[cur] === undefined ? `Sin precio de lista en ${cur}` : null,
+          notes: p.special[cur] !== undefined ? tr("Precio especial del cliente") : p.prices[cur] === undefined ? tr("Sin precio de lista en {cur}", { cur: cur }) : null,
           stock_unit_ids: [], sold_as: false, hide_line: false, purchasing_note: null,
         },
       ]),
@@ -140,7 +140,7 @@ export function QuoteEditor({
     if (added.current || !addUnitIds.length) return;
     added.current = true;
     window.history.replaceState(null, "", window.location.pathname);
-    if (!editable) return void toast.error("Esta cotización ya no se puede editar: elige otra o crea una nueva desde el deal.");
+    if (!editable) return void toast.error(tr("Esta cotización ya no se puede editar: elige otra o crea una nueva desde el deal."));
     realtimeClient()
       .from("v_stock_units")
       .select("id, product_id, qty_on_hand, status, hold_by, logistics_status, condition_status")
@@ -150,7 +150,7 @@ export function QuoteEditor({
           (u) => u.logistics_status === "recibida" && u.condition_status === "buena" && Number(u.qty_on_hand) > 0 && (u.status === "disponible" || (u.status === "apartada" && u.hold_by === userId)),
         );
         const skipped = addUnitIds.length - ok.length;
-        if (!ok.length) return void toast.error("Esas placas ya no están disponibles.");
+        if (!ok.length) return void toast.error(tr("Esas placas ya no están disponibles."));
         const byProduct = new Map<string, typeof ok>();
         for (const u of ok) byProduct.set(u.product_id, [...(byProduct.get(u.product_id) ?? []), u]);
         const known = new Map(ok.map((u) => [u.id, Number(u.qty_on_hand)]));
@@ -172,7 +172,7 @@ export function QuoteEditor({
                   line_kind: kindFor(p), product_id: p.id, description: p.name, unit_code: p.unit_code,
                   qty: Math.round(qtyOf(ids) * 100) / 100,
                   unit_price: p.special[cur] ?? p.prices[cur] ?? 0, discount_pct: 0,
-                  notes: p.special[cur] !== undefined ? "Precio especial del cliente" : p.prices[cur] === undefined ? `Sin precio de lista en ${cur}` : null,
+                  notes: p.special[cur] !== undefined ? tr("Precio especial del cliente") : p.prices[cur] === undefined ? tr("Sin precio de lista en {cur}", { cur: cur }) : null,
                   stock_unit_ids: ids, sold_as: false, hide_line: false, purchasing_note: null,
                 }];
               }
@@ -210,19 +210,19 @@ export function QuoteEditor({
       if (!r.ok) return void toast.error(r.error);
       setDirty(false);
       if (then) await then();
-      else toast.ok("Cotización guardada");
+      else toast.ok(tr("Cotización guardada"));
       router.refresh();
     });
   const submit = () =>
     save(async () => {
       const r = await submitQuote(quote.id);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(r.data?.status === "por_aprobar" ? "Enviada a Gerencia para aprobar el descuento" : "Lista para enviar al cliente");
+      toast.ok(r.data?.status === "por_aprobar" ? tr("Enviada a Gerencia para aprobar el descuento") : tr("Lista para enviar al cliente"));
     });
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string) =>
     start(async () => {
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       router.refresh();
     });
@@ -230,16 +230,16 @@ export function QuoteEditor({
     start(async () => {
       const r = await createQuote(quote.deal_id, { currency_code: dupCurrency, copy_from: quote.id });
       if (!r.ok) return void toast.error(r.error);
-      toast.ok("Nueva versión creada");
+      toast.ok(tr("Nueva versión creada"));
       router.push(`/erp/sales/cotizaciones/${r.data!.id}`);
     });
 
   // Eliminar un borrador que nunca se envió (ADR-059): regresa al deal.
   const removeDraft = async () => {
     const ok = await confirm({
-      title: `¿Eliminar el borrador ${quote.folio}?`,
-      body: "Solo se eliminan borradores que nunca se enviaron. No se puede deshacer.",
-      confirmLabel: "Eliminar",
+      title: tr("¿Eliminar el borrador {folio}?", { folio: quote.folio }),
+      body: tr("Solo se eliminan borradores que nunca se enviaron. No se puede deshacer."),
+      confirmLabel: tr("Eliminar"),
       tone: "danger",
     });
     if (!ok) return;
@@ -256,7 +256,7 @@ export function QuoteEditor({
     start(async () => {
       const r = await acceptQuote(quote.id);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok("Pedido creado: queda por confirmar hasta el anticipo");
+      toast.ok(tr("Pedido creado: queda por confirmar hasta el anticipo"));
       router.push(`/erp/sales/pedidos/${r.data!.id}`);
     });
 
@@ -304,7 +304,7 @@ export function QuoteEditor({
             action={
               canApprove ? (
                 <>
-                  <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => approveQuote(quote.id, false, decision), "Descuento rechazado; regresó a borrador")}>
+                  <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => approveQuote(quote.id, false, decision), tr("Descuento rechazado; regresó a borrador"))}>
                     {tr("Rechazar")}
                   </Button>
                   <Button size="sm" disabled={pending} onClick={() => run(() => approveQuote(quote.id, true, decision), "Descuento aprobado")}>
@@ -331,7 +331,7 @@ export function QuoteEditor({
           </Notice>
         )}
         {expired && !order && (
-          <Notice tone="warning" title={`Venció el ${quote.expiry_date}`}>
+          <Notice tone="warning" title={tr("Venció el {expiry_date}", { expiry_date: quote.expiry_date ?? "" })}>
             {tr("Para aceptarla, duplícala como nueva versión y revisa los precios.")}
           </Notice>
         )}
@@ -399,7 +399,7 @@ export function QuoteEditor({
         <DocNextStep
           dealId={quote.deal_id}
           dealCode={quote.deals?.code}
-          doc={{ type: "cotizacion", id: quote.id, label: `Cotización ${quote.folio}` }}
+          doc={{ type: "cotizacion", id: quote.id, label: tr("Cotización {folio}", { folio: quote.folio }) }}
           status={quote.status}
           today={today}
           canEdit={canEdit}
@@ -444,11 +444,11 @@ export function QuoteEditor({
                           </>
                         )}
                         {l.notes ? ` · ${l.notes}` : ""}
-                        {l.sold_as && " · Se imprime como se escribió"}
-                        {l.hide_line && " · No se imprime"}
+                        {l.sold_as && tr(" · Se imprime como se escribió")}
+                        {l.hide_line && tr(" · No se imprime")}
                         {l.purchasing_note && ` · Compras: ${l.purchasing_note}`}
                         {" · "}
-                        <button type="button" onClick={() => setOpenLine(openLine === i ? null : i)} className="underline">{openLine === i ? "Cerrar opciones" : "Opciones"}</button>
+                        <button type="button" onClick={() => setOpenLine(openLine === i ? null : i)} className="underline">{openLine === i ? tr("Cerrar opciones") : "Opciones"}</button>
                       </p>
                       {openLine === i && (
                         <div className="mt-2 flex flex-wrap items-center gap-4 rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs">
@@ -524,30 +524,30 @@ export function QuoteEditor({
       {/* Acciones */}
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <p className="text-xs text-(--ink-muted)">
-          {quote.approved_by ? `Descuento aprobado por ${people[quote.approved_by] ?? "—"}. ` : ""}
-          {totals.needsApproval && editable ? `Algún descuento pasa de ${discountMax}%: se pedirá aprobación. ` : ""}
-          {dirty ? "Hay cambios sin guardar." : ""}
+          {quote.approved_by ? tr("Descuento aprobado por {approved_by}. ", { approved_by: people[quote.approved_by] ?? "—" }) : ""}
+          {totals.needsApproval && editable ? tr("Algún descuento pasa de {discountMax}%: se pedirá aprobación. ", { discountMax: discountMax }) : ""}
+          {dirty ? tr("Hay cambios sin guardar.") : ""}
         </p>
         <div className="flex flex-wrap gap-2">
           {canEdit && quote.status === "borrador" && !quote.sent_at && (
             <Button variant="danger" size="sm" disabled={pending} onClick={removeDraft}>{tr("Eliminar borrador")}</Button>
           )}
           {canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status) && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), "Cotización cancelada")}>{tr("Cancelar cotización")}</Button>
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), tr("Cotización cancelada"))}>{tr("Cancelar cotización")}</Button>
           )}
           {canEdit && quote.status === "enviada" && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "rechazada"), "Marcada como rechazada por el cliente")}>{tr("El cliente la rechazó")}</Button>
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "rechazada"), tr("Marcada como rechazada por el cliente"))}>{tr("El cliente la rechazó")}</Button>
           )}
           {editable && <Button variant="secondary" size="sm" disabled={pending || !dirty} onClick={() => save()}>{tr("Guardar")}</Button>}
           {editable && quote.status !== "aprobada" && (
-            <Button size="sm" disabled={pending || !lines.length} onClick={submit}>{totals.needsApproval ? "Pedir aprobación" : "Lista para enviar"}</Button>
+            <Button size="sm" disabled={pending || !lines.length} onClick={submit}>{totals.needsApproval ? tr("Pedir aprobación") : tr("Lista para enviar")}</Button>
           )}
           {canEdit && ["aprobada", "enviada"].includes(quote.status) && !dirty && !order && (
-            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending || provisional} title={provisional ? "Primero cambia al cliente real" : undefined} onClick={accept}>{tr("El cliente la aceptó: crear pedido")}</Button>
+            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending || provisional} title={provisional ? tr("Primero cambia al cliente real") : undefined} onClick={accept}>{tr("El cliente la aceptó: crear pedido")}</Button>
           )}
           {order && <Button size="sm" variant="secondary" onClick={() => router.push(`/erp/sales/pedidos/${order.id}`)}>Ver pedido {order.folio}</Button>}
           {canEdit && quote.status === "aprobada" && !dirty && (
-            <Button size="sm" disabled={pending} onClick={() => run(() => markQuoteSent(quote.id), "Marcada como enviada; el deal pasó a «Cotización enviada»")}>{tr("Marcar como enviada")}</Button>
+            <Button size="sm" disabled={pending} onClick={() => run(() => markQuoteSent(quote.id), tr("Marcada como enviada; el deal pasó a «Cotización enviada»"))}>{tr("Marcar como enviada")}</Button>
           )}
         </div>
       </div>
@@ -598,7 +598,7 @@ function SlabPicker({ line, editable, userId, onClose, onDone }: { line: QuoteLi
       onClose={onClose}
       size="lg"
       title={tr("Placas que eligió el cliente")}
-      description={`${line.description} · se apartan al aceptar la cotización`}
+      description={tr("{description} · se apartan al aceptar la cotización", { description: line.description })}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <span className="text-sm tabular-nums">{sel.size} placas · {formatQty(qty, line.unit_code)}</span>

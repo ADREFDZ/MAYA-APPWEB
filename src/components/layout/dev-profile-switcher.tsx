@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/components/ui";
 import { leaveDevProfile, switchDevProfile } from "@/app/auth/dev-switch/actions";
+import { useTr } from "@/lib/i18n/client";
+import { HOME } from "@/lib/i18n/phrases/home";
 
 const STORAGE_KEY = "maya_dev_switcher_pos";
 
@@ -17,6 +19,7 @@ export function DevProfileSwitcher({
   currentEmail: string;
   profiles: { roleName: string; email: string }[];
 }) {
+  const tr = useTr(HOME);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
@@ -84,7 +87,7 @@ export function DevProfileSwitcher({
     >
       <div
         onPointerDown={onPointerDown}
-        title="Mantén presionado para mover"
+        title={tr("Mantén presionado para mover")}
         className="flex h-7 w-5 cursor-grab items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) active:cursor-grabbing"
       >
         <svg className="size-3.5 opacity-60" viewBox="0 0 24 24" fill="currentColor" aria-hidden>

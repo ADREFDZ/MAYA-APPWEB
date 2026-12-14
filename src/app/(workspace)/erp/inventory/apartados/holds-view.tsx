@@ -17,13 +17,14 @@ import { releaseHold, transferHolds } from "../actions";
 import { HOLD_SELECT, ORDER_SLAB_SELECT, type HoldRow, type OrderSlab } from "../shared";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { dateFormat } from "@/lib/i18n/format";
 
 type Tab = "apartadas" | "pedido" | "historico";
 
 type OrderInfo = { id: string; owner_id: string; secondary_owner_id: string | null; project_name: string | null; accounts: { trade_name: string | null; legal_name: string } | null };
 
 const todayMx = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const dayFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayFmt = dateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
 const fmtDay = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 const tsDay = (ts: string) => new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 
@@ -69,7 +70,7 @@ export function HoldsView({
   const [extending, setExtending] = useState<{ orderId: string; folio: string; until: string } | null>(null);
   const [pending, start] = useTransition();
   const today = todayMx();
-  const name = (id: string | null | undefined) => (!id ? "—" : id === userId ? "Tú" : (people[id] ?? "—"));
+  const name = (id: string | null | undefined) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
 
   const reloadSlabs = async () => {
     const sb = realtimeClient();
@@ -190,7 +191,7 @@ export function HoldsView({
           options={[
             { value: "apartadas" as Tab, label: `Apartadas ${holdsActive.length}` },
             { value: "pedido" as Tab, label: `En pedido ${slabs.length}` },
-            { value: "historico" as Tab, label: "Histórico" },
+            { value: "historico" as Tab, label: tr("Histórico") },
           ]}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -206,12 +207,12 @@ export function HoldsView({
           </Select>
         </div>
       </div>
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "pedido" ? "Placa, material, pedido, cliente u obra…" : "Placa, material, cliente u obra…"} aria-label={tr("Buscar apartados")} />
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "pedido" ? tr("Placa, material, pedido, cliente u obra…") : tr("Placa, material, cliente u obra…")} aria-label={tr("Buscar apartados")} />
 
       {tab !== "pedido" ? (
         <div className="overflow-x-auto rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
           <table className="w-full min-w-[760px] text-sm">
-            {header(tab === "apartadas" ? ["", "Placa", "Cliente · obra", "Vendedora", "Desde", ""] : ["Placa", "Cliente · obra", "Vendedora", "Desde", "Liberado"])}
+            {header(tab === "apartadas" ? ["", tr("Placa"), tr("Cliente · obra"), "Vendedora", "Desde", ""] : [tr("Placa"), tr("Cliente · obra"), "Vendedora", "Desde", "Liberado"])}
             <tbody className="divide-y divide-(--border-card)">
               {holdsVisible.map((r) => {
                 const u = r.stock_units;
@@ -247,7 +248,7 @@ export function HoldsView({
               })}
               {!holdsVisible.length && (
                 <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-(--ink-muted)">
-                  {tab === "historico" ? "Aún no hay apartados liberados." : rows.length && (mine || seller || q) ? "Nada coincide con el filtro." : "No hay placas apartadas. Aparta desde Búsqueda de inventario: marca las placas y toca «Apartar»."}
+                  {tab === "historico" ? tr("Aún no hay apartados liberados.") : rows.length && (mine || seller || q) ? tr("Nada coincide con el filtro.") : tr("No hay placas apartadas. Aparta desde Búsqueda de inventario: marca las placas y toca «Apartar».")}
                 </td></tr>
               )}
             </tbody>
@@ -256,7 +257,7 @@ export function HoldsView({
       ) : (
         <div className="overflow-x-auto rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
           <table className="w-full min-w-[760px] text-sm">
-            {header(["Placa", "Pedido · cliente", "Vendedora", "Hasta", ""])}
+            {header([tr("Placa"), tr("Pedido · cliente"), "Vendedora", "Hasta", ""])}
             <tbody className="divide-y divide-(--border-card)">
               {slabsVisible.map((s) => {
                 const o = s.alloc_order_id ? orders.get(s.alloc_order_id) : undefined;
@@ -279,11 +280,11 @@ export function HoldsView({
                         <>
                           <span className={cn(d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink)")}>{fmtDay(s.alloc_hold_until)}</span>
                           <span className={cn("block text-[11px]", d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink-muted)")}>
-                            {d === null ? "" : d < 0 ? `venció hace ${-d} ${-d === 1 ? "día" : "días"}` : d === 0 ? "vence hoy" : d === 1 ? "vence mañana" : `${d} días`}
+                            {d === null ? "" : d < 0 ? tr("venció hace {d} {días}", { d: -d, días: -d === 1 ? tr("día") : tr("días") }) : d === 0 ? "vence hoy" : d === 1 ? tr("vence mañana") : tr("{d} días", { d: d })}
                           </span>
                         </>
                       ) : (
-                        <span className="text-(--ink-muted)">{pend ? "—" : "Confirmado: no vence"}</span>
+                        <span className="text-(--ink-muted)">{pend ? "—" : tr("Confirmado: no vence")}</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -296,7 +297,7 @@ export function HoldsView({
               })}
               {!slabsVisible.length && (
                 <tr><td colSpan={5} className="px-4 py-12 text-center text-sm text-(--ink-muted)">
-                  {slabs.length ? "Nada coincide con el filtro." : "No hay placas en pedidos. Se asignan al aceptar una cotización o desde el pedido."}
+                  {slabs.length ? tr("Nada coincide con el filtro.") : tr("No hay placas en pedidos. Se asignan al aceptar una cotización o desde el pedido.")}
                 </td></tr>
               )}
             </tbody>
@@ -332,7 +333,7 @@ export function HoldsView({
             start(async () => {
               const r = await extendOrderHold(extending.orderId, until);
               if (!r.ok) return void toast.error(r.error);
-              toast.ok(`Placas del Pedido ${extending.folio} apartadas hasta el ${fmtDay(until)}`);
+              toast.ok(tr("Placas del Pedido {folio} apartadas hasta el {until}", { folio: extending.folio, until: fmtDay(until) }));
               setExtending(null);
               void reloadSlabs();
             })
@@ -350,7 +351,7 @@ function ReleaseDialog({ count, serials, pending, onClose, onSave }: { count: nu
     <Dialog
       open
       onClose={onClose}
-      title={count === 1 ? `Liberar la placa ${serials[0]}` : `Liberar ${count} apartados`}
+      title={count === 1 ? tr("Liberar la placa {serials}", { serials: serials[0] }) : `Liberar ${count} apartados`}
       description={`${count > 1 ? `${serials.slice(0, 8).join(", ")}${serials.length > 8 ? "…" : ""}. ` : ""}Quedan disponibles para cualquier vendedora. Queda en el histórico con el motivo.`}
       footer={
         <div className="flex justify-end gap-2">
@@ -407,8 +408,8 @@ function ExtendDialog({ folio, current, pending, onClose, onSave }: { folio: str
     <Dialog
       open
       onClose={onClose}
-      title={`Alargar fecha · Pedido ${folio}`}
-      description={`Hoy vencen el ${fmtDay(current)}. Aplica a todas las placas del pedido y queda en el historial del deal.`}
+      title={tr("Alargar fecha · Pedido {folio}", { folio: folio })}
+      description={tr("Hoy vencen el {current}. Aplica a todas las placas del pedido y queda en el historial del deal.", { current: fmtDay(current) })}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>

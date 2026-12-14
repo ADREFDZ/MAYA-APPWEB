@@ -8,8 +8,12 @@ import type { PriceRow } from "../actions";
 import { PriceListView, type PriceProduct } from "./price-list-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Lista de precios" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Lista de precios") };
+}
 
 /** Lista de precios (Price List de SPS): precio de lista de cada producto, en MXN y USD. */
 export default async function PreciosPage() {

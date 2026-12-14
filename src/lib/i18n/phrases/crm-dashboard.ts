@@ -100,4 +100,8 @@ export const CRM_DASHBOARD = definePhrases({
   "Sin pronóstico": "No forecast",
   "Trimestre": "Quarter",
   "Año": "Year",
+  "{toDeal} de {leads} con deal": "{toDeal} of {leads} with a deal",
+  "Ningún pedido esperando anticipo": "No sales order awaiting a deposit",
+  "día": "day",
+  "días": "days",
 });

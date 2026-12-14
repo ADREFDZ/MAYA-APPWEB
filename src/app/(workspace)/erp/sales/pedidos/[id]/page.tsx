@@ -5,8 +5,12 @@ import { ORDER_LINE_SELECT, ORDER_SELECT, type Allocation, type OrderLine, type 
 import { OrderView, type AllocatedSlab, type OrderDelivery } from "./order-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Pedido" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Pedido") };
+}
 
 /**
  * Pedido de venta (vSaleOrder de SPS, ADR-042): encabezado (cliente, obra, vendedor, ubicación, tipo), líneas con

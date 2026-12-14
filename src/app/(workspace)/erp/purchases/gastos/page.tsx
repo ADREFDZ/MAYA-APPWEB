@@ -7,8 +7,12 @@ import { BILL_READ_PERMS, BILL_SELECT, canManageBills, type BillRow } from "../s
 import { BillsView } from "./bills-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Facturas de fletes" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Facturas de fletes") };
+}
 
 /** Freight Bills de SPS: cada gasto de un embarque, ligado a su SIPL para el costo aterrizado. */
 export default async function GastosPage() {

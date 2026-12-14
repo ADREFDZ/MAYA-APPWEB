@@ -7,8 +7,12 @@ import { ORDER_SELECT, type OrderRow } from "../orders-shared";
 import { OrdersView } from "./orders-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Pedidos de venta" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Pedidos de venta") };
+}
 
 const ORDER_PERMS = ["erp.orders.read", "erp.orders.manage", "crm.deals.read", "crm.deals.read_own", "finance.receivables.manage"];
 

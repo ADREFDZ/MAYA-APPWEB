@@ -60,7 +60,7 @@ export function UserForm({ user, roles, userRoleIds, branches, canManage }: Prop
         {state.error && <Alert tone="danger">{state.error}</Alert>}
         {state.ok && <Alert tone="ok">{tr("Cambios guardados.")}</Alert>}
         <div className="flex gap-3">
-          {canManage && <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</Button>}
+          {canManage && <Button type="submit" disabled={pending}>{pending ? "Guardando…" : tr("Guardar cambios")}</Button>}
           <BackButton fallback="/admin/usuarios">{tr("Volver")}</BackButton>
         </div>
         {!canManage && <p className="text-small text-ink-muted">{tr("Tu rol permite consultar, no modificar.")}</p>}

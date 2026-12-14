@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getSessionProfile } from "@/lib/session";
+import { setFormatLocale } from "./format";
 import { LANG_COOKIE, asLocale, makeT, makeTr, trLoose, type Dict, type Locale, type Phrases } from "./index";
 
 /**
@@ -11,7 +12,9 @@ import { LANG_COOKIE, asLocale, makeT, makeTr, trLoose, type Dict, type Locale, 
  */
 export const getLocale = cache(async (): Promise<Locale> => {
   const [profile, jar] = await Promise.all([getSessionProfile(), cookies()]);
-  return asLocale(profile ? profile.language : jar.get(LANG_COOKIE)?.value);
+  const locale = asLocale(profile ? profile.language : jar.get(LANG_COOKIE)?.value);
+  setFormatLocale(locale);
+  return locale;
 });
 
 /** Traductor de un diccionario con el idioma de la persona. */

@@ -7,8 +7,12 @@ import { PURCHASING_PERMS, SUPPLIER_SELECT, type SupplierRow } from "../shared";
 import { SuppliersView } from "./suppliers-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Proveedores" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Proveedores") };
+}
 
 const PERMS = PURCHASING_PERMS;
 

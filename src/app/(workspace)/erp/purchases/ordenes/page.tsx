@@ -7,8 +7,12 @@ import { PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type PoRow, type Purc
 import { PosView } from "./pos-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES as TAB_TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Órdenes de compra" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TAB_TITLES))("Órdenes de compra") };
+}
 
 const TITLES: Record<string, [string, string]> = {
   abiertas: ["OC abiertas", "Open POs"],

@@ -6,8 +6,12 @@ import { BillEditor } from "../bill-editor";
 import { loadBillEditorData } from "../editor-data";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Factura de flete" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Factura de flete") };
+}
 
 export default async function FacturaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

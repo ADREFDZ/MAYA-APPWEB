@@ -15,6 +15,7 @@ import { useTr } from "@/lib/i18n/client";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
 
 type Period = "todo" | "hoy" | "7d" | "mes";
 const PERIODS: { value: Period; label: string }[] = [
@@ -24,9 +25,9 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "todo", label: "Todo" },
 ];
 const mxDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const timeFmt = dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const firstUpper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dayFmt = dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export function MovementsView({ initialRows, people, deliveries = {}, orders = {} }: { initialRows: MovementRow[]; people: Record<string, string>; deliveries?: Record<string, string>; orders?: Record<string, string> }) {
   const tl = useTrLoose(ERP_LABELS);
@@ -167,7 +168,7 @@ export function MovementsView({ initialRows, people, deliveries = {}, orders = {
         </div>
       ) : (
         <div className="rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
-          <EmptyState title={rows.length ? "Ningún movimiento coincide" : "Aún no hay movimientos"} description={rows.length ? "Prueba con otro periodo o quita filtros." : "Cada entrada, salida, ajuste y remedición de una placa aparece aquí."} />
+          <EmptyState title={rows.length ? tr("Ningún movimiento coincide") : tr("Aún no hay movimientos")} description={rows.length ? tr("Prueba con otro periodo o quita filtros.") : tr("Cada entrada, salida, ajuste y remedición de una placa aparece aquí.")} />
         </div>
       )}
       {rows.length >= 500 && <p className="text-xs text-(--ink-muted)">{tr("Se muestran los 500 movimientos más recientes.")}</p>}

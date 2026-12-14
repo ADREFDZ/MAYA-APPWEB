@@ -5,8 +5,12 @@ import { getCurrentUser } from "@/lib/session";
 import { BanksView, type BankRow } from "./banks-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Cuentas bancarias" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Cuentas bancarias") };
+}
 
 /** Cuentas bancarias de MAYA (ADR-075): fuente única para documentos impresos, cobros, pagos y pólizas. */
 export default async function CuentasBancariasPage() {

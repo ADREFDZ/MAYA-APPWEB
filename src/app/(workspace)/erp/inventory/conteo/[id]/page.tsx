@@ -4,8 +4,12 @@ import { getCurrentUser } from "@/lib/session";
 import { CountView, type CountDetail, type ExpectedRow, type ScanRow } from "./count-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Conteo físico" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Conteo físico") };
+}
 const READERS = ["erp.inventory.read", "erp.inventory.manage", "erp.inventory.adjust", "erp.inventory.approve"];
 
 export default async function ConteoDetallePage({ params }: { params: Promise<{ id: string }> }) {

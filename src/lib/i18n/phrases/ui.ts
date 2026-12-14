@@ -24,4 +24,10 @@ export const UI = definePhrases({
   "Eliminar": "Delete",
   "Agregar": "Add",
   "Elige…": "Choose…",
+  "Ver menos avisos": "Show fewer notices",
+  "Ver {items} {más}": "Show {items} {más}",
+  "aviso más": "more notice",
+  "avisos más": "more notices",
+  "{children} (mantén presionado)": "{children} (press and hold)",
+  "Buscar en {title}": "Search {title}",
 });

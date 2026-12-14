@@ -15,10 +15,11 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import { dateFormat } from "@/lib/i18n/format";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const whenFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const whenFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 const STEPS = ["por_surtir", "surtida", "entregada"] as const;
 
@@ -62,7 +63,7 @@ export function DeliveryView({
   const balance = o ? Math.round((Number(o.total) - Number(o.paid_total)) * 100) / 100 : 0;
   const open = d.status === "por_surtir" || d.status === "surtida";
   const needsAuth = open && balance > 0.005 && !d.authorized_at;
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
   const customer = o?.accounts ? (o.accounts.trade_name || o.accounts.legal_name) + (o.accounts.customer_number ? ` (${o.accounts.customer_number})` : "") : "—";
   const totalM2 = lines.filter((l) => l.unit_code === "M2").reduce((s, l) => s + Number(l.qty), 0);
 
@@ -80,7 +81,7 @@ export function DeliveryView({
     start(async () => {
       own.current = Date.now();
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       setDialog(null);
       router.refresh();
@@ -93,7 +94,7 @@ export function DeliveryView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            {d.status === "entregada" ? "Remisión" : "Hoja de surtido"} <span className="font-mono">{d.folio}</span>
+            {d.status === "entregada" ? tr("Remisión") : tr("Hoja de surtido")} <span className="font-mono">{d.folio}</span>
             {d.warehouses?.code && <span className="text-(--ink-muted)"> @ {d.warehouses.code}</span>}
           </h1>
           <p className="mt-1 text-xs text-(--ink-muted)">
@@ -113,7 +114,7 @@ export function DeliveryView({
         <ol className="grid grid-cols-3 gap-2 text-xs">
           {STEPS.map((s, i) => {
             const done = STEPS.indexOf(d.status as (typeof STEPS)[number]) >= i;
-            const label = ["Hoja de surtido", "Surtida por Almacén", "Salió (remisión)"][i];
+            const label = [tr("Hoja de surtido"), tr("Surtida por Almacén"), tr("Salió (remisión)")][i];
             const when = [d.created_at, d.prepared_at, d.delivered_on][i];
             return (
               <li key={s} className={cn("rounded-xl border px-3 py-2", done ? "border-(--ink) bg-(--surface-subtle) text-(--ink)" : "border-(--border-card) text-(--ink-muted)")}>
@@ -148,7 +149,7 @@ export function DeliveryView({
         <Info label={tr("OC del cliente")} value={o?.customer_po ?? "—"} />
         <Info label={tr("Tipo")} value={tl(FULFILLMENT_LABEL[d.fulfillment_type])} />
         <Info label={tr("Fecha solicitada")} value={d.requested_date ? fmtDate(d.requested_date) : "—"} />
-        <Info label={tr("Enviar a")} value={d.fulfillment_type === "recoge" ? "Recoge en bodega" : (d.ship_to ?? "—")} />
+        <Info label={tr("Enviar a")} value={d.fulfillment_type === "recoge" ? tr("Recoge en bodega") : (d.ship_to ?? "—")} />
         <Info label={tr("Saldo del pedido")} value={money(balance, cur)} />
         <Info label={tr("Notas")} value={d.notes ?? "—"} />
         {d.status === "entregada" && (
@@ -230,11 +231,11 @@ export function DeliveryView({
       {/* Acciones de Almacén */}
       {open && (
         <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <p className="text-xs text-(--ink-muted)">{canWarehouse ? "Almacén: prepara el material y confirma la salida al entregarlo." : "Almacén prepara y confirma la salida."}</p>
+          <p className="text-xs text-(--ink-muted)">{canWarehouse ? tr("Almacén: prepara el material y confirma la salida al entregarlo.") : tr("Almacén prepara y confirma la salida.")}</p>
           {canWarehouse && (
             <div className="flex gap-2">
               {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>{tr("Marcar como surtida")}</Button>}
-              <Button size="sm" disabled={pending || needsAuth} title={needsAuth ? "Falta la autorización por saldo" : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
+              <Button size="sm" disabled={pending || needsAuth} title={needsAuth ? tr("Falta la autorización por saldo") : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
             </div>
           )}
         </div>
@@ -246,15 +247,15 @@ export function DeliveryView({
           slabs={slabs}
           pending={pending}
           onClose={() => setDialog(null)}
-          onSave={(v) => run(() => createReturn(d.id, v), "Devolución registrada: las placas regresaron a existencia")}
+          onSave={(v) => run(() => createReturn(d.id, v), tr("Devolución registrada: las placas regresaron a existencia"))}
         />
       )}
-      {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), "Salida confirmada: el material ya no está en existencia")} />}
+      {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), tr("Salida confirmada: el material ya no está en existencia"))} />}
       {dialog === "authorize" && (
-        <TextDialog title={tr("Autorizar salida con saldo")} description={`Saldo por cobrar: ${money(balance, cur)}. Queda registrado con tu nombre.`} label={tr("Motivo")} pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
+        <TextDialog title={tr("Autorizar salida con saldo")} description={tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(balance, cur) })} label={tr("Motivo")} pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
       )}
       {dialog === "cancel" && (
-        <TextDialog title={`Cancelar ${d.folio}`} description={tr("Las placas siguen asignadas al pedido.")} label={tr("Motivo")} pending={pending} confirm="Cancelar hoja" danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), "Hoja de surtido cancelada")} />
+        <TextDialog title={tr("Cancelar {folio}", { folio: d.folio })} description={tr("Las placas siguen asignadas al pedido.")} label={tr("Motivo")} pending={pending} confirm={tr("Cancelar hoja")} danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), tr("Hoja de surtido cancelada"))} />
       )}
     </div>
   );

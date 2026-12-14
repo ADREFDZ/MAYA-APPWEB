@@ -115,7 +115,7 @@ export function PriceListView({ products, initialPrices, canManage }: { products
               ))}
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={10}>{products.length ? "Nada coincide con la búsqueda." : "No hay productos."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={10}>{products.length ? tr("Nada coincide con la búsqueda.") : "No hay productos."}</EmptyRow>}
         </tbody>
       </Table>
       {visible.length > limit && (
@@ -131,6 +131,7 @@ export function PriceListView({ products, initialPrices, canManage }: { products
 
 /** Precio editable en su lugar (quien administra el catálogo). Se guarda al salir del campo. */
 function PriceCell({ product, currency, row, canManage, onSaved, onError }: { product: PriceProduct; currency: string; row?: PriceRow; canManage: boolean; onSaved: (r: PriceRow) => void; onError: (m: string) => void }) {
+  const tr = useTr(ERP_LISTS);
   const [value, setValue] = useState(row ? String(Number(row.price)) : "");
   const [pending, start] = useTransition();
   const unit = UNIT_SHORT[product.unit_code] ?? product.unit_code;
@@ -146,7 +147,7 @@ function PriceCell({ product, currency, row, canManage, onSaved, onError }: { pr
   };
   return (
     <Input
-      aria-label={`Precio ${currency} de ${product.name}`}
+      aria-label={tr("Precio {currency} de {name}", { currency: currency, name: product.name })}
       inputMode="decimal"
       value={value}
       placeholder="—"
@@ -211,7 +212,7 @@ function ImportDialog({ products, priceOf, onClose, onDone }: { products: PriceP
               })
             }
           >
-            {pending ? "Guardando…" : "Guardar precios"}
+            {pending ? "Guardando…" : tr("Guardar precios")}
           </Button>
         </div>
       }

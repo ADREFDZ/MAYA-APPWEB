@@ -17,7 +17,7 @@ export function OptionsEditor({ list, title, usedIn, options }: { list: string; 
     setError(null);
     start(async () => {
       const res = await fn();
-      if (!res.ok) setError(res.error ?? "No se pudo guardar.");
+      if (!res.ok) setError(res.error ?? tr("No se pudo guardar."));
     });
   }
 
@@ -48,7 +48,7 @@ export function OptionsEditor({ list, title, usedIn, options }: { list: string; 
             </div>
             <input
               defaultValue={o.label}
-              aria-label={`Nombre de ${o.label}`}
+              aria-label={tr("Nombre de {label}", { label: o.label })}
               onBlur={(e) => e.target.value.trim() !== o.label && run(() => updateOption(o.id, { label: e.target.value }))}
               className="h-8 min-w-0 flex-1 rounded-lg border border-transparent px-2 text-sm text-(--ink) hover:border-(--border-card) focus:border-(--maya-neutral-black)/30 focus:outline-none"
             />
@@ -69,7 +69,7 @@ export function OptionsEditor({ list, title, usedIn, options }: { list: string; 
         }}
         className="flex gap-2 border-t border-(--border-card) p-4"
       >
-        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={tr("Nueva opción")} aria-label={`Nueva opción en ${title}`} className="h-9" />
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={tr("Nueva opción")} aria-label={tr("Nueva opción en {title}", { title: title })} className="h-9" />
         <Button type="submit" size="sm" className="h-9" disabled={pending || !label.trim()}>
           {tr("Agregar")}
         </Button>

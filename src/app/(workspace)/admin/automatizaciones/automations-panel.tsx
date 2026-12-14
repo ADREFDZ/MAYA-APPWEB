@@ -29,6 +29,7 @@ import { Modal } from "@/components/crm/board/stage-dialog";
 import { deleteRule, duplicateRule, runRuleNow, saveRule, toggleRule } from "./actions";
 import { useTr } from "@/lib/i18n/client";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
+import { intlLocale } from "@/lib/i18n/format";
 
 export type RunRow = {
   id: string;
@@ -52,7 +53,7 @@ type Ctx = {
 };
 
 const SOURCE: Record<RunRow["source"], string> = { programada: "Programada (diaria)", manual: "Manual", evento: "Al momento" };
-const fmt = (d: string | null) => (d ? new Date(d).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" }) : "—");
+const fmt = (d: string | null) => (d ? new Date(d).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" }) : "—");
 
 /** Etiquetas legibles para frases (campo, valor y persona). */
 function labelsFor(kind: CrmKind, ctx: Ctx) {
@@ -299,7 +300,7 @@ export function AutomationsPanel({
         <section className="overflow-hidden rounded-(--radius-nested) border border-(--border-card) bg-white shadow-(--shadow-card)">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-card) px-5 py-3">
             <h2 className="text-sm font-medium text-(--ink)">
-              {historyFor ? `Historial de «${byId[historyFor]?.name ?? ""}»` : "Historial (ejecuciones con cambios, manuales o con error)"}
+              {historyFor ? tr("Historial de «{name}»", { name: byId[historyFor]?.name ?? "" }) : tr("Historial (ejecuciones con cambios, manuales o con error)")}
             </h2>
             {historyFor && (
               <Button size="sm" variant="ghost" onClick={() => setHistoryFor(null)}>
@@ -545,7 +546,7 @@ function ValueInput({
       return sel(ctx.sellers.map((s) => ({ value: s.id, label: s.name })));
     case "bool":
       return sel([
-        { value: "true", label: "Sí" },
+        { value: "true", label: tr("Sí") },
         { value: "false", label: "No" },
       ]);
     case "dropdown":
@@ -623,7 +624,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
   const legend = "px-1 text-xs font-medium uppercase tracking-wider text-(--ink-muted)";
 
   return (
-    <Modal wide title={isNew ? "Nueva automatización" : "Editar automatización"} onClose={onClose}>
+    <Modal wide title={isNew ? tr("Nueva automatización") : tr("Editar automatización")} onClose={onClose}>
       <form onSubmit={submit} className="max-h-[72vh] space-y-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1">
@@ -993,7 +994,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
               {tr("Cancelar")}
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Guardando…" : "Guardar"}
+              {pending ? "Guardando…" : tr("Guardar")}
             </Button>
           </div>
         </div>

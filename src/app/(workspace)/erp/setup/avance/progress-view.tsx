@@ -6,7 +6,7 @@ import { MenuItem, MenuLabel, Popover } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
 import { SPRING } from "@/lib/motion";
 import { setItemDone, setModuleStatus } from "../actions";
-import { useTr } from "@/lib/i18n/client";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export type ModuleRow = {
@@ -56,6 +56,7 @@ function moduleProgress(m: ModuleRow) {
 
 export function ProgressView({ modules: initial, checks, templates, canEdit }: { modules: ModuleRow[]; checks: QualityRow[]; templates: TemplateSummary[]; canEdit: boolean }) {
   const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_SALES);
   const [modules, setModules] = useState(initial);
   const [phase, setPhase] = useState<string>(() => String(PHASES.find((p) => initial.some((m) => m.phase === p.n && m.status !== "listo"))?.n ?? 0));
   const [section, setSection] = useState<"modulos" | "calidad" | "plantillas">("modulos");
@@ -121,7 +122,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                 )}
               >
                 <p className="text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Fase {p.n}</p>
-                <p className="mt-0.5 line-clamp-2 min-h-8 text-xs font-medium leading-tight text-(--ink)">{p.name}</p>
+                <p className="mt-0.5 line-clamp-2 min-h-8 text-xs font-medium leading-tight text-(--ink)">{tl(p.name)}</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-(--surface-subtle)">
                   <div
                     className={cn("h-full origin-left rounded-full", p.pct >= 1 ? "bg-ok" : "bg-(--maya-neutral-black)")}
@@ -140,9 +141,9 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
         value={section}
         onChange={setSection}
         options={[
-          { value: "modulos", label: "Fases y módulos" },
-          { value: "calidad", label: "Calidad de datos", count: checks.length },
-          { value: "plantillas", label: "Plantillas de importación", count: templates.length },
+          { value: "modulos", label: tr("Fases y módulos") },
+          { value: "calidad", label: tr("Calidad de datos"), count: checks.length },
+          { value: "plantillas", label: tr("Plantillas de importación"), count: templates.length },
         ]}
       />
 
@@ -152,9 +153,9 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-lg font-medium text-(--ink)">
-                  Fase {current.n} · {current.name}
+                  {tl("Fase")} {current.n} · {tl(current.name)}
                 </h2>
-                <p className="text-xs text-(--ink-muted)">{current.goal}</p>
+                <p className="text-xs text-(--ink-muted)">{tl(current.goal)}</p>
               </div>
               <SegmentedControl label={tr("Fase")} size="sm" value={phase} onChange={setPhase} options={PHASES.map((p) => ({ value: String(p.n), label: `F${p.n}` }))} />
             </div>
@@ -182,7 +183,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                   </div>
                   <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-[11px] text-(--ink-muted)">{c.area}</span>
                   <span className="w-20 text-right text-xs text-(--ink-muted)">Meta {c.target}</span>
-                  <span className="w-40 text-right text-xs font-medium text-(--ink-muted)">{c.is_enabled && c.last_total ? `${c.last_value ?? 0} de ${c.last_total}` : "Se enciende en la Fase 6"}</span>
+                  <span className="w-40 text-right text-xs font-medium text-(--ink-muted)">{c.is_enabled && c.last_total ? tr("{last_value} de {last_total}", { last_value: c.last_value ?? 0, last_total: c.last_total }) : tr("Se enciende en la Fase 6")}</span>
                 </li>
               ))}
             </ul>
@@ -227,13 +228,14 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
 
 function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; index: number; canEdit: boolean; onStatus: (s: ModuleRow["status"]) => void; onItem: (id: string, done: boolean) => void }) {
   const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_SALES);
   const st = STATUS[m.status];
   const done = m.items.filter((i) => i.done).length;
   const pct = moduleProgress(m);
   const pill = (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium", st.cls)}>
       <span className={cn("size-1.5 rounded-full", st.dot)} />
-      {st.label}
+      {tl(st.label)}
     </span>
   );
   return (
@@ -244,13 +246,13 @@ function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; ind
           {m.description && <p className="mt-0.5 text-xs text-(--ink-muted)">{m.description}</p>}
         </div>
         {canEdit ? (
-          <Popover label={`Estado de ${m.name}`} align="right" trigger={() => pill}>
+          <Popover label={tr("Estado de {name}", { name: m.name })} align="right" trigger={() => pill}>
             {() => (
               <>
                 <MenuLabel>{tr("Estado")}</MenuLabel>
                 {(Object.keys(STATUS) as ModuleRow["status"][]).map((s) => (
                   <MenuItem key={s} onClick={() => onStatus(s)} icon={<span className={cn("size-2 rounded-full", STATUS[s].dot)} />} hint={m.status === s ? "✓" : undefined}>
-                    {STATUS[s].label}
+                    {tl(STATUS[s].label)}
                   </MenuItem>
                 ))}
               </>

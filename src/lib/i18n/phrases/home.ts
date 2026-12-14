@@ -86,4 +86,6 @@ export const HOME = definePhrases({
   "Tu inicio de {area}": "Your {area} home",
   "Cuando el ERP esté listo, aquí verás:": "When the ERP is ready, you'll see here:",
   "Ver el plan del ERP →": "View the ERP plan →",
+  "Mantén presionado para mover": "Press and hold to move",
+  "Más información": "More info",
 });

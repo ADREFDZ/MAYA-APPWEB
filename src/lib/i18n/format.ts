@@ -3,7 +3,7 @@
  * Los números se escriben igual en México y EE. UU. (1,234.56); cambian los nombres de meses y días.
  * Las fechas sin hora («2026-12-13») se leen como día local, nunca como UTC, para que no se recorran un día.
  */
-import { INTL_LOCALE, type Locale } from "./index";
+import { DEFAULT_LOCALE, INTL_LOCALE, type Locale } from "./index";
 
 type DateInput = string | Date | null | undefined;
 export type DateStyle = "dayMonth" | "short" | "long" | "weekday";
@@ -51,4 +51,33 @@ export function formatTime(value: DateInput, locale: Locale): string {
 export function formatNumber(value: number | null | undefined, locale: Locale, decimals = 0): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   return value.toLocaleString(INTL_LOCALE[locale], { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+/**
+ * Idioma para formateadores declarados fuera de un componente (`const dateFmt = dateFormat({...})`).
+ * Lo fija `I18nProvider` (cliente) y `getLocale` (servidor) en cada render; cada fecha se formatea con el idioma vigente.
+ */
+let current: Locale = DEFAULT_LOCALE;
+export function setFormatLocale(locale: Locale) {
+  current = locale;
+}
+/** «es-MX» o «en-US» según la persona, para `toLocaleString`. */
+export function intlLocale(): string {
+  return INTL_LOCALE[current];
+}
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** Igual que `new Intl.DateTimeFormat(locale, options)`, pero con el idioma de quien ve la pantalla. */
+export function dateFormat(options: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify(options);
+  return {
+    format(date?: Date | number): string {
+      const k = `${current}|${key}`;
+      let f = formatters.get(k);
+      if (!f) {
+        f = new Intl.DateTimeFormat(INTL_LOCALE[current], options);
+        formatters.set(k, f);
+      }
+      return f.format(date);
+    },
+  };
 }

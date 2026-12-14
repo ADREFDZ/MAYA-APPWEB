@@ -112,7 +112,7 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
       remove: () => onChange({ ...filters, rules: filters.rules.filter((x) => x.id !== r.id) }),
     });
   }
-  if (filters.onlyAlerts) chips.push({ key: "alerts", label: "Seguimiento", value: "con alerta", remove: () => onChange({ ...filters, onlyAlerts: false }) });
+  if (filters.onlyAlerts) chips.push({ key: "alerts", label: "Seguimiento", value: tr("con alerta"), remove: () => onChange({ ...filters, onlyAlerts: false }) });
 
   return (
     <Popover

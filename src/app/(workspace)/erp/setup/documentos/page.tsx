@@ -6,8 +6,12 @@ import { getCurrentUser } from "@/lib/session";
 import { DocumentsForm } from "./documents-form";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Documentos impresos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Documentos impresos") };
+}
 
 /** Lo que sale en la cotización y el pedido impresos (ADR-075): datos de MAYA, cuentas bancarias y términos. */
 export default async function DocumentosPage() {
@@ -43,7 +47,7 @@ export default async function DocumentosPage() {
       </section>
       <section className="max-w-3xl space-y-2 rounded-2xl border border-(--border-card) p-5 text-sm">
         <h2 className="font-semibold text-(--ink)">{tr("Cuentas bancarias")}</h2>
-        <p className="text-(--ink-muted)">{shown.length ? `Salen ${shown.length}: ${shown.map((b) => `${b.bank_name} ${b.currency_code}`).join(", ")}. En cada documento solo las de su moneda.` : "Ninguna cuenta sale en documentos todavía."}</p>
+        <p className="text-(--ink-muted)">{shown.length ? `Salen ${shown.length}: ${shown.map((b) => `${b.bank_name} ${b.currency_code}`).join(", ")}. En cada documento solo las de su moneda.` : tr("Ninguna cuenta sale en documentos todavía.")}</p>
         <Link href="/erp/setup/cuentas-bancarias" className="inline-block text-xs font-medium text-(--ink) hover:underline">{tr("Ver y editar cuentas bancarias →")}</Link>
       </section>
       <DocumentsForm branchId={main?.id ?? null} initial={{ rfc: main?.rfc ?? "", quote_terms: s?.quote_terms ?? "", order_terms: s?.order_terms ?? "" }} canEdit={canEdit} />

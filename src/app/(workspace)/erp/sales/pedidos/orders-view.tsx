@@ -10,11 +10,12 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import { dateFormat } from "@/lib/i18n/format";
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const TYPE_SHORT: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
 const dayMs = 86_400_000;
-const shortDate = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
+const shortDate = dateFormat({ day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
 
 export function OrdersView({
   initialRows,
@@ -121,8 +122,8 @@ export function OrdersView({
                 </TD>
                 <TD className="text-xs">{r.warehouse_id ? (warehouses[r.warehouse_id] ?? "—") : "—"}</TD>
                 <TD className="text-xs">
-                  <span className="block">{r.owner_id === userId ? "Tú" : (people[r.owner_id] ?? "—")}</span>
-                  {r.secondary_owner_id && <span className="block text-(--ink-muted)">{r.secondary_owner_id === userId ? "Tú" : (people[r.secondary_owner_id] ?? "—")}</span>}
+                  <span className="block">{r.owner_id === userId ? tr("Tú") : (people[r.owner_id] ?? "—")}</span>
+                  {r.secondary_owner_id && <span className="block text-(--ink-muted)">{r.secondary_owner_id === userId ? tr("Tú") : (people[r.secondary_owner_id] ?? "—")}</span>}
                 </TD>
                 <TD className="text-right text-xs tabular-nums">{open ? Math.floor((Date.now() - new Date(r.created_at).getTime()) / dayMs) : ""}</TD>
                 <TD className="whitespace-nowrap text-right text-xs tabular-nums">{money(r.total, r.currency_code)}{r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}</TD>
@@ -131,7 +132,7 @@ export function OrdersView({
               </TR>
             );
           })}
-          {!visible.length && <EmptyRow colSpan={16}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay pedidos. Se crean al aceptar una cotización."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={16}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay pedidos. Se crean al aceptar una cotización.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

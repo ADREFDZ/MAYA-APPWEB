@@ -17,6 +17,7 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type Contact = { id: string; first_name: string; last_name: string | null; job_title: string | null; email: string | null; phone_e164: string | null; whatsapp_e164: string | null; is_primary: boolean };
 export type Note = { id: string; body: string; created_at: string; created_by: string | null };
@@ -25,8 +26,8 @@ export type DealRow = { id: string; code: string; name: string; stage: string; v
 export type SpecialPrice = { id: string; currency_code: string; unit_code: string; price: number; valid_from: string; valid_to: string | null; products: { sku: string; name: string } | null };
 export type AllocatedRow = { id: string; order_id: string; folio: string; serial: string; product_name: string; sku: string; length_cm: number | null; width_cm: number | null; qty_on_hand: number; unit_code: string; location_code: string | null };
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const noteFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const noteFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 const STAGE: Record<string, string> = { cotizacion_solicitada: "Cot. solicitada", cotizacion_enviada: "Cot. enviada", en_negociacion: "En negociación", en_pausa: "En pausa", ganada: "Ganado", perdida: "Perdido" };
 
@@ -84,7 +85,7 @@ export function CustomerDetail({
   const [note, setNote] = useState("");
   const [stale, setStale] = useState(false);
   const own = useRef(0);
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "Tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
   const bill = pickAddress(addresses, "fiscal");
   const ship = pickAddress(addresses, "entrega");
   const primary = contacts.find((x) => x.is_primary) ?? contacts[0];
@@ -106,7 +107,7 @@ export function CustomerDetail({
     start(async () => {
       own.current = Date.now();
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       after?.();
       router.refresh();
@@ -191,20 +192,20 @@ export function CustomerDetail({
               <Row k="Vendedor 1" v={name(c.owner_id)} />
               <Row k="Vendedor 2" v={name(c.secondary_owner_id)} />
               <Row k="Project manager" v={name(c.project_manager_id)} />
-              <Row k="Cliente desde" v={c.customer_since ? fmtDate(c.customer_since) : "—"} />
+              <Row k={tr("Cliente desde")} v={c.customer_since ? fmtDate(c.customer_since) : "—"} />
               <Row k="Segmento" v={c.end_use_segment ? tl(SEGMENT_LABEL[c.end_use_segment]) : "—"} />
               <Row k="Proyecto" v={tl(PROJECT_TYPE_LABEL[c.default_project_type])} />
               <Row k="Entrega" v={tl(FULFILLMENT_LABEL[c.default_fulfillment])} />
-              {c.referred_by && <Row k="Referido por" v={c.referred_by} />}
+              {c.referred_by && <Row k={tr("Referido por")} v={c.referred_by} />}
             </Block>
             <Block title={tr("Contabilidad")}>
-              <Row k="Cargos moratorios" v={c.finance_charges ? "Sí" : "No"} />
+              <Row k="Cargos moratorios" v={c.finance_charges ? tr("Sí") : "No"} />
               <Row k="Moneda" v={c.preferred_currency} />
               <Row k="RFC" v={c.rfc ?? "—"} />
-              <Row k="Régimen / uso CFDI" v={[c.tax_regime, c.cfdi_use].filter(Boolean).join(" · ") || "—"} />
-              <Row k="OC obligatoria" v={c.po_required ? "Sí" : "No"} />
-              <Row k="Documentos por" v={c.doc_delivery ? tl(DOC_DELIVERY_LABEL[c.doc_delivery]) : "—"} />
-              <p className="mt-1 text-(--ink-muted)">{lastOrder ? `Último pedido: ${fmtDate(lastOrder)}` : "Sin pedidos todavía."}</p>
+              <Row k={tr("Régimen / uso CFDI")} v={[c.tax_regime, c.cfdi_use].filter(Boolean).join(" · ") || "—"} />
+              <Row k="OC obligatoria" v={c.po_required ? tr("Sí") : "No"} />
+              <Row k={tr("Documentos por")} v={c.doc_delivery ? tl(DOC_DELIVERY_LABEL[c.doc_delivery]) : "—"} />
+              <p className="mt-1 text-(--ink-muted)">{lastOrder ? `Último pedido: ${fmtDate(lastOrder)}` : tr("Sin pedidos todavía.")}</p>
             </Block>
           </section>
 
@@ -228,7 +229,7 @@ export function CustomerDetail({
         <aside className="h-fit space-y-2 rounded-2xl border border-(--border-card) bg-(--surface-subtle) p-4 text-xs">
           <p className="text-sm font-semibold text-(--ink)">{tr("Saldo del cliente")}</p>
           <div className="space-y-1 text-(--ink-muted)">
-            {["Corriente", "1 – 30", "31 – 60", "61 – 90", "Más de 90"].map((k) => <Row key={k} k={k} v="—" />)}
+            {["Corriente", "1 – 30", "31 – 60", "61 – 90", tr("Más de 90")].map((k) => <Row key={k} k={k} v="—" />)}
             <p className="text-[11px]">{tr("La antigüedad de saldos llega con la facturación.")}</p>
           </div>
           <div className="space-y-1 border-t border-(--border-card) pt-2">
@@ -236,8 +237,8 @@ export function CustomerDetail({
               balances.map((b) => (
                 <div key={b.currency_code} className="space-y-1">
                   <Row k={`Pedidos abiertos (${b.open_orders})`} v={money(b.open_orders_total, b.currency_code)} />
-                  <Row k="Anticipos del cliente" v={money(b.deposits, b.currency_code)} />
-                  <Row k="Saldo de pedidos" v={money(b.open_balance, b.currency_code)} strong />
+                  <Row k={tr("Anticipos del cliente")} v={money(b.deposits, b.currency_code)} />
+                  <Row k={tr("Saldo de pedidos")} v={money(b.open_balance, b.currency_code)} strong />
                 </div>
               ))
             ) : (
@@ -246,9 +247,9 @@ export function CustomerDetail({
           </div>
           {canSeeCredit && (
             <div className="space-y-1 border-t border-(--border-card) pt-2">
-              <Row k="Límite de crédito" v={c.credit_limit ? money(c.credit_limit, c.credit_currency ?? "MXN") : "Sin crédito"} />
-              <Row k="Días de crédito" v={String(c.credit_days)} />
-              <Row k="Crédito disponible" v="—" />
+              <Row k={tr("Límite de crédito")} v={c.credit_limit ? money(c.credit_limit, c.credit_currency ?? "MXN") : tr("Sin crédito")} />
+              <Row k={tr("Días de crédito")} v={String(c.credit_days)} />
+              <Row k={tr("Crédito disponible")} v="—" />
               {c.credit_lock_exempt && <p className="text-(--ink-muted)">{tr("Exento del candado de crédito.")}</p>}
               {c.collection_notes && <p><span className="text-(--ink-muted)">{tr("Cobranza:")}</span> {c.collection_notes}</p>}
             </div>
@@ -274,7 +275,7 @@ export function CustomerDetail({
           ])} footer={<Link href="/erp/lists/productos/precios-cliente" className="text-xs underline">{tr("Administrar precios por cliente")}</Link>} />
         )}
         {tab === "asignado" && (
-          <Grid head={["Pedido", "Serie", "Producto", "Medidas · cantidad", "Rack"]} empty="Sin placas asignadas." rows={allocated.map((a) => [
+          <Grid head={[tr("Pedido"), "Serie", "Producto", "Medidas · cantidad", "Rack"]} empty="Sin placas asignadas." rows={allocated.map((a) => [
             <Link key="a" href={`/erp/sales/pedidos/${a.order_id}`} className="font-mono underline">{a.folio}</Link>, <span key="b" className="font-mono">{a.serial}</span>, a.product_name, `${formatDims(a.length_cm, a.width_cm)} = ${formatQty(a.qty_on_hand, a.unit_code)}`, a.location_code ?? "",
           ])} />
         )}
@@ -285,13 +286,13 @@ export function CustomerDetail({
           ])} />
         )}
         {tab === "cotizaciones" && (
-          <Grid head={["Folio", "Deal", "Total", "Estado", "Fecha"]} empty="Sin cotizaciones. Se crean desde el deal." rows={quotes.map((q) => [
+          <Grid head={["Folio", "Deal", "Total", "Estado", "Fecha"]} empty={tr("Sin cotizaciones. Se crean desde el deal.")} rows={quotes.map((q) => [
             <Link key="a" href={`/erp/sales/cotizaciones/${q.id}`} className="font-mono underline">{q.folio}</Link>, q.deals?.name ?? "—", money(q.total, q.currency_code),
             <Badge key="b" tone={QUOTE_STATUS_TONE[q.status]}>{tl(QUOTE_STATUS_LABEL[q.status])}</Badge>, fmtDate(q.created_at),
           ])} />
         )}
         {tab === "pedidos" && (
-          <Grid head={["Pedido", "Obra", "Tipo", "Total", "Saldo", "Estado", "Fecha"]} empty="Sin pedidos abiertos." rows={openOrders.map((o) => [
+          <Grid head={[tr("Pedido"), "Obra", "Tipo", "Total", "Saldo", "Estado", "Fecha"]} empty="Sin pedidos abiertos." rows={openOrders.map((o) => [
             <Link key="a" href={`/erp/sales/pedidos/${o.id}`} className="font-mono underline">{o.folio}</Link>, o.project_name ?? "—", tl(FULFILLMENT_LABEL[o.fulfillment_type]), money(o.total, o.currency_code), money(orderBalance(o), o.currency_code),
             <Badge key="b" tone={ORDER_STATUS_TONE[o.status]}>{tl(ORDER_STATUS_LABEL[o.status])}</Badge>, fmtDate(o.created_at),
           ])} footer={orders.length > openOrders.length ? <span className="text-xs text-(--ink-muted)">{orders.length - openOrders.length} pedidos cerrados o cancelados.</span> : undefined} />
@@ -351,7 +352,7 @@ function ContactsTab({ accountId, contacts, canAdd, canEdit, canArchive, pending
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-      <Grid head={["Nombre", "Puesto", "Teléfono", "Correo", ""]} empty="Sin contactos." rows={contacts.map((x) => [
+      <Grid head={["Nombre", "Puesto", tr("Teléfono"), "Correo", ""]} empty="Sin contactos." rows={contacts.map((x) => [
         <span key="a" className="font-medium">{[x.first_name, x.last_name].filter(Boolean).join(" ")}</span>, x.job_title ?? "", x.phone_e164 ?? x.whatsapp_e164 ?? "", x.email ?? "", <span key="b" className="flex items-center justify-end gap-2">{x.is_primary && <Badge>{tr("Principal")}</Badge>}{canEdit && <ContactEditButton contactId={x.id} canArchive={canArchive} />}</span>,
       ])} />
       {canAdd && (

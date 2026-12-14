@@ -56,7 +56,7 @@ export function TeamsView({ teams: initial, people, missing }: { teams: Team[]; 
                     {t.name}
                     {t.is_system && <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium text-(--ink-muted)">{tr("Del sistema")}</span>}
                   </p>
-                  <p className="mt-1 line-clamp-2 text-xs text-(--ink-muted)">{t.description || "Sin descripción"}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-(--ink-muted)">{t.description || tr("Sin descripción")}</p>
                 </div>
                 <span className="text-2xl font-semibold tabular-nums text-(--ink)">{t.members.length}</span>
               </div>
@@ -158,8 +158,8 @@ function TeamDrawer({
 
   const remove = async () => {
     const ok = await confirm({
-      title: `¿Borrar el equipo «${team.name}»?`,
-      body: "Las personas no se borran. Las automatizaciones que usen este equipo dejarán de avisar o asignar.",
+      title: tr("¿Borrar el equipo «{name}»?", { name: team.name }),
+      body: tr("Las personas no se borran. Las automatizaciones que usen este equipo dejarán de avisar o asignar."),
       confirmLabel: "Borrar equipo",
       tone: "danger",
     });
@@ -220,7 +220,7 @@ function TeamDrawer({
               <span />
             )}
             <Button size="sm" onClick={save} disabled={pending || (!isNew && !dirty) || name.trim().length < 2}>
-              {isNew ? "Crear equipo" : "Guardar cambios"}
+              {isNew ? "Crear equipo" : tr("Guardar cambios")}
             </Button>
           </div>
         </section>
@@ -243,7 +243,7 @@ function TeamDrawer({
                       </span>
                       {team.code === "vendedores" && (
                         <Select
-                          aria-label={`Región de ${p.name}`}
+                          aria-label={tr("Región de {name}", { name: p.name })}
                           defaultValue={p.region ?? ""}
                           onChange={(e) => start(async () => {
                             const r = await setRegion(p.id, e.target.value || null);

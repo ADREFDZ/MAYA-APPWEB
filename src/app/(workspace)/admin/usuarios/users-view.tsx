@@ -7,6 +7,7 @@ import { ScopedLink } from "@/components/layout/scoped-link";
 import { roleColor } from "@/lib/roles";
 import { useTr } from "@/lib/i18n/client";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type UserRow = {
   id: string;
@@ -21,7 +22,7 @@ export type UserRow = {
 };
 type Team = { id: string; name: string; color: string };
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const daysAgo = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
 
 type Focus = "todos" | "prueba" | "sin_rol" | "recientes";
@@ -54,8 +55,8 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
   const active = rows.filter((u) => u.active);
   const stats: { key: Focus; label: string; value: number; tone?: string }[] = [
     { key: "todos", label: "Usuarios activos", value: active.length },
-    { key: "recientes", label: "Entraron en 30 días", value: active.filter((u) => (daysAgo(u.lastSignIn) ?? 999) <= 30).length },
-    { key: "prueba", label: "Cuentas de prueba", value: active.filter((u) => u.isTest).length, tone: "text-warning" },
+    { key: "recientes", label: tr("Entraron en 30 días"), value: active.filter((u) => (daysAgo(u.lastSignIn) ?? 999) <= 30).length },
+    { key: "prueba", label: tr("Cuentas de prueba"), value: active.filter((u) => u.isTest).length, tone: "text-warning" },
     { key: "sin_rol", label: "Sin rol", value: active.filter((u) => !u.roles.length).length, tone: "text-danger" },
   ];
   const distribution = roles
@@ -204,7 +205,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                 <TD className="whitespace-nowrap text-sm">
                   {u.lastSignIn ? (
                     <>
-                      {d === 0 ? "Hoy" : d === 1 ? "Ayer" : `Hace ${d} días`}
+                      {d === 0 ? tr("Hoy") : d === 1 ? tr("Ayer") : tr("Hace {d} días", { d: d ?? 0 })}
                       <span className="block text-xs text-(--ink-muted)">{dateFmt.format(new Date(u.lastSignIn))}</span>
                     </>
                   ) : (

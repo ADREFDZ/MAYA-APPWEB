@@ -52,6 +52,7 @@ import { useTr } from "@/lib/i18n/client";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
 
 type Option = { value: string; label: string };
 type ProductOpt = { id: string; sku: string; name: string; unit_code: string };
@@ -192,12 +193,12 @@ export function InventoryView({
             onChange={(v) => { setView(v); setUrlParam("vista", v === "placa" ? "placas" : null); if (v === "material") setUrlParam("filtro", null); }}
             options={[
               { value: "material", label: "Por material" },
-              { value: "placa", label: "Lista de placas" },
+              { value: "placa", label: tr("Lista de placas") },
             ]}
           />
         </div>
         {canManage && (
-          <Button onClick={() => setAdding(true)} disabled={!products.length || !warehouses.length} title={!products.length ? "Primero crea productos en el catálogo" : undefined}>
+          <Button onClick={() => setAdding(true)} disabled={!products.length || !warehouses.length} title={!products.length ? tr("Primero crea productos en el catálogo") : undefined}>
             {tr("+ Alta de placa")}
           </Button>
         )}
@@ -227,7 +228,7 @@ export function InventoryView({
           onChange={(v) => { setStatus(v); setUrlParam("filtro", v === "existencia" ? null : v); setUrlParam("vista", v === "existencia" ? "placas" : null); }}
           options={[
             { value: "existencia", label: "Con existencia" },
-            { value: "transito", label: "En tránsito" },
+            { value: "transito", label: tr("En tránsito") },
             { value: "agotadas", label: "Sin existencia" },
             { value: "todas", label: "Todas" },
           ]}
@@ -272,13 +273,13 @@ export function InventoryView({
               <TD className="text-sm">{r.block || r.bundle ? `${r.block ?? "—"} / ${r.bundle ?? "—"}` : "—"}</TD>
               <TD className="whitespace-nowrap text-sm">{formatDims(r.length_cm ?? r.pl_length_cm, r.width_cm ?? r.pl_width_cm)}</TD>
               <TD className="text-right tabular-nums whitespace-nowrap">{formatQty(r.logistics_status === "en_transito" ? r.pl_qty : r.qty_on_hand, r.unit_code)}</TD>
-              <TD>{r.location_code ?? <span className="text-(--ink-muted)">{r.logistics_status === "en_transito" ? "En tránsito" : "Sin ubicación"}</span>}</TD>
+              <TD>{r.location_code ?? <span className="text-(--ink-muted)">{r.logistics_status === "en_transito" ? tr("En tránsito") : tr("Sin ubicación")}</span>}</TD>
               <TD><StateBadges row={r} /></TD>
             </TR>
           ))}
           {!visible.length && (
             <EmptyRow colSpan={7}>
-              {rows.length ? "Nada coincide con la búsqueda o el filtro." : canManage ? "Aún no hay placas. Usa «+ Alta de placa» con datos de ejemplo para probar." : "Aún no hay placas registradas."}
+              {rows.length ? tr("Nada coincide con la búsqueda o el filtro.") : canManage ? tr("Aún no hay placas. Usa «+ Alta de placa» con datos de ejemplo para probar.") : tr("Aún no hay placas registradas.")}
             </EmptyRow>
           )}
         </tbody>
@@ -297,7 +298,7 @@ export function InventoryView({
           onClose={() => setAdding(false)}
           onCreated={(id) => {
             setAdding(false);
-            toast.ok("Placa dada de alta");
+            toast.ok(tr("Placa dada de alta"));
             void refreshRow(id);
           }}
         />
@@ -390,7 +391,7 @@ function AddDialog({
       footer={
         <div className="flex w-full justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
-          <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : "Dar de alta"}</Button>
+          <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : tr("Dar de alta")}</Button>
         </div>
       }
     >
@@ -402,7 +403,7 @@ function AddDialog({
           onChange={(v) => set("logistics_status", v)}
           options={[
             { value: "recibida", label: "En existencia" },
-            { value: "en_transito", label: "En tránsito (packing list)" },
+            { value: "en_transito", label: tr("En tránsito (packing list)") },
           ]}
         />
         <Field label={tr("Producto *")} htmlFor="a-product" error={errors.product_id}>
@@ -416,12 +417,12 @@ function AddDialog({
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          {input("serial", "Serie *", { placeholder: "Número de serie de la placa" })}
-          {input("barcode", "Código de barras")}
+          {input("serial", "Serie *", { placeholder: tr("Número de serie de la placa") })}
+          {input("barcode", tr("Código de barras"))}
           {input("block", "Bloque")}
           {input("bundle", "Bundle")}
-          {input("supplier_ref", "Núm. del proveedor")}
-          {input("supplier_barcode", "Código del proveedor")}
+          {input("supplier_ref", tr("Núm. del proveedor"))}
+          {input("supplier_barcode", tr("Código del proveedor"))}
           {isArea ? (
             <>
               {input("length_cm", "Largo (cm) *", { inputMode: "decimal" })}
@@ -440,13 +441,13 @@ function AddDialog({
               </Select>
             </Field>
           )}
-          {!isTransit && <Field label={tr("Ubicación")} htmlFor="a-loc" error={errors.location_id} hint={whLocations.length ? undefined : "Agrega racks o zonas en Catálogos del ERP → Ubicaciones."}>
+          {!isTransit && <Field label={tr("Ubicación")} htmlFor="a-loc" error={errors.location_id} hint={whLocations.length ? undefined : tr("Agrega racks o zonas en Catálogos del ERP → Ubicaciones.")}>
             <Select id="a-loc" value={f.location_id ?? ""} onChange={(e) => set("location_id", e.target.value)} disabled={!whLocations.length}>
               <option value="">{tr("Sin ubicación")}</option>
               {whLocations.map((l) => <option key={l.id} value={l.id}>{l.code}{l.name ? ` · ${l.name}` : ""}</option>)}
             </Select>
           </Field>}
-          {!isTransit && input("received_on", "Fecha de recepción", { type: "date" })}
+          {!isTransit && input("received_on", tr("Fecha de recepción"), { type: "date" })}
           {suppliers.length > 0 && (
             <Field label={tr("Proveedor")} htmlFor="a-sup">
               <Select id="a-sup" value={f.supplier_id ?? ""} onChange={(e) => set("supplier_id", e.target.value)}>
@@ -590,7 +591,7 @@ function UnitDrawer({
     start(async () => {
       const r = await relocateStockUnit(row.id, locationId || null);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok("Ubicación actualizada");
+      toast.ok(tr("Ubicación actualizada"));
       onChanged(row.id);
     });
 
@@ -598,12 +599,12 @@ function UnitDrawer({
   const transit = row.logistics_status === "en_transito";
   // Serie, material, bloque, bundle, núm. del proveedor y fecha ya están en la cabecera del panel.
   const facts: [string, React.ReactNode][] = [
-    ["Ubicación", transit ? "En tránsito" : [row.warehouse_code, row.location_code].filter(Boolean).join(" · ") || "—"],
+    [tr("Ubicación"), transit ? tr("En tránsito") : [row.warehouse_code, row.location_code].filter(Boolean).join(" · ") || "—"],
     ["Proveedor", supplierName ?? "—"],
     ["Tipo", tl(PRODUCT_TYPE_LABEL[row.product_type as ProductType]) ?? row.product_type],
     ["Acabado y espesor", [row.finish, row.thickness_mm ? `${Number(row.thickness_mm)} mm` : null].filter(Boolean).join(" · ") || "—"],
-    ["Código de barras", row.barcode ?? "—"],
-    ["Código anterior", row.supplier_barcode ?? "—"],
+    [tr("Código de barras"), row.barcode ?? "—"],
+    [tr("Código anterior"), row.supplier_barcode ?? "—"],
     ["SKU", <span key="k" className="font-mono text-xs">{row.sku}</span>],
   ];
 
@@ -630,7 +631,7 @@ function UnitDrawer({
       open={!!row}
       onClose={onClose}
       width="sm:max-w-2xl"
-      label={`Placa ${row.serial}`}
+      label={tr("Placa {serial}", { serial: row.serial })}
       header={
         <div className="border-b border-(--border-card) px-6 pb-4 pt-5">
           <div className="flex items-start gap-4">
@@ -652,7 +653,7 @@ function UnitDrawer({
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
                 <div><dt className="text-[11px] text-(--ink-muted)">{tr("Medidas")}</dt><dd className="font-medium tabular-nums">{len && wid ? formatDims(len, wid) : "—"}</dd></div>
                 <div><dt className="text-[11px] text-(--ink-muted)">{tr("Cantidad")}</dt><dd className="font-medium tabular-nums">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</dd></div>
-                <div><dt className="text-[11px] text-(--ink-muted)">{transit ? "Llega" : "Recibida"}</dt><dd className="font-medium">{transit ? "En tránsito" : row.received_on ? fmtDay(row.received_on) : "—"}</dd></div>
+                <div><dt className="text-[11px] text-(--ink-muted)">{transit ? "Llega" : "Recibida"}</dt><dd className="font-medium">{transit ? tr("En tránsito") : row.received_on ? fmtDay(row.received_on) : "—"}</dd></div>
               </dl>
             </div>
             <button type="button" onClick={onClose} aria-label={tr("Cerrar")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
@@ -710,9 +711,9 @@ function UnitDrawer({
             )}
             {(editing || (!canManage && row.notes)) && (
             <section className="space-y-3">
-              <h3 className="text-sm font-medium text-(--ink)">{canManage ? "Editar datos de la placa" : "Notas"}</h3>
+              <h3 className="text-sm font-medium text-(--ink)">{canManage ? tr("Editar datos de la placa") : "Notas"}</h3>
               <div className="grid gap-3 sm:grid-cols-3">
-                {([["block", "Bloque"], ["bundle", "Bundle"], ["barcode", "Código de barras"], ["supplier_barcode", "Código del proveedor (anterior)"], ["supplier_ref", "Núm. del proveedor"]] as const).map(([k, label]) => (
+                {([["block", "Bloque"], ["bundle", "Bundle"], ["barcode", tr("Código de barras")], ["supplier_barcode", tr("Código del proveedor (anterior)")], ["supplier_ref", tr("Núm. del proveedor")]] as const).map(([k, label]) => (
                   <Field key={k} label={label} htmlFor={`d-${k}`}>
                     <Input id={`d-${k}`} value={info[k] ?? ""} disabled={!canManage} onChange={(e) => setInfo((x) => ({ ...x, [k]: e.target.value }))} />
                   </Field>
@@ -734,7 +735,7 @@ function UnitDrawer({
               </div>
               {canManage && (
                 <div className="flex justify-end gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => { setInfo(original); setBaseUpdatedAt(row.updated_at); setEditing(false); }}>{Object.keys(changed).length ? "Descartar" : "Cerrar"}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setInfo(original); setBaseUpdatedAt(row.updated_at); setEditing(false); }}>{Object.keys(changed).length ? "Descartar" : tr("Cerrar")}</Button>
                   {Object.keys(changed).length > 0 && <Button size="sm" onClick={saveInfo} disabled={pending}>{tr("Guardar cambios")}</Button>}
                 </div>
               )}
@@ -756,7 +757,7 @@ function UnitDrawer({
                     {whLocations.map((l) => <option key={l.id} value={l.id}>{l.code}{l.name ? ` · ${l.name}` : ""}</option>)}
                   </Select>
                 ) : (
-                  <p className="text-sm">{row.location_code ?? "Sin ubicación"}</p>
+                  <p className="text-sm">{row.location_code ?? tr("Sin ubicación")}</p>
                 )}
                 {canManage && !whLocations.length && <p className="text-xs text-(--ink-muted)">{tr("Agrega racks o zonas en Catálogos del ERP → Ubicaciones.")}</p>}
               </section>
@@ -784,7 +785,7 @@ function UnitDrawer({
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-(--ink-muted)">{transit ? "Sin movimientos: la existencia empieza cuando se recibe." : "Sin movimientos."}</p>
+                <p className="text-sm text-(--ink-muted)">{transit ? tr("Sin movimientos: la existencia empieza cuando se recibe.") : "Sin movimientos."}</p>
               )}
             </section>
           </>
@@ -811,7 +812,7 @@ function UnitDrawer({
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const dayFmt = dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const fmtDay = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 
 /** Línea de vida: recibida → apartada → pedido → surtida → entregada. */
@@ -832,7 +833,7 @@ function LifeLine({ steps }: { steps: LifeStep[] }) {
               )}
             />
             <span className={cn("mt-1.5 text-[11px] leading-tight", on ? "font-medium text-(--ink)" : s.state === "omitido" ? "text-(--ink-muted) line-through decoration-(--ink-muted)/40" : "text-(--ink-muted)")}>{s.label}</span>
-            <span className="text-[10px] text-(--ink-muted)">{s.date ? fmtDay(s.date) : s.state === "omitido" ? "no aplicó" : "—"}</span>
+            <span className="text-[10px] text-(--ink-muted)">{s.date ? fmtDay(s.date) : s.state === "omitido" ? tr("no aplicó") : "—"}</span>
           </li>
         );
       })}
@@ -892,7 +893,7 @@ function MeasuresBlock({ row, costs, canManage, onChanged }: { row: StockRow; co
     start(async () => {
       const r = await setStockUnitCondition(row.id, value);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok("Condición actualizada");
+      toast.ok(tr("Condición actualizada"));
       onChanged(row.id);
     });
   const saveRemnant = (value: boolean) =>
@@ -978,7 +979,7 @@ function ReceiveBlock({ row, warehouses, locations, onChanged }: { row: StockRow
         setErrors(r.fields ?? {});
         return void toast.error(r.error);
       }
-      toast.ok("Placa recibida");
+      toast.ok(tr("Placa recibida"));
       onChanged(row.id);
     });
 
@@ -986,8 +987,8 @@ function ReceiveBlock({ row, warehouses, locations, onChanged }: { row: StockRow
     <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
       <h3 className="text-sm font-medium text-(--ink)">{tr("Recibir en bodega")}</h3>
       <p className="text-xs text-(--ink-muted)">
-        Viene en tránsito{row.pl_qty ? ` con ${formatQty(row.pl_qty, row.unit_code)} según el packing list` : ""}. Al recibirla entra a la existencia.
-        {isArea ? " Deja las medidas vacías si llegó igual que en el packing list." : ""}
+        Viene en tránsito{row.pl_qty ? tr(" con {unit_code} según el packing list", { unit_code: formatQty(row.pl_qty, row.unit_code) }) : ""}. Al recibirla entra a la existencia.
+        {isArea ? tr(" Deja las medidas vacías si llegó igual que en el packing list.") : ""}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {warehouses.length > 1 && (

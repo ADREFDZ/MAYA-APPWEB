@@ -6,8 +6,12 @@ import type { CatalogRef, ExistingUnit } from "@/lib/erp/sps-inventory";
 import { StockImportView, type StockImportLog } from "./stock-import-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Importar inventario desde SPS" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Importar inventario desde SPS") };
+}
 
 export default async function ImportarInventarioPage() {
   const tr = await getTr(ERP_INVENTORY);

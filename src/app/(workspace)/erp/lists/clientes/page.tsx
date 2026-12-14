@@ -7,8 +7,12 @@ import { CUSTOMER_LIST_SELECT, type CustomerListRow } from "./shared";
 import { CustomersView } from "./customers-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Clientes" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Clientes") };
+}
 
 /** Lists → Customers de SPS: búsqueda por nombre, código o contacto, tipo, dirección, teléfono, ubicación y estado. */
 export default async function ClientesPage() {

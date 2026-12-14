@@ -95,7 +95,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
     start(async () => {
       const r = await savePo(po?.id ?? null, payload());
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(po ? "OC guardada" : "OC creada en borrador");
+      toast.ok(po ? "OC guardada" : tr("OC creada en borrador"));
       router.replace(`/erp/purchases/ordenes/${r.data!.id}`);
       router.refresh();
     });
@@ -116,7 +116,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
           <Select id="po-cur" {...setHead("currency_code")}><option>{tr("USD")}</option><option>{tr("EUR")}</option><option>{tr("MXN")}</option></Select>
         </Field>
         {h.currency_code !== "MXN" && (
-          <Field label={`Tipo de cambio (MXN por ${h.currency_code})`} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>
+          <Field label={tr("Tipo de cambio (MXN por {currency_code})", { currency_code: h.currency_code })} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>
         )}
         <Field label={tr("Impuesto")} htmlFor="po-tax" hint={tr("Proveedor extranjero: empieza Exenta (el IVA de importación va en el pedimento).")}>
           <Select id="po-tax" {...setHead("tax_code")}>{data.taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Select>
@@ -192,9 +192,9 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
       </section>
 
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <p className="text-xs text-(--ink-muted)">{po ? "Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL." : "Se guarda en borrador; después la emites desde aquí."}</p>
+        <p className="text-xs text-(--ink-muted)">{po ? tr("Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL.") : tr("Se guarda en borrador; después la emites desde aquí.")}</p>
         <div className="flex gap-2">
-          <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? "Guardar cambios" : "Crear OC"}</Button>
+          <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? tr("Guardar cambios") : "Crear OC"}</Button>
           {po && <Button disabled={pending || !h.supplier_id || !lines.length} onClick={issue}>{tr("Emitir OC")}</Button>}
         </div>
       </div>

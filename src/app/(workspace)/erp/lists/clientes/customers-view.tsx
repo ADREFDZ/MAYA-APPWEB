@@ -154,7 +154,7 @@ export function CustomersView({
                 </TD>
                 <TD className="text-xs">{r.branches?.code ?? ""}</TD>
                 <TD className="text-xs">
-                  <span className="block">{r.owner_id ? (r.owner_id === userId ? "Tú" : (people[r.owner_id] ?? "—")) : "—"}</span>
+                  <span className="block">{r.owner_id ? (r.owner_id === userId ? tr("Tú") : (people[r.owner_id] ?? "—")) : "—"}</span>
                   {r.secondary_owner_id && <span className="block text-(--ink-muted)">{people[r.secondary_owner_id] ?? "—"}</span>}
                 </TD>
                 <TD className="text-xs">{PRICE_LEVELS[r.price_level] ?? r.price_level}</TD>
@@ -167,7 +167,7 @@ export function CustomersView({
               </TR>
             );
           })}
-          {!visible.length && <EmptyRow colSpan={10}>{rows.length ? "Nada coincide con los filtros." : "Aún no hay clientes."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={10}>{rows.length ? tr("Nada coincide con los filtros.") : tr("Aún no hay clientes.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

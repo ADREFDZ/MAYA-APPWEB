@@ -28,10 +28,10 @@ export function DocumentsForm({ branchId, initial, canEdit }: { branchId: string
       <Field label={tr("RFC de MAYA")} htmlFor="doc-rfc" hint={tr("Sale arriba de la cotización y el pedido.")}>
         <Input id="doc-rfc" className="w-56 uppercase" maxLength={13} disabled={!canEdit || !branchId} value={v.rfc} onChange={(e) => setV((x) => ({ ...x, rfc: e.target.value }))} />
       </Field>
-      <Field label={`Términos y condiciones de la cotización (${count(v.quote_terms)} puntos)`} htmlFor="doc-qt" hint={tr("Un punto por renglón.")}>
+      <Field label={tr("Términos y condiciones de la cotización ({quote_terms} puntos)", { quote_terms: count(v.quote_terms) })} htmlFor="doc-qt" hint={tr("Un punto por renglón.")}>
         <Textarea id="doc-qt" rows={12} maxLength={8000} disabled={!canEdit} value={v.quote_terms} onChange={(e) => setV((x) => ({ ...x, quote_terms: e.target.value }))} />
       </Field>
-      <Field label={`Términos y condiciones del pedido (${count(v.order_terms)} puntos)`} htmlFor="doc-ot" hint={tr("Vacío = los mismos de la cotización.")}>
+      <Field label={tr("Términos y condiciones del pedido ({order_terms} puntos)", { order_terms: count(v.order_terms) })} htmlFor="doc-ot" hint={tr("Vacío = los mismos de la cotización.")}>
         <Textarea id="doc-ot" rows={8} maxLength={8000} disabled={!canEdit} value={v.order_terms} onChange={(e) => setV((x) => ({ ...x, order_terms: e.target.value }))} />
       </Field>
       {canEdit && (

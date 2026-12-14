@@ -68,7 +68,7 @@ export function FacetList({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={tr("Buscar…")}
-            aria-label={`Buscar en ${title}`}
+            aria-label={tr("Buscar en {title}", { title: title })}
             className="h-8 w-full rounded-lg bg-(--surface-canvas) px-2.5 text-xs text-(--ink) outline-none placeholder:text-(--ink-muted) focus:bg-white focus:ring-1 focus:ring-(--border-card)"
           />
         </div>

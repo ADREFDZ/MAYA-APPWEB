@@ -14,6 +14,7 @@ import { INTL_LOCALE, makeTr, trLoose, type Locale, type Tr } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
 import { HOME } from "@/lib/i18n/phrases/home";
 import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
+import { getTr } from "@/lib/i18n/server";
 
 type T = Tr<typeof HOME>;
 
@@ -198,7 +199,7 @@ export default async function Home() {
   );
 }
 
-function Card({ tr, title, subtitle, href, children }: { tr: T; title: string; subtitle?: string; href?: string; children: React.ReactNode }) {
+async function Card({ tr, title, subtitle, href, children }: { tr: T; title: string; subtitle?: string; href?: string; children: React.ReactNode }) {
   return (
     <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)" style={{ animationDelay: "120ms" }}>
       <header className="flex items-center justify-between gap-3 border-b border-(--border-card) px-5 py-4">
@@ -217,7 +218,7 @@ function Card({ tr, title, subtitle, href, children }: { tr: T; title: string; s
   );
 }
 
-function ForToday({ tr, alerts, title, names }: { tr: T; alerts: AlertRow[]; title?: string; names?: Record<string, string> }) {
+async function ForToday({ tr, alerts, title, names }: { tr: T; alerts: AlertRow[]; title?: string; names?: Record<string, string> }) {
   const sorted = [...alerts].sort((a, b) => (a.severity === "vencido" ? -1 : 0) - (b.severity === "vencido" ? -1 : 0)).slice(0, 8);
   return (
     <Card tr={tr} title={title ?? tr("Para hoy")} subtitle={tr("Lo más urgente primero.")} href="/crm/seguimiento">
@@ -246,7 +247,7 @@ function ForToday({ tr, alerts, title, names }: { tr: T; alerts: AlertRow[]; tit
   );
 }
 
-function SellerTable({ tr, locale, sellers, leads, deals, alerts, month }: { tr: T; locale: Locale; sellers: { id: string; name: string }[]; leads: LeadRow[]; deals: DealRow[]; alerts: AlertRow[]; month: string }) {
+async function SellerTable({ tr, locale, sellers, leads, deals, alerts, month }: { tr: T; locale: Locale; sellers: { id: string; name: string }[]; leads: LeadRow[]; deals: DealRow[]; alerts: AlertRow[]; month: string }) {
   const rows = sellers
     .map((s) => {
       const mine = deals.filter((d) => d.owner_id === s.id);
@@ -325,7 +326,7 @@ function Funnel({ tr, title, href, stages }: { tr: T; title: string; href: strin
   );
 }
 
-function RecentLeads({ tr, locale, leads }: { tr: T; locale: Locale; leads: LeadRow[] }) {
+async function RecentLeads({ tr, locale, leads }: { tr: T; locale: Locale; leads: LeadRow[] }) {
   return (
     <Card tr={tr} title={tr("Nuevos esta semana")} subtitle={tr("Leads que llegaron en los últimos 7 días.")} href="/crm/leads">
       {leads.length === 0 ? (
@@ -346,7 +347,7 @@ function RecentLeads({ tr, locale, leads }: { tr: T; locale: Locale; leads: Lead
   );
 }
 
-function OriginCard({ tr, leads, labels }: { tr: T; leads: LeadRow[]; labels: Record<string, string> }) {
+async function OriginCard({ tr, leads, labels }: { tr: T; leads: LeadRow[]; labels: Record<string, string> }) {
   const groups = new Map<string, { total: number; deals: number }>();
   for (const l of leads) {
     const g = groups.get(l.origin ?? "") ?? { total: 0, deals: 0 };
@@ -386,7 +387,7 @@ const OPS: Record<string, { title: keyof typeof HOME; items: (keyof typeof HOME)
   general: { title: "MAYA Systems", items: ["Pide a un administrador los permisos de tu área"] },
 };
 
-function OperationsHome({ tr, persona }: { tr: T; persona: Persona }) {
+async function OperationsHome({ tr, persona }: { tr: T; persona: Persona }) {
   const ops = OPS[persona] ?? OPS.general;
   return (
     <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-6 shadow-(--shadow-card)">

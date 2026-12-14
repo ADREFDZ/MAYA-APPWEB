@@ -12,6 +12,7 @@ import { useTr } from "@/lib/i18n/client";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
 
 export const ADJ_STATUS_LABEL: Record<AdjustmentRow["status"], string> = {
   pendiente: "Por aprobar",
@@ -39,11 +40,11 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
     return (
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--border-card) bg-(--surface-subtle) p-4 text-sm">
         <div className="min-w-0">
-          <p className="font-medium text-(--ink)">Asignada al {row.alloc_order_folio ? `Pedido ${row.alloc_order_folio}` : "pedido de venta"}</p>
+          <p className="font-medium text-(--ink)">Asignada al {row.alloc_order_folio ? tr("Pedido {alloc_order_folio}", { alloc_order_folio: row.alloc_order_folio }) : tr("pedido de venta")}</p>
           <p className="text-xs text-(--ink-muted)">
             {row.alloc_order_status === "por_confirmar" && row.alloc_hold_until
-              ? `Por confirmar · apartada hasta el ${new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${row.alloc_hold_until}T12:00:00`))}`
-              : "Para liberarla, hazlo desde el pedido."}
+              ? tr("Por confirmar · apartada hasta el {Date}", { Date: dateFormat({ day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${row.alloc_hold_until}T12:00:00`)) })
+              : tr("Para liberarla, hazlo desde el pedido.")}
           </p>
         </div>
         <Link href={`/erp/sales/pedidos/${row.alloc_order_id}`} className="font-medium text-(--ink) underline">{tr("Ver pedido")}</Link>
@@ -120,7 +121,7 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
             start(async () => {
               const r = await holdStockUnit(row.id, form);
               if (!r.ok) return void toast.error(r.error);
-              toast.ok("Placa apartada");
+              toast.ok(tr("Placa apartada"));
               setForm(null);
               onChanged(row.id);
             })
@@ -183,7 +184,7 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
       const n = Number(qty);
       const r = await requestAdjustment(row.id, { reason_code: reason, write_off: writeOff, qty_delta: writeOff ? undefined : dir === "salida" ? -n : n, notes });
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(r.data?.applied ? "Ajuste aplicado" : "Ajuste enviado a aprobación");
+      toast.ok(r.data?.applied ? "Ajuste aplicado" : tr("Ajuste enviado a aprobación"));
       setOpen(false);
       setQty("");
       setReason("");
@@ -216,7 +217,7 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
       {pendingAdj && (
         <div className="space-y-2 rounded-2xl border border-warning/40 bg-warning/5 p-4 text-sm">
           <p className="font-medium text-(--ink)">
-            {pendingAdj.folio} · {pendingAdj.write_off ? "Baja de la placa" : formatQty(pendingAdj.qty_delta, pendingAdj.unit_code)} · {pendingAdj.inventory_adjust_reasons?.name ?? pendingAdj.reason_code}
+            {pendingAdj.folio} · {pendingAdj.write_off ? tr("Baja de la placa") : formatQty(pendingAdj.qty_delta, pendingAdj.unit_code)} · {pendingAdj.inventory_adjust_reasons?.name ?? pendingAdj.reason_code}
           </p>
           <p className="text-xs text-(--ink-muted)">
             Propuesto por {people.get(pendingAdj.requested_by) ?? "—"} · {formatWhen(pendingAdj.requested_at)}{pendingAdj.notes ? ` · ${pendingAdj.notes}` : ""}
@@ -241,7 +242,7 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
         <div className="space-y-3 rounded-2xl border border-(--border-card) p-4">
           <div className="flex flex-wrap items-center gap-4">
             {!writeOff && (
-              <SegmentedControl label={tr("Tipo de ajuste")} size="sm" value={dir} onChange={(v) => { setDir(v); setReason(""); }} options={[{ value: "salida", label: "Quitar" }, { value: "entrada", label: "Agregar" }]} />
+              <SegmentedControl label={tr("Tipo de ajuste")} size="sm" value={dir} onChange={(v) => { setDir(v); setReason(""); }} options={[{ value: "salida", label: "Quitar" }, { value: "entrada", label: tr("Agregar") }]} />
             )}
             <label className="flex items-center gap-2 text-sm text-(--ink)">
               <Switch size="sm" checked={writeOff} onChange={(v) => { setWriteOff(v); setReason(""); }} label={tr("Dar de baja la placa completa")} />
@@ -265,11 +266,11 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
             </Field>
           </div>
           {writeOff && row.status !== "disponible" && <Alert tone="warning">{tr("La placa está apartada o asignada: libérala antes de darla de baja.")}</Alert>}
-          <p className="text-xs text-(--ink-muted)">{perms.approve ? "Tienes permiso de aprobar: el ajuste se aplica al guardar." : "Se envía a Dirección u Operaciones; la existencia cambia cuando lo aprueben."}</p>
+          <p className="text-xs text-(--ink-muted)">{perms.approve ? tr("Tienes permiso de aprobar: el ajuste se aplica al guardar.") : tr("Se envía a Dirección u Operaciones; la existencia cambia cuando lo aprueben.")}</p>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{tr("Cancelar")}</Button>
             <Button size="sm" disabled={pending || !reason || (!writeOff && !(Number(qty) > 0))} onClick={submit}>
-              {perms.approve ? "Aplicar ajuste" : "Enviar a aprobación"}
+              {perms.approve ? "Aplicar ajuste" : tr("Enviar a aprobación")}
             </Button>
           </div>
         </div>

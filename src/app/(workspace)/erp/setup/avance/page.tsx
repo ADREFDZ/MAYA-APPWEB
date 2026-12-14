@@ -7,8 +7,12 @@ import { getCurrentUser } from "@/lib/session";
 import { ProgressView, type ModuleRow, type QualityRow, type TemplateSummary } from "./progress-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Avance del ERP" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Avance del ERP") };
+}
 
 export default async function ErpProgressPage() {
   const tr = await getTr(ERP_SALES);

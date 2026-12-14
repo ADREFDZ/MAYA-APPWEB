@@ -10,12 +10,13 @@ import { readXlsxFirstSheet } from "@/lib/erp/xlsx-lite";
 import { importSpsStock } from "./actions";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type StockImportLog = { id: string; file_name: string | null; rows_total: number; inserted: number; updated: number; unchanged: number; skipped: number; created_at: string };
 
 type Tab = "nuevas" | "actualizadas" | "rechazadas" | "solo";
 const SHOW = 200;
-const dateFmt = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
 const card = "rounded-3xl bg-white p-4 shadow-[0_1px_2px_rgba(37,37,37,0.04),0_8px_24px_rgba(37,37,37,0.05)]";
 
 export function StockImportView({
@@ -49,17 +50,17 @@ export function StockImportView({
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 30 * 1024 * 1024) return void toast.error("El archivo pesa más de 30 MB.");
+    if (file.size > 30 * 1024 * 1024) return void toast.error(tr("El archivo pesa más de 30 MB."));
     setReading(true);
     try {
       const table = await readXlsxFirstSheet(await file.arrayBuffer());
       const result = parseSpsStock(table);
       setFileName(file.name);
       setParsed(result);
-      if (!result.ok) toast.error("No se encontró la tabla de placas. Usa el reporte «Inventory Instock Valuation» en modo Detail, exportado a Excel.");
+      if (!result.ok) toast.error(tr("No se encontró la tabla de placas. Usa el reporte «Inventory Instock Valuation» en modo Detail, exportado a Excel."));
       else setTab("nuevas");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo leer el archivo.");
+      toast.error(e instanceof Error ? e.message : tr("No se pudo leer el archivo."));
     } finally {
       setReading(false);
       if (input.current) input.current.value = "";
@@ -72,7 +73,7 @@ export function StockImportView({
       if (!fileName || !valid.length) return;
       const r = await importSpsStock({ fileName, rows: valid }); // el servidor descarta lo que no necesita (nombre)
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(`Listo: ${r.data.inserted} placas nuevas, ${r.data.updated} actualizadas, ${r.data.unchanged} sin cambios.`);
+      toast.ok(tr("Listo: {inserted} placas nuevas, {updated} actualizadas, {unchanged} sin cambios.", { inserted: r.data.inserted, updated: r.data.updated, unchanged: r.data.unchanged }));
       router.push("/erp/inventory/busqueda");
       router.refresh();
     });
@@ -122,8 +123,8 @@ export function StockImportView({
               options={[
                 { value: "nuevas", label: `Nuevas · ${preview.nuevas.length}` },
                 { value: "actualizadas", label: `Se actualizan · ${preview.actualizadas.length}` },
-                { value: "rechazadas", label: `No se importan · ${rejected.length}` },
-                { value: "solo", label: `Solo en MAYA · ${preview.soloEnMaya.length}` },
+                { value: "rechazadas", label: tr("No se importan · {rejected}", { rejected: rejected.length }) },
+                { value: "solo", label: tr("Solo en MAYA · {soloEnMaya}", { soloEnMaya: preview.soloEnMaya.length }) },
               ]}
             />
           </div>
@@ -162,7 +163,7 @@ export function StockImportView({
 
           <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-full bg-white/90 p-2 pl-5 shadow-[0_8px_24px_rgba(37,37,37,0.08)] backdrop-blur">
             <span className="mr-auto text-sm text-(--ink-muted)">
-              {toWrite ? `Se guardarán ${toWrite} placas. Cada alta o ajuste queda en la bitácora.` : "No hay nada nuevo que guardar."}
+              {toWrite ? tr("Se guardarán {toWrite} placas. Cada alta o ajuste queda en la bitácora.", { toWrite: toWrite }) : tr("No hay nada nuevo que guardar.")}
             </span>
             <BackButton fallback="/erp/inventory/busqueda">{tr("Cancelar")}</BackButton>
             <Button onClick={confirm} disabled={pending || !toWrite}>{pending ? "Importando…" : `Importar ${toWrite || ""}`.trim()}</Button>

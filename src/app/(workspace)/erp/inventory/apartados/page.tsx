@@ -7,8 +7,12 @@ import { HOLD_SELECT, ORDER_SLAB_SELECT, type HoldRow, type OrderSlab } from "..
 import { HoldsView } from "./holds-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Apartados" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Apartados") };
+}
 
 /**
  * Apartados (Holds de SPS, ADR-035 y UX-3/ADR-069): pestañas Apartadas, En pedido e Histórico; filtros Mías,
@@ -39,7 +43,7 @@ export default async function ApartadosPage({ searchParams }: { searchParams: Pr
     <div className="space-y-6">
       <PageHeader
         title={en ? "Holds" : "Apartados"}
-        description={en ? "Who has each slab and until when." : "Quién tiene cada placa y hasta cuándo. Los apartados no vencen; las placas de pedidos por confirmar sí (15 días, se pueden alargar)."}
+        description={en ? "Who has each slab and until when." : tr("Quién tiene cada placa y hasta cuándo. Los apartados no vencen; las placas de pedidos por confirmar sí (15 días, se pueden alargar).")}
       />
       {holds.error && <Alert tone="danger">{tr("No se pudieron cargar los apartados. Intenta de nuevo.")}</Alert>}
       <HoldsView
