@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { findScreen } from "@/config/erp-screens";
 import { trackVisit } from "@/lib/nav-history";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { MayaLogo, Tooltip, cn } from "@/components/ui";
 import { Popover, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { Avatar } from "@/components/ui/display";
@@ -13,7 +13,7 @@ import { SPRING } from "@/lib/motion";
 import { Icon } from "./icons";
 import { LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
 import { setLanguage } from "@/lib/i18n/actions";
-import { lowerLanguageCurtain, raiseLanguageCurtain } from "./language-curtain";
+import { hideLanguageCurtain, showLanguageCurtain } from "./language-curtain";
 import { useToast } from "@/components/ui/toast";
 import { ErpSidebar, ErpTopMenu, SpaceSidebar } from "./nav-links";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
@@ -181,22 +181,33 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
   const router = useRouter();
   const toast = useToast();
   const [saving, setSaving] = useState(false);
-  // El idioma es de cada persona (ADR-079): se guarda en su perfil y en este navegador, y su página se vuelve
-  // a cargar ya traducida detrás de la cortina. A nadie más le cambia nada.
+  const [refreshing, startRefresh] = useTransition();
+  const waitingFor = useRef<Locale | null>(null);
+  // El idioma es de cada persona (ADR-079): se guarda en su perfil y en este navegador; detrás de la cortina se
+  // pide al servidor la misma página ya traducida (sin recargar el navegador). A nadie más le cambia nada.
   const changeLanguage = async (next: Locale) => {
     if (next === locale || saving) return;
     setSaving(true);
-    const [r] = await Promise.all([setLanguage(next), lowerLanguageCurtain(next)]);
+    const [r] = await Promise.all([setLanguage(next), showLanguageCurtain(next)]);
     if (!r.ok) {
-      raiseLanguageCurtain();
+      hideLanguageCurtain();
       setSaving(false);
       return void toast.error(t(locale, "languageError"));
     }
-    window.location.reload();
+    waitingFor.current = next;
+    startRefresh(() => router.refresh());
   };
+  // La página ya llegó traducida: se quita la cortina.
+  useEffect(() => {
+    if (waitingFor.current && !refreshing && locale === waitingFor.current) {
+      waitingFor.current = null;
+      setSaving(false);
+      hideLanguageCurtain();
+    }
+  }, [locale, refreshing]);
   return (
     <Popover label={t(locale, "myAccount")} align="right" className="w-64" trigger={() => <Avatar name={user.name || user.email} size={34} />}>
-      {() => (
+      {(close) => (
         <>
           <div className="flex items-center gap-3 px-2.5 pb-2 pt-1.5">
             <Avatar name={user.name || user.email} size={36} />
@@ -220,7 +231,10 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
               <button
                 key={l}
                 type="button"
-                onClick={() => void changeLanguage(l)}
+                onClick={() => {
+                  close();
+                  void changeLanguage(l);
+                }}
                 disabled={saving}
                 aria-pressed={l === locale}
                 className={cn(
