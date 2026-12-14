@@ -31,12 +31,21 @@ import {
 } from "@/lib/whatsapp/inbox";
 import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
+import { Icon } from "@/components/layout/icons";
 
 /**
  * WhatsApp → Bandeja (ADR-077 Parte 3, ADR-078).
  * Lista de chats, conversación y datos del cliente. Tiempo real fila por fila (canal privado whatsapp:inbox:all);
  * al reconectar se recarga una sola vez. Enviar, tomar y regresar al bot pasan por la Edge Function whatsapp-enviar.
  */
+
+/** Ícono para un archivo por su tipo MIME. */
+function kindIcon(mime: string): "image" | "audio" | "video" | "document" {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  return "document";
+}
 
 const FILTERS: { key: InboxFilter; label: string }[] = [
   { key: "todos", label: "Todos" },
@@ -352,7 +361,10 @@ function Chat({
     const el = textarea.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    // + 2 px del borde (border-box); la barra de desplazamiento solo aparece al pasar de 160 px.
+    const full = el.scrollHeight + 2;
+    el.style.height = `${Math.min(full, 160)}px`;
+    el.style.overflowY = full > 160 ? "auto" : "hidden";
   }, [text]);
 
   // Vista previa de la foto antes de enviarla.
@@ -498,7 +510,7 @@ function Chat({
         {file && (
           <div className="mb-2 flex items-center gap-3 rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {preview ? <img src={preview} alt="" className="size-12 rounded-lg object-cover" /> : <span aria-hidden>📎</span>}
+            {preview ? <img src={preview} alt="" className="size-12 rounded-lg object-cover" /> : <span className="grid size-12 place-items-center rounded-lg bg-(--surface-subtle) text-ink-muted"><Icon name={kindIcon(file?.type ?? "")} className="size-5" /></span>}
             <span className="min-w-0 truncate">{file.name} · {formatBytes(file.size)}</span>
             <button type="button" className="ml-auto text-ink-muted hover:text-ink" onClick={() => setFile(null)} aria-label={tr("Quitar archivo")}>{tr("Quitar")}</button>
           </div>
@@ -512,7 +524,7 @@ function Chat({
         >
           <input ref={fileInput} id={`file-${conv.id}`} type="file" className="hidden" onChange={(e) => { pickFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
           <button type="button" disabled={!win.open} onClick={() => fileInput.current?.click()} className="grid size-10 shrink-0 place-items-center rounded-full bg-(--surface-subtle) text-ink-muted hover:text-ink disabled:opacity-40" aria-label={tr("Adjuntar archivo")}>
-            📎
+            <Icon name="attach" className="size-[18px]" />
           </button>
           <label htmlFor={`msg-${conv.id}`} className="sr-only">{tr("Mensaje")}</label>
           <textarea
@@ -706,8 +718,8 @@ function Details({
         {files.length ? (
           <ul className="space-y-1">
             {files.map((f) => (
-              <li key={f.id} className="truncate text-ink">
-                {f.msg_type === "image" ? "📷" : f.msg_type === "audio" ? "🎙️" : f.msg_type === "video" ? "🎬" : "📄"} {f.media_filename ?? shortTime(f.created_at)}
+              <li key={f.id} className="flex min-w-0 items-center gap-2 text-ink">
+                <Icon name={f.msg_type === "image" || f.msg_type === "sticker" ? "image" : f.msg_type === "audio" ? "audio" : f.msg_type === "video" ? "video" : "document"} className="size-4 shrink-0 text-ink-muted" /> <span className="truncate">{f.media_filename ?? shortTime(f.created_at, undefined, locale)}</span>
               </li>
             ))}
           </ul>

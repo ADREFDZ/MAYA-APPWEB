@@ -1,6 +1,6 @@
 import type { IconName } from "@/config/navigation";
 
-const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collapse" | "logout" | "user" | "key" | "plus" | "filter" | "person" | "eye" | "dots" | "bolt", React.ReactNode> = {
+const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collapse" | "logout" | "user" | "key" | "plus" | "filter" | "person" | "eye" | "dots" | "bolt" | "attach" | "image" | "document" | "audio" | "video", React.ReactNode> = {
   home: <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
   lock: (
     <>
@@ -136,6 +136,22 @@ const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collaps
   ship: <path d="M3 15.5 5 19h14l2-3.5zM6 15.5V9h12v6.5M9 9V5.5h6V9M3.5 21c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1" />,
   invoice: <path d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3zM9 8h6M9 11.5h6M9 15h3.5" />,
   chart: <path d="M4 20V4m0 16h16M8 16v-4m4 4V8m4 8v-6" />,
+  attach: <path d="m20.5 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />,
+  image: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m20.5 15.5-4.6-4.6-8.9 8.6" />
+    </>
+  ),
+  document: <path d="M7 3.5h7l4.5 4.5v11.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM14 3.5V8h4.5M9 13h6M9 16.5h4" />,
+  audio: <path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V20" />,
+  video: (
+    <>
+      <rect x="3.5" y="6" width="12" height="12" rx="2.5" />
+      <path d="m15.5 10.5 5-3v9l-5-3" />
+    </>
+  ),
 };
 
 export type AnyIcon = keyof typeof PATHS;
