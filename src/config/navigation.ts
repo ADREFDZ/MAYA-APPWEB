@@ -88,6 +88,7 @@ export const SPACES: Space[] = [
       { href: "/whatsapp/asistente", label: "Asistente IA", labelEn: "AI assistant", ready: true, icon: "automation", permission: "crm.whatsapp.manage" },
       { href: "/whatsapp/flujo", label: "Menú del bot", labelEn: "Bot menu", ready: true, icon: "lists", permission: "crm.whatsapp.manage" },
       { href: "/whatsapp/responsables", label: "Responsables", labelEn: "Owners", ready: true, icon: "users", permission: "crm.whatsapp.manage" },
+      { href: "/whatsapp/plantillas", label: "Plantillas", labelEn: "Templates", ready: true, icon: "catalog", permission: "crm.whatsapp.manage" },
       { href: "/whatsapp/mensajes", label: "Mensajes y horario", labelEn: "Messages & hours", ready: true, icon: "follow", permission: "crm.whatsapp.manage" },
       { href: "/whatsapp/conexion", label: "Conexión", labelEn: "Connection", ready: true, icon: "transfer", permission: "crm.whatsapp.manage" },
     ],

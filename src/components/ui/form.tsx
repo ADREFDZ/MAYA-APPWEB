@@ -75,7 +75,7 @@ export function Select({
 export function Textarea({
   className,
   ...props
-}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: React.ComponentProps<"textarea">) {
   return (
     <textarea
       className={cn(controlBase, "py-3 min-h-[96px]", className)}

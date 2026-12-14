@@ -20,6 +20,10 @@ verify_jwt = true
 [functions.whatsapp-conexion]
 verify_jwt = true
 
+# Plantillas de WhatsApp (crear, traer estado, borrar en Meta): sesión + permiso crm.whatsapp.manage.
+[functions.whatsapp-plantillas]
+verify_jwt = true
+
 # Diagnóstico técnico: protegido con la clave ?clave=<WHATSAPP_VERIFY_TOKEN>, no con sesión.
 # Pendiente (ADR-051): pasarlo a verify_jwt = true con permiso de administrador.
 [functions.whatsapp-diagnostico]

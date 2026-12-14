@@ -11,6 +11,8 @@ import { AssistantTab } from "@/app/(workspace)/admin/whatsapp/asistente/assista
 import { ConnectionView, type ChannelRow } from "@/app/(workspace)/admin/whatsapp/conexion/connection-view";
 import { FlowEditor, type FlowContact, type FlowOption } from "@/app/(workspace)/admin/whatsapp/flow-editor";
 import { RequestsInbox, type RequestRow } from "@/app/(workspace)/admin/whatsapp/requests-inbox";
+import { TemplatesView } from "@/app/(workspace)/admin/whatsapp/plantillas/templates-view";
+import { TEMPLATE_SELECT, type TemplateRow } from "@/app/(workspace)/admin/whatsapp/plantillas/shared";
 import { getTr, getTrLoose } from "@/lib/i18n/server";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
@@ -21,6 +23,7 @@ export const WHATSAPP_SECTIONS = [
   { key: "asistente", label: "Asistente IA", description: "Cómo conversa el asistente, qué sabe, sus límites y pruebas de comportamiento." },
   { key: "flujo", label: "Menú del bot", description: "La bienvenida y lo que hace cada opción del menú cuando el asistente está apagado." },
   { key: "responsables", label: "Responsables", description: "A quién le llega cada región y cada área cuando el bot registra una solicitud." },
+  { key: "plantillas", label: "Plantillas", description: "Mensajes aprobados por Meta para escribir cuando pasaron más de 24 horas sin respuesta." },
   { key: "mensajes", label: "Mensajes y horario", description: "Textos fijos del bot, horario de atención y días de pausa." },
   { key: "conexion", label: "Conexión", description: "Números de WhatsApp conectados al sistema y su estado." },
 ] as const;
@@ -103,6 +106,8 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
 
       {tab === "mensajes" && <MessagesTab />}
 
+      {tab === "plantillas" && <TemplatesTab />}
+
       {tab === "asistente" && <AssistantTab />}
 
       {tab === "conexion" && <ConexionTab />}
@@ -126,6 +131,12 @@ async function FlowTab({ contacts }: { contacts: FlowContact[] }) {
       contacts={contacts}
     />
   );
+}
+
+async function TemplatesTab() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("whatsapp_templates").select(TEMPLATE_SELECT).order("created_at", { ascending: false });
+  return <TemplatesView initialRows={(data ?? []) as unknown as TemplateRow[]} />;
 }
 
 async function MessagesTab() {
