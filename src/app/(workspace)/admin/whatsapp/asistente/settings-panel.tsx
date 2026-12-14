@@ -19,6 +19,7 @@ const pick = (s: AiSettingsRow): Form => ({
   test_only: s.test_only ?? true,
   daily_budget_usd: Number(s.daily_budget_usd ?? 8),
   max_msgs_per_minute: s.max_msgs_per_minute ?? 6,
+  burst_wait_seconds: s.burst_wait_seconds ?? 10,
   max_msgs_per_day: s.max_msgs_per_day ?? 40,
   max_catalogs: s.max_catalogs ?? 2,
   max_strikes: s.max_strikes ?? 2,
@@ -26,8 +27,9 @@ const pick = (s: AiSettingsRow): Form => ({
   allowed_phones: (s.allowed_phones ?? []).join(", "),
 });
 
-const LIMITS: { key: "daily_budget_usd" | "max_msgs_per_minute" | "max_msgs_per_day" | "max_catalogs" | "max_strikes"; label: string; hint: string; min: number; max: number; step?: number }[] = [
+const LIMITS: { key: "daily_budget_usd" | "burst_wait_seconds" | "max_msgs_per_minute" | "max_msgs_per_day" | "max_catalogs" | "max_strikes"; label: string; hint: string; min: number; max: number; step?: number }[] = [
   { key: "daily_budget_usd", label: "Tope de gasto diario (USD)", hint: "Al llegar, contesta el menú y te avisa. 8 USD/día ≈ 240 al mes.", min: 0, max: 200, step: 0.5 },
+  { key: "burst_wait_seconds", label: "Espera antes de contestar (segundos)", hint: "Desde el último mensaje del cliente. Si manda varios seguidos, contesta una vez con todo junto.", min: 3, max: 30 },
   { key: "max_msgs_per_minute", label: "Respuestas por minuto", hint: "Por persona. Frena a quien escribe sin parar.", min: 1, max: 30 },
   { key: "max_msgs_per_day", label: "Respuestas por día", hint: "Por persona. Al pasarlo, la conversación pasa a ti.", min: 5, max: 300 },
   { key: "max_catalogs", label: "Catálogos por conversación", hint: "Cuántos PDF puede enviar a una misma persona.", min: 0, max: 5 },

@@ -40,8 +40,8 @@ export type LiveDeps = {
   timezone: string;
 };
 
-const ADMIN_PERMS = ["crm.whatsapp.manage", "crm.config.manage"];
-const BURST_WAIT_MS = 3500;
+const ADMIN_PERMS = ["crm.whatsapp.manage"];
+const DEFAULT_BURST_WAIT_S = 10; // ajustable en bot_ai_settings.burst_wait_seconds (3 a 30)
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -70,12 +70,14 @@ export async function processWithAi(item: LiveItem, conv: LiveConversation, cfg:
   const { data: spent } = await db.from("bot_ai_runs").select("cost_usd").eq("mode", "live").gte("created_at", startOfDayIso(deps.timezone)).limit(10000);
   const today = (spent ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
   if (today >= Number(cfg.daily_budget_usd)) {
-    await notifyOnce(db, "Asistente IA: se llegó al tope de gasto del día", `Hoy se gastaron ${today.toFixed(2)} USD de ${Number(cfg.daily_budget_usd).toFixed(2)}. Mientras tanto contesta el menú.`, "/admin/whatsapp?tab=asistente", deps.timezone);
+    await notifyOnce(db, "Asistente IA: se llegó al tope de gasto del día", `Hoy se gastaron ${today.toFixed(2)} USD de ${Number(cfg.daily_budget_usd).toFixed(2)}. Mientras tanto contesta el menú.`, "/whatsapp/asistente", deps.timezone);
     return false;
   }
 
   // 2) Ráfagas: si la persona mandó otro mensaje enseguida, se contesta una sola vez con todo junto.
-  await sleep(BURST_WAIT_MS);
+  //    Cada mensaje espera desde que llegó; si llega otro, ese otro vuelve a esperar y es el que contesta.
+  const waitS = Math.min(30, Math.max(3, Number((cfg as unknown as { burst_wait_seconds?: number }).burst_wait_seconds ?? DEFAULT_BURST_WAIT_S) || DEFAULT_BURST_WAIT_S));
+  await sleep(waitS * 1000);
   const { data: latest } = await db.from("messages").select("id").eq("conversation_id", conv.id).eq("direction", "in").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (latest && latest.id !== item.messageId) return true;
 
@@ -85,7 +87,7 @@ export async function processWithAi(item: LiveItem, conv: LiveConversation, cfg:
   const stamps = (recent ?? []).map((r) => new Date(r.created_at as string).getTime());
   if (overRate(stamps, Date.now(), cfg.max_msgs_per_minute, cfg.max_msgs_per_day)) {
     await toHuman(db, conv.id, "Superó el límite de mensajes con el asistente");
-    await notifyAdmins(db, "Asistente IA: conversación pausada por exceso de mensajes", `${item.name ?? "Contacto"} (${waIdToE164(item.waId)}) superó el límite. Revísala en la bandeja.`, "/crm/bandeja");
+    await notifyAdmins(db, "Asistente IA: conversación pausada por exceso de mensajes", `${item.name ?? "Contacto"} (${waIdToE164(item.waId)}) superó el límite. Revísala en la bandeja.`, "/whatsapp");
     await deps.sendText("Gracias por sus mensajes. Una persona del equipo de MAYA continuará la conversación en breve.", "bot");
     return true;
   }
@@ -127,7 +129,7 @@ export async function processWithAi(item: LiveItem, conv: LiveConversation, cfg:
     result = await runAgent({ settings: cfg, knowledge: (kb ?? []) as KnowledgeItem[], history, state, call: claudeClient(apiKey, 25_000), context });
   } catch (e) {
     await logRun(db, { conversationId: conv.id, error: String(e instanceof Error ? e.message : e).slice(0, 300), latency: Date.now() - started });
-    await notifyOnce(db, "Asistente IA: no respondió", `Claude no respondió (${String(e instanceof Error ? e.message : e).slice(0, 160)}). Mientras tanto contesta el menú.`, "/admin/whatsapp?tab=asistente", deps.timezone);
+    await notifyOnce(db, "Asistente IA: no respondió", `Claude no respondió (${String(e instanceof Error ? e.message : e).slice(0, 160)}). Mientras tanto contesta el menú.`, "/whatsapp/asistente", deps.timezone);
     return false;
   }
 
@@ -145,7 +147,7 @@ export async function processWithAi(item: LiveItem, conv: LiveConversation, cfg:
   const patch: Record<string, unknown> = { ai_state: result.state, ai_summary: result.state.summary ?? null, ai_strikes: strikes };
   if (blockNow) {
     Object.assign(patch, { ai_blocked: true, status: "human", needs_human: true, human_reason: "La IA se apagó en esta conversación por intentos de manipulación", bot_paused_until: null });
-    await notifyAdmins(db, "Asistente IA: posible intento de manipulación", `${item.name ?? "Contacto"} (${phone}) intentó cambiar las reglas del asistente ${strikes} veces. La IA ya no contesta en esa conversación.`, "/crm/bandeja");
+    await notifyAdmins(db, "Asistente IA: posible intento de manipulación", `${item.name ?? "Contacto"} (${phone}) intentó cambiar las reglas del asistente ${strikes} veces. La IA ya no contesta en esa conversación.`, "/whatsapp");
   }
   await db.from("conversations").update(patch).eq("id", conv.id);
   await logRun(db, {
@@ -196,7 +198,7 @@ async function applyOutcome(item: LiveItem, conv: LiveConversation, events: Agen
     if (ev.type === "ayuda") {
       await upsertRequest(db, conv.id, { kind: "chat", phone_e164: phone, display_name: state.data.nombre || item.name, profile: state.data.perfil ?? null, location_text: state.data.ubicacion ?? null, region_id: null, suggested_contact_id: null, summary: [ev.reason, ev.summary].filter(Boolean).join(" · "), details });
       await toHuman(db, conv.id, ev.reason);
-      await notifyAdmins(db, "El asistente necesita ayuda", `${state.data.nombre || item.name || "Contacto"} (${phone}): ${ev.reason}`.slice(0, 500), "/crm/bandeja");
+      await notifyAdmins(db, "El asistente necesita ayuda", `${state.data.nombre || item.name || "Contacto"} (${phone}): ${ev.reason}`.slice(0, 500), "/whatsapp");
       if (ev.question) await db.from("bot_gaps").insert({ conversation_id: conv.id, question: ev.question.slice(0, 300), reason: ev.reason.slice(0, 300) });
     }
   }
