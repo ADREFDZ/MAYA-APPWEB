@@ -48,6 +48,7 @@ describe("bandeja · presentación", () => {
   it("quita la etiqueta del archivo del texto", () => {
     expect(messageText({ body: "[imagen] Así es el acabado", media_path: "x", msg_type: "image" })).toBe("Así es el acabado");
     expect(messageText({ body: "[hola]", media_path: null, msg_type: "text" })).toBe("[hola]");
+    expect(messageText({ body: "[documento] lista.pdf", media_path: "x", msg_type: "document", media_filename: "lista.pdf" })).toBe("");
   });
   it("el mensaje real reemplaza al temporal", () => {
     const tmp = msg({ id: "tmp-1", client_ref: "r1", direction: "out", author: "user", created_at: "2026-12-11T10:01:00Z" });

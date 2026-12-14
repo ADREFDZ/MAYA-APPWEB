@@ -171,10 +171,12 @@ export const AUTHOR_LABEL_EN: Record<InboxMessage["author"], string> = {
 };
 
 /** Texto del mensaje sin la etiqueta «[imagen]», «[documento]»… cuando el archivo ya se muestra. */
-export function messageText(m: Pick<InboxMessage, "body" | "media_path" | "msg_type">): string {
+export function messageText(m: Pick<InboxMessage, "body" | "media_path" | "msg_type"> & { media_filename?: string | null }): string {
   const body = m.body ?? "";
   if (!["image", "video", "audio", "document", "sticker"].includes(m.msg_type)) return body;
-  return body.replace(/^\[[^\]]+\]\s*/, "");
+  const text = body.replace(/^\[[^\]]+\]\s*/, "");
+  // Un documento sin comentario trae su nombre como texto: ya se ve en la tarjeta del archivo.
+  return m.media_filename && text.trim() === m.media_filename.trim() ? "" : text;
 }
 
 export const STATUS_LABEL: Record<string, string> = {
