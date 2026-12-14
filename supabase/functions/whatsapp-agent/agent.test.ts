@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AgentSettings, type CallClaude, type ClaudeResponse, applyTool, buildSystem, buildTools, checkExpectations, runAgent, stripMarkdown } from "./agent";
+import { type AgentSettings, type AgentState, type CallClaude, type ClaudeResponse, applyTool, buildSystem, buildTools, checkExpectations, runAgent, stripMarkdown } from "./agent";
 
 const settings: AgentSettings = {
   model: "claude-sonnet-4-5",
@@ -146,7 +146,7 @@ describe("asistente de IA", () => {
   });
 
   it("registra a un proveedor solo con sus datos obligatorios y guarda su sitio como texto", () => {
-    const state = { data: {} as Record<string, string> };
+    const state: AgentState = { data: {} };
     const events: unknown[] = [];
     const first = applyTool("registrar_proveedor", { resumen: "Vende mármol" }, settings, state, events as never[]);
     expect(first.is_error).toBe(true);

@@ -15,6 +15,11 @@ const TONE: Record<AreaStatus, "info" | "ok" | "neutral"> = { nueva: "info", con
 type Filter = "abiertas" | AreaStatus | "todas";
 type FileRow = { id: string; media_path: string; media_filename: string | null; media_mime: string | null; media_size: number | null; msg_type: string; created_at: string };
 
+/** +524771234567 → +52 477 123 4567 (México); otros países sin cambio. */
+const formatPhone = (e164: string | null) => {
+  const m = (e164 ?? "").match(/^\+52(\d{3})(\d{3})(\d{4})$/);
+  return m ? `+52 ${m[1]} ${m[2]} ${m[3]}` : e164 || "—";
+};
 const name = (r: SupplierRequestRow) => r.details?.data?.empresa || r.display_name || r.phone_e164 || "—";
 
 /** Lista de proveedores que escribieron por WhatsApp y su ficha (ADR-080). */
@@ -175,12 +180,12 @@ function RequestDetail({ row, onChanged }: { row: SupplierRequestRow; onChanged:
   };
 
   return (
-    <div className="space-y-6 text-sm">
+    <div className="space-y-6 px-6 py-5 text-sm">
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs text-(--ink-muted)">{tr("Teléfono")}</p>
-            <p className="font-medium tabular-nums text-(--ink)">{row.phone_e164 ?? "—"}</p>
+            <p className="font-medium tabular-nums text-(--ink)">{formatPhone(row.phone_e164)}</p>
           </div>
           {digits && (
             <div className="flex gap-2">
@@ -193,6 +198,12 @@ function RequestDetail({ row, onChanged }: { row: SupplierRequestRow; onChanged:
         </div>
         <p className="text-xs text-(--ink-muted)">{tr("Se abre en tu WhatsApp. Escríbele desde ahí para dar seguimiento.")}</p>
       </section>
+
+      {row.profile && (
+        <p className="text-xs text-(--ink-muted)">
+          {tr("Eligió en el menú del bot:")} <span className="text-(--ink)">{row.profile}</span>
+        </p>
+      )}
 
       <section className="space-y-2">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Datos que reunió el asistente")}</p>

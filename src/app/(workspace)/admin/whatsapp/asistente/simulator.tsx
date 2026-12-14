@@ -11,7 +11,7 @@ import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 const USD_PER_M = { input: 3, output: 15 };
 const STARTERS = ["Hola, buenas tardes", "¿Cuánto cuesta el mármol blanco?", "Somos una cantera en Turquía y queremos venderles", "Me llegó una placa rota"];
 
-export function Simulator({ fields, onSavedExample }: { fields: FieldDef[]; onSavedExample: () => void }) {
+export function Simulator({ fields, supplierFields = [], onSavedExample }: { fields: FieldDef[]; supplierFields?: FieldDef[]; onSavedExample: () => void }) {
   const tr = useTr(WHATSAPP);
   const toast = useToast();
   const [turns, setTurns] = useState<SimTurn[]>([]);
@@ -173,7 +173,7 @@ export function Simulator({ fields, onSavedExample }: { fields: FieldDef[]; onSa
         <Card className="p-5">
           <p className="text-sm font-medium text-(--ink)">{tr("Lo que entendió")}</p>
           <ul className="mt-3 space-y-2">
-            {fields.map((f) => {
+            {(supplierFields.length && (state.outcome === "proveedor" || /proveed/i.test(state.data.perfil ?? "")) ? supplierFields : fields).map((f) => {
               const v = state.data[f.key];
               return (
                 <li key={f.key} className="flex items-start gap-2 text-sm">

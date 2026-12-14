@@ -117,7 +117,7 @@ export function AssistantView(props: {
       />
 
       <div key={section} className="maya-page-enter">
-        {section === "simulador" && <Simulator fields={settings.required_fields} onSavedExample={() => {
+        {section === "simulador" && <Simulator fields={settings.required_fields} supplierFields={settings.supplier_fields ?? []} onSavedExample={() => {
               setSection("pruebas");
               router.refresh();
             }} />}

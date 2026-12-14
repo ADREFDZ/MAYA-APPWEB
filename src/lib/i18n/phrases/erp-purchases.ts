@@ -323,4 +323,5 @@ export const ERP_PURCHASES = definePhrases({
   "Nombre": "Name",
   "Sitio web o catálogo": "Website or catalog",
   "Perfil": "Profile",
+  "Eligió en el menú del bot:": "Picked in the bot menu:",
 });
