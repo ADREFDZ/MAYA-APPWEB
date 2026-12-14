@@ -4,12 +4,14 @@ import { Avatar } from "@/components/ui/display";
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { cn, useConfirm } from "@/components/ui";
+import { cn, useConfirm, useToast } from "@/components/ui";
 import { docValueLock, formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
 import type { FileRef } from "@/lib/crm/layout";
 import { fileDownloadUrl, updateField } from "@/app/(workspace)/crm/actions";
 import { createBrowserClient } from "@/lib/supabase/browser";
+import { checkDuplicates } from "@/lib/crm/duplicates";
+import { DUPLICATE_KIND_LABEL, DUPLICATE_MATCH_LABEL, duplicateHref } from "@/lib/crm/duplicate-links";
 import { MenuLabel, Popover } from "./popover";
 import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { INTL_LOCALE } from "@/lib/i18n";
@@ -91,13 +93,33 @@ const inputClass =
   "h-8 w-full rounded-lg border border-(--maya-neutral-black)/30 bg-white px-2 text-xs text-(--ink) outline-none focus:ring-2 focus:ring-(--maya-neutral-black)/10";
 const cellBtn = "flex h-8 w-full items-center truncate rounded-lg px-2 text-left text-xs transition-colors";
 
+/** Campos del lead que se revisan contra leads, cuentas y contactos al guardarlos. */
+const DUPLICATE_KEYS = new Set(["whatsapp_e164", "email"]);
+
 function useSave(ctx: CellContext, row: Row, field: FieldDef) {
   const [pending, start] = useTransition();
+  const toast = useToast();
+  const tr = useTr(CRM_BOARD);
+  const tl = useTrLoose(CRM_BOARD);
   const save = (next: unknown) =>
     start(async () => {
       const res = await updateField(ctx.kind, row.id, field.key, next);
       if (res.ok && res.data) ctx.onSaved(res.data as Row);
       else if (!res.ok) ctx.onError(res.error);
+      // Aviso de posible duplicado (no deshace nada; solo informa).
+      if (res.ok && ctx.kind === "lead" && DUPLICATE_KEYS.has(field.key) && typeof next === "string" && next.trim()) {
+        const hits = await checkDuplicates({ [field.key === "email" ? "email" : "phone"]: next, excludeId: row.id });
+        const h = hits[0];
+        if (h) {
+          const href = duplicateHref(h);
+          toast.show(tr("Posible duplicado: {what} «{name}»", { what: tl(DUPLICATE_KIND_LABEL[h.kind]), name: h.label }), {
+            tone: "warning",
+            duration: 10000,
+            detail: [tl(DUPLICATE_MATCH_LABEL[h.matched_by]), h.owner_name ? tr("lo lleva {name}", { name: h.owner_name }) : null, hits.length > 1 ? tr("y {n} más", { n: String(hits.length - 1) }) : null].filter(Boolean).join(" · "),
+            ...(href ? { action: { label: tr("Abrir"), onClick: () => window.open(href, "_blank", "noopener") } } : {}),
+          });
+        }
+      }
     });
   return { pending, save };
 }

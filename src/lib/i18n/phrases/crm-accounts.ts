@@ -130,4 +130,13 @@ export const CRM_ACCOUNTS = definePhrases({
   "CRM · Cuentas": "CRM · Accounts",
   "Nueva cuenta": "New account",
   "Un solo registro por cliente o proveedor, aunque compre en varias monedas.": "One record per client or supplier, even if they buy in several currencies.",
+  "Cuenta": "Account",
+  "mismo WhatsApp": "same WhatsApp",
+  "mismo correo": "same email",
+  "mismo RFC": "same RFC",
+  "mismo teléfono": "same phone",
+  "lo lleva {name}": "owned by {name}",
+  "Posible duplicado: ya existe un registro con estos datos": "Possible duplicate: a record with these details already exists",
+  "Posible duplicado: ya existen {n} registros con estos datos": "Possible duplicate: {n} records with these details already exist",
+  "Revisa antes de guardar. Si es otra persona o empresa, puedes continuar.": "Check before saving. If it's a different person or company, you can continue.",
 });

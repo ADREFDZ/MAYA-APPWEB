@@ -1,5 +1,6 @@
 "use client";
 
+import { DuplicateHint } from "@/components/crm/duplicate-hint";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
@@ -369,6 +370,7 @@ function ContactsTab({ accountId, contacts, canAdd, canEdit, canArchive, pending
           <Field label={tr("Puesto")} htmlFor="ct-jt"><Input id="ct-jt" maxLength={100} {...f("job_title")} /></Field>
           <Field label={tr("Teléfono / WhatsApp")} htmlFor="ct-ph"><Input id="ct-ph" inputMode="tel" {...f("phone_e164")} /></Field>
           <Field label={tr("Correo")} htmlFor="ct-em"><Input id="ct-em" type="email" {...f("email")} /></Field>
+          <DuplicateHint phone={v.phone_e164} email={v.email} />
           <Button type="submit" size="sm" disabled={pending || !v.first_name.trim()}>{tr("Agregar")}</Button>
         </form>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { DuplicateHint } from "@/components/crm/duplicate-hint";
 import { usePathname, useRouter } from "next/navigation";
 import { scopeHref } from "@/lib/space-routes";
 import { useState, useTransition } from "react";
@@ -263,6 +264,7 @@ export function CustomerForm({
         <Field label={tr("Notas generales")} htmlFor="c-notes"><Textarea id="c-notes" rows={3} maxLength={4000} {...t("notes")} /></Field>
       </Section>
 
+      <DuplicateHint rfc={v.rfc} email={v.email} phone={v.phone_e164 || v.mobile} excludeId={i?.id} />
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <BackButton fallback={scopeHref(i ? `/erp/lists/clientes/${i.id}` : "/erp/lists/clientes", pathname)}>{tr("Cancelar")}</BackButton>

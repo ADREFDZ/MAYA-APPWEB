@@ -442,4 +442,6 @@ export const WHATSAPP = definePhrases({
   "Rechazada": "Rejected",
   "Pausada": "Paused",
   "Desactivada": "Disabled",
+  "Ya es lead: {name} · lo lleva {owner}": "Already a lead: {name} · owned by {owner}",
+  "Ya es lead: {name}": "Already a lead: {name}",
 });

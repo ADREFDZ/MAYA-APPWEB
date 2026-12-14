@@ -204,7 +204,18 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
     supabase.from("whatsapp_requests").select("id", { count: "exact", head: true }).eq("status", "nuevo"),
   ]);
 
-  const rows: RequestRow[] = ((data ?? []) as unknown as RawRequest[]).map((r) => ({
+  // ¿El número ya es lead? (detector de duplicados): se marca en la solicitud para no crear otro.
+  const raw = (data ?? []) as unknown as RawRequest[];
+  const phones = [...new Set(raw.map((r) => r.phone_e164).filter(Boolean))];
+  const { data: known } = phones.length
+    ? await supabase.from("leads").select("id, name, whatsapp_e164, owner_id").in("whatsapp_e164", phones).limit(500)
+    : { data: [] as { id: string; name: string; whatsapp_e164: string; owner_id: string | null }[] };
+  const ownerIds = [...new Set((known ?? []).map((l) => l.owner_id).filter((x): x is string => !!x))];
+  const { data: owners } = ownerIds.length ? await supabase.from("profiles").select("id, full_name").in("id", ownerIds) : { data: [] as { id: string; full_name: string }[] };
+  const ownerName = new Map((owners ?? []).map((o) => [o.id, o.full_name]));
+  const leadByPhone = new Map((known ?? []).map((l) => [l.whatsapp_e164, { id: l.id, name: l.name, owner: l.owner_id ? (ownerName.get(l.owner_id) ?? null) : null }]));
+
+  const rows: RequestRow[] = raw.map((r) => ({
     id: r.id,
     created_at: r.created_at,
     kind: r.kind,
@@ -218,6 +229,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
       Object.entries(r.details?.data ?? {}).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim() !== ""),
     ),
     suggested_contact_id: r.suggested_contact_id,
+    existing_lead: leadByPhone.get(r.phone_e164) ?? null,
     assigned_label: r.assigned
       ? r.assigned.kind === "region" || r.assigned.label === r.assigned.contact_name
         ? r.assigned.contact_name

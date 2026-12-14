@@ -1,11 +1,12 @@
 "use client";
 
 import { BackButton } from "@/components/layout/back-link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { usePathname } from "next/navigation";
 import { scopeHref } from "@/lib/space-routes";
 import { Alert, Button, Checkbox, Field, Input, Panel, Select, Textarea } from "@/components/ui";
 import { createAccount, type FormState } from "./actions";
+import { DuplicateHint } from "@/components/crm/duplicate-hint";
 import { useTr } from "@/lib/i18n/client";
 import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
 
@@ -14,9 +15,17 @@ export function AccountForm({ types }: { types: { id: string; name: string }[] }
   const pathname = usePathname();
   const [state, action, pending] = useActionState<FormState, FormData>(createAccount, {});
   const err = (k: string) => state.fieldErrors?.[k]?.[0];
+  // Datos para el aviso de duplicados (el formulario no es controlado; se leen al escribir).
+  const [dup, setDup] = useState({ rfc: "", email: "", phone: "" });
 
   return (
-    <form action={action}>
+    <form
+      action={action}
+      onChange={(e) => {
+        const f = e.currentTarget.elements as unknown as Record<string, HTMLInputElement | undefined>;
+        setDup({ rfc: f.rfc?.value ?? "", email: f.email?.value ?? "", phone: f.phone?.value ?? "" });
+      }}
+    >
       <input type="hidden" name="_base" value={scopeHref("/crm/cuentas", pathname)} />
       <Panel className="grid gap-6 p-6 md:grid-cols-2 md:p-8">
         <Field label={tr("Razón social o nombre *")} htmlFor="legal_name" error={err("legal_name")} className="md:col-span-2">
@@ -65,6 +74,7 @@ export function AccountForm({ types }: { types: { id: string; name: string }[] }
         <Field label={tr("Notas")} htmlFor="notes" className="md:col-span-2">
           <Textarea id="notes" name="notes" rows={3} />
         </Field>
+        <DuplicateHint rfc={dup.rfc} email={dup.email} phone={dup.phone} className="md:col-span-2" />
         {state.error && <Alert tone="danger" className="md:col-span-2">{state.error}</Alert>}
         <div className="flex gap-3 md:col-span-2">
           <Button type="submit" disabled={pending}>{pending ? tr("Guardando…") : tr("Guardar cuenta")}</Button>

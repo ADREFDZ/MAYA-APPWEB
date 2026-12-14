@@ -20,6 +20,8 @@ export type RequestRow = {
   /** Datos que reunió el asistente (nombre, empresa, necesidad…). */
   data: Record<string, string>;
   suggested_contact_id: string | null;
+  /** El número ya es lead (para no crear otro). */
+  existing_lead: { id: string; name: string; owner: string | null } | null;
   assigned_label: string | null;
 };
 
@@ -74,6 +76,13 @@ export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts
               >
                 {fmtPhone(r.phone_e164)}
               </a>
+              {r.existing_lead && (
+                <a href={`/crm/leads?lead=${r.existing_lead.id}`} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-(--maya-status-warning) underline-offset-2 hover:underline">
+                  {r.existing_lead.owner
+                    ? tr("Ya es lead: {name} · lo lleva {owner}", { name: r.existing_lead.name, owner: r.existing_lead.owner })
+                    : tr("Ya es lead: {name}", { name: r.existing_lead.name })}
+                </a>
+              )}
               {(r.summary || Object.keys(r.data).length > 0) && <RequestData row={r} />}
             </TD>
             <TD>
