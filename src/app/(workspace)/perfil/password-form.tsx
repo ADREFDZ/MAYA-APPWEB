@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { PASSWORD_RULES } from "@/lib/validation/profile";
 import { changePassword, type ProfileFormState } from "./actions";
+import { useTr } from "@/lib/i18n/client";
+import { PROFILE } from "@/lib/i18n/phrases/profile";
 
-export function PasswordForm({ submitLabel = "Cambiar contraseña" }: { submitLabel?: string }) {
+export function PasswordForm({ submitLabel }: { submitLabel?: string }) {
+  const tr = useTr(PROFILE);
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(changePassword, {});
   const [next, setNext] = useState("");
   const [show, setShow] = useState(false);
@@ -24,11 +27,11 @@ export function PasswordForm({ submitLabel = "Cambiar contraseña" }: { submitLa
 
   return (
     <form ref={formRef} action={action} className="space-y-4">
-      <Field label="Contraseña actual" htmlFor="current" error={err("current")}>
+      <Field label={tr("Contraseña actual")} htmlFor="current" error={err("current")}>
         <Input id="current" name="current" type={show ? "text" : "password"} autoComplete="current-password" required className="h-10" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nueva contraseña" htmlFor="next" error={err("next")}>
+        <Field label={tr("Nueva contraseña")} htmlFor="next" error={err("next")}>
           <Input
             id="next"
             name="next"
@@ -40,12 +43,12 @@ export function PasswordForm({ submitLabel = "Cambiar contraseña" }: { submitLa
             className="h-10"
           />
         </Field>
-        <Field label="Confirmar nueva contraseña" htmlFor="confirm" error={err("confirm")}>
+        <Field label={tr("Confirmar nueva contraseña")} htmlFor="confirm" error={err("confirm")}>
           <Input id="confirm" name="confirm" type={show ? "text" : "password"} autoComplete="new-password" required className="h-10" />
         </Field>
       </div>
 
-      <ul className="grid gap-1 text-xs sm:grid-cols-2" aria-label="Requisitos de la contraseña">
+      <ul className="grid gap-1 text-xs sm:grid-cols-2" aria-label={tr("Requisitos de la contraseña")}>
         {PASSWORD_RULES.map((r) => {
           const ok = r.test(next);
           return (
@@ -58,14 +61,14 @@ export function PasswordForm({ submitLabel = "Cambiar contraseña" }: { submitLa
 
       <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
         <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="size-4 accent-(--maya-neutral-black)" />
-        Mostrar contraseñas
+        {tr("Mostrar contraseñas")}
       </label>
 
       {state.error && <Alert tone="danger">{state.error}</Alert>}
-      {state.ok && <Alert tone="ok">Contraseña actualizada. Se cerraron las sesiones en otros dispositivos.</Alert>}
+      {state.ok && <Alert tone="ok">{tr("Contraseña actualizada. Se cerraron las sesiones en otros dispositivos.")}</Alert>}
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : submitLabel}
+          {pending ? tr("Guardando…") : (submitLabel ?? tr("Cambiar contraseña"))}
         </Button>
       </div>
     </form>

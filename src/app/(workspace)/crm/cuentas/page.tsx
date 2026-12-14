@@ -17,8 +17,12 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { accentOr, cleanSearchTerm } from "@/lib/search";
+import { getTr } from "@/lib/i18n/server";
+import { CRM_PAGES } from "@/lib/i18n/phrases/crm-pages";
 
-export const metadata = { title: "Cuentas" };
+export async function generateMetadata() {
+  return { title: (await getTr(CRM_PAGES))("Cuentas") };
+}
 const PAGE_SIZE = 50;
 
 export default async function CuentasPage({
@@ -28,6 +32,7 @@ export default async function CuentasPage({
 }) {
   const { q = "" } = await searchParams;
   const user = await getCurrentUser();
+  const tr = await getTr(CRM_PAGES);
   const supabase = await createClient();
 
   let query = supabase
@@ -49,11 +54,11 @@ export default async function CuentasPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cuentas y Contactos"
-        description="Gestión unificada de clientes, proveedores y despachos especificadores multimoneda."
+        title={tr("Cuentas y Contactos")}
+        description={tr("Gestión unificada de clientes, proveedores y despachos especificadores multimoneda.")}
         actions={
           user.permissions.has("crm.accounts.create") && (
-            <ScopedLink href="/crm/cuentas/nueva" className={buttonClasses({})}>+ Nueva cuenta</ScopedLink>
+            <ScopedLink href="/crm/cuentas/nueva" className={buttonClasses({})}>{tr("+ Nueva cuenta")}</ScopedLink>
           )
         }
       />
@@ -65,19 +70,19 @@ export default async function CuentasPage({
             <SearchInput
               name="q"
               defaultValue={q}
-              placeholder="Buscar por razón social, nombre comercial o RFC..."
-              aria-label="Buscar cuentas"
+              placeholder={tr("Buscar por razón social, nombre comercial o RFC...")}
+              aria-label={tr("Buscar cuentas")}
             />
           </div>
           <Button type="submit" variant="secondary" size="sm">
-            Filtrar
+            {tr("Filtrar")}
           </Button>
         </form>
       </Card>
 
       {error && (
         <Alert tone="danger">
-          No se pudieron cargar las cuentas: {error.message}
+          {tr("No se pudieron cargar las cuentas: {msg}", { msg: error.message })}
         </Alert>
       )}
 
@@ -85,11 +90,11 @@ export default async function CuentasPage({
       <Table>
         <THead>
           <tr>
-            <TH>Cuenta</TH>
-            <TH>Tipo</TH>
-            <TH>Rol</TH>
+            <TH>{tr("Cuenta")}</TH>
+            <TH>{tr("Tipo")}</TH>
+            <TH>{tr("Rol")}</TH>
             <TH>RFC</TH>
-            <TH>Responsable</TH>
+            <TH>{tr("Responsable")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -118,10 +123,10 @@ export default async function CuentasPage({
                   {type?.name ?? "—"}
                 </TD>
                 <TD className="space-x-1 whitespace-nowrap">
-                  {a.is_customer && <Badge>Cliente</Badge>}
-                  {a.is_supplier && <Badge tone="neutral">Proveedor</Badge>}
-                  {a.is_specifier && <Badge tone="info">Especificador</Badge>}
-                  {!a.is_active && <Badge tone="warning">Archivada</Badge>}
+                  {a.is_customer && <Badge>{tr("Cliente")}</Badge>}
+                  {a.is_supplier && <Badge tone="neutral">{tr("Proveedor")}</Badge>}
+                  {a.is_specifier && <Badge tone="info">{tr("Especificador")}</Badge>}
+                  {!a.is_active && <Badge tone="warning">{tr("Archivada")}</Badge>}
                 </TD>
                 <TD className="font-mono text-xs">{a.rfc ?? "—"}</TD>
                 <TD className="text-xs text-(--ink-muted)">
@@ -133,8 +138,8 @@ export default async function CuentasPage({
           {accounts?.length === 0 && (
             <EmptyRow colSpan={6}>
               {term
-                ? "No se encontraron cuentas para esa búsqueda."
-                : "Aún no hay cuentas registradas."}
+                ? tr("No se encontraron cuentas para esa búsqueda.")
+                : tr("Aún no hay cuentas registradas.")}
             </EmptyRow>
           )}
         </tbody>

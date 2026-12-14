@@ -5,6 +5,8 @@ import { ORDER_SELECT, type OrderRow } from "../../../sales/orders-shared";
 import { QUOTE_SELECT, type QuoteRow } from "../../../sales/shared";
 import { CUSTOMER_SELECT, type Address, type CustomerRow } from "../shared";
 import { CustomerDetail, type Balance, type Contact, type Note, type SpecialPrice, type AllocatedRow, type DealRow } from "./customer-detail";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export const metadata = { title: "Cliente" };
 

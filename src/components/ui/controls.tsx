@@ -4,6 +4,8 @@ import { cloneElement, isValidElement, useEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
 import { SPRING, prefersReducedMotion, useStableId } from "@/lib/motion";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 // ---------------------------------------------------------------------------
 // Switch
@@ -65,7 +67,7 @@ export function Switch({
 export function SearchField({
   value,
   onChange,
-  placeholder = "Buscar…",
+  placeholder,
   label,
   className,
   autoFocus,
@@ -77,6 +79,7 @@ export function SearchField({
   className?: string;
   autoFocus?: boolean;
 }) {
+  const tr = useTr(UI);
   const input = useRef<HTMLInputElement>(null);
   const has = value.length > 0;
   return (
@@ -91,14 +94,14 @@ export function SearchField({
         value={value}
         autoFocus={autoFocus}
         aria-label={label}
-        placeholder={placeholder}
+        placeholder={placeholder ?? tr("Buscar…")}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && has && (e.preventDefault(), onChange(""))}
         className="h-10 w-full rounded-full border border-(--border-card) bg-white pl-10 pr-10 text-sm text-(--ink) outline-none transition-shadow placeholder:text-(--ink-muted) focus:border-(--maya-neutral-black)/30 focus:ring-2 focus:ring-(--maya-neutral-black)/10 [&::-webkit-search-cancel-button]:hidden"
       />
       <button
         type="button"
-        aria-label="Limpiar búsqueda"
+        aria-label={tr("Limpiar búsqueda")}
         tabIndex={has ? 0 : -1}
         onClick={() => {
           onChange("");
@@ -145,6 +148,7 @@ export function HoldButton({
   className?: string;
   disabled?: boolean;
 }) {
+  const tr = useTr(UI);
   const [holding, setHolding] = useState(false);
   const [done, setDone] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -178,7 +182,7 @@ export function HoldButton({
       onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !e.repeat && start()}
       onKeyUp={stop}
       aria-label={typeof children === "string" ? `${children} (mantén presionado)` : undefined}
-      title="Mantén presionado para confirmar"
+      title={tr("Mantén presionado para confirmar")}
       className={cn(
         "relative inline-flex h-8 select-none items-center justify-center overflow-hidden rounded-full border px-4 text-xs font-medium transition-transform active:scale-[0.97] disabled:opacity-40",
         danger ? "border-danger/40 text-danger" : "border-(--border-card) text-(--ink)",

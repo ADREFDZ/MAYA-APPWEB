@@ -5,11 +5,14 @@ import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { CUSTOMER_LIST_SELECT, type CustomerListRow } from "./shared";
 import { CustomersView } from "./customers-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export const metadata = { title: "Clientes" };
 
 /** Lists → Customers de SPS: búsqueda por nombre, código o contacto, tipo, dirección, teléfono, ubicación y estado. */
 export default async function ClientesPage() {
+  const tr = await getTr(ERP_LISTS);
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const p = user.permissions;
   if (!p.has("crm.accounts.read_all") && !p.has("crm.accounts.read_own")) redirect("/");
@@ -24,7 +27,7 @@ export default async function ClientesPage() {
   return (
     <div className="space-y-5">
       <PageHeader title={locale === "en" ? "Customers" : "Clientes"} />
-      {customers.error && <Alert tone="danger">No se pudieron cargar los clientes. Si es la primera vez, falta correr la migración de clientes.</Alert>}
+      {customers.error && <Alert tone="danger">{tr("No se pudieron cargar los clientes. Si es la primera vez, falta correr la migración de clientes.")}</Alert>}
       <CustomersView
         initialRows={(customers.data ?? []) as unknown as CustomerListRow[]}
         types={(types.data ?? []) as { id: string; name: string }[]}

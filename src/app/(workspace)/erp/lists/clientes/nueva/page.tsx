@@ -3,17 +3,20 @@ import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
 import { loadCustomerFormOptions } from "../form-data";
 import { CustomerForm } from "../customer-form";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export const metadata = { title: "Nuevo cliente" };
 
 /** New Customer de SPS. */
 export default async function NuevoClientePage() {
+  const tr = await getTr(ERP_LISTS);
   const user = await getCurrentUser();
   if (!user.permissions.has("crm.accounts.create")) redirect("/erp/lists/clientes");
   const opts = await loadCustomerFormOptions();
   return (
     <div className="space-y-5">
-      <PageHeader title="Nuevo cliente" />
+      <PageHeader title={tr("Nuevo cliente")} />
       <CustomerForm
         initial={null}
         billing={null}

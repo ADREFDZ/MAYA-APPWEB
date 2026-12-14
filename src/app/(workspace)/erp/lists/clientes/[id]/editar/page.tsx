@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import { loadCustomerFormOptions } from "../../form-data";
 import { CustomerForm } from "../../customer-form";
 import { CUSTOMER_SELECT, pickAddress, type Address, type CustomerRow } from "../../shared";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export const metadata = { title: "Editar cliente" };
 

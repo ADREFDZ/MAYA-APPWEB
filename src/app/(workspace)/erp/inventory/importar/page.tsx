@@ -4,10 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import type { CatalogRef, ExistingUnit } from "@/lib/erp/sps-inventory";
 import { StockImportView, type StockImportLog } from "./stock-import-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 export const metadata = { title: "Importar inventario desde SPS" };
 
 export default async function ImportarInventarioPage() {
+  const tr = await getTr(ERP_INVENTORY);
   const user = await getCurrentUser();
   if (!user.permissions.has("erp.inventory.manage")) redirect("/erp/inventory/busqueda");
 
@@ -21,8 +24,8 @@ export default async function ImportarInventarioPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Importar placas desde SPS"
-        description="Sube el reporte de existencias de SPS. Antes de guardar ves qué placas son nuevas, cuáles cambian y cuáles no se pueden importar. Se actualiza por serie, así que subir el reporte otra vez no duplica placas: si la cantidad cambió, se registra un ajuste en la bitácora."
+        title={tr("Importar placas desde SPS")}
+        description={tr("Sube el reporte de existencias de SPS. Antes de guardar ves qué placas son nuevas, cuáles cambian y cuáles no se pueden importar. Se actualiza por serie, así que subir el reporte otra vez no duplica placas: si la cantidad cambió, se registra un ajuste en la bitácora.")}
       />
       <StockImportView
         catalog={(products.data ?? []) as CatalogRef[]}

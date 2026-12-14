@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/session";
 import { canManageBills } from "../../shared";
 import { BillEditor } from "../bill-editor";
 import { loadBillEditorData } from "../editor-data";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "Nueva factura de flete" };
 

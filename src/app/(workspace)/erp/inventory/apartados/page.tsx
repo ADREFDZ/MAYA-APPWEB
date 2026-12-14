@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { HOLD_SELECT, ORDER_SLAB_SELECT, type HoldRow, type OrderSlab } from "../shared";
 import { HoldsView } from "./holds-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 export const metadata = { title: "Apartados" };
 
@@ -13,6 +15,7 @@ export const metadata = { title: "Apartados" };
  * Vencen pronto y Vendedora; liberar varias; Gerencia puede pasarlas a otra vendedora.
  */
 export default async function ApartadosPage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
+  const tr = await getTr(ERP_INVENTORY);
   const sp = await searchParams;
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const p = user.permissions;
@@ -38,7 +41,7 @@ export default async function ApartadosPage({ searchParams }: { searchParams: Pr
         title={en ? "Holds" : "Apartados"}
         description={en ? "Who has each slab and until when." : "Quién tiene cada placa y hasta cuándo. Los apartados no vencen; las placas de pedidos por confirmar sí (15 días, se pueden alargar)."}
       />
-      {holds.error && <Alert tone="danger">No se pudieron cargar los apartados. Intenta de nuevo.</Alert>}
+      {holds.error && <Alert tone="danger">{tr("No se pudieron cargar los apartados. Intenta de nuevo.")}</Alert>}
       <HoldsView
         initialRows={(holds.data ?? []) as unknown as HoldRow[]}
         initialSlabs={(slabs.data ?? []) as unknown as OrderSlab[]}

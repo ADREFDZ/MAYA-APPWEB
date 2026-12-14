@@ -5,10 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { AccountActions } from "@/components/crm/account-actions";
 import { ContactEditButton } from "@/components/crm/contact-edit";
+import { getTr } from "@/lib/i18n/server";
+import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(n);
 
 export default async function CuentaPage({ params }: { params: Promise<{ id: string }> }) {
+  const tr = await getTr(CRM_ACCOUNTS);
   const { id } = await params;
   const user = await getCurrentUser();
   const supabase = await createClient();
@@ -38,17 +41,17 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-6">
-      <BackLink fallback="/crm/cuentas" fallbackLabel="Cuentas" />
+      <BackLink fallback="/crm/cuentas" fallbackLabel={tr("Cuentas")} />
       <PageHeader
         title={a.legal_name}
         description={a.trade_name ?? undefined}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex gap-1">
-              {a.is_customer && <Badge>Cliente</Badge>}
-              {a.is_supplier && <Badge>Proveedor</Badge>}
-              {a.is_specifier && <Badge>Especificador</Badge>}
-              {!a.is_active && <Badge tone="warning">Archivada</Badge>}
+              {a.is_customer && <Badge>{tr("Cliente")}</Badge>}
+              {a.is_supplier && <Badge>{tr("Proveedor")}</Badge>}
+              {a.is_specifier && <Badge>{tr("Especificador")}</Badge>}
+              {!a.is_active && <Badge tone="warning">{tr("Archivada")}</Badge>}
             </div>
             <AccountActions accountId={a.id} name={a.legal_name} isActive={a.is_active} canEdit={canEdit} canDelete={canEdit} canArchive={canArchive} />
           </div>
@@ -57,45 +60,45 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel className="lg:col-span-2">
-          <PanelHeader title="Datos generales" />
+          <PanelHeader title={tr("Datos generales")} />
           <DataList
             className="p-5"
             items={[
-              ["Tipo", type?.name ?? "—"],
-              ["Persona", a.kind === "empresa" ? "Moral" : "Física"],
+              [tr("Tipo"), type?.name ?? "—"],
+              [tr("Persona"), a.kind === "empresa" ? tr("Moral") : tr("Física")],
               ["RFC", a.rfc ?? "—"],
-              ["Correo", a.email ?? "—"],
-              ["Teléfono", a.phone_e164 ?? "—"],
-              ["Moneda preferida", a.preferred_currency],
-              ["Responsable", owner?.full_name || owner?.email || "—"],
+              [tr("Correo"), a.email ?? "—"],
+              [tr("Teléfono"), a.phone_e164 ?? "—"],
+              [tr("Moneda preferida"), a.preferred_currency],
+              [tr("Responsable"), owner?.full_name || owner?.email || "—"],
             ]}
           />
         </Panel>
         {showCredit && (
           <Panel>
-            <PanelHeader title="Crédito" />
+            <PanelHeader title={tr("Crédito")} />
             <div className="p-5">
               <p className="tabular text-highlight">{money(Number(a.credit_limit), a.credit_currency)}</p>
               <p className="mt-1 text-small text-ink-muted">{a.credit_days} días de crédito</p>
-              {a.credit_blocked && <Badge tone="danger" className="mt-3">Bloqueado</Badge>}
+              {a.credit_blocked && <Badge tone="danger" className="mt-3">{tr("Bloqueado")}</Badge>}
             </div>
           </Panel>
         )}
       </div>
 
       <section className="space-y-3">
-        <h2 className="type-data text-ink-muted">Contactos</h2>
+        <h2 className="type-data text-ink-muted">{tr("Contactos")}</h2>
         <Table>
           <THead>
-            <tr><TH>Nombre</TH><TH>Puesto</TH><TH>Correo</TH><TH>WhatsApp</TH><TH>Instagram</TH><TH /></tr>
+            <tr><TH>{tr("Nombre")}</TH><TH>{tr("Puesto")}</TH><TH>{tr("Correo")}</TH><TH>{tr("WhatsApp")}</TH><TH>{tr("Instagram")}</TH><TH /></tr>
           </THead>
           <tbody>
             {(contacts ?? []).map((c) => (
               <TR key={c.id}>
                 <TD>
                   {c.first_name} {c.last_name}
-                  {c.is_primary && <Badge className="ml-2">Principal</Badge>}
-                  {!c.is_active && <Badge tone="warning" className="ml-2">Archivado</Badge>}
+                  {c.is_primary && <Badge className="ml-2">{tr("Principal")}</Badge>}
+                  {!c.is_active && <Badge tone="warning" className="ml-2">{tr("Archivado")}</Badge>}
                 </TD>
                 <TD>{c.job_title || "—"}</TD>
                 <TD>{c.email ?? "—"}</TD>
@@ -104,7 +107,7 @@ export default async function CuentaPage({ params }: { params: Promise<{ id: str
                 <TD className="text-right">{canEdit && <ContactEditButton contactId={c.id} canArchive={canArchive} />}</TD>
               </TR>
             ))}
-            {contacts?.length === 0 && <EmptyRow colSpan={6}>Sin contactos todavía.</EmptyRow>}
+            {contacts?.length === 0 && <EmptyRow colSpan={6}>{tr("Sin contactos todavía.")}</EmptyRow>}
           </tbody>
         </Table>
       </section>

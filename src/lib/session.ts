@@ -24,17 +24,35 @@ type RoleRow = { roles: { code: string; name: string; role_permissions: { permis
  * llaves asimétricas) y perfil + roles + permisos llegan en UNA sola ronda en paralelo.
  * `cache` evita repetirlo entre el layout y la página de la misma petición.
  */
-export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+type ProfileRow = { email: string | null; full_name: string | null; phone_e164: string | null; job_title: string | null; must_change_password: boolean | null; language?: string | null };
+type SessionProfile = { userId: string; claims: Record<string, unknown>; profile: ProfileRow | null; language: string | null };
+
+const PROFILE_COLUMNS = "email, full_name, phone_e164, job_title, must_change_password";
+
+/**
+ * Sesión y perfil de quien hace la petición, o `null` si no ha iniciado sesión. No redirige: lo usan también
+ * el idioma (ADR-079) y la pantalla de inicio de sesión. `cache` hace que layout, página e idioma compartan
+ * una sola lectura por petición.
+ */
+export const getSessionProfile = cache(async (): Promise<SessionProfile | null> => {
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
-  const claims = claimsData?.claims;
+  const claims = claimsData?.claims as Record<string, unknown> | undefined;
   const userId = typeof claims?.sub === "string" ? claims.sub : null;
-  if (!userId) redirect("/login");
+  if (!userId || !claims) return null;
+  const first = await supabase.from("profiles").select(`${PROFILE_COLUMNS}, language`).eq("id", userId).single<ProfileRow>();
+  // Mientras no exista la columna del idioma (migración sin correr), se lee el perfil sin ella.
+  const profile = first.error?.code === "42703" ? (await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single<ProfileRow>()).data : first.data;
+  return { userId, claims, profile: profile ?? null, language: profile?.language ?? null };
+});
 
-  const [{ data: profile }, { data: userRoles }] = await Promise.all([
-    supabase.from("profiles").select("email, full_name, phone_e164, job_title, must_change_password").eq("id", userId).single(),
-    supabase.from("user_roles").select("roles(code, name, role_permissions(permission_code))").eq("user_id", userId),
-  ]);
+export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+  const session = await getSessionProfile();
+  if (!session) redirect("/login");
+  const { userId, claims, profile } = session;
+
+  const supabase = await createClient();
+  const { data: userRoles } = await supabase.from("user_roles").select("roles(code, name, role_permissions(permission_code))").eq("user_id", userId);
 
   const roles = ((userRoles ?? []) as unknown as RoleRow[]).flatMap((r) => (r.roles ? [r.roles] : []));
   return {

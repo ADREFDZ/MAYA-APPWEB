@@ -4,11 +4,14 @@ import { Alert, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { DocumentsForm } from "./documents-form";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export const metadata = { title: "Documentos impresos" };
 
 /** Lo que sale en la cotización y el pedido impresos (ADR-075): datos de MAYA, cuentas bancarias y términos. */
 export default async function DocumentosPage() {
+  const tr = await getTr(ERP_SALES);
   const user = await getCurrentUser();
   const p = user.permissions;
   const canEdit = p.has("erp.config.manage") || p.has("admin.config.manage");
@@ -27,21 +30,21 @@ export default async function DocumentosPage() {
   const shown = bankList.filter((b) => b.is_active && b.show_on_documents);
   return (
     <div className="space-y-6">
-      <PageHeader title="Documentos impresos" description="Lo que sale en la cotización y el pedido. Al enviar una cotización o confirmar un pedido se guarda copia; reimprimirlo sale igual aunque esto cambie después." />
-      {settings.error && <Alert tone="danger">No se pudo cargar. Revisa que se haya corrido la migración 20261210160000.</Alert>}
+      <PageHeader title={tr("Documentos impresos")} description={tr("Lo que sale en la cotización y el pedido. Al enviar una cotización o confirmar un pedido se guarda copia; reimprimirlo sale igual aunque esto cambie después.")} />
+      {settings.error && <Alert tone="danger">{tr("No se pudo cargar. Revisa que se haya corrido la migración 20261210160000.")}</Alert>}
       <section className="max-w-3xl space-y-2 rounded-2xl border border-(--border-card) p-5 text-sm">
-        <h2 className="font-semibold text-(--ink)">Datos de MAYA</h2>
+        <h2 className="font-semibold text-(--ink)">{tr("Datos de MAYA")}</h2>
         {main ? (
           <p className="text-(--ink-muted)">
             {[main.legal_name, main.address_line1, main.address_line2, [main.city, main.state, main.postal_code].filter(Boolean).join(" "), main.phone, main.website].filter(Boolean).join(" · ")}
           </p>
-        ) : <p className="text-(--ink-muted)">No hay ubicación activa.</p>}
-        <p className="text-xs text-(--ink-muted)">Se cambian en <Link href="/erp/setup/ubicaciones" className="font-medium text-(--ink) hover:underline">Configuración → Ubicaciones</Link>. El RFC se captura abajo.</p>
+        ) : <p className="text-(--ink-muted)">{tr("No hay ubicación activa.")}</p>}
+        <p className="text-xs text-(--ink-muted)">{tr("Se cambian en")} <Link href="/erp/setup/ubicaciones" className="font-medium text-(--ink) hover:underline">{tr("Configuración → Ubicaciones")}</Link>{tr(". El RFC se captura abajo.")}</p>
       </section>
       <section className="max-w-3xl space-y-2 rounded-2xl border border-(--border-card) p-5 text-sm">
-        <h2 className="font-semibold text-(--ink)">Cuentas bancarias</h2>
+        <h2 className="font-semibold text-(--ink)">{tr("Cuentas bancarias")}</h2>
         <p className="text-(--ink-muted)">{shown.length ? `Salen ${shown.length}: ${shown.map((b) => `${b.bank_name} ${b.currency_code}`).join(", ")}. En cada documento solo las de su moneda.` : "Ninguna cuenta sale en documentos todavía."}</p>
-        <Link href="/erp/setup/cuentas-bancarias" className="inline-block text-xs font-medium text-(--ink) hover:underline">Ver y editar cuentas bancarias →</Link>
+        <Link href="/erp/setup/cuentas-bancarias" className="inline-block text-xs font-medium text-(--ink) hover:underline">{tr("Ver y editar cuentas bancarias →")}</Link>
       </section>
       <DocumentsForm branchId={main?.id ?? null} initial={{ rfc: main?.rfc ?? "", quote_terms: s?.quote_terms ?? "", order_terms: s?.order_terms ?? "" }} canEdit={canEdit} />
     </div>

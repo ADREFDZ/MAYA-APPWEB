@@ -7,6 +7,10 @@ import { PRODUCT_TYPE_LABEL, STOCK_KIND_LABEL, UNIT_SHORT, type ProductType } fr
 import { parseSpsPriceList, type SpsPriceRow } from "@/lib/erp/sps-pricelist";
 import { importPriceList, savePrice, type PriceRow } from "../actions";
 import { PRICE_COLUMNS } from "../shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export type PriceProduct = {
   id: string;
@@ -25,6 +29,8 @@ export type PriceProduct = {
 const fmt = (n: number | undefined) => (n === undefined ? "" : new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n));
 
 export function PriceListView({ products, initialPrices, canManage }: { products: PriceProduct[]; initialPrices: PriceRow[]; canManage: boolean }) {
+  const tr = useTr(ERP_LISTS);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const [prices, setPrices] = useState(initialPrices);
   const [query, setQuery] = useState("");
@@ -64,28 +70,28 @@ export function PriceListView({ products, initialPrices, canManage }: { products
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[240px] flex-1">
-          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre, SKU, categoría, grupo o proveedor…" aria-label="Buscar en la lista de precios" />
+          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por nombre, SKU, categoría, grupo o proveedor…")} aria-label={tr("Buscar en la lista de precios")} />
         </div>
-        <Select aria-label="Mostrar" value={only} onChange={(e) => setOnly(e.target.value as typeof only)} className="h-10 w-52">
+        <Select aria-label={tr("Mostrar")} value={only} onChange={(e) => setOnly(e.target.value as typeof only)} className="h-10 w-52">
           <option value="todos">Todos ({products.length})</option>
           <option value="con">Con precio ({withPrice})</option>
           <option value="sin">Sin precio ({products.length - withPrice})</option>
         </Select>
-        {canManage && <Button variant="secondary" onClick={() => setImporting(true)}>Importar lista de SPS</Button>}
+        {canManage && <Button variant="secondary" onClick={() => setImporting(true)}>{tr("Importar lista de SPS")}</Button>}
       </div>
       <Table>
         <THead>
           <tr>
-            <TH>Producto</TH>
-            <TH>SKU</TH>
-            <TH>Categoría</TH>
-            <TH>Material</TH>
-            <TH>Tipo</TH>
-            <TH>Se maneja</TH>
-            <TH>Grupo</TH>
-            <TH>Proveedor</TH>
-            <TH className="w-36 text-right">Precio MXN</TH>
-            <TH className="w-32 text-right">Precio USD</TH>
+            <TH>{tr("Producto")}</TH>
+            <TH>{tr("SKU")}</TH>
+            <TH>{tr("Categoría")}</TH>
+            <TH>{tr("Material")}</TH>
+            <TH>{tr("Tipo")}</TH>
+            <TH>{tr("Se maneja")}</TH>
+            <TH>{tr("Grupo")}</TH>
+            <TH>{tr("Proveedor")}</TH>
+            <TH className="w-36 text-right">{tr("Precio MXN")}</TH>
+            <TH className="w-32 text-right">{tr("Precio USD")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -98,8 +104,8 @@ export function PriceListView({ products, initialPrices, canManage }: { products
               <TD className="font-mono text-xs text-(--ink-muted)">{p.sku}</TD>
               <TD className="text-sm">{p.category ?? ""}</TD>
               <TD className="text-sm">{p.material ?? ""}</TD>
-              <TD className="text-sm">{PRODUCT_TYPE_LABEL[p.product_type as ProductType] ?? p.product_type}</TD>
-              <TD className="text-sm">{STOCK_KIND_LABEL[p.stock_kind as keyof typeof STOCK_KIND_LABEL] ?? p.stock_kind}</TD>
+              <TD className="text-sm">{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type}</TD>
+              <TD className="text-sm">{tl(STOCK_KIND_LABEL[p.stock_kind as keyof typeof STOCK_KIND_LABEL]) ?? p.stock_kind}</TD>
               <TD className="text-sm">{p.collection ?? ""}</TD>
               <TD className="text-sm">{p.sps_supplier_name ?? ""}</TD>
               {(["MXN", "USD"] as const).map((cur) => (
@@ -114,7 +120,7 @@ export function PriceListView({ products, initialPrices, canManage }: { products
       </Table>
       {visible.length > limit && (
         <div className="flex justify-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setLimit((l) => l + 200)}>Ver más</Button>
+          <Button variant="secondary" size="sm" onClick={() => setLimit((l) => l + 200)}>{tr("Ver más")}</Button>
           <Button variant="ghost" size="sm" onClick={() => setLimit(visible.length)}>Ver todos ({visible.length})</Button>
         </div>
       )}
@@ -156,6 +162,7 @@ function PriceCell({ product, currency, row, canManage, onSaved, onError }: { pr
 
 /** Importar el Excel «Price List» de SPS: vista previa y luego guardar (precio Retail en MXN por SKU). */
 function ImportDialog({ products, priceOf, onClose, onDone }: { products: PriceProduct[]; priceOf: Map<string, Record<string, PriceRow>>; onClose: () => void; onDone: () => void }) {
+  const tr = useTr(ERP_LISTS);
   const toast = useToast();
   const [rows, setRows] = useState<SpsPriceRow[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -188,11 +195,11 @@ function ImportDialog({ products, priceOf, onClose, onDone }: { products: PriceP
     <Dialog
       open
       onClose={onClose}
-      title="Importar lista de precios de SPS"
-      description="En SPS: Lists → Items → Price List → exportar a Excel. Se toma el precio Retail (MXN) por SKU."
+      title={tr("Importar lista de precios de SPS")}
+      description={tr("En SPS: Lists → Items → Price List → exportar a Excel. Se toma el precio Retail (MXN) por SKU.")}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button
             disabled={!rows?.length || pending}
             onClick={() =>
@@ -215,7 +222,7 @@ function ImportDialog({ products, priceOf, onClose, onDone }: { products: PriceP
         {summary && (
           <ul className="space-y-1 text-sm">
             <li>{total} productos en el archivo; {rows!.length} con precio mayor a 0.</li>
-            <li>Nuevos: <strong>{summary.nuevos}</strong> · Cambian: <strong>{summary.cambian}</strong> · Sin cambio: {summary.iguales}</li>
+            <li>{tr("Nuevos:")} <strong>{summary.nuevos}</strong> {tr("· Cambian:")} <strong>{summary.cambian}</strong> · Sin cambio: {summary.iguales}</li>
             {summary.faltan > 0 && <li className="text-warning">{summary.faltan} SKU no están en el catálogo y no se importan.</li>}
           </ul>
         )}

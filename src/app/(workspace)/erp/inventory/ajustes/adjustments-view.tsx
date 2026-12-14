@@ -14,11 +14,17 @@ import { cancelAdjustment, decideAdjustment } from "../actions";
 import { formatWhen } from "../movement-ui";
 import { ADJUSTMENT_SELECT, STOCK_SELECT, type AdjustmentRow, type StockPerms, type StockRow } from "../shared";
 import { ADJ_STATUS_LABEL, ADJ_STATUS_TONE, AdjustBlock } from "../stock-actions";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 
 type Scope = "pendiente" | "aprobado" | "rechazado" | "todos";
 const monthStart = () => `${new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" }).slice(0, 7)}-01`;
 
 export function AdjustmentsView({ initialRows, people, userId, canApprove, perms }: { initialRows: AdjustmentRow[]; people: Record<string, string>; userId: string; canApprove: boolean; perms: StockPerms }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [rows, setRows] = useState(initialRows);
   const [scope, setScope] = useState<Scope>(initialRows.some((r) => r.status === "pendiente") ? "pendiente" : "todos");
@@ -96,17 +102,17 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatFilter tone="warning" label="Por aprobar" value={counts.pendiente} hint={counts.pendiente ? (canApprove ? "Esperan tu decisión" : "Esperan a Gerencia") : "Nada pendiente"} active={scope === "pendiente"} onClick={() => toggleScope("pendiente")} />
-        <StatFilter tone="ok" label="Aprobados" value={counts.aprobado} hint="Este mes" active={scope === "aprobado"} onClick={() => toggleScope("aprobado")} />
-        <StatFilter tone="neutral" label="Rechazados" value={counts.rechazado} hint="Este mes" active={scope === "rechazado"} onClick={() => toggleScope("rechazado")} />
-        <StatFilter tone="info" label="Todos" value={rows.length} hint="Histórico completo" active={scope === "todos"} onClick={() => { setScope("todos"); setSelected(new Set()); }} />
+        <StatFilter tone="warning" label={tr("Por aprobar")} value={counts.pendiente} hint={counts.pendiente ? (canApprove ? "Esperan tu decisión" : "Esperan a Gerencia") : "Nada pendiente"} active={scope === "pendiente"} onClick={() => toggleScope("pendiente")} />
+        <StatFilter tone="ok" label={tr("Aprobados")} value={counts.aprobado} hint={tr("Este mes")} active={scope === "aprobado"} onClick={() => toggleScope("aprobado")} />
+        <StatFilter tone="neutral" label={tr("Rechazados")} value={counts.rechazado} hint={tr("Este mes")} active={scope === "rechazado"} onClick={() => toggleScope("rechazado")} />
+        <StatFilter tone="info" label={tr("Todos")} value={rows.length} hint={tr("Histórico completo")} active={scope === "todos"} onClick={() => { setScope("todos"); setSelected(new Set()); }} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[240px] flex-1">
-          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Folio, serie, material o motivo…" aria-label="Buscar ajustes" />
+          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Folio, serie, material o motivo…")} aria-label={tr("Buscar ajustes")} />
         </div>
-        {canPropose && <Button onClick={() => setAdding(true)}>+ Nuevo ajuste</Button>}
+        {canPropose && <Button onClick={() => setAdding(true)}>{tr("+ Nuevo ajuste")}</Button>}
       </div>
 
       {visible.length > 0 ? (
@@ -116,14 +122,14 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
               <tr>
                 {canApprove && (
                   <th className="w-8 px-4 py-2.5">
-                    {visiblePending.length > 0 && <input type="checkbox" aria-label="Elegir todos los pendientes" checked={allSel} onChange={(e) => setSelected(e.target.checked ? new Set(visiblePending.map((r) => r.id)) : new Set())} className="size-4 accent-(--maya-neutral-black)" />}
+                    {visiblePending.length > 0 && <input type="checkbox" aria-label={tr("Elegir todos los pendientes")} checked={allSel} onChange={(e) => setSelected(e.target.checked ? new Set(visiblePending.map((r) => r.id)) : new Set())} className="size-4 accent-(--maya-neutral-black)" />}
                   </th>
                 )}
-                <th className="px-4 py-2.5 font-medium">Folio · placa</th>
-                <th className="px-4 py-2.5 font-medium">Motivo</th>
-                <th className="px-4 py-2.5 text-right font-medium">Cantidad</th>
-                <th className="px-4 py-2.5 font-medium">Propuso</th>
-                <th className="px-4 py-2.5 font-medium">Estado</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Folio · placa")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Motivo")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{tr("Cantidad")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Propuso")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Estado")}</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
@@ -145,7 +151,7 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
                     {r.notes && <span className="block max-w-xs text-xs text-(--ink-muted)">{r.notes}</span>}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                    {r.write_off ? <span className="text-danger">Baja completa</span> : <span className={Number(r.qty_delta) > 0 ? "text-ok" : "text-danger"}>{Number(r.qty_delta) > 0 ? "+" : "−"}{formatQty(Math.abs(Number(r.qty_delta)), r.unit_code)}</span>}
+                    {r.write_off ? <span className="text-danger">{tr("Baja completa")}</span> : <span className={Number(r.qty_delta) > 0 ? "text-ok" : "text-danger"}>{Number(r.qty_delta) > 0 ? "+" : "−"}{formatQty(Math.abs(Number(r.qty_delta)), r.unit_code)}</span>}
                     <span className="block text-xs text-(--ink-muted)">había {formatQty(r.qty_before, r.unit_code)}</span>
                   </td>
                   <td className="px-4 py-3">
@@ -153,17 +159,17 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
                     <span className="block text-xs text-(--ink-muted)">{formatWhen(r.requested_at)}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <Badge tone={ADJ_STATUS_TONE[r.status]}>{ADJ_STATUS_LABEL[r.status]}</Badge>
+                    <Badge tone={ADJ_STATUS_TONE[r.status]}>{tl(ADJ_STATUS_LABEL[r.status])}</Badge>
                     {r.decided_by && r.status !== "cancelado" && <span className="block max-w-[14rem] text-xs text-(--ink-muted)">{name(r.decided_by)}{r.decision_notes ? ` · ${r.decision_notes}` : ""}</span>}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     {r.status === "pendiente" && canApprove ? (
                       <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setRejecting([r.id])}>Rechazar</Button>
-                        <Button size="sm" disabled={pending} onClick={() => decideMany([r.id], true)}>Aprobar</Button>
+                        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setRejecting([r.id])}>{tr("Rechazar")}</Button>
+                        <Button size="sm" disabled={pending} onClick={() => decideMany([r.id], true)}>{tr("Aprobar")}</Button>
                       </div>
                     ) : r.status === "pendiente" && r.requested_by === userId ? (
-                      <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { const res = await cancelAdjustment(r.id); if (!res.ok) toast.error(res.error); else toast.ok("Ajuste cancelado"); })}>Cancelar</Button>
+                      <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { const res = await cancelAdjustment(r.id); if (!res.ok) toast.error(res.error); else toast.ok("Ajuste cancelado"); })}>{tr("Cancelar")}</Button>
                     ) : null}
                   </td>
                 </tr>
@@ -176,14 +182,14 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
           <EmptyState
             title={query ? "Ningún ajuste coincide" : scope === "pendiente" ? "No hay ajustes por aprobar" : rows.length ? "Nada en este filtro" : "Aún no hay ajustes"}
             description={canPropose ? "Si una placa se rompió, se midió distinto o no aparece en el conteo, propón un ajuste: busca o escanea la placa y elige el motivo." : "Aquí aparecen los ajustes que propone Almacén y su aprobación."}
-            action={canPropose && !query ? <Button size="sm" onClick={() => setAdding(true)}>+ Nuevo ajuste</Button> : undefined}
+            action={canPropose && !query ? <Button size="sm" onClick={() => setAdding(true)}>{tr("+ Nuevo ajuste")}</Button> : undefined}
           />
         </div>
       )}
 
       {selected.size > 0 && (
         <SelectionBar summary={`${selected.size} ${selected.size === 1 ? "ajuste" : "ajustes"} por decidir`} onClear={() => setSelected(new Set())}>
-          <button type="button" disabled={pending} onClick={() => setRejecting([...selected])} className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-40">Rechazar</button>
+          <button type="button" disabled={pending} onClick={() => setRejecting([...selected])} className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-40">{tr("Rechazar")}</button>
           <button type="button" disabled={pending} onClick={() => decideMany([...selected], true)} className="h-8 rounded-full bg-white px-4 text-xs font-medium text-(--maya-neutral-black) hover:opacity-90 disabled:opacity-40">Aprobar {selected.size}</button>
         </SelectionBar>
       )}
@@ -195,27 +201,29 @@ export function AdjustmentsView({ initialRows, people, userId, canApprove, perms
 }
 
 function RejectDialog({ count, pending, onClose, onSave }: { count: number; pending: boolean; onClose: () => void; onSave: (notes: string) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const [notes, setNotes] = useState("");
   return (
     <Dialog
       open
       onClose={onClose}
       title={count === 1 ? "Rechazar ajuste" : `Rechazar ${count} ajustes`}
-      description="La existencia no cambia. Quien lo propuso ve el motivo."
+      description={tr("La existencia no cambia. Quien lo propuso ve el motivo.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button variant="danger" disabled={pending || !notes.trim()} onClick={() => onSave(notes)}>Rechazar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button variant="danger" disabled={pending || !notes.trim()} onClick={() => onSave(notes)}>{tr("Rechazar")}</Button>
         </div>
       }
     >
-      <Field label="Motivo del rechazo" htmlFor="rej-notes"><Textarea id="rej-notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      <Field label={tr("Motivo del rechazo")} htmlFor="rej-notes"><Textarea id="rej-notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
     </Dialog>
   );
 }
 
 /** «+ Nuevo ajuste»: buscar o escanear la placa y usar el mismo formulario de ajustes de la ficha. */
 function NewAdjustmentDialog({ perms, people, onClose }: { perms: StockPerms; people: Record<string, string>; onClose: () => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<StockRow[] | null>(null);
   const [row, setRow] = useState<StockRow | null>(null);
@@ -253,8 +261,8 @@ function NewAdjustmentDialog({ perms, people, onClose }: { perms: StockPerms; pe
       description={row ? `${row.product_name} · hay ${formatQty(row.qty_on_hand, row.unit_code)}` : "Busca la placa por serie o escanea su código."}
       footer={
         <div className="flex justify-between gap-2">
-          {row ? <Button variant="ghost" onClick={() => { setRow(null); setHits(null); }}>Elegir otra placa</Button> : <span />}
-          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+          {row ? <Button variant="ghost" onClick={() => { setRow(null); setHits(null); }}>{tr("Elegir otra placa")}</Button> : <span />}
+          <Button variant="secondary" onClick={onClose}>{tr("Cerrar")}</Button>
         </div>
       }
     >
@@ -267,13 +275,13 @@ function NewAdjustmentDialog({ perms, people, onClose }: { perms: StockPerms; pe
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(); } }}
-            placeholder="Serie o código de barras y Enter…"
-            aria-label="Buscar placa"
+            placeholder={tr("Serie o código de barras y Enter…")}
+            aria-label={tr("Buscar placa")}
           />
           {searching ? (
-            <p className="text-sm text-(--ink-muted)">Buscando…</p>
+            <p className="text-sm text-(--ink-muted)">{tr("Buscando…")}</p>
           ) : hits === null ? (
-            <p className="text-xs text-(--ink-muted)">Con el lector: escanea y la placa se abre sola.</p>
+            <p className="text-xs text-(--ink-muted)">{tr("Con el lector: escanea y la placa se abre sola.")}</p>
           ) : hits.length ? (
             <ul className="max-h-72 divide-y divide-(--border-card) overflow-y-auto rounded-xl border border-(--border-card)">
               {hits.map((h) => (
@@ -287,7 +295,7 @@ function NewAdjustmentDialog({ perms, people, onClose }: { perms: StockPerms; pe
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-(--ink-muted)">No hay placas con esa serie o código.</p>
+            <p className="text-sm text-(--ink-muted)">{tr("No hay placas con esa serie o código.")}</p>
           )}
         </div>
       )}

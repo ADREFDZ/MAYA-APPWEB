@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type PoRow, type PurchaseTotals } from "../shared";
 import { PosView } from "./pos-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "Órdenes de compra" };
 
@@ -16,6 +18,7 @@ const TITLES: Record<string, [string, string]> = {
 
 /** Purchase Orders de SPS (ADR-046). Compras las arma, las emite (eso es aprobarlas) y les captura las SIPL. */
 export default async function OrdenesPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
+  const tr = await getTr(ERP_PURCHASES);
   const sp = await searchParams;
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const p = user.permissions;
@@ -32,9 +35,9 @@ export default async function OrdenesPage({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <PageHeader
         title={estado ? TITLES[estado][en ? 1 : 0] : en ? "Purchase Orders" : "Órdenes de compra"}
-        actions={p.has("erp.purchasing.manage") ? <ButtonLink href="/erp/purchases/ordenes/nueva" size="sm">Nueva OC</ButtonLink> : undefined}
+        actions={p.has("erp.purchasing.manage") ? <ButtonLink href="/erp/purchases/ordenes/nueva" size="sm">{tr("Nueva OC")}</ButtonLink> : undefined}
       />
-      {error && <Alert tone="danger">No se pudieron cargar las órdenes de compra. Si es la primera vez, falta correr la migración de compras.</Alert>}
+      {error && <Alert tone="danger">{tr("No se pudieron cargar las órdenes de compra. Si es la primera vez, falta correr la migración de compras.")}</Alert>}
       <PosView key={estado ?? "todas"} initialRows={(data ?? []) as unknown as PoRow[]} estado={estado} showCosts={showCosts} initialTotals={((totals.data as PurchaseTotals | null)?.po ?? {})} />
     </div>
   );

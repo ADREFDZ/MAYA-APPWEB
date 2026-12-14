@@ -12,6 +12,10 @@ import { approveQuote, closeQuote, deleteDraftQuote, createQuote, markQuoteSent,
 import { acceptQuote } from "../../orders-actions";
 import { FULFILLMENT_LABEL, PROJECT_TYPE_LABEL, SEGMENT_LABEL } from "../../orders-shared";
 import { LINE_KIND_LABEL, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, lineAmounts, money, type LineKind, type QuoteLine, type QuoteRow } from "../../shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export type ProductOpt = { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string; prices: Record<string, number>; special: Record<string, number> };
 type Slab = { id: string; serial: string; block: string | null; bundle: string | null; length_cm: number | null; width_cm: number | null; qty_on_hand: number; location_code: string | null; status: string; hold_by: string | null; hold_customer: string | null };
@@ -58,6 +62,8 @@ export function QuoteEditor({
   /** Placas que llegan de Inventario («Agregar a cotización»): se ponen en sus líneas sin guardar. */
   addUnitIds?: string[];
 }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const confirm = useConfirm();
   const router = useRouter();
@@ -263,7 +269,7 @@ export function QuoteEditor({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{quote.folio}</h1>
-            <Badge tone={QUOTE_STATUS_TONE[quote.status]}>{QUOTE_STATUS_LABEL[quote.status]}</Badge>
+            <Badge tone={QUOTE_STATUS_TONE[quote.status]}>{tl(QUOTE_STATUS_LABEL[quote.status])}</Badge>
           </div>
           <p className="mt-1 text-sm text-(--ink-muted)">
             <Link href={`/crm/cuentas/${quote.account_id}`} className="font-medium text-(--ink) hover:underline">{customer}</Link>
@@ -272,19 +278,19 @@ export function QuoteEditor({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a href={`/imprimir/cotizacion/${quote.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Imprimir / PDF</a>
+          <a href={`/imprimir/cotizacion/${quote.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir / PDF")}</a>
           {siblings.length > 1 && (
-            <Select aria-label="Otras versiones" value={quote.id} onChange={(e) => router.push(`/erp/sales/cotizaciones/${e.target.value}`)} className="h-9 w-48 text-xs">
+            <Select aria-label={tr("Otras versiones")} value={quote.id} onChange={(e) => router.push(`/erp/sales/cotizaciones/${e.target.value}`)} className="h-9 w-48 text-xs">
               {siblings.map((s) => <option key={s.id} value={s.id}>{s.folio} · {s.currency_code}</option>)}
             </Select>
           )}
           {canEdit && (
             <div className="flex items-center gap-1">
-              <Select aria-label="Moneda de la copia" value={dupCurrency} onChange={(e) => setDupCurrency(e.target.value)} className="h-9 w-20 text-xs">
-                <option value="MXN">MXN</option>
-                <option value="USD">USD</option>
+              <Select aria-label={tr("Moneda de la copia")} value={dupCurrency} onChange={(e) => setDupCurrency(e.target.value)} className="h-9 w-20 text-xs">
+                <option value="MXN">{tr("MXN")}</option>
+                <option value="USD">{tr("USD")}</option>
               </Select>
-              <Button variant="secondary" size="sm" disabled={pending} onClick={duplicate}>Duplicar como nueva versión</Button>
+              <Button variant="secondary" size="sm" disabled={pending} onClick={duplicate}>{tr("Duplicar como nueva versión")}</Button>
             </div>
           )}
         </div>
@@ -294,15 +300,15 @@ export function QuoteEditor({
         {quote.status === "por_aprobar" && (
           <Notice
             tone="warning"
-            title="Descuento en revisión"
+            title={tr("Descuento en revisión")}
             action={
               canApprove ? (
                 <>
                   <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => approveQuote(quote.id, false, decision), "Descuento rechazado; regresó a borrador")}>
-                    Rechazar
+                    {tr("Rechazar")}
                   </Button>
                   <Button size="sm" disabled={pending} onClick={() => run(() => approveQuote(quote.id, true, decision), "Descuento aprobado")}>
-                    Aprobar
+                    {tr("Aprobar")}
                   </Button>
                 </>
               ) : undefined
@@ -310,81 +316,81 @@ export function QuoteEditor({
           >
             Hay un descuento mayor a {discountMax}%: lo aprueba Gerencia de ventas o Dirección.
             {canApprove && (
-              <Input aria-label="Comentario" placeholder="Comentario (obligatorio para rechazar)" value={decision} onChange={(e) => setDecision(e.target.value)} className="mt-2 h-8 w-full max-w-sm text-xs" />
+              <Input aria-label={tr("Comentario")} placeholder={tr("Comentario (obligatorio para rechazar)")} value={decision} onChange={(e) => setDecision(e.target.value)} className="mt-2 h-8 w-full max-w-sm text-xs" />
             )}
           </Notice>
         )}
         {quote.approval_notes && quote.status === "borrador" && (
-          <Notice tone="danger" title="Descuento rechazado">
+          <Notice tone="danger" title={tr("Descuento rechazado")}>
             {quote.approval_notes}
           </Notice>
         )}
         {provisional && !order && quote.status !== "reemplazada" && (
-          <Notice tone="warning" title="Cliente provisional (Público en general)">
-            Antes de aceptar, cambia al cliente real con sus datos fiscales: en el deal, «Cliente y cotizaciones» → «Cambiar».
+          <Notice tone="warning" title={tr("Cliente provisional (Público en general)")}>
+            {tr("Antes de aceptar, cambia al cliente real con sus datos fiscales: en el deal, «Cliente y cotizaciones» → «Cambiar».")}
           </Notice>
         )}
         {expired && !order && (
           <Notice tone="warning" title={`Venció el ${quote.expiry_date}`}>
-            Para aceptarla, duplícala como nueva versión y revisa los precios.
+            {tr("Para aceptarla, duplícala como nueva versión y revisa los precios.")}
           </Notice>
         )}
         {quote.status === "reemplazada" && (
-          <Notice tone="info" title="Otra versión fue aceptada">
-            Esta queda como historial y ya no se puede aceptar.
+          <Notice tone="info" title={tr("Otra versión fue aceptada")}>
+            {tr("Esta queda como historial y ya no se puede aceptar.")}
           </Notice>
         )}
         {!editable && quote.status !== "por_aprobar" && quote.status !== "aprobada" && quote.status !== "reemplazada" && (
-          <Notice tone="info" title="Esta cotización ya no se edita">
-            Para cambiar algo, duplícala como nueva versión.
+          <Notice tone="info" title={tr("Esta cotización ya no se edita")}>
+            {tr("Para cambiar algo, duplícala como nueva versión.")}
           </Notice>
         )}
       </NoticeStack>
 
       {/* Datos */}
       <section className="grid gap-3 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Moneda" htmlFor="q-cur" hint="Cambiarla no convierte los precios: para otra moneda usa «Duplicar».">
+        <Field label={tr("Moneda")} htmlFor="q-cur" hint={tr("Cambiarla no convierte los precios: para otra moneda usa «Duplicar».")}>
           <Select id="q-cur" value={head.currency_code} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, currency_code: e.target.value })))}>
-            <option value="MXN">MXN</option>
-            <option value="USD">USD</option>
+            <option value="MXN">{tr("MXN")}</option>
+            <option value="USD">{tr("USD")}</option>
           </Select>
         </Field>
-        <Field label="IVA" htmlFor="q-tax">
+        <Field label={tr("IVA")} htmlFor="q-tax">
           <Select id="q-tax" value={head.tax_code} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, tax_code: e.target.value })))}>
             {taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label="Condiciones de pago" htmlFor="q-terms">
+        <Field label={tr("Condiciones de pago")} htmlFor="q-terms">
           <Select id="q-terms" value={head.payment_terms_code} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, payment_terms_code: e.target.value })))}>
             <option value="">—</option>
             {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label="Contacto" htmlFor="q-contact">
+        <Field label={tr("Contacto")} htmlFor="q-contact">
           <Select id="q-contact" value={head.contact_id} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, contact_id: e.target.value })))}>
             <option value="">—</option>
             {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
-        <Field label="Obra (job name)" htmlFor="q-job" className="sm:col-span-2">
+        <Field label={tr("Obra (job name)")} htmlFor="q-job" className="sm:col-span-2">
           <Input id="q-job" maxLength={200} {...hd("project_name")} />
         </Field>
-        <Field label="OC del cliente" htmlFor="q-po"><Input id="q-po" maxLength={80} {...hd("customer_po")} /></Field>
-        <Field label="Vence" htmlFor="q-exp" hint="Vacío = sin vencimiento."><Input id="q-exp" type="date" {...hd("expiry_date")} /></Field>
-        <Field label="Entrega" htmlFor="q-ful">
+        <Field label={tr("OC del cliente")} htmlFor="q-po"><Input id="q-po" maxLength={80} {...hd("customer_po")} /></Field>
+        <Field label={tr("Vence")} htmlFor="q-exp" hint={tr("Vacío = sin vencimiento.")}><Input id="q-exp" type="date" {...hd("expiry_date")} /></Field>
+        <Field label={tr("Entrega")} htmlFor="q-ful">
           <Select id="q-ful" {...hd("fulfillment_type")}>{Object.entries(FULFILLMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </Field>
-        <Field label="Tipo de proyecto" htmlFor="q-ptype">
+        <Field label={tr("Tipo de proyecto")} htmlFor="q-ptype">
           <Select id="q-ptype" {...hd("project_type")}>{Object.entries(PROJECT_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </Field>
-        <Field label="Segmento" htmlFor="q-seg">
+        <Field label={tr("Segmento")} htmlFor="q-seg">
           <Select id="q-seg" {...hd("end_use_segment")}><option value="">—</option>{Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </Field>
-        <Field label="Vendedor 2" htmlFor="q-rep2">
+        <Field label={tr("Vendedor 2")} htmlFor="q-rep2">
           <Select id="q-rep2" {...hd("secondary_owner_id")}><option value="">—</option>{Object.entries(people).sort((a, b) => a[1].localeCompare(b[1], "es")).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</Select>
         </Field>
         {head.fulfillment_type !== "recoge" && (
-          <Field label="Enviar a" htmlFor="q-ship" className="sm:col-span-2 lg:col-span-4"><Input id="q-ship" maxLength={500} {...hd("ship_to")} /></Field>
+          <Field label={tr("Enviar a")} htmlFor="q-ship" className="sm:col-span-2 lg:col-span-4"><Input id="q-ship" maxLength={500} {...hd("ship_to")} /></Field>
         )}
       </section>
 
@@ -407,11 +413,11 @@ export function QuoteEditor({
           <table className="w-full min-w-[860px] text-sm">
             <thead className="bg-(--surface-subtle) text-xs text-(--ink-muted)">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Concepto</th>
-                <th className="w-28 px-3 py-2 text-right font-medium">Cantidad</th>
+                <th className="px-3 py-2 text-left font-medium">{tr("Concepto")}</th>
+                <th className="w-28 px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
                 <th className="w-32 px-3 py-2 text-right font-medium">Precio ({cur})</th>
-                <th className="w-24 px-3 py-2 text-right font-medium">Desc. %</th>
-                <th className="w-32 px-3 py-2 text-right font-medium">Importe</th>
+                <th className="w-24 px-3 py-2 text-right font-medium">{tr("Desc. %")}</th>
+                <th className="w-32 px-3 py-2 text-right font-medium">{tr("Importe")}</th>
                 <th className="w-10" />
               </tr>
             </thead>
@@ -424,8 +430,8 @@ export function QuoteEditor({
                   <tr key={i} className="align-top">
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
-                        <Badge className="shrink-0 px-2 py-0 text-[10px]">{LINE_KIND_LABEL[l.line_kind]}</Badge>
-                        <Input aria-label="Descripción" value={l.description} disabled={!editable} onChange={(e) => setLine(i, { description: e.target.value })} className="h-8 text-sm" />
+                        <Badge className="shrink-0 px-2 py-0 text-[10px]">{tl(LINE_KIND_LABEL[l.line_kind])}</Badge>
+                        <Input aria-label={tr("Descripción")} value={l.description} disabled={!editable} onChange={(e) => setLine(i, { description: e.target.value })} className="h-8 text-sm" />
                       </div>
                       <p className="mt-1 text-xs text-(--ink-muted)">
                         {p ? `${p.sku} · ` : ""}{l.unit_code === "M2" ? "m²" : l.unit_code}
@@ -446,20 +452,20 @@ export function QuoteEditor({
                       </p>
                       {openLine === i && (
                         <div className="mt-2 flex flex-wrap items-center gap-4 rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs">
-                          <Checkbox label="Imprimir la descripción escrita (Sold as)" checked={l.sold_as} disabled={!editable} onChange={(e) => setLine(i, { sold_as: e.target.checked })} />
-                          <Checkbox label="No imprimir esta línea" checked={l.hide_line} disabled={!editable} onChange={(e) => setLine(i, { hide_line: e.target.checked })} />
-                          <Input aria-label="Nota para Compras" placeholder="Nota para Compras (proveedor, medidas a pedir…)" maxLength={300} value={l.purchasing_note ?? ""} disabled={!editable} onChange={(e) => setLine(i, { purchasing_note: e.target.value || null })} className="h-8 max-w-md text-xs" />
+                          <Checkbox label={tr("Imprimir la descripción escrita (Sold as)")} checked={l.sold_as} disabled={!editable} onChange={(e) => setLine(i, { sold_as: e.target.checked })} />
+                          <Checkbox label={tr("No imprimir esta línea")} checked={l.hide_line} disabled={!editable} onChange={(e) => setLine(i, { hide_line: e.target.checked })} />
+                          <Input aria-label={tr("Nota para Compras")} placeholder={tr("Nota para Compras (proveedor, medidas a pedir…)")} maxLength={300} value={l.purchasing_note ?? ""} disabled={!editable} onChange={(e) => setLine(i, { purchasing_note: e.target.value || null })} className="h-8 max-w-md text-xs" />
                         </div>
                       )}
                     </td>
                     <td className="px-3 py-2">
-                      <Input aria-label="Cantidad" type="number" inputMode="decimal" min="0" step="0.01" value={l.qty} disabled={!editable || l.stock_unit_ids.length > 0} onChange={(e) => setLine(i, { qty: e.target.value as unknown as number })} className="h-8 text-right tabular-nums" />
+                      <Input aria-label={tr("Cantidad")} type="number" inputMode="decimal" min="0" step="0.01" value={l.qty} disabled={!editable || l.stock_unit_ids.length > 0} onChange={(e) => setLine(i, { qty: e.target.value as unknown as number })} className="h-8 text-right tabular-nums" />
                     </td>
                     <td className="px-3 py-2">
-                      <Input aria-label="Precio" type="number" inputMode="decimal" min="0" step="0.01" value={l.unit_price} disabled={!editable} onChange={(e) => setLine(i, { unit_price: e.target.value as unknown as number })} className="h-8 text-right tabular-nums" />
+                      <Input aria-label={tr("Precio")} type="number" inputMode="decimal" min="0" step="0.01" value={l.unit_price} disabled={!editable} onChange={(e) => setLine(i, { unit_price: e.target.value as unknown as number })} className="h-8 text-right tabular-nums" />
                     </td>
                     <td className="px-3 py-2">
-                      <Input aria-label="Descuento" type="number" inputMode="decimal" min="0" max="100" step="0.5" value={l.discount_pct} disabled={!editable} onChange={(e) => setLine(i, { discount_pct: e.target.value as unknown as number })} className={cn("h-8 text-right tabular-nums", over && "border-warning")} />
+                      <Input aria-label={tr("Descuento")} type="number" inputMode="decimal" min="0" max="100" step="0.5" value={l.discount_pct} disabled={!editable} onChange={(e) => setLine(i, { discount_pct: e.target.value as unknown as number })} className={cn("h-8 text-right tabular-nums", over && "border-warning")} />
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {money(a.total, cur)}
@@ -467,14 +473,14 @@ export function QuoteEditor({
                     </td>
                     <td className="px-1 py-2 text-center">
                       {editable && (
-                        <button type="button" aria-label="Quitar línea" onClick={() => change(() => setLines((ls) => ls.filter((_, j) => j !== i)))} className="rounded-full px-2 py-1 text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-danger">✕</button>
+                        <button type="button" aria-label={tr("Quitar línea")} onClick={() => change(() => setLines((ls) => ls.filter((_, j) => j !== i)))} className="rounded-full px-2 py-1 text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-danger">✕</button>
                       )}
                     </td>
                   </tr>
                 );
               })}
               {!lines.length && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-sm text-(--ink-muted)">Agrega materiales, accesorios u otros conceptos.</td></tr>
+                <tr><td colSpan={6} className="px-3 py-6 text-center text-sm text-(--ink-muted)">{tr("Agrega materiales, accesorios u otros conceptos.")}</td></tr>
               )}
             </tbody>
           </table>
@@ -483,15 +489,15 @@ export function QuoteEditor({
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-full max-w-md">
               <Combobox
-                label="Agregar producto"
-                placeholder="+ Agregar producto del catálogo…"
+                label={tr("Agregar producto")}
+                placeholder={tr("+ Agregar producto del catálogo…")}
                 searchable
                 value={adding}
                 onChange={addProduct}
                 options={products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))}
               />
             </div>
-            <Button size="sm" variant="ghost" onClick={addFree}>+ Concepto libre</Button>
+            <Button size="sm" variant="ghost" onClick={addFree}>{tr("+ Concepto libre")}</Button>
           </div>
         )}
       </section>
@@ -499,17 +505,17 @@ export function QuoteEditor({
       {/* Notas y totales */}
       <section className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Notas para el cliente" htmlFor="q-notes">
+          <Field label={tr("Notas para el cliente")} htmlFor="q-notes">
             <Textarea id="q-notes" value={head.notes} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, notes: e.target.value })))} />
           </Field>
-          <Field label="Notas internas" htmlFor="q-inotes" hint="No salen en la cotización.">
+          <Field label={tr("Notas internas")} htmlFor="q-inotes" hint={tr("No salen en la cotización.")}>
             <Textarea id="q-inotes" value={head.internal_notes} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, internal_notes: e.target.value })))} />
           </Field>
         </div>
         <dl className="space-y-1.5 rounded-2xl border border-(--border-card) p-4 text-sm tabular-nums">
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">Subtotal</dt><dd>{money(totals.sub, cur)}</dd></div>
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">Descuento</dt><dd>−{money(totals.dis, cur)}</dd></div>
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">Sin IVA</dt><dd>{money(totals.base, cur)}</dd></div>
+          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Subtotal")}</dt><dd>{money(totals.sub, cur)}</dd></div>
+          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Descuento")}</dt><dd>−{money(totals.dis, cur)}</dd></div>
+          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Sin IVA")}</dt><dd>{money(totals.base, cur)}</dd></div>
           <div className="flex justify-between"><dt className="text-(--ink-muted)">{taxes.find((t) => t.code === head.tax_code)?.name ?? "IVA"}</dt><dd>{money(totals.tax, cur)}</dd></div>
           <div className="flex justify-between border-t border-(--border-card) pt-2 text-base font-semibold"><dt>Total {cur}</dt><dd>{money(totals.total, cur)}</dd></div>
         </dl>
@@ -524,24 +530,24 @@ export function QuoteEditor({
         </p>
         <div className="flex flex-wrap gap-2">
           {canEdit && quote.status === "borrador" && !quote.sent_at && (
-            <Button variant="danger" size="sm" disabled={pending} onClick={removeDraft}>Eliminar borrador</Button>
+            <Button variant="danger" size="sm" disabled={pending} onClick={removeDraft}>{tr("Eliminar borrador")}</Button>
           )}
           {canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status) && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), "Cotización cancelada")}>Cancelar cotización</Button>
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), "Cotización cancelada")}>{tr("Cancelar cotización")}</Button>
           )}
           {canEdit && quote.status === "enviada" && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "rechazada"), "Marcada como rechazada por el cliente")}>El cliente la rechazó</Button>
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "rechazada"), "Marcada como rechazada por el cliente")}>{tr("El cliente la rechazó")}</Button>
           )}
-          {editable && <Button variant="secondary" size="sm" disabled={pending || !dirty} onClick={() => save()}>Guardar</Button>}
+          {editable && <Button variant="secondary" size="sm" disabled={pending || !dirty} onClick={() => save()}>{tr("Guardar")}</Button>}
           {editable && quote.status !== "aprobada" && (
             <Button size="sm" disabled={pending || !lines.length} onClick={submit}>{totals.needsApproval ? "Pedir aprobación" : "Lista para enviar"}</Button>
           )}
           {canEdit && ["aprobada", "enviada"].includes(quote.status) && !dirty && !order && (
-            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending || provisional} title={provisional ? "Primero cambia al cliente real" : undefined} onClick={accept}>El cliente la aceptó: crear pedido</Button>
+            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending || provisional} title={provisional ? "Primero cambia al cliente real" : undefined} onClick={accept}>{tr("El cliente la aceptó: crear pedido")}</Button>
           )}
           {order && <Button size="sm" variant="secondary" onClick={() => router.push(`/erp/sales/pedidos/${order.id}`)}>Ver pedido {order.folio}</Button>}
           {canEdit && quote.status === "aprobada" && !dirty && (
-            <Button size="sm" disabled={pending} onClick={() => run(() => markQuoteSent(quote.id), "Marcada como enviada; el deal pasó a «Cotización enviada»")}>Marcar como enviada</Button>
+            <Button size="sm" disabled={pending} onClick={() => run(() => markQuoteSent(quote.id), "Marcada como enviada; el deal pasó a «Cotización enviada»")}>{tr("Marcar como enviada")}</Button>
           )}
         </div>
       </div>
@@ -567,6 +573,7 @@ export function QuoteEditor({
  * apartado pasa al pedido). La cantidad de la línea = suma de sus m².
  */
 function SlabPicker({ line, editable, userId, onClose, onDone }: { line: QuoteLine; editable: boolean; userId: string; onClose: () => void; onDone: (ids: string[], qty: number) => void }) {
+  const tr = useTr(ERP_SALES);
   const [slabs, setSlabs] = useState<Slab[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set(line.stock_unit_ids));
   useEffect(() => {
@@ -590,22 +597,22 @@ function SlabPicker({ line, editable, userId, onClose, onDone }: { line: QuoteLi
       open
       onClose={onClose}
       size="lg"
-      title="Placas que eligió el cliente"
+      title={tr("Placas que eligió el cliente")}
       description={`${line.description} · se apartan al aceptar la cotización`}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <span className="text-sm tabular-nums">{sel.size} placas · {formatQty(qty, line.unit_code)}</span>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={onClose}>Cerrar</Button>
-            {editable && <Button onClick={() => onDone([...sel], qty)}>Usar estas placas</Button>}
+            <Button variant="ghost" onClick={onClose}>{tr("Cerrar")}</Button>
+            {editable && <Button onClick={() => onDone([...sel], qty)}>{tr("Usar estas placas")}</Button>}
           </div>
         </div>
       }
     >
       {slabs === null ? (
-        <p className="text-sm text-(--ink-muted)">Cargando placas…</p>
+        <p className="text-sm text-(--ink-muted)">{tr("Cargando placas…")}</p>
       ) : !slabs.length ? (
-        <p className="text-sm text-(--ink-muted)">No hay placas disponibles ni apartadas por ti de este material.</p>
+        <p className="text-sm text-(--ink-muted)">{tr("No hay placas disponibles ni apartadas por ti de este material.")}</p>
       ) : (
         <ul className="divide-y divide-(--border-card) rounded-2xl border border-(--border-card)">
           {slabs.map((s) => (

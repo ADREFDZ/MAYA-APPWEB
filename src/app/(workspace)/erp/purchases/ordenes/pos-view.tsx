@@ -6,11 +6,17 @@ import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/co
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../../sales/shared";
 import { PO_SELECT, PO_STATUS_LABEL, PO_STATUS_TONE, TRANSIT_LABEL, ageDays, fmtDate, supplierName, type PoRow, type PurchaseCosts, type PurchaseTotals } from "../shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 const OPEN = new Set(["emitida", "parcial"]);
 
 /** Lista de OC con las columnas de SPS (P.O.#, fecha, embarque req., antigüedad, SO del proveedor, contenedor…). */
 export function PosView({ initialRows, estado, showCosts, initialTotals }: { initialRows: PoRow[]; estado: string | null; showCosts: boolean; initialTotals: Record<string, number> }) {
+  const tr = useTr(ERP_PURCHASES);
+  const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
   const [totals, setTotals] = useState(initialTotals);
   const [q, setQ] = useState("");
@@ -59,21 +65,21 @@ export function PosView({ initialRows, estado, showCosts, initialTotals }: { ini
 
   return (
     <div className="space-y-4">
-      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por OC, proveedor, SO del proveedor, SIPL o contenedor…" aria-label="Buscar órdenes de compra" />
+      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por OC, proveedor, SO del proveedor, SIPL o contenedor…")} aria-label={tr("Buscar órdenes de compra")} />
       <Table>
         <THead>
           <tr>
-            <TH>OC</TH>
-            <TH>Fecha</TH>
-            <TH>Embarque req.</TH>
-            <TH className="text-right">Antigüedad</TH>
-            <TH>Proveedor</TH>
-            <TH>SO del proveedor</TH>
-            <TH>SIPL · contenedor</TH>
-            <TH>Destino</TH>
-            <TH>Condiciones</TH>
-            {showCosts && <TH className="text-right">Total</TH>}
-            <TH>Estado</TH>
+            <TH>{tr("OC")}</TH>
+            <TH>{tr("Fecha")}</TH>
+            <TH>{tr("Embarque req.")}</TH>
+            <TH className="text-right">{tr("Antigüedad")}</TH>
+            <TH>{tr("Proveedor")}</TH>
+            <TH>{tr("SO del proveedor")}</TH>
+            <TH>{tr("SIPL · contenedor")}</TH>
+            <TH>{tr("Destino")}</TH>
+            <TH>{tr("Condiciones")}</TH>
+            {showCosts && <TH className="text-right">{tr("Total")}</TH>}
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -92,14 +98,14 @@ export function PosView({ initialRows, estado, showCosts, initialTotals }: { ini
                     <span key={s.id} className="block">
                       <Link href={`/erp/purchases/sipl/${s.id}`} className="font-mono hover:underline">{s.folio}</Link>
                       {s.container_number && <span className="text-(--ink-muted)"> · {s.container_number}</span>}
-                      {s.status === "capturada" && <span className="text-(--ink-muted)"> · {TRANSIT_LABEL[s.transit_status]}</span>}
+                      {s.status === "capturada" && <span className="text-(--ink-muted)"> · {tl(TRANSIT_LABEL[s.transit_status])}</span>}
                     </span>
                   ))}
                 </TD>
                 <TD className="text-xs">{r.ship_to?.code ?? "—"}</TD>
                 <TD className="max-w-48 text-xs">{r.payment_terms_text ?? ""}</TD>
                 {showCosts && <TD className="whitespace-nowrap text-right text-xs tabular-nums">{totals[r.id] !== undefined ? money(totals[r.id], r.currency_code) : "—"}</TD>}
-                <TD><Badge tone={PO_STATUS_TONE[r.status]}>{PO_STATUS_LABEL[r.status]}</Badge></TD>
+                <TD><Badge tone={PO_STATUS_TONE[r.status]}>{tl(PO_STATUS_LABEL[r.status])}</Badge></TD>
               </TR>
             );
           })}

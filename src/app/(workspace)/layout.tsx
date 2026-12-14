@@ -7,6 +7,7 @@ import { DEMO_PROFILES, canUseDevSwitcher } from "@/lib/dev-profiles";
 import { getCurrentUser } from "@/lib/session";
 import { getDeviceType } from "@/lib/device";
 import { getLocale } from "@/lib/i18n/server";
+import { I18nProvider } from "@/lib/i18n/client";
 import { createClient } from "@/lib/supabase/server";
 import { FirstLoginPassword } from "./perfil/first-login";
 
@@ -27,6 +28,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   );
 
   return (
+    <I18nProvider locale={locale}>
     <ToastProvider>
       <ConfirmProvider>
       <div data-device={deviceType}>
@@ -47,5 +49,6 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       {canUseDevSwitcher(user) && <DevProfileSwitcher currentEmail={user.email} profiles={DEMO_PROFILES} />}
       </ConfirmProvider>
     </ToastProvider>
+    </I18nProvider>
   );
 }

@@ -48,6 +48,10 @@ import { lifeSteps, type LifeStep } from "@/lib/erp/inventory-search";
 import { productImageUrl } from "@/lib/erp/product-image";
 import { MOVEMENT_SELECT, STOCK_SELECT, type MovementRow, type ProductInfo, type StockPerms, type StockRow } from "./shared";
 import { AdjustBlock, HoldBlock } from "./stock-actions";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 
 type Option = { value: string; label: string };
 type ProductOpt = { id: string; sku: string; name: string; unit_code: string };
@@ -95,6 +99,8 @@ export function InventoryView({
   initialType?: string | null;
   initialWarehouse?: string | null;
 }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState(initialQuery);
@@ -180,7 +186,7 @@ export function InventoryView({
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[240px] flex-1">
           <SegmentedControl
-            label="Vista"
+            label={tr("Vista")}
             size="sm"
             value={view}
             onChange={(v) => { setView(v); setUrlParam("vista", v === "placa" ? "placas" : null); if (v === "material") setUrlParam("filtro", null); }}
@@ -192,11 +198,11 @@ export function InventoryView({
         </div>
         {canManage && (
           <Button onClick={() => setAdding(true)} disabled={!products.length || !warehouses.length} title={!products.length ? "Primero crea productos en el catálogo" : undefined}>
-            + Alta de placa
+            {tr("+ Alta de placa")}
           </Button>
         )}
       </div>
-      {canManage && !products.length && <Alert tone="info">Para dar de alta placas primero crea los productos en el Catálogo de productos.</Alert>}
+      {canManage && !products.length && <Alert tone="info">{tr("Para dar de alta placas primero crea los productos en el Catálogo de productos.")}</Alert>}
       {view === "material" ? (
         <MaterialView
           rows={rows}
@@ -212,10 +218,10 @@ export function InventoryView({
         />
       ) : (
       <>
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por serie, producto, bloque, bundle o ubicación…" aria-label="Buscar en inventario" />
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por serie, producto, bloque, bundle o ubicación…")} aria-label={tr("Buscar en inventario")} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
-          label="Existencia"
+          label={tr("Existencia")}
           size="sm"
           value={status}
           onChange={(v) => { setStatus(v); setUrlParam("filtro", v === "existencia" ? null : v); setUrlParam("vista", v === "existencia" ? "placas" : null); }}
@@ -228,7 +234,7 @@ export function InventoryView({
         />
         {(typeFilter || whFilter) && (
           <div className="flex gap-2">
-            {typeFilter && <Button size="sm" variant="pill" onClick={() => setTypeFilter(null)}>{PRODUCT_TYPE_LABEL[typeFilter as ProductType] ?? typeFilter} ✕</Button>}
+            {typeFilter && <Button size="sm" variant="pill" onClick={() => setTypeFilter(null)}>{tl(PRODUCT_TYPE_LABEL[typeFilter as ProductType]) ?? typeFilter} ✕</Button>}
             {whFilter && <Button size="sm" variant="pill" onClick={() => setWhFilter(null)}>{whFilter} ✕</Button>}
           </div>
         )}
@@ -241,13 +247,13 @@ export function InventoryView({
       <Table>
         <THead>
           <tr>
-            <TH>Serie</TH>
-            <TH>Producto</TH>
-            <TH>Bloque / bundle</TH>
-            <TH>Medidas</TH>
-            <TH className="text-right">Existencia</TH>
-            <TH>Ubicación</TH>
-            <TH>Estado</TH>
+            <TH>{tr("Serie")}</TH>
+            <TH>{tr("Producto")}</TH>
+            <TH>{tr("Bloque / bundle")}</TH>
+            <TH>{tr("Medidas")}</TH>
+            <TH className="text-right">{tr("Existencia")}</TH>
+            <TH>{tr("Ubicación")}</TH>
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -338,6 +344,7 @@ function AddDialog({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [f, setF] = useState<Record<string, string>>({ logistics_status: "recibida", warehouse_id: warehouses[0]?.value ?? "", cost_currency: currencies.includes("USD") ? "USD" : currencies[0] ?? "MXN" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -378,18 +385,18 @@ function AddDialog({
       size="lg"
       dismissible={false}
       onClose={onClose}
-      title="Alta de placa"
-      description="Carga manual. «En tránsito» crea la placa como en el packing list: sin almacén ni existencia hasta que se recibe."
+      title={tr("Alta de placa")}
+      description={tr("Carga manual. «En tránsito» crea la placa como en el packing list: sin almacén ni existencia hasta que se recibe.")}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : "Dar de alta"}</Button>
         </div>
       }
     >
       <div className="space-y-4">
         <SegmentedControl
-          label="Dónde está la placa"
+          label={tr("Dónde está la placa")}
           size="sm"
           value={isTransit ? "en_transito" : "recibida"}
           onChange={(v) => set("logistics_status", v)}
@@ -398,12 +405,12 @@ function AddDialog({
             { value: "en_transito", label: "En tránsito (packing list)" },
           ]}
         />
-        <Field label="Producto *" htmlFor="a-product" error={errors.product_id}>
+        <Field label={tr("Producto *")} htmlFor="a-product" error={errors.product_id}>
           <Combobox
-            label="Producto"
+            label={tr("Producto")}
             value={f.product_id || null}
             onChange={(v) => set("product_id", v)}
-            placeholder="Elige el producto…"
+            placeholder={tr("Elige el producto…")}
             searchable
             options={products.map((p) => ({ value: p.id, label: p.name, hint: `${p.sku} · ${UNIT_SHORT[p.unit_code] ?? p.unit_code}`, keywords: p.sku }))}
           />
@@ -427,21 +434,21 @@ function AddDialog({
             input("qty", `Cantidad (${UNIT_SHORT[product.unit_code] ?? product.unit_code}) *`, { inputMode: "decimal" })
           ) : null}
           {!isTransit && warehouses.length > 1 && (
-            <Field label="Almacén *" htmlFor="a-wh" error={errors.warehouse_id}>
+            <Field label={tr("Almacén *")} htmlFor="a-wh" error={errors.warehouse_id}>
               <Select id="a-wh" value={f.warehouse_id} onChange={(e) => setF((s) => ({ ...s, warehouse_id: e.target.value, location_id: "" }))}>
                 {warehouses.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
               </Select>
             </Field>
           )}
-          {!isTransit && <Field label="Ubicación" htmlFor="a-loc" error={errors.location_id} hint={whLocations.length ? undefined : "Agrega racks o zonas en Catálogos del ERP → Ubicaciones."}>
+          {!isTransit && <Field label={tr("Ubicación")} htmlFor="a-loc" error={errors.location_id} hint={whLocations.length ? undefined : "Agrega racks o zonas en Catálogos del ERP → Ubicaciones."}>
             <Select id="a-loc" value={f.location_id ?? ""} onChange={(e) => set("location_id", e.target.value)} disabled={!whLocations.length}>
-              <option value="">Sin ubicación</option>
+              <option value="">{tr("Sin ubicación")}</option>
               {whLocations.map((l) => <option key={l.id} value={l.id}>{l.code}{l.name ? ` · ${l.name}` : ""}</option>)}
             </Select>
           </Field>}
           {!isTransit && input("received_on", "Fecha de recepción", { type: "date" })}
           {suppliers.length > 0 && (
-            <Field label="Proveedor" htmlFor="a-sup">
+            <Field label={tr("Proveedor")} htmlFor="a-sup">
               <Select id="a-sup" value={f.supplier_id ?? ""} onChange={(e) => set("supplier_id", e.target.value)}>
                 <option value="">—</option>
                 {suppliers.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -451,8 +458,8 @@ function AddDialog({
         </div>
         {canSeeCosts && (
           <div className="grid gap-4 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-3">
-            <p className="text-xs text-(--ink-muted) sm:col-span-3">Costos por unidad (opcional). Solo los ve quien tiene permiso de costos.</p>
-            <Field label="Moneda" htmlFor="a-cur">
+            <p className="text-xs text-(--ink-muted) sm:col-span-3">{tr("Costos por unidad (opcional). Solo los ve quien tiene permiso de costos.")}</p>
+            <Field label={tr("Moneda")} htmlFor="a-cur">
               <Select id="a-cur" value={f.cost_currency} onChange={(e) => set("cost_currency", e.target.value)}>
                 {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
@@ -461,7 +468,7 @@ function AddDialog({
             {!isTransit && input("landed_cost", "Costo aterrizado", { inputMode: "decimal" })}
           </div>
         )}
-        <Field label="Notas" htmlFor="a-notes">
+        <Field label={tr("Notas")} htmlFor="a-notes">
           <Textarea id="a-notes" value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
         </Field>
       </div>
@@ -506,6 +513,8 @@ function UnitDrawer({
   onClose: () => void;
   onChanged: (id: string) => void;
 }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [moves, setMoves] = useState<MovementRow[] | null>(null);
   const [costs, setCosts] = useState<Costs>(null);
@@ -591,7 +600,7 @@ function UnitDrawer({
   const facts: [string, React.ReactNode][] = [
     ["Ubicación", transit ? "En tránsito" : [row.warehouse_code, row.location_code].filter(Boolean).join(" · ") || "—"],
     ["Proveedor", supplierName ?? "—"],
-    ["Tipo", PRODUCT_TYPE_LABEL[row.product_type as ProductType] ?? row.product_type],
+    ["Tipo", tl(PRODUCT_TYPE_LABEL[row.product_type as ProductType]) ?? row.product_type],
     ["Acabado y espesor", [row.finish, row.thickness_mm ? `${Number(row.thickness_mm)} mm` : null].filter(Boolean).join(" · ") || "—"],
     ["Código de barras", row.barcode ?? "—"],
     ["Código anterior", row.supplier_barcode ?? "—"],
@@ -641,12 +650,12 @@ function UnitDrawer({
               <p className="truncate text-sm font-medium text-(--ink)">{row.product_name}</p>
               <p className="truncate text-xs text-(--ink-muted)">{[row.block && `Bloque ${row.block}`, row.bundle && `Bundle ${row.bundle}`, row.supplier_ref && `Prov. ${row.supplier_ref}`, row.barcode].filter(Boolean).join(" · ") || row.sku}</p>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <div><dt className="text-[11px] text-(--ink-muted)">Medidas</dt><dd className="font-medium tabular-nums">{len && wid ? formatDims(len, wid) : "—"}</dd></div>
-                <div><dt className="text-[11px] text-(--ink-muted)">Cantidad</dt><dd className="font-medium tabular-nums">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</dd></div>
+                <div><dt className="text-[11px] text-(--ink-muted)">{tr("Medidas")}</dt><dd className="font-medium tabular-nums">{len && wid ? formatDims(len, wid) : "—"}</dd></div>
+                <div><dt className="text-[11px] text-(--ink-muted)">{tr("Cantidad")}</dt><dd className="font-medium tabular-nums">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</dd></div>
                 <div><dt className="text-[11px] text-(--ink-muted)">{transit ? "Llega" : "Recibida"}</dt><dd className="font-medium">{transit ? "En tránsito" : row.received_on ? fmtDay(row.received_on) : "—"}</dd></div>
               </dl>
             </div>
-            <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
+            <button type="button" onClick={onClose} aria-label={tr("Cerrar")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
               <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" /></svg>
             </button>
           </div>
@@ -654,7 +663,7 @@ function UnitDrawer({
       }
     >
       <div className="space-y-5 px-6 py-5">
-        {remoteChanged && <Alert tone="warning">Otra persona acaba de cambiar esta placa. Revisa antes de guardar o descarta tus cambios para ver la versión más reciente.</Alert>}
+        {remoteChanged && <Alert tone="warning">{tr("Otra persona acaba de cambiar esta placa. Revisa antes de guardar o descarta tus cambios para ver la versión más reciente.")}</Alert>}
 
         {/* Quién la tiene y hasta cuándo (apartado o pedido), visible en todas las pestañas. */}
         <HoldBlock row={row} perms={perms} people={people} onChanged={onChanged} />
@@ -663,7 +672,7 @@ function UnitDrawer({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl
-            label="Sección de la ficha"
+            label={tr("Sección de la ficha")}
             size="sm"
             value={tab}
             onChange={setTab}
@@ -675,9 +684,9 @@ function UnitDrawer({
             ]}
           />
           <div className="flex flex-wrap items-center gap-1">
-            <a href={`/imprimir/etiquetas?placas=${row.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Etiqueta</a>
-            {canManage && row.unit_code === "M2" && !transit && <button type="button" onClick={() => goTo("detalle", "ficha-medidas")} className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Remedir</button>}
-            {perms.adjust && !transit && row.condition_status !== "baja" && <button type="button" onClick={() => goTo("historial", "ficha-ajuste")} className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Proponer ajuste</button>}
+            <a href={`/imprimir/etiquetas?placas=${row.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Etiqueta")}</a>
+            {canManage && row.unit_code === "M2" && !transit && <button type="button" onClick={() => goTo("detalle", "ficha-medidas")} className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Remedir")}</button>}
+            {perms.adjust && !transit && row.condition_status !== "baja" && <button type="button" onClick={() => goTo("historial", "ficha-ajuste")} className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Proponer ajuste")}</button>}
           </div>
         </div>
 
@@ -697,7 +706,7 @@ function UnitDrawer({
             </div>
 
             {canManage && !editing && (
-              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Editar datos de la placa</Button>
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>{tr("Editar datos de la placa")}</Button>
             )}
             {(editing || (!canManage && row.notes)) && (
             <section className="space-y-3">
@@ -708,25 +717,25 @@ function UnitDrawer({
                     <Input id={`d-${k}`} value={info[k] ?? ""} disabled={!canManage} onChange={(e) => setInfo((x) => ({ ...x, [k]: e.target.value }))} />
                   </Field>
                 ))}
-                <Field label="Fecha de recepción" htmlFor="d-rec">
+                <Field label={tr("Fecha de recepción")} htmlFor="d-rec">
                   <Input id="d-rec" type="date" value={info.received_on ?? ""} disabled={!canManage} onChange={(e) => setInfo((x) => ({ ...x, received_on: e.target.value }))} />
                 </Field>
                 {(suppliers.length > 0 || row.supplier_id) && (
-                  <Field label="Proveedor" htmlFor="d-sup" className="sm:col-span-3">
+                  <Field label={tr("Proveedor")} htmlFor="d-sup" className="sm:col-span-3">
                     <Select id="d-sup" value={info.supplier_id ?? ""} disabled={!canManage} onChange={(e) => setInfo((x) => ({ ...x, supplier_id: e.target.value }))}>
                       <option value="">—</option>
                       {suppliers.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
                     </Select>
                   </Field>
                 )}
-                <Field label="Notas" htmlFor="d-notes" className="sm:col-span-3">
+                <Field label={tr("Notas")} htmlFor="d-notes" className="sm:col-span-3">
                   <Textarea id="d-notes" value={info.notes ?? ""} disabled={!canManage} onChange={(e) => setInfo((x) => ({ ...x, notes: e.target.value }))} />
                 </Field>
               </div>
               {canManage && (
                 <div className="flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={() => { setInfo(original); setBaseUpdatedAt(row.updated_at); setEditing(false); }}>{Object.keys(changed).length ? "Descartar" : "Cerrar"}</Button>
-                  {Object.keys(changed).length > 0 && <Button size="sm" onClick={saveInfo} disabled={pending}>Guardar cambios</Button>}
+                  {Object.keys(changed).length > 0 && <Button size="sm" onClick={saveInfo} disabled={pending}>{tr("Guardar cambios")}</Button>}
                 </div>
               )}
             </section>
@@ -737,28 +746,28 @@ function UnitDrawer({
         {tab === "historial" && (
           <>
             {transit ? (
-              canManage ? <ReceiveBlock row={row} warehouses={warehouses} locations={locations} onChanged={onChanged} /> : <Alert tone="info">Esta placa viene en tránsito: todavía no se recibe en bodega.</Alert>
+              canManage ? <ReceiveBlock row={row} warehouses={warehouses} locations={locations} onChanged={onChanged} /> : <Alert tone="info">{tr("Esta placa viene en tránsito: todavía no se recibe en bodega.")}</Alert>
             ) : whLocations.length === 0 && !row.location_id ? null : (
               <section className="space-y-2">
-                <h3 className="text-sm font-medium text-(--ink)">Ubicación actual</h3>
+                <h3 className="text-sm font-medium text-(--ink)">{tr("Ubicación actual")}</h3>
                 {canManage ? (
-                  <Select aria-label="Ubicación" value={row.location_id ?? ""} disabled={pending || !whLocations.length} onChange={(e) => relocate(e.target.value)}>
-                    <option value="">Sin ubicación</option>
+                  <Select aria-label={tr("Ubicación")} value={row.location_id ?? ""} disabled={pending || !whLocations.length} onChange={(e) => relocate(e.target.value)}>
+                    <option value="">{tr("Sin ubicación")}</option>
                     {whLocations.map((l) => <option key={l.id} value={l.id}>{l.code}{l.name ? ` · ${l.name}` : ""}</option>)}
                   </Select>
                 ) : (
                   <p className="text-sm">{row.location_code ?? "Sin ubicación"}</p>
                 )}
-                {canManage && !whLocations.length && <p className="text-xs text-(--ink-muted)">Agrega racks o zonas en Catálogos del ERP → Ubicaciones.</p>}
+                {canManage && !whLocations.length && <p className="text-xs text-(--ink-muted)">{tr("Agrega racks o zonas en Catálogos del ERP → Ubicaciones.")}</p>}
               </section>
             )}
             <div id="ficha-ajuste" className="scroll-mt-4">
               <AdjustBlock row={row} perms={perms} people={people} onChanged={onChanged} />
             </div>
             <section className="space-y-2">
-              <h3 className="text-sm font-medium text-(--ink)">Historial de movimientos</h3>
+              <h3 className="text-sm font-medium text-(--ink)">{tr("Historial de movimientos")}</h3>
               {moves === null ? (
-                <p className="text-sm text-(--ink-muted)">Cargando…</p>
+                <p className="text-sm text-(--ink-muted)">{tr("Cargando…")}</p>
               ) : moves.length ? (
                 <ol className="divide-y divide-(--border-card) rounded-2xl border border-(--border-card)">
                   {moves.map((m) => (
@@ -785,14 +794,14 @@ function UnitDrawer({
 
         {tab === "costos" && canSeeCosts && (
           <section className="space-y-3">
-            <h3 className="text-sm font-medium text-(--ink)">Costo por unidad y de dónde sale</h3>
+            <h3 className="text-sm font-medium text-(--ink)">{tr("Costo por unidad y de dónde sale")}</h3>
             {costs ? (
               <dl className="grid grid-cols-2 gap-2 text-sm sm:max-w-sm">
-                <dt className="text-(--ink-muted)">FOB (packing list)</dt><dd className="text-right tabular-nums">{formatMoney(costs.fob_cost, costs.currency_code)}</dd>
-                <dt className="text-(--ink-muted)">Aterrizado</dt><dd className="text-right tabular-nums">{formatMoney(costs.landed_cost, costs.currency_code)}</dd>
+                <dt className="text-(--ink-muted)">{tr("FOB (packing list)")}</dt><dd className="text-right tabular-nums">{formatMoney(costs.fob_cost, costs.currency_code)}</dd>
+                <dt className="text-(--ink-muted)">{tr("Aterrizado")}</dt><dd className="text-right tabular-nums">{formatMoney(costs.landed_cost, costs.currency_code)}</dd>
               </dl>
             ) : (
-              <p className="text-sm text-(--ink-muted)">Sin costos registrados.</p>
+              <p className="text-sm text-(--ink-muted)">{tr("Sin costos registrados.")}</p>
             )}
             <CostLayers id={row.id} version={movesVersion} />
           </section>
@@ -807,8 +816,9 @@ const fmtDay = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T12:00:00
 
 /** Línea de vida: recibida → apartada → pedido → surtida → entregada. */
 function LifeLine({ steps }: { steps: LifeStep[] }) {
+  const tr = useTr(ERP_INVENTORY);
   return (
-    <ol className="flex items-start" aria-label="Línea de vida de la placa">
+    <ol className="flex items-start" aria-label={tr("Línea de vida de la placa")}>
       {steps.map((s, i) => {
         const on = s.state === "hecho" || s.state === "actual";
         return (
@@ -834,15 +844,17 @@ function LifeLine({ steps }: { steps: LifeStep[] }) {
 // Estados de la placa, como en SPS: logístico, disponibilidad, condición y remanente por separado
 // ---------------------------------------------------------------------------
 function StateBadges({ row }: { row: StockRow }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const transit = row.logistics_status === "en_transito";
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      {transit && <Badge tone="info">En tránsito</Badge>}
-      {(!transit || row.status !== "disponible") && <Badge tone={STOCK_STATUS_TONE[row.status]}>{STOCK_STATUS_LABEL[row.status]}</Badge>}
+      {transit && <Badge tone="info">{tr("En tránsito")}</Badge>}
+      {(!transit || row.status !== "disponible") && <Badge tone={STOCK_STATUS_TONE[row.status]}>{tl(STOCK_STATUS_LABEL[row.status])}</Badge>}
       {row.condition_status !== "buena" && !(transit && row.condition_status === "pendiente_inspeccion") && (
-        <Badge tone={CONDITION_TONE[row.condition_status]}>{CONDITION_LABEL[row.condition_status]}</Badge>
+        <Badge tone={CONDITION_TONE[row.condition_status]}>{tl(CONDITION_LABEL[row.condition_status])}</Badge>
       )}
-      {row.is_remnant && <Badge tone="neutral">Remanente</Badge>}
+      {row.is_remnant && <Badge tone="neutral">{tr("Remanente")}</Badge>}
     </span>
   );
 }
@@ -851,6 +863,8 @@ function StateBadges({ row }: { row: StockRow }) {
 // Tres medidas (packing list, recibida y actual), condición física y remanente
 // ---------------------------------------------------------------------------
 function MeasuresBlock({ row, costs, canManage, onChanged }: { row: StockRow; costs: Costs; canManage: boolean; onChanged: (id: string) => void }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [pending, start] = useTransition();
   const [stage, setStage] = useState<MeasureStage>("actual");
@@ -869,7 +883,7 @@ function MeasuresBlock({ row, costs, canManage, onChanged }: { row: StockRow; co
     start(async () => {
       const r = await setStockUnitMeasure(row.id, stage, { length_cm: len, width_cm: wid });
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(`Medida ${MEASURE_STAGE_LABEL[stage].toLowerCase()} guardada`);
+      toast.ok(`Medida ${tl(MEASURE_STAGE_LABEL[stage]).toLowerCase()} guardada`);
       setLen("");
       setWid("");
       onChanged(row.id);
@@ -890,16 +904,16 @@ function MeasuresBlock({ row, costs, canManage, onChanged }: { row: StockRow; co
 
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-medium text-(--ink)">Medidas y condición</h3>
+      <h3 className="text-sm font-medium text-(--ink)">{tr("Medidas y condición")}</h3>
       <div className="overflow-hidden rounded-2xl border border-(--border-card)">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-(--ink-muted)">
-            <tr><th className="px-4 py-2 font-medium">Etapa</th><th className="px-4 py-2 font-medium">Medidas</th><th className="px-4 py-2 text-right font-medium">Área o cantidad</th>{costs && <><th className="px-4 py-2 text-right font-medium">Costo unitario</th><th className="px-4 py-2 text-right font-medium">Costo total</th><th className="px-4 py-2 font-medium">Costo</th></>}</tr>
+            <tr><th className="px-4 py-2 font-medium">{tr("Etapa")}</th><th className="px-4 py-2 font-medium">{tr("Medidas")}</th><th className="px-4 py-2 text-right font-medium">{tr("Área o cantidad")}</th>{costs && <><th className="px-4 py-2 text-right font-medium">{tr("Costo unitario")}</th><th className="px-4 py-2 text-right font-medium">{tr("Costo total")}</th><th className="px-4 py-2 font-medium">{tr("Costo")}</th></>}</tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
             {lines.map((l) => (
               <tr key={l.stage}>
-                <td className="px-4 py-2">{MEASURE_STAGE_LABEL[l.stage]}</td>
+                <td className="px-4 py-2">{tl(MEASURE_STAGE_LABEL[l.stage])}</td>
                 <td className="px-4 py-2 whitespace-nowrap">{l.dims}</td>
                 <td className="px-4 py-2 text-right tabular-nums whitespace-nowrap">{l.qty ? formatQty(l.qty, row.unit_code) : "—"}</td>
                 {costs && (
@@ -916,29 +930,29 @@ function MeasuresBlock({ row, costs, canManage, onChanged }: { row: StockRow; co
       </div>
       {canManage && row.unit_code === "M2" && (
         <div className="grid items-end gap-3 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
-          <Field label="Capturar medida" htmlFor="m-stage">
+          <Field label={tr("Capturar medida")} htmlFor="m-stage">
             <Select id="m-stage" value={stage} onChange={(e) => setStage(e.target.value as MeasureStage)}>
-              {(["actual", "recibida", "packing_list"] as const).map((v) => <option key={v} value={v}>{MEASURE_STAGE_LABEL[v]}</option>)}
+              {(["actual", "recibida", "packing_list"] as const).map((v) => <option key={v} value={v}>{tl(MEASURE_STAGE_LABEL[v])}</option>)}
             </Select>
           </Field>
-          <Field label="Largo (cm)" htmlFor="m-len"><Input id="m-len" inputMode="decimal" value={len} onChange={(e) => setLen(e.target.value)} /></Field>
-          <Field label="Ancho (cm)" htmlFor="m-wid"><Input id="m-wid" inputMode="decimal" value={wid} onChange={(e) => setWid(e.target.value)} /></Field>
-          <Button size="sm" onClick={saveMeasure} disabled={pending || !len || !wid}>Guardar</Button>
+          <Field label={tr("Largo (cm)")} htmlFor="m-len"><Input id="m-len" inputMode="decimal" value={len} onChange={(e) => setLen(e.target.value)} /></Field>
+          <Field label={tr("Ancho (cm)")} htmlFor="m-wid"><Input id="m-wid" inputMode="decimal" value={wid} onChange={(e) => setWid(e.target.value)} /></Field>
+          <Button size="sm" onClick={saveMeasure} disabled={pending || !len || !wid}>{tr("Guardar")}</Button>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Condición física" htmlFor="m-cond">
+        <Field label={tr("Condición física")} htmlFor="m-cond">
           <Select id="m-cond" value={row.condition_status} disabled={!canManage || pending || row.condition_status === "baja"} onChange={(e) => saveCondition(e.target.value)}>
-            {(["pendiente_inspeccion", "buena", "danada"] as const).map((v) => <option key={v} value={v}>{CONDITION_LABEL[v]}</option>)}
+            {(["pendiente_inspeccion", "buena", "danada"] as const).map((v) => <option key={v} value={v}>{tl(CONDITION_LABEL[v])}</option>)}
             {row.condition_status === "baja" && <option value="baja">{CONDITION_LABEL.baja}</option>}
           </Select>
         </Field>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={row.is_remnant} disabled={!canManage || pending} onChange={(e) => saveRemnant(e.target.checked)} />
-          Es remanente
+          {tr("Es remanente")}
         </label>
       </div>
-      <p className="text-xs text-(--ink-muted)">Las medidas no cambian la existencia. La baja se hará con un ajuste con motivo y aprobación.</p>
+      <p className="text-xs text-(--ink-muted)">{tr("Las medidas no cambian la existencia. La baja se hará con un ajuste con motivo y aprobación.")}</p>
     </section>
   );
 }
@@ -947,6 +961,8 @@ function MeasuresBlock({ row, costs, canManage, onChanged }: { row: StockRow; co
 // Recibir una placa en tránsito
 // ---------------------------------------------------------------------------
 function ReceiveBlock({ row, warehouses, locations, onChanged }: { row: StockRow; warehouses: Option[]; locations: LocationOpt[]; onChanged: (id: string) => void }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Record<string, string>>({ warehouse_id: warehouses[0]?.value ?? "", condition: "pendiente_inspeccion" });
@@ -968,37 +984,37 @@ function ReceiveBlock({ row, warehouses, locations, onChanged }: { row: StockRow
 
   return (
     <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
-      <h3 className="text-sm font-medium text-(--ink)">Recibir en bodega</h3>
+      <h3 className="text-sm font-medium text-(--ink)">{tr("Recibir en bodega")}</h3>
       <p className="text-xs text-(--ink-muted)">
         Viene en tránsito{row.pl_qty ? ` con ${formatQty(row.pl_qty, row.unit_code)} según el packing list` : ""}. Al recibirla entra a la existencia.
         {isArea ? " Deja las medidas vacías si llegó igual que en el packing list." : ""}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {warehouses.length > 1 && (
-          <Field label="Almacén *" htmlFor="r-wh" error={errors.warehouse_id}>
+          <Field label={tr("Almacén *")} htmlFor="r-wh" error={errors.warehouse_id}>
             <Select id="r-wh" value={f.warehouse_id} onChange={(e) => setF((s) => ({ ...s, warehouse_id: e.target.value, location_id: "" }))}>
               {warehouses.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
             </Select>
           </Field>
         )}
-        <Field label="Ubicación" htmlFor="r-loc" error={errors.location_id}>
+        <Field label={tr("Ubicación")} htmlFor="r-loc" error={errors.location_id}>
           <Select id="r-loc" value={f.location_id ?? ""} onChange={(e) => set("location_id", e.target.value)} disabled={!whLocations.length}>
-            <option value="">Sin ubicación</option>
+            <option value="">{tr("Sin ubicación")}</option>
             {whLocations.map((l) => <option key={l.id} value={l.id}>{l.code}{l.name ? ` · ${l.name}` : ""}</option>)}
           </Select>
         </Field>
         {isArea ? (
           <>
-            <Field label="Largo recibido (cm)" htmlFor="r-len" error={errors.length_cm}><Input id="r-len" inputMode="decimal" value={f.length_cm ?? ""} onChange={(e) => set("length_cm", e.target.value)} /></Field>
-            <Field label="Ancho recibido (cm)" htmlFor="r-wid" error={errors.width_cm}><Input id="r-wid" inputMode="decimal" value={f.width_cm ?? ""} onChange={(e) => set("width_cm", e.target.value)} /></Field>
+            <Field label={tr("Largo recibido (cm)")} htmlFor="r-len" error={errors.length_cm}><Input id="r-len" inputMode="decimal" value={f.length_cm ?? ""} onChange={(e) => set("length_cm", e.target.value)} /></Field>
+            <Field label={tr("Ancho recibido (cm)")} htmlFor="r-wid" error={errors.width_cm}><Input id="r-wid" inputMode="decimal" value={f.width_cm ?? ""} onChange={(e) => set("width_cm", e.target.value)} /></Field>
           </>
         ) : (
           <Field label={`Cantidad recibida (${UNIT_SHORT[row.unit_code] ?? row.unit_code})`} htmlFor="r-qty" error={errors.qty}><Input id="r-qty" inputMode="decimal" value={f.qty ?? ""} onChange={(e) => set("qty", e.target.value)} /></Field>
         )}
-        <Field label="Fecha de recepción" htmlFor="r-date" error={errors.received_on}><Input id="r-date" type="date" value={f.received_on ?? ""} onChange={(e) => set("received_on", e.target.value)} /></Field>
-        <Field label="Condición" htmlFor="r-cond">
+        <Field label={tr("Fecha de recepción")} htmlFor="r-date" error={errors.received_on}><Input id="r-date" type="date" value={f.received_on ?? ""} onChange={(e) => set("received_on", e.target.value)} /></Field>
+        <Field label={tr("Condición")} htmlFor="r-cond">
           <Select id="r-cond" value={f.condition} onChange={(e) => set("condition", e.target.value)}>
-            {(["pendiente_inspeccion", "buena", "danada"] as const).map((v) => <option key={v} value={v}>{CONDITION_LABEL[v]}</option>)}
+            {(["pendiente_inspeccion", "buena", "danada"] as const).map((v) => <option key={v} value={v}>{tl(CONDITION_LABEL[v])}</option>)}
           </Select>
         </Field>
       </div>
@@ -1015,6 +1031,7 @@ function ReceiveBlock({ row, warehouses, locations, onChanged }: { row: StockRow
 type CostLayer = { id: string; concept: string; currency_code: string; unit_amount: number; source_ref: string | null; notes: string | null; occurred_on: string };
 
 function CostLayers({ id, version }: { id: string; version: number }) {
+  const tl = useTrLoose(ERP_LABELS);
   const [layers, setLayers] = useState<CostLayer[] | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -1035,7 +1052,7 @@ function CostLayers({ id, version }: { id: string; version: number }) {
       {layers.map((l) => (
         <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
           <span>
-            {COST_CONCEPT_LABEL[l.concept] ?? l.concept}
+            {tl(COST_CONCEPT_LABEL[l.concept]) ?? l.concept}
             <span className="block text-xs text-(--ink-muted)">{l.occurred_on}{l.source_ref ? ` · ${l.source_ref}` : ""}{l.notes ? ` · ${l.notes}` : ""}</span>
           </span>
           <span className="tabular-nums">{formatMoney(l.unit_amount, l.currency_code)}</span>
@@ -1049,16 +1066,17 @@ function CostLayers({ id, version }: { id: string; version: number }) {
 // Mismo lote: las demás placas del mismo bloque (o bundle), para combinar vetas
 // ---------------------------------------------------------------------------
 function LotBlock({ row, rows, onOpen }: { row: StockRow; rows: StockRow[]; onOpen: (id: string) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const key = row.block ? "block" : row.bundle ? "bundle" : null;
   const lot = key ? rows.filter((r) => r.product_id === row.product_id && r[key] === row[key]).sort((a, b) => a.serial.localeCompare(b.serial, "es", { numeric: true })) : [];
-  if (!key) return <p className="text-sm text-(--ink-muted)">Esta placa no tiene bloque ni bundle registrado, así que no se puede saber cuáles son de su mismo lote.</p>;
+  if (!key) return <p className="text-sm text-(--ink-muted)">{tr("Esta placa no tiene bloque ni bundle registrado, así que no se puede saber cuáles son de su mismo lote.")}</p>;
   return (
     <section className="space-y-2">
       <h3 className="text-sm font-medium text-(--ink)">{key === "block" ? `Bloque ${row.block}` : `Bundle ${row.bundle}`} · {lot.length} {lot.length === 1 ? "placa" : "placas"}</h3>
       <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
         <table className="w-full text-sm">
           <thead className="border-b border-(--border-card) text-left text-xs text-(--ink-muted)">
-            <tr><th className="px-4 py-2 font-medium">Serie</th><th className="px-4 py-2 font-medium">Bundle</th><th className="px-4 py-2 font-medium">Núm. prov.</th><th className="px-4 py-2 text-right font-medium">Medidas y cantidad</th><th className="px-4 py-2 font-medium">Estado</th></tr>
+            <tr><th className="px-4 py-2 font-medium">{tr("Serie")}</th><th className="px-4 py-2 font-medium">{tr("Bundle")}</th><th className="px-4 py-2 font-medium">{tr("Núm. prov.")}</th><th className="px-4 py-2 text-right font-medium">{tr("Medidas y cantidad")}</th><th className="px-4 py-2 font-medium">{tr("Estado")}</th></tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
             {lot.map((u) => {
@@ -1078,7 +1096,7 @@ function LotBlock({ row, rows, onOpen }: { row: StockRow; rows: StockRow[]; onOp
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-(--ink-muted)">Cuando existan pedidos, aquí también se verá quién compró placas de este lote.</p>
+      <p className="text-xs text-(--ink-muted)">{tr("Cuando existan pedidos, aquí también se verá quién compró placas de este lote.")}</p>
     </section>
   );
 }

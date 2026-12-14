@@ -7,6 +7,9 @@ import { ERP_ENABLED } from "@/config/features";
 import { docHref } from "@/lib/crm/config";
 import { TASK_KINDS, addBusinessDays, addDays, nextMonday, taskKind, type AgendaItem, type TaskDoc, type TaskKind } from "@/lib/crm/agenda";
 import { createTask } from "@/app/(workspace)/crm/agenda-actions";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_AGENDA } from "@/lib/i18n/phrases/crm-agenda";
+import { useTrLoose } from "@/lib/i18n/client";
 
 const ICONS: Record<TaskKind | "seguimiento", React.ReactNode> = {
   llamada: <path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 13l5 2v3a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2" />,
@@ -60,6 +63,7 @@ const DOC_ICON: Record<TaskDoc["type"], React.ReactNode> = {
 
 /** Etiqueta del documento del ERP de una actividad («Pedido 9006»), con enlace si el ERP está activo. */
 export function DocChip({ doc, auto, className }: { doc: TaskDoc; auto?: boolean; className?: string }) {
+  const tr = useTr(CRM_AGENDA);
   const href = ERP_ENABLED ? docHref(doc.type, doc.id) : null;
   const body = (
     <>
@@ -76,7 +80,7 @@ export function DocChip({ doc, auto, className }: { doc: TaskDoc; auto?: boolean
     className,
   );
   return href ? (
-    <Link href={href} className={cls} title={`Abrir ${doc.label}`} onClick={(e) => e.stopPropagation()}>
+    <Link href={href} className={cls} title={tr("Abrir {name}", { name: doc.label })} onClick={(e) => e.stopPropagation()}>
       {body}
     </Link>
   ) : (
@@ -132,6 +136,8 @@ export function TaskComposer({
   onCreated: (item: AgendaItem) => void;
   onCancel?: () => void;
 }) {
+  const tl = useTrLoose(CRM_AGENDA);
+  const tr = useTr(CRM_AGENDA);
   const toast = useToast();
   const [kind, setKind] = useState<TaskKind>(initialKind ?? "llamada");
   const [text, setText] = useState(initialTitle ?? "");
@@ -173,7 +179,7 @@ export function TaskComposer({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tipo de actividad">
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tr("Tipo de actividad")}>
         {TASK_KINDS.map((k) => (
           <button
             key={k.code}
@@ -187,11 +193,11 @@ export function TaskComposer({
             )}
           >
             <TaskIcon kind={k.code} className="size-5 rounded-full" tone={kind !== k.code} />
-            {k.label}
+            {tl(k.label)}
           </button>
         ))}
       </div>
-      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={SUGGESTED[kind]} aria-label="Qué hay que hacer" maxLength={160} autoFocus={Boolean(initialTitle)} />
+      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={tl(SUGGESTED[kind])} aria-label={tr("Qué hay que hacer")} maxLength={160} autoFocus={Boolean(initialTitle)} />
       <div className="flex flex-wrap items-center gap-1.5">
         {quickDates(today).map((q) => (
           <button
@@ -200,25 +206,25 @@ export function TaskComposer({
             onClick={() => setDate(q.value)}
             className={cn("rounded-full px-2.5 py-1 text-xs font-medium transition-colors", date === q.value ? "bg-(--ink) !text-white" : "bg-(--surface-subtle) text-(--ink) hover:bg-(--border-card)")}
           >
-            {q.label}
+            {tl(q.label)}
           </button>
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <Input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} aria-label="Fecha" className="h-9 w-40" required />
-        <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Hora (opcional)" className="h-9 w-28" step={900} />
-        <span className="text-[11px] text-(--ink-muted)">hora opcional</span>
+        <Input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} aria-label={tr("Fecha")} className="h-9 w-40" required />
+        <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={tr("Hora (opcional)")} className="h-9 w-28" step={900} />
+        <span className="text-[11px] text-(--ink-muted)">{tr("hora opcional")}</span>
       </div>
-      <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Nota (opcional)" aria-label="Nota" maxLength={2000} />
+      <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tr("Nota (opcional)")} aria-label={tr("Nota")} maxLength={2000} />
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex justify-end gap-2">
         {onCancel && (
           <Button size="sm" variant="ghost" onClick={onCancel}>
-            Ahora no
+            {tr("Ahora no")}
           </Button>
         )}
         <Button size="sm" type="submit" disabled={pending}>
-          {pending ? "Agendando…" : "Agendar"}
+          {pending ? tr("Agendando…") : tr("Agendar")}
         </Button>
       </div>
     </form>

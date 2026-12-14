@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { DELIVERY_LINE_SELECT, DELIVERY_SELECT, DELIVERY_SLAB_SELECT, RETURNED_LINE_SELECT, type DeliveryLine, type DeliveryRow, type DeliverySlab, type ReturnedLine } from "../../deliveries-shared";
 import { DeliveryView } from "./delivery-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export const metadata = { title: "Remisión" };
 

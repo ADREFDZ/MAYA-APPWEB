@@ -6,6 +6,8 @@ import { PRODUCT_TYPE_LABEL, formatQty, type ProductType } from "@/lib/erp/inven
 import type { Locale } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser } from "@/lib/session";
+import { getTrLoose } from "@/lib/i18n/server";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 
 type L = { label: string; href?: string; count?: number | null; tone?: "warning" };
 
@@ -15,6 +17,7 @@ type L = { label: string; href?: string; count?: number | null; tone?: "warning"
  * Cada número sale de la base de datos y se actualiza solo (tiempo real).
  */
 export async function InventoryHome({ user, locale }: { user: CurrentUser; locale: Locale }) {
+  const tl = await getTrLoose(ERP_LABELS);
   const en = locale === "en";
   const p = user.permissions;
   const seeStock = p.has("erp.inventory.read") || p.has("erp.inventory.manage");
@@ -103,7 +106,7 @@ export async function InventoryHome({ user, locale }: { user: CurrentUser; local
         )}
         {seeStock && (
           <Card icon="catalog" title={en ? "Inventory by Type" : "Por tipo"} links={(Object.keys(PRODUCT_TYPE_LABEL) as ProductType[]).map((t) => ({
-            label: PRODUCT_TYPE_LABEL[t], href: `/erp/inventory/busqueda?tipo=${t}`, count: byType[t] ?? 0,
+            label: tl(PRODUCT_TYPE_LABEL[t]), href: `/erp/inventory/busqueda?tipo=${t}`, count: byType[t] ?? 0,
           }))} />
         )}
         {seeAdjust && (

@@ -6,6 +6,8 @@ import { MenuItem, MenuLabel, Popover } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
 import { SPRING } from "@/lib/motion";
 import { setItemDone, setModuleStatus } from "../actions";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export type ModuleRow = {
   code: string;
@@ -53,6 +55,7 @@ function moduleProgress(m: ModuleRow) {
 }
 
 export function ProgressView({ modules: initial, checks, templates, canEdit }: { modules: ModuleRow[]; checks: QualityRow[]; templates: TemplateSummary[]; canEdit: boolean }) {
+  const tr = useTr(ERP_SALES);
   const [modules, setModules] = useState(initial);
   const [phase, setPhase] = useState<string>(() => String(PHASES.find((p) => initial.some((m) => m.phase === p.n && m.status !== "listo"))?.n ?? 0));
   const [section, setSection] = useState<"modulos" | "calidad" | "plantillas">("modulos");
@@ -98,7 +101,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
       {/* Resumen general */}
       <section className="maya-stagger grid gap-4 rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card) lg:grid-cols-[220px_1fr]">
         <div>
-          <p className="text-xs font-medium text-(--ink-muted)">Avance total del ERP</p>
+          <p className="text-xs font-medium text-(--ink-muted)">{tr("Avance total del ERP")}</p>
           <p className="mt-1 text-4xl font-medium tracking-tight text-(--ink)">
             <AnimatedNumber value={Math.round(total)} suffix="%" />
           </p>
@@ -133,7 +136,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
       </section>
 
       <SegmentedControl
-        label="Sección"
+        label={tr("Sección")}
         value={section}
         onChange={setSection}
         options={[
@@ -153,7 +156,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                 </h2>
                 <p className="text-xs text-(--ink-muted)">{current.goal}</p>
               </div>
-              <SegmentedControl label="Fase" size="sm" value={phase} onChange={setPhase} options={PHASES.map((p) => ({ value: String(p.n), label: `F${p.n}` }))} />
+              <SegmentedControl label={tr("Fase")} size="sm" value={phase} onChange={setPhase} options={PHASES.map((p) => ({ value: String(p.n), label: `F${p.n}` }))} />
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {current.list.map((m, i) => (
@@ -166,8 +169,8 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
         {section === "calidad" && (
           <section className="rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
             <header className="border-b border-(--border-card) px-5 py-4">
-              <h2 className="text-base font-medium text-(--ink)">Calidad de los datos de SPS</h2>
-              <p className="mt-0.5 text-xs text-(--ink-muted)">Se calculan solos con cada importación de prueba (Fase 6). Hasta entonces no se importa ningún dato.</p>
+              <h2 className="text-base font-medium text-(--ink)">{tr("Calidad de los datos de SPS")}</h2>
+              <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("Se calculan solos con cada importación de prueba (Fase 6). Hasta entonces no se importa ningún dato.")}</p>
             </header>
             <ul className="divide-y divide-(--border-card)">
               {checks.map((c, i) => (
@@ -188,7 +191,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
 
         {section === "plantillas" && (
           <section className="space-y-3">
-            <p className="text-xs text-(--ink-muted)">Cada plantilla sabe leer un Excel de SPS: qué columna va a dónde, qué es obligatorio y qué revisar. Están probadas con datos de ejemplo; los datos reales se cargan hasta la Fase 6.</p>
+            <p className="text-xs text-(--ink-muted)">{tr("Cada plantilla sabe leer un Excel de SPS: qué columna va a dónde, qué es obligatorio y qué revisar. Están probadas con datos de ejemplo; los datos reales se cargan hasta la Fase 6.")}</p>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {templates.map((t, i) => (
                 <article key={t.code} className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)" style={{ animationDelay: `${i * 40}ms` }}>
@@ -197,7 +200,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                       <p className="text-sm font-medium text-(--ink)">{t.name}</p>
                       <p className="text-xs text-(--ink-muted)">SPS: «{t.spsReport}»</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-ok/15 px-2.5 py-1 text-[11px] font-medium text-ok">Lista · sin importar</span>
+                    <span className="shrink-0 rounded-full bg-ok/15 px-2.5 py-1 text-[11px] font-medium text-ok">{tr("Lista · sin importar")}</span>
                   </div>
                   <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
                     {[
@@ -223,6 +226,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
 }
 
 function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; index: number; canEdit: boolean; onStatus: (s: ModuleRow["status"]) => void; onItem: (id: string, done: boolean) => void }) {
+  const tr = useTr(ERP_SALES);
   const st = STATUS[m.status];
   const done = m.items.filter((i) => i.done).length;
   const pct = moduleProgress(m);
@@ -243,7 +247,7 @@ function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; ind
           <Popover label={`Estado de ${m.name}`} align="right" trigger={() => pill}>
             {() => (
               <>
-                <MenuLabel>Estado</MenuLabel>
+                <MenuLabel>{tr("Estado")}</MenuLabel>
                 {(Object.keys(STATUS) as ModuleRow["status"][]).map((s) => (
                   <MenuItem key={s} onClick={() => onStatus(s)} icon={<span className={cn("size-2 rounded-full", STATUS[s].dot)} />} hint={m.status === s ? "✓" : undefined}>
                     {STATUS[s].label}

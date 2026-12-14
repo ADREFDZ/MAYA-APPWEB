@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { loadEditorData } from "../editor-data";
 import { PoEditor } from "../po-editor";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "Nueva orden de compra" };
 

@@ -1,6 +1,8 @@
 import { getLocale } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/session";
 import { InventoryHome } from "../_section/inventory-home";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 export const metadata = { title: "Inventario" };
 

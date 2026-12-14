@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { CustomerPricesView, type CustomerPrice } from "./customer-prices-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export const metadata = { title: "Precios por cliente" };
 
@@ -12,6 +14,7 @@ export const metadata = { title: "Precios por cliente" };
  * cuenta, con inicio y vencimiento opcional. Al cotizar a ese cliente, la línea toma este precio antes que la lista.
  */
 export default async function PreciosClientePage() {
+  const tr = await getTr(ERP_LISTS);
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const p = user.permissions;
   if (!p.has("erp.catalog.read") && !p.has("erp.catalog.manage")) redirect("/");
@@ -23,8 +26,8 @@ export default async function PreciosClientePage() {
   ]);
   return (
     <div className="space-y-6">
-      <PageHeader title={locale === "en" ? "Customer Price List" : "Precios por cliente"} description="Precio especial de un producto para un cliente. Al cotizarle, la línea toma este precio antes que la lista." />
-      {rows.error && <Alert tone="danger">No se pudieron cargar los precios por cliente. Revisa que se haya corrido la migración 20261119120000.</Alert>}
+      <PageHeader title={locale === "en" ? "Customer Price List" : "Precios por cliente"} description={tr("Precio especial de un producto para un cliente. Al cotizarle, la línea toma este precio antes que la lista.")} />
+      {rows.error && <Alert tone="danger">{tr("No se pudieron cargar los precios por cliente. Revisa que se haya corrido la migración 20261119120000.")}</Alert>}
       <CustomerPricesView
         initialRows={(rows.data ?? []) as unknown as CustomerPrice[]}
         products={(products.data ?? []) as { id: string; sku: string; name: string; unit_code: string }[]}

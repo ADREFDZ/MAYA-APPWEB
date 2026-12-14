@@ -4,8 +4,12 @@ import { loadPeople } from "@/lib/crm/data";
 import { loadAgenda } from "@/lib/crm/agenda-data";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { AgendaView } from "@/components/crm/agenda/agenda-view";
+import { getTr } from "@/lib/i18n/server";
+import { CRM_PAGES } from "@/lib/i18n/phrases/crm-pages";
 
-export const metadata = { title: "Agenda" };
+export async function generateMetadata() {
+  return { title: (await getTr(CRM_PAGES))("Agenda") };
+}
 
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ vendedor?: string }> }) {
   const [{ vendedor }, user] = await Promise.all([searchParams, getCurrentUser()]);

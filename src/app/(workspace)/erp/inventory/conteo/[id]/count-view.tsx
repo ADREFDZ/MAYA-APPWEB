@@ -9,6 +9,10 @@ import { formatDate } from "@/lib/crm/config";
 import { STOCK_STATUS_LABEL, formatQty, type StockStatus } from "@/lib/erp/inventory";
 import { cancelCount, closeCount, removeScan, scanCode, type ScanResult } from "../actions";
 import { COUNT_STATUS, type CountRow } from "../counts-view";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 
 export type CountDetail = Omit<CountRow, "inventory_count_scans"> & { close_notes: string | null };
 export type ExpectedRow = {
@@ -32,6 +36,8 @@ const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-d
 export function CountView({ count, expected, initialScans, locations, people, perms }: {
   count: CountDetail; expected: ExpectedRow[]; initialScans: ScanRow[]; locations: { value: string; label: string }[]; people: Record<string, string>; perms: { count: boolean; close: boolean };
 }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const router = useRouter();
   const toast = useToast();
   const [scans, setScans] = useState(initialScans);
@@ -94,7 +100,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
       d.result === "encontrada"
         ? { tone: "ok", text: `✓ ${d.serial} · ${d.product}` }
         : d.result === "no_esperada"
-          ? { tone: "warning", text: `${d.serial} · ${d.product}: no estaba en lo esperado (${d.status ? STOCK_STATUS_LABEL[d.status as StockStatus] ?? d.status : "otra bodega"}).` }
+          ? { tone: "warning", text: `${d.serial} · ${d.product}: no estaba en lo esperado (${d.status ? tl(STOCK_STATUS_LABEL[d.status as StockStatus]) ?? d.status : "otra bodega"}).` }
           : { tone: "danger", text: `«${d.code}» no existe en el sistema. Apártala para revisarla.` },
     );
     // Optimista: el eco del tiempo real reemplaza el id temporal.
@@ -150,7 +156,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
       <BackLink fallback="/erp/inventory/conteo" fallbackLabel="Conteos físicos" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">Conteo <span className="font-mono">{count.folio}</span></h1>
+          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{tr("Conteo")} <span className="font-mono">{count.folio}</span></h1>
           <p className="mt-1 text-xs text-(--ink-muted)">
             {count.warehouses?.code} · {count.products ? count.products.name : "Toda la bodega"} · abierto el {formatDate(count.started_at)} por {(count.started_by && people[count.started_by]) || "—"}
             {count.closed_at && ` · ${count.status === "cerrado" ? "cerrado" : "cancelado"} el ${formatDate(count.closed_at)} por ${(count.closed_by && people[count.closed_by]) || "—"}`}
@@ -158,8 +164,8 @@ export function CountView({ count, expected, initialScans, locations, people, pe
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={COUNT_STATUS[count.status].tone}>{COUNT_STATUS[count.status].label}</Badge>
-          {open && perms.count && <Button size="sm" variant="ghost" onClick={cancel} disabled={pending}>Cancelar conteo</Button>}
-          {open && perms.close && <Button size="sm" onClick={() => setClosing(true)}>Cerrar conteo</Button>}
+          {open && perms.count && <Button size="sm" variant="ghost" onClick={cancel} disabled={pending}>{tr("Cancelar conteo")}</Button>}
+          {open && perms.close && <Button size="sm" onClick={() => setClosing(true)}>{tr("Cerrar conteo")}</Button>}
         </div>
       </div>
 
@@ -180,7 +186,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
       {open && perms.count && (
         <Card className="space-y-3 p-5">
           <div className="grid gap-3 sm:grid-cols-[1fr_220px_auto] sm:items-end">
-            <Field label="Escanea el código de barras (o escribe la serie y Enter)" htmlFor="scan">
+            <Field label={tr("Escanea el código de barras (o escribe la serie y Enter)")} htmlFor="scan">
               <Input
                 id="scan"
                 autoFocus
@@ -194,27 +200,27 @@ export function CountView({ count, expected, initialScans, locations, people, pe
                   }
                 }}
                 className="font-mono text-lg"
-                placeholder="MSI…"
+                placeholder={tr("MSI…")}
               />
             </Field>
             {locations.length > 0 && (
               <div>
-                <p className="mb-1.5 text-sm font-medium text-(--ink)">Rack (opcional)</p>
-                <Combobox label="Rack" value={location} onChange={setLocation} options={locations} allowClear placeholder="Sin rack" />
+                <p className="mb-1.5 text-sm font-medium text-(--ink)">{tr("Rack (opcional)")}</p>
+                <Combobox label={tr("Rack")} value={location} onChange={setLocation} options={locations} allowClear placeholder={tr("Sin rack")} />
               </div>
             )}
-            <Button onClick={() => void submitScan()} disabled={!code.trim()}>Registrar</Button>
+            <Button onClick={() => void submitScan()} disabled={!code.trim()}>{tr("Registrar")}</Button>
           </div>
           {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
         </Card>
       )}
       {count.close_notes && <Alert tone="info">Notas al cerrar: {count.close_notes}</Alert>}
 
-      <SegmentedControl label="Vista" size="sm" value={tab} onChange={setTab} options={tabs} />
+      <SegmentedControl label={tr("Vista")} size="sm" value={tab} onChange={setTab} options={tabs} />
 
       {tab === "faltan" ? (
         <Table>
-          <THead><tr><TH>Serie</TH><TH>Código</TH><TH>Producto</TH><TH>Bloque / Bundle</TH><TH>Rack</TH><TH>Estado</TH><TH className="text-right">Cantidad</TH></tr></THead>
+          <THead><tr><TH>{tr("Serie")}</TH><TH>{tr("Código")}</TH><TH>{tr("Producto")}</TH><TH>{tr("Bloque / Bundle")}</TH><TH>{tr("Rack")}</TH><TH>{tr("Estado")}</TH><TH className="text-right">{tr("Cantidad")}</TH></tr></THead>
           <tbody>
             {missing.map((e) => (
               <TR key={e.stock_unit_id}>
@@ -223,7 +229,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
                 <TD className="text-sm">{e.stock_units?.products?.name}</TD>
                 <TD className="text-sm">{[e.stock_units?.block, e.stock_units?.bundle].filter(Boolean).join(" / ") || "—"}</TD>
                 <TD className="text-sm">{e.stock_units?.warehouse_locations?.code ?? "—"}</TD>
-                <TD className="text-sm">{e.stock_units ? STOCK_STATUS_LABEL[e.stock_units.status] : "—"}</TD>
+                <TD className="text-sm">{e.stock_units ? tl(STOCK_STATUS_LABEL[e.stock_units.status]) : "—"}</TD>
                 <TD className="text-right tabular-nums">{formatQty(e.qty, e.stock_units?.products?.unit_code ?? "M2")}</TD>
               </TR>
             ))}
@@ -232,7 +238,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
         </Table>
       ) : (
         <Table>
-          <THead><tr><TH>Hora</TH><TH>Código</TH><TH>Serie</TH><TH>Producto</TH><TH>Resultado</TH><TH>Por</TH>{open && perms.count && <TH />}</tr></THead>
+          <THead><tr><TH>{tr("Hora")}</TH><TH>{tr("Código")}</TH><TH>{tr("Serie")}</TH><TH>{tr("Producto")}</TH><TH>{tr("Resultado")}</TH><TH>{tr("Por")}</TH>{open && perms.count && <TH />}</tr></THead>
           <tbody>
             {scanList.map((s) => (
               <TR key={s.id} className={cn(flash === s.id && "maya-row-flash")} onAnimationEnd={() => flash === s.id && setFlash(null)}>
@@ -243,11 +249,11 @@ export function CountView({ count, expected, initialScans, locations, people, pe
                 <TD><Badge tone={RESULT[s.result].tone}>{RESULT[s.result].label}</Badge></TD>
                 <TD className="text-sm">{(s.scanned_by && people[s.scanned_by]) || "—"}</TD>
                 {open && perms.count && (
-                  <TD className="text-right"><Button size="sm" variant="ghost" onClick={() => undo(s)} disabled={pending || s.id.startsWith("tmp-")}>Quitar</Button></TD>
+                  <TD className="text-right"><Button size="sm" variant="ghost" onClick={() => undo(s)} disabled={pending || s.id.startsWith("tmp-")}>{tr("Quitar")}</Button></TD>
                 )}
               </TR>
             ))}
-            {!scanList.length && <EmptyRow colSpan={open && perms.count ? 7 : 6}>Sin escaneos aquí.</EmptyRow>}
+            {!scanList.length && <EmptyRow colSpan={open && perms.count ? 7 : 6}>{tr("Sin escaneos aquí.")}</EmptyRow>}
           </tbody>
         </Table>
       )}
@@ -259,7 +265,7 @@ export function CountView({ count, expected, initialScans, locations, people, pe
         description={`Encontradas ${found} de ${count.expected_units}. Faltan ${missing.length}.`}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setClosing(false)}>Seguir contando</Button>
+            <Button variant="ghost" onClick={() => setClosing(false)}>{tr("Seguir contando")}</Button>
             <Button onClick={finish} disabled={pending}>{pending ? "Cerrando…" : "Cerrar conteo"}</Button>
           </>
         }
@@ -270,8 +276,8 @@ export function CountView({ count, expected, initialScans, locations, people, pe
             checked={propose}
             onChange={(e) => setPropose(e.target.checked)}
           />
-          <p className="text-xs text-(--ink-muted)">Los ajustes quedan pendientes de aprobar en Ajustes (salvo que tú puedas aprobarlos). Las placas apartadas o asignadas a un pedido no se ajustan: se quedan para revisarlas. Las no registradas y no esperadas se revisan a mano.</p>
-          <Field label="Notas" htmlFor="close-notes">
+          <p className="text-xs text-(--ink-muted)">{tr("Los ajustes quedan pendientes de aprobar en Ajustes (salvo que tú puedas aprobarlos). Las placas apartadas o asignadas a un pedido no se ajustan: se quedan para revisarlas. Las no registradas y no esperadas se revisan a mano.")}</p>
+          <Field label={tr("Notas")} htmlFor="close-notes">
             <Textarea id="close-notes" value={closeNotes} onChange={(e) => setCloseNotes(e.target.value)} />
           </Field>
         </div>

@@ -11,6 +11,10 @@ import { money } from "../../shared";
 import { FULFILLMENT_LABEL } from "../../orders-shared";
 import { authorizeDelivery, cancelDelivery, confirmDelivery, createReturn, prepareDelivery } from "../../deliveries-actions";
 import { DELIVERY_STATUS_LABEL, DELIVERY_STATUS_TONE, RETURN_CONDITION_LABEL, RETURN_REASON_LABEL, type DeliveryLine, type DeliveryRow, type DeliverySlab, type ReturnedLine } from "../../deliveries-shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
@@ -45,6 +49,8 @@ export function DeliveryView({
   canCancel: boolean;
   topic: string;
 }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -96,9 +102,9 @@ export function DeliveryView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={DELIVERY_STATUS_TONE[d.status]}>{DELIVERY_STATUS_LABEL[d.status]}</Badge>
-          <a href={`/imprimir/remision/${d.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Imprimir</a>
-          {open && canCancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>Cancelar</Button>}
+          <Badge tone={DELIVERY_STATUS_TONE[d.status]}>{tl(DELIVERY_STATUS_LABEL[d.status])}</Badge>
+          <a href={`/imprimir/remision/${d.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
+          {open && canCancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{tr("Cancelar")}</Button>}
         </div>
       </div>
 
@@ -121,11 +127,11 @@ export function DeliveryView({
         <Alert tone="danger">Cancelada{d.cancel_reason ? `: ${d.cancel_reason}` : "."}</Alert>
       )}
 
-      {stale && <Alert tone="info">Otra persona actualizó esta hoja; ya ves la versión más reciente.</Alert>}
+      {stale && <Alert tone="info">{tr("Otra persona actualizó esta hoja; ya ves la versión más reciente.")}</Alert>}
       {needsAuth && (
         <Alert tone="warning">
           El pedido tiene saldo por cobrar de {money(balance, cur)}. Para que salga el material, Gerencia o Cobranza debe autorizarlo.
-          {canAuthorize && <Button size="sm" className="ml-3" onClick={() => setDialog("authorize")}>Autorizar salida con saldo</Button>}
+          {canAuthorize && <Button size="sm" className="ml-3" onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</Button>}
         </Alert>
       )}
       {d.authorized_at && (
@@ -137,20 +143,20 @@ export function DeliveryView({
 
       {/* Cabecera */}
       <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Info label="Cliente" value={customer} />
-        <Info label="Obra" value={o?.project_name ?? "—"} />
-        <Info label="OC del cliente" value={o?.customer_po ?? "—"} />
-        <Info label="Tipo" value={FULFILLMENT_LABEL[d.fulfillment_type]} />
-        <Info label="Fecha solicitada" value={d.requested_date ? fmtDate(d.requested_date) : "—"} />
-        <Info label="Enviar a" value={d.fulfillment_type === "recoge" ? "Recoge en bodega" : (d.ship_to ?? "—")} />
-        <Info label="Saldo del pedido" value={money(balance, cur)} />
-        <Info label="Notas" value={d.notes ?? "—"} />
+        <Info label={tr("Cliente")} value={customer} />
+        <Info label={tr("Obra")} value={o?.project_name ?? "—"} />
+        <Info label={tr("OC del cliente")} value={o?.customer_po ?? "—"} />
+        <Info label={tr("Tipo")} value={tl(FULFILLMENT_LABEL[d.fulfillment_type])} />
+        <Info label={tr("Fecha solicitada")} value={d.requested_date ? fmtDate(d.requested_date) : "—"} />
+        <Info label={tr("Enviar a")} value={d.fulfillment_type === "recoge" ? "Recoge en bodega" : (d.ship_to ?? "—")} />
+        <Info label={tr("Saldo del pedido")} value={money(balance, cur)} />
+        <Info label={tr("Notas")} value={d.notes ?? "—"} />
         {d.status === "entregada" && (
           <>
-            <Info label="Salió el" value={d.delivered_on ? fmtDate(d.delivered_on) : "—"} />
-            <Info label="Recibió" value={d.received_by_name ?? "—"} />
-            <Info label="Vehículo · chofer" value={[d.vehicle, d.driver].filter(Boolean).join(" · ") || "—"} />
-            <Info label="Confirmó (Almacén)" value={name(d.delivered_by)} />
+            <Info label={tr("Salió el")} value={d.delivered_on ? fmtDate(d.delivered_on) : "—"} />
+            <Info label={tr("Recibió")} value={d.received_by_name ?? "—"} />
+            <Info label={tr("Vehículo · chofer")} value={[d.vehicle, d.driver].filter(Boolean).join(" · ") || "—"} />
+            <Info label={tr("Confirmó (Almacén)")} value={name(d.delivered_by)} />
           </>
         )}
       </section>
@@ -160,16 +166,16 @@ export function DeliveryView({
         <table className="w-full min-w-[860px] text-xs">
           <thead className="bg-(--surface-subtle) text-(--ink-muted)">
             <tr>
-              <th className="px-3 py-2 text-left font-medium">Producto</th>
-              <th className="px-3 py-2 text-left font-medium">Serie</th>
-              <th className="px-3 py-2 text-left font-medium">Código</th>
-              <th className="px-3 py-2 text-left font-medium">Bloque</th>
-              <th className="px-3 py-2 text-left font-medium">Bundle</th>
-              <th className="px-3 py-2 text-left font-medium">Ubicación</th>
-              <th className="px-3 py-2 text-left font-medium">Rack</th>
-              <th className="px-3 py-2 text-right font-medium">Medidas</th>
-              <th className="px-3 py-2 text-right font-medium">Cantidad</th>
-              {d.status === "entregada" && <th className="px-3 py-2 text-left font-medium">Devolución</th>}
+              <th className="px-3 py-2 text-left font-medium">{tr("Producto")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Serie")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Código")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Bloque")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Bundle")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Ubicación")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Rack")}</th>
+              <th className="px-3 py-2 text-right font-medium">{tr("Medidas")}</th>
+              <th className="px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
+              {d.status === "entregada" && <th className="px-3 py-2 text-left font-medium">{tr("Devolución")}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
@@ -194,7 +200,7 @@ export function DeliveryView({
                       {returned[l.id] ? (
                         <span title={returned[l.id].sales_returns?.notes ?? undefined}>
                           <Badge tone="warning">Devuelta {returned[l.id].sales_returns?.folio}</Badge>
-                          <span className="block text-(--ink-muted)">{RETURN_REASON_LABEL[returned[l.id].sales_returns?.reason ?? ""] ?? ""} · {RETURN_CONDITION_LABEL[returned[l.id].condition_status] ?? ""}</span>
+                          <span className="block text-(--ink-muted)">{tl(RETURN_REASON_LABEL[returned[l.id].sales_returns?.reason ?? ""]) ?? ""} · {tl(RETURN_CONDITION_LABEL[returned[l.id].condition_status]) ?? ""}</span>
                         </span>
                       ) : (
                         ""
@@ -217,7 +223,7 @@ export function DeliveryView({
 
       {d.status === "entregada" && canWarehouse && lines.some((l) => !returned[l.id]) && (
         <div className="flex justify-end">
-          <Button size="sm" variant="secondary" onClick={() => setDialog("return")}>Registrar devolución</Button>
+          <Button size="sm" variant="secondary" onClick={() => setDialog("return")}>{tr("Registrar devolución")}</Button>
         </div>
       )}
 
@@ -227,8 +233,8 @@ export function DeliveryView({
           <p className="text-xs text-(--ink-muted)">{canWarehouse ? "Almacén: prepara el material y confirma la salida al entregarlo." : "Almacén prepara y confirma la salida."}</p>
           {canWarehouse && (
             <div className="flex gap-2">
-              {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>Marcar como surtida</Button>}
-              <Button size="sm" disabled={pending || needsAuth} title={needsAuth ? "Falta la autorización por saldo" : undefined} onClick={() => setDialog("confirm")}>Confirmar salida</Button>
+              {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>{tr("Marcar como surtida")}</Button>}
+              <Button size="sm" disabled={pending || needsAuth} title={needsAuth ? "Falta la autorización por saldo" : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
             </div>
           )}
         </div>
@@ -245,10 +251,10 @@ export function DeliveryView({
       )}
       {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), "Salida confirmada: el material ya no está en existencia")} />}
       {dialog === "authorize" && (
-        <TextDialog title="Autorizar salida con saldo" description={`Saldo por cobrar: ${money(balance, cur)}. Queda registrado con tu nombre.`} label="Motivo" pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
+        <TextDialog title={tr("Autorizar salida con saldo")} description={`Saldo por cobrar: ${money(balance, cur)}. Queda registrado con tu nombre.`} label={tr("Motivo")} pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
       )}
       {dialog === "cancel" && (
-        <TextDialog title={`Cancelar ${d.folio}`} description="Las placas siguen asignadas al pedido." label="Motivo" pending={pending} confirm="Cancelar hoja" danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), "Hoja de surtido cancelada")} />
+        <TextDialog title={`Cancelar ${d.folio}`} description={tr("Las placas siguen asignadas al pedido.")} label={tr("Motivo")} pending={pending} confirm="Cancelar hoja" danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), "Hoja de surtido cancelada")} />
       )}
     </div>
   );
@@ -264,33 +270,35 @@ function Info({ label, value }: { label: string; value: string }) {
 }
 
 function ConfirmDialog({ pending, onClose, onSave }: { pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+  const tr = useTr(ERP_SALES);
   const [v, setV] = useState({ delivered_on: today(), received_by_name: "", vehicle: "", driver: "", delivery_notes: "" });
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
   return (
     <Dialog
       open
       onClose={onClose}
-      title="Confirmar salida (remisión)"
-      description="Al confirmar, cada placa sale del inventario y queda «entregada» hasta que se facture."
+      title={tr("Confirmar salida (remisión)")}
+      description={tr("Al confirmar, cada placa sale del inventario y queda «entregada» hasta que se facture.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button disabled={pending || !v.received_by_name.trim()} onClick={() => onSave({ ...v, vehicle: v.vehicle || null, driver: v.driver || null, delivery_notes: v.delivery_notes || null })}>Confirmar salida</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button disabled={pending || !v.received_by_name.trim()} onClick={() => onSave({ ...v, vehicle: v.vehicle || null, driver: v.driver || null, delivery_notes: v.delivery_notes || null })}>{tr("Confirmar salida")}</Button>
         </div>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Fecha de salida" htmlFor="dl-date"><Input id="dl-date" type="date" max={today()} {...f("delivered_on")} /></Field>
-        <Field label="Recibe *" htmlFor="dl-rec" hint="Nombre de quien recibe o recoge."><Input id="dl-rec" maxLength={200} {...f("received_by_name")} /></Field>
-        <Field label="Vehículo" htmlFor="dl-veh"><Input id="dl-veh" maxLength={120} {...f("vehicle")} /></Field>
-        <Field label="Chofer" htmlFor="dl-drv"><Input id="dl-drv" maxLength={120} {...f("driver")} /></Field>
-        <Field label="Notas de la entrega" htmlFor="dl-notes" className="sm:col-span-2"><Textarea id="dl-notes" rows={2} maxLength={1000} {...f("delivery_notes")} /></Field>
+        <Field label={tr("Fecha de salida")} htmlFor="dl-date"><Input id="dl-date" type="date" max={today()} {...f("delivered_on")} /></Field>
+        <Field label={tr("Recibe *")} htmlFor="dl-rec" hint={tr("Nombre de quien recibe o recoge.")}><Input id="dl-rec" maxLength={200} {...f("received_by_name")} /></Field>
+        <Field label={tr("Vehículo")} htmlFor="dl-veh"><Input id="dl-veh" maxLength={120} {...f("vehicle")} /></Field>
+        <Field label={tr("Chofer")} htmlFor="dl-drv"><Input id="dl-drv" maxLength={120} {...f("driver")} /></Field>
+        <Field label={tr("Notas de la entrega")} htmlFor="dl-notes" className="sm:col-span-2"><Textarea id="dl-notes" rows={2} maxLength={1000} {...f("delivery_notes")} /></Field>
       </div>
     </Dialog>
   );
 }
 
 function TextDialog({ title, description, label, confirm, danger, pending, onClose, onSave }: { title: string; description: string; label: string; confirm: string; danger?: boolean; pending: boolean; onClose: () => void; onSave: (t: string) => void }) {
+  const tr = useTr(ERP_SALES);
   const [t, setT] = useState("");
   return (
     <Dialog
@@ -300,7 +308,7 @@ function TextDialog({ title, description, label, confirm, danger, pending, onClo
       description={description}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
           <Button variant={danger ? "danger" : "primary"} disabled={pending || !t.trim()} onClick={() => onSave(t)}>{confirm}</Button>
         </div>
       }
@@ -311,6 +319,7 @@ function TextDialog({ title, description, label, confirm, danger, pending, onClo
 }
 
 function ReturnDialog({ lines, slabs, pending, onClose, onSave }: { lines: DeliveryLine[]; slabs: Record<string, DeliverySlab>; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+  const tr = useTr(ERP_SALES);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
@@ -323,11 +332,11 @@ function ReturnDialog({ lines, slabs, pending, onClose, onSave }: { lines: Deliv
       open
       onClose={onClose}
       size="lg"
-      title="Registrar devolución"
-      description="Las placas elegidas regresan a existencia en la bodega, sin rack, con la condición que indiques. El reembolso o la nota de crédito se manejan aparte."
+      title={tr("Registrar devolución")}
+      description={tr("Las placas elegidas regresan a existencia en la bodega, sin rack, con la condición que indiques. El reembolso o la nota de crédito se manejan aparte.")}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
           <Button
             disabled={pending || !valid}
             onClick={() => onSave({ reason, notes: notes.trim() || null, received_by_name: receivedBy.trim() || null, returned_on: null, lines: Object.entries(picked).map(([delivery_line_id, condition_status]) => ({ delivery_line_id, condition_status })) })}
@@ -349,7 +358,7 @@ function ReturnDialog({ lines, slabs, pending, onClose, onSave }: { lines: Deliv
                   onChange={() => toggle(l.id)}
                 />
                 {picked[l.id] && (
-                  <select aria-label="Condición" value={picked[l.id]} onChange={(e) => setPicked((p) => ({ ...p, [l.id]: e.target.value }))} className="rounded-full border border-(--border-card) bg-white px-2 py-1 text-xs">
+                  <select aria-label={tr("Condición")} value={picked[l.id]} onChange={(e) => setPicked((p) => ({ ...p, [l.id]: e.target.value }))} className="rounded-full border border-(--border-card) bg-white px-2 py-1 text-xs">
                     {Object.entries(RETURN_CONDITION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 )}
@@ -357,13 +366,13 @@ function ReturnDialog({ lines, slabs, pending, onClose, onSave }: { lines: Deliv
             );
           })}
         </div>
-        <Field label="Motivo" htmlFor="r-reason">
+        <Field label={tr("Motivo")} htmlFor="r-reason">
           <Select id="r-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
-            <option value="">Elige…</option>
+            <option value="">{tr("Elige…")}</option>
             {Object.entries(RETURN_REASON_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         </Field>
-        <Field label="Quién la entregó en bodega" htmlFor="r-by">
+        <Field label={tr("Quién la entregó en bodega")} htmlFor="r-by">
           <Input id="r-by" value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} />
         </Field>
         <Field label={reason === "otro" ? "Notas (obligatorias)" : "Notas"} htmlFor="r-notes">

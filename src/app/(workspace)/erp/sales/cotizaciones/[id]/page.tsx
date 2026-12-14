@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { QUOTE_SELECT, type QuoteLine, type QuoteRow } from "../../shared";
 import { QuoteEditor, type ProductOpt } from "./quote-editor";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export const metadata = { title: "Cotización" };
 

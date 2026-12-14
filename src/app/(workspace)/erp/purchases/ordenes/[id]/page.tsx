@@ -5,6 +5,8 @@ import { PO_LINE_SELECT, PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type 
 import { loadEditorData } from "../editor-data";
 import { PoEditor } from "../po-editor";
 import { PoView, type LineProgress } from "./po-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "Orden de compra" };
 

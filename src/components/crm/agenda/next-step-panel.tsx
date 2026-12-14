@@ -6,9 +6,12 @@ import type { AgendaItem } from "@/lib/crm/agenda";
 import { listRecordTasks } from "@/app/(workspace)/crm/agenda-actions";
 import { AgendaRow } from "./agenda-row";
 import { TaskComposer } from "./task-parts";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_AGENDA } from "@/lib/i18n/phrases/crm-agenda";
 
 /** En el detalle del lead o deal: el próximo paso, como en Pipedrive. */
 export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }: { recordKind: "lead" | "deal"; recordId: string; today: string; canEdit: boolean; onChange?: () => void }) {
+  const tr = useTr(CRM_AGENDA);
   const [items, setItems] = useState<AgendaItem[] | null>(null);
   const [composing, setComposing] = useState<null | "new" | "next">(null);
   const [showDone, setShowDone] = useState(false);
@@ -22,10 +25,10 @@ export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }
   return (
     <section>
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Próximo paso</h3>
+        <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Próximo paso")}</h3>
         {canEdit && !composing && open.length > 0 && (
           <Button size="sm" variant="secondary" onClick={() => setComposing("new")}>
-            + Agendar
+            {tr("+ Agendar")}
           </Button>
         )}
       </div>
@@ -53,16 +56,16 @@ export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }
           {open.length === 0 && !composing && (
             <Notice
               tone="warning"
-              title="Sin próximo paso"
+              title={tr("Sin próximo paso")}
               action={
                 canEdit ? (
                   <Button size="sm" onClick={() => setComposing("new")}>
-                    Agendar
+                    {tr("Agendar")}
                   </Button>
                 ) : undefined
               }
             >
-              Agenda cuándo y cómo vas a contactarlo.
+              {tr("Agenda cuándo y cómo vas a contactarlo.")}
             </Notice>
           )}
           {composing && (
@@ -70,7 +73,7 @@ export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }
               recordKind={recordKind}
               recordId={recordId}
               today={today}
-              title={composing === "next" ? "¡Hecho! ¿Cuál es el siguiente paso?" : undefined}
+              title={composing === "next" ? tr("¡Hecho! ¿Cuál es el siguiente paso?") : undefined}
               onCancel={() => setComposing(null)}
               onCreated={() => {
                 setComposing(null);
@@ -81,7 +84,7 @@ export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }
           )}
           {done.length > 0 && (
             <button type="button" onClick={() => setShowDone((s) => !s)} className="text-[11px] font-medium text-(--ink-muted) hover:text-(--ink)">
-              {showDone ? "Ocultar" : "Ver"} hechas ({done.length})
+              {showDone ? tr("Ocultar hechas ({n})", { n: done.length }) : tr("Ver hechas ({n})", { n: done.length })}
             </button>
           )}
           {showDone && done.length > 0 && (

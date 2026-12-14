@@ -6,6 +6,10 @@ import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/co
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../shared";
 import { FULFILLMENT_LABEL, ORDER_SELECT, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PROJECT_TYPE_LABEL, SEGMENT_LABEL, orderBalance, type OrderRow } from "../orders-shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const TYPE_SHORT: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
@@ -29,6 +33,8 @@ export function OrdersView({
   estado: string | null;
   onlyMine: boolean;
 }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState("");
   const [flash, setFlash] = useState<Set<string>>(new Set());
@@ -72,26 +78,26 @@ export function OrdersView({
 
   return (
     <div className="space-y-4">
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por pedido, cliente, obra, OC del cliente o cotización…" aria-label="Buscar pedidos" />
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por pedido, cliente, obra, OC del cliente o cotización…")} aria-label={tr("Buscar pedidos")} />
       <Table>
         <THead>
           <tr>
-            <TH>Pedido</TH>
-            <TH>Cotización</TH>
-            <TH>Fecha</TH>
-            <TH>OC cliente</TH>
-            <TH>Obra</TH>
-            <TH>Tipo</TH>
-            <TH>Fecha req.</TH>
-            <TH>Segmento</TH>
-            <TH>Proyecto</TH>
-            <TH>Cliente</TH>
-            <TH>Ubicación</TH>
-            <TH>Vendedor</TH>
-            <TH className="text-right">Días</TH>
-            <TH className="text-right">Total</TH>
-            <TH className="text-right">Saldo</TH>
-            <TH>Estado</TH>
+            <TH>{tr("Pedido")}</TH>
+            <TH>{tr("Cotización")}</TH>
+            <TH>{tr("Fecha")}</TH>
+            <TH>{tr("OC cliente")}</TH>
+            <TH>{tr("Obra")}</TH>
+            <TH>{tr("Tipo")}</TH>
+            <TH>{tr("Fecha req.")}</TH>
+            <TH>{tr("Segmento")}</TH>
+            <TH>{tr("Proyecto")}</TH>
+            <TH>{tr("Cliente")}</TH>
+            <TH>{tr("Ubicación")}</TH>
+            <TH>{tr("Vendedor")}</TH>
+            <TH className="text-right">{tr("Días")}</TH>
+            <TH className="text-right">{tr("Total")}</TH>
+            <TH className="text-right">{tr("Saldo")}</TH>
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -104,14 +110,14 @@ export function OrdersView({
                 <TD className="whitespace-nowrap text-xs">{dateFmt.format(new Date(r.created_at))}</TD>
                 <TD className="text-xs">{r.customer_po ?? ""}</TD>
                 <TD className="max-w-48 text-xs font-medium text-(--ink)">{r.project_name ?? "—"}</TD>
-                <TD className="text-xs" title={FULFILLMENT_LABEL[r.fulfillment_type]}>{TYPE_SHORT[r.fulfillment_type]}</TD>
+                <TD className="text-xs" title={tl(FULFILLMENT_LABEL[r.fulfillment_type])}>{TYPE_SHORT[r.fulfillment_type]}</TD>
                 <TD className="whitespace-nowrap text-xs">{r.requested_date ? shortDate.format(new Date(`${r.requested_date}T12:00:00`)) : ""}</TD>
-                <TD className="text-xs">{r.end_use_segment ? SEGMENT_LABEL[r.end_use_segment] : ""}</TD>
+                <TD className="text-xs">{r.end_use_segment ? tl(SEGMENT_LABEL[r.end_use_segment]) : ""}</TD>
                 <TD className="text-xs">{r.project_type === "origen" ? "Origen" : "Stock"}</TD>
                 <TD className="max-w-56 text-xs">
                   {r.accounts?.trade_name || r.accounts?.legal_name || "—"}
                   {r.accounts?.customer_number && <span className="text-(--ink-muted)"> ({r.accounts.customer_number})</span>}
-                  {r.accounts?.credit_blocked && <Badge tone="danger" className="ml-1 px-1.5 py-0 text-[10px]">Crédito retenido</Badge>}
+                  {r.accounts?.credit_blocked && <Badge tone="danger" className="ml-1 px-1.5 py-0 text-[10px]">{tr("Crédito retenido")}</Badge>}
                 </TD>
                 <TD className="text-xs">{r.warehouse_id ? (warehouses[r.warehouse_id] ?? "—") : "—"}</TD>
                 <TD className="text-xs">
@@ -121,7 +127,7 @@ export function OrdersView({
                 <TD className="text-right text-xs tabular-nums">{open ? Math.floor((Date.now() - new Date(r.created_at).getTime()) / dayMs) : ""}</TD>
                 <TD className="whitespace-nowrap text-right text-xs tabular-nums">{money(r.total, r.currency_code)}{r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}</TD>
                 <TD className="whitespace-nowrap text-right text-xs tabular-nums">{r.status === "cancelado" ? "—" : money(orderBalance(r), r.currency_code)}</TD>
-                <TD><Badge tone={ORDER_STATUS_TONE[r.status]} title={PROJECT_TYPE_LABEL[r.project_type]}>{ORDER_STATUS_LABEL[r.status]}</Badge></TD>
+                <TD><Badge tone={ORDER_STATUS_TONE[r.status]} title={tl(PROJECT_TYPE_LABEL[r.project_type])}>{tl(ORDER_STATUS_LABEL[r.status])}</Badge></TD>
               </TR>
             );
           })}

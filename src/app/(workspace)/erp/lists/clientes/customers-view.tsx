@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { Badge, ButtonLink, EmptyRow, Input, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { CUSTOMER_LIST_SELECT, PRICE_LEVELS, customerName, formatAddress, pickAddress, type CustomerListRow } from "./shared";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -29,6 +31,7 @@ export function CustomersView({
   topic: string;
   canCreate: boolean;
 }) {
+  const tr = useTr(ERP_LISTS);
   const [rows, setRows] = useState(initialRows);
   const [f, setF] = useState({ name: "", type: "", address: "", phone: "", branch: "", status: "activos", letter: "" });
   const [flash, setFlash] = useState<Set<string>>(new Set());
@@ -82,27 +85,27 @@ export function CustomersView({
     <div className="space-y-4">
       {/* Filtros como SPS */}
       <section className="grid gap-3 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_0.8fr_0.8fr_auto]">
-        <Input aria-label="Nombre, código o contacto" placeholder="Nombre / DBA / número / contacto" value={f.name} onChange={set("name")} />
-        <Select aria-label="Tipo de cliente" value={f.type} onChange={set("type")}>
-          <option value="">Tipo de cliente</option>
+        <Input aria-label={tr("Nombre, código o contacto")} placeholder={tr("Nombre / DBA / número / contacto")} value={f.name} onChange={set("name")} />
+        <Select aria-label={tr("Tipo de cliente")} value={f.type} onChange={set("type")}>
+          <option value="">{tr("Tipo de cliente")}</option>
           {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
-        <Input aria-label="Dirección" placeholder="Dirección o ciudad" value={f.address} onChange={set("address")} />
-        <Input aria-label="Teléfono o correo" placeholder="Teléfono / correo" value={f.phone} onChange={set("phone")} />
-        <Select aria-label="Ubicación" value={f.branch} onChange={set("branch")}>
-          <option value="">Ubicación</option>
+        <Input aria-label={tr("Dirección")} placeholder={tr("Dirección o ciudad")} value={f.address} onChange={set("address")} />
+        <Input aria-label={tr("Teléfono o correo")} placeholder={tr("Teléfono / correo")} value={f.phone} onChange={set("phone")} />
+        <Select aria-label={tr("Ubicación")} value={f.branch} onChange={set("branch")}>
+          <option value="">{tr("Ubicación")}</option>
           {branches.map((b) => <option key={b.id} value={b.id}>{b.code}</option>)}
         </Select>
-        <Select aria-label="Estado" value={f.status} onChange={set("status")}>
-          <option value="activos">Activos</option>
-          <option value="inactivos">Inactivos</option>
-          <option value="todos">Todos</option>
+        <Select aria-label={tr("Estado")} value={f.status} onChange={set("status")}>
+          <option value="activos">{tr("Activos")}</option>
+          <option value="inactivos">{tr("Inactivos")}</option>
+          <option value="todos">{tr("Todos")}</option>
         </Select>
-        {canCreate && <ButtonLink href="/erp/lists/clientes/nueva" variant="primary">+ Nuevo cliente</ButtonLink>}
+        {canCreate && <ButtonLink href="/erp/lists/clientes/nueva" variant="primary">{tr("+ Nuevo cliente")}</ButtonLink>}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-0.5" role="group" aria-label="Inicial">
+        <div className="flex flex-wrap gap-0.5" role="group" aria-label={tr("Inicial")}>
           {LETTERS.map((l) => (
             <button key={l} type="button" onClick={() => setF((x) => ({ ...x, letter: x.letter === l ? "" : l }))} className={cn("size-7 rounded-md text-xs", f.letter === l ? "bg-(--ink) text-white" : "text-(--ink-muted) hover:bg-(--surface-subtle)")}>
               {l}
@@ -115,16 +118,16 @@ export function CustomersView({
       <Table>
         <THead>
           <tr>
-            <TH>Nombre</TH>
-            <TH>Tipo</TH>
-            <TH>Dirección</TH>
-            <TH>Teléfonos</TH>
-            <TH>Ubicación</TH>
-            <TH>Vendedor</TH>
-            <TH>Nivel de precio</TH>
-            <TH>Condiciones / IVA</TH>
-            <TH>Referido por</TH>
-            <TH>Estado</TH>
+            <TH>{tr("Nombre")}</TH>
+            <TH>{tr("Tipo")}</TH>
+            <TH>{tr("Dirección")}</TH>
+            <TH>{tr("Teléfonos")}</TH>
+            <TH>{tr("Ubicación")}</TH>
+            <TH>{tr("Vendedor")}</TH>
+            <TH>{tr("Nivel de precio")}</TH>
+            <TH>{tr("Condiciones / IVA")}</TH>
+            <TH>{tr("Referido por")}</TH>
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -139,8 +142,8 @@ export function CustomersView({
                   </Link>
                   {r.trade_name && r.trade_name !== r.legal_name && <span className="block text-(--ink-muted)">Razón social: {r.legal_name}</span>}
                   {contact && <span className="block text-(--ink-muted)">Contacto: {[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</span>}
-                  {r.sales_lock_note && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-[10px]">Ventas bloqueadas</Badge>}
-                  {r.credit_blocked && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-[10px]">Crédito retenido</Badge>}
+                  {r.sales_lock_note && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-[10px]">{tr("Ventas bloqueadas")}</Badge>}
+                  {r.credit_blocked && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-[10px]">{tr("Crédito retenido")}</Badge>}
                 </TD>
                 <TD className="text-xs">{r.account_types?.name ?? ""}</TD>
                 <TD className="max-w-56 text-xs">{addr.map((l) => <span key={l} className="block">{l}</span>)}</TD>

@@ -8,6 +8,10 @@ import { formatQty } from "@/lib/erp/inventory";
 import { cancelAdjustment, decideAdjustment, holdStockUnit, releaseHold, requestAdjustment } from "./actions";
 import { formatWhen } from "./movement-ui";
 import { ADJUSTMENT_SELECT, type AdjustmentRow, type StockPerms, type StockRow } from "./shared";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 
 export const ADJ_STATUS_LABEL: Record<AdjustmentRow["status"], string> = {
   pendiente: "Por aprobar",
@@ -24,6 +28,7 @@ export const ADJ_STATUS_TONE: Record<AdjustmentRow["status"], "warning" | "ok" |
 
 /** Apartado de la placa: quién la apartó y para quién, o el formulario para apartarla. Sin vencimiento. */
 export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; perms: StockPerms; people: Map<string, string>; onChanged: (id: string) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [pending, start] = useTransition();
   const [form, setForm] = useState<{ customer_name: string; project: string; notes: string } | null>(null);
@@ -41,7 +46,7 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
               : "Para liberarla, hazlo desde el pedido."}
           </p>
         </div>
-        <Link href={`/erp/sales/pedidos/${row.alloc_order_id}`} className="font-medium text-(--ink) underline">Ver pedido</Link>
+        <Link href={`/erp/sales/pedidos/${row.alloc_order_id}`} className="font-medium text-(--ink) underline">{tr("Ver pedido")}</Link>
       </section>
     );
   }
@@ -59,7 +64,7 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
         </div>
         {canRelease && (
           <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label="Motivo para liberar (opcional)" placeholder="Motivo (opcional)" value={reason} onChange={(e) => setReason(e.target.value)} className="h-8 w-48 text-xs" />
+            <Input aria-label={tr("Motivo para liberar (opcional)")} placeholder={tr("Motivo (opcional)")} value={reason} onChange={(e) => setReason(e.target.value)} className="h-8 w-48 text-xs" />
             <Button
               size="sm"
               variant="secondary"
@@ -74,7 +79,7 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
                 })
               }
             >
-              Liberar
+              {tr("Liberar")}
             </Button>
           </div>
         )}
@@ -87,27 +92,27 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
   if (!form) {
     return (
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setForm({ customer_name: "", project: "", notes: "" })}>Apartar placa</Button>
+        <Button size="sm" onClick={() => setForm({ customer_name: "", project: "", notes: "" })}>{tr("Apartar placa")}</Button>
       </div>
     );
   }
   return (
     <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
-      <h3 className="text-sm font-medium text-(--ink)">Apartar placa</h3>
+      <h3 className="text-sm font-medium text-(--ink)">{tr("Apartar placa")}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Cliente" htmlFor="h-cust">
+        <Field label={tr("Cliente")} htmlFor="h-cust">
           <Input id="h-cust" autoFocus value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} />
         </Field>
-        <Field label="Proyecto (opcional)" htmlFor="h-proj">
+        <Field label={tr("Proyecto (opcional)")} htmlFor="h-proj">
           <Input id="h-proj" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })} />
         </Field>
-        <Field label="Notas (opcional)" htmlFor="h-notes" className="sm:col-span-2">
+        <Field label={tr("Notas (opcional)")} htmlFor="h-notes" className="sm:col-span-2">
           <Textarea id="h-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </Field>
       </div>
-      <p className="text-xs text-(--ink-muted)">El apartado no vence: queda hasta que tú o Gerencia lo liberen.</p>
+      <p className="text-xs text-(--ink-muted)">{tr("El apartado no vence: queda hasta que tú o Gerencia lo liberen.")}</p>
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={() => setForm(null)}>Cancelar</Button>
+        <Button size="sm" variant="ghost" onClick={() => setForm(null)}>{tr("Cancelar")}</Button>
         <Button
           size="sm"
           disabled={pending || !form.customer_name.trim()}
@@ -121,7 +126,7 @@ export function HoldBlock({ row, perms, people, onChanged }: { row: StockRow; pe
             })
           }
         >
-          Apartar
+          {tr("Apartar")}
         </Button>
       </div>
     </section>
@@ -132,6 +137,8 @@ type Reason = { code: string; name: string; direction: "entrada" | "salida" | "a
 
 /** Ajustes de la placa: proponer (Almacén), aprobar o rechazar (Dirección / Operaciones) y su historial. */
 export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false }: { row: StockRow; perms: StockPerms; people: Map<string, string>; onChanged: (id: string) => void; /** Abre el formulario de una vez (desde «+ Nuevo ajuste»). */ initialOpen?: boolean }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [pending, start] = useTransition();
   const [list, setList] = useState<AdjustmentRow[] | null>(null);
@@ -202,8 +209,8 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-(--ink)">Ajustes</h3>
-        {canPropose && !open && <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Proponer ajuste</Button>}
+        <h3 className="text-sm font-medium text-(--ink)">{tr("Ajustes")}</h3>
+        {canPropose && !open && <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{tr("Proponer ajuste")}</Button>}
       </div>
 
       {pendingAdj && (
@@ -216,16 +223,16 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
           </p>
           {perms.approve ? (
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Input aria-label="Comentario" placeholder="Comentario (obligatorio para rechazar)" value={decision} onChange={(e) => setDecision(e.target.value)} className="h-8 min-w-0 flex-1 text-xs" />
-              <Button size="sm" variant="danger" disabled={pending} onClick={() => decide(false)}>Rechazar</Button>
-              <Button size="sm" disabled={pending} onClick={() => decide(true)}>Aprobar</Button>
+              <Input aria-label={tr("Comentario")} placeholder={tr("Comentario (obligatorio para rechazar)")} value={decision} onChange={(e) => setDecision(e.target.value)} className="h-8 min-w-0 flex-1 text-xs" />
+              <Button size="sm" variant="danger" disabled={pending} onClick={() => decide(false)}>{tr("Rechazar")}</Button>
+              <Button size="sm" disabled={pending} onClick={() => decide(true)}>{tr("Aprobar")}</Button>
             </div>
           ) : pendingAdj.requested_by === perms.userId ? (
             <div className="flex justify-end">
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { const r = await cancelAdjustment(pendingAdj.id); if (!r.ok) return void toast.error(r.error); toast.ok("Ajuste cancelado"); setVersion((v) => v + 1); })}>Cancelar mi ajuste</Button>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { const r = await cancelAdjustment(pendingAdj.id); if (!r.ok) return void toast.error(r.error); toast.ok("Ajuste cancelado"); setVersion((v) => v + 1); })}>{tr("Cancelar mi ajuste")}</Button>
             </div>
           ) : (
-            <p className="text-xs text-(--ink-muted)">Espera aprobación de Dirección u Operaciones. La existencia no cambia hasta entonces.</p>
+            <p className="text-xs text-(--ink-muted)">{tr("Espera aprobación de Dirección u Operaciones. La existencia no cambia hasta entonces.")}</p>
           )}
         </div>
       )}
@@ -234,11 +241,11 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
         <div className="space-y-3 rounded-2xl border border-(--border-card) p-4">
           <div className="flex flex-wrap items-center gap-4">
             {!writeOff && (
-              <SegmentedControl label="Tipo de ajuste" size="sm" value={dir} onChange={(v) => { setDir(v); setReason(""); }} options={[{ value: "salida", label: "Quitar" }, { value: "entrada", label: "Agregar" }]} />
+              <SegmentedControl label={tr("Tipo de ajuste")} size="sm" value={dir} onChange={(v) => { setDir(v); setReason(""); }} options={[{ value: "salida", label: "Quitar" }, { value: "entrada", label: "Agregar" }]} />
             )}
             <label className="flex items-center gap-2 text-sm text-(--ink)">
-              <Switch size="sm" checked={writeOff} onChange={(v) => { setWriteOff(v); setReason(""); }} label="Dar de baja la placa completa" />
-              Dar de baja la placa completa
+              <Switch size="sm" checked={writeOff} onChange={(v) => { setWriteOff(v); setReason(""); }} label={tr("Dar de baja la placa completa")} />
+              {tr("Dar de baja la placa completa")}
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -247,20 +254,20 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
                 <Input id="adj-qty" type="number" inputMode="decimal" min="0" step="0.0001" value={qty} onChange={(e) => setQty(e.target.value)} />
               </Field>
             )}
-            <Field label="Motivo" htmlFor="adj-reason">
+            <Field label={tr("Motivo")} htmlFor="adj-reason">
               <Select id="adj-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
-                <option value="">Elige…</option>
+                <option value="">{tr("Elige…")}</option>
                 {reasonOpts.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
               </Select>
             </Field>
-            <Field label="Notas" htmlFor="adj-notes" className="sm:col-span-2">
+            <Field label={tr("Notas")} htmlFor="adj-notes" className="sm:col-span-2">
               <Textarea id="adj-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
           </div>
-          {writeOff && row.status !== "disponible" && <Alert tone="warning">La placa está apartada o asignada: libérala antes de darla de baja.</Alert>}
+          {writeOff && row.status !== "disponible" && <Alert tone="warning">{tr("La placa está apartada o asignada: libérala antes de darla de baja.")}</Alert>}
           <p className="text-xs text-(--ink-muted)">{perms.approve ? "Tienes permiso de aprobar: el ajuste se aplica al guardar." : "Se envía a Dirección u Operaciones; la existencia cambia cuando lo aprueben."}</p>
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{tr("Cancelar")}</Button>
             <Button size="sm" disabled={pending || !reason || (!writeOff && !(Number(qty) > 0))} onClick={submit}>
               {perms.approve ? "Aplicar ajuste" : "Enviar a aprobación"}
             </Button>
@@ -278,7 +285,7 @@ export function AdjustBlock({ row, perms, people, onChanged, initialOpen = false
               </div>
               <div className="flex items-center gap-2">
                 <span className="tabular-nums text-xs">{a.write_off ? "Baja" : formatQty(a.qty_delta, a.unit_code)}</span>
-                <Badge tone={ADJ_STATUS_TONE[a.status]}>{ADJ_STATUS_LABEL[a.status]}</Badge>
+                <Badge tone={ADJ_STATUS_TONE[a.status]}>{tl(ADJ_STATUS_LABEL[a.status])}</Badge>
               </div>
             </li>
           ))}

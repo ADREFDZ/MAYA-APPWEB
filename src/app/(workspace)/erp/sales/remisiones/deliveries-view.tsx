@@ -6,12 +6,18 @@ import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/co
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../shared";
 import { DELIVERY_SELECT, DELIVERY_STATUS_LABEL, DELIVERY_STATUS_TONE, type DeliveryRow } from "../deliveries-shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 const TYPE: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
 
 export function DeliveriesView({ initialRows, people, estado, topic }: { initialRows: DeliveryRow[]; people: Record<string, string>; estado: string | null; topic: string }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
   const [q, setQ] = useState("");
   const [flash, setFlash] = useState<Set<string>>(new Set());
@@ -57,21 +63,21 @@ export function DeliveriesView({ initialRows, people, estado, topic }: { initial
 
   return (
     <div className="space-y-4">
-      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por folio, pedido, cliente, obra u OC…" aria-label="Buscar remisiones" />
+      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por folio, pedido, cliente, obra u OC…")} aria-label={tr("Buscar remisiones")} />
       <Table>
         <THead>
           <tr>
-            <TH>Folio</TH>
-            <TH>Tipo</TH>
-            <TH>Proyecto</TH>
-            <TH>Pedido / OC</TH>
-            <TH>Cliente (obra)</TH>
-            <TH>Ubicación (vendedor)</TH>
-            <TH>Fecha</TH>
-            <TH>Fecha req.</TH>
-            <TH>Salió</TH>
-            <TH className="text-right">Saldo pedido</TH>
-            <TH>Estado</TH>
+            <TH>{tr("Folio")}</TH>
+            <TH>{tr("Tipo")}</TH>
+            <TH>{tr("Proyecto")}</TH>
+            <TH>{tr("Pedido / OC")}</TH>
+            <TH>{tr("Cliente (obra)")}</TH>
+            <TH>{tr("Ubicación (vendedor)")}</TH>
+            <TH>{tr("Fecha")}</TH>
+            <TH>{tr("Fecha req.")}</TH>
+            <TH>{tr("Salió")}</TH>
+            <TH className="text-right">{tr("Saldo pedido")}</TH>
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -89,8 +95,8 @@ export function DeliveriesView({ initialRows, people, estado, topic }: { initial
                 <TD className="whitespace-nowrap text-xs">{fmtDate(r.created_at)}</TD>
                 <TD className="whitespace-nowrap text-xs">{r.requested_date ? fmtDate(r.requested_date) : ""}</TD>
                 <TD className="whitespace-nowrap text-xs">{r.delivered_on ? fmtDate(r.delivered_on) : ""}</TD>
-                <TD className="whitespace-nowrap text-right text-xs tabular-nums">{o ? money(bal, o.currency_code) : "—"}{r.authorized_at && <span className="block text-(--ink-muted)">Autorizada</span>}</TD>
-                <TD><Badge tone={DELIVERY_STATUS_TONE[r.status]}>{DELIVERY_STATUS_LABEL[r.status]}</Badge></TD>
+                <TD className="whitespace-nowrap text-right text-xs tabular-nums">{o ? money(bal, o.currency_code) : "—"}{r.authorized_at && <span className="block text-(--ink-muted)">{tr("Autorizada")}</span>}</TD>
+                <TD><Badge tone={DELIVERY_STATUS_TONE[r.status]}>{tl(DELIVERY_STATUS_LABEL[r.status])}</Badge></TD>
               </TR>
             );
           })}

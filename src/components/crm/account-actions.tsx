@@ -9,6 +9,8 @@ import { useTransition } from "react";
 import { Button, ButtonLink, useConfirm, useToast } from "@/components/ui";
 import { scopeHref } from "@/lib/space-routes";
 import { deleteAccount, setAccountActive } from "@/app/(workspace)/crm/account-actions";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
 
 export function AccountActions({
   accountId,
@@ -25,6 +27,7 @@ export function AccountActions({
   canDelete: boolean;
   canArchive: boolean;
 }) {
+  const tr = useTr(CRM_ACCOUNTS);
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
@@ -34,16 +37,16 @@ export function AccountActions({
 
   const remove = async () => {
     const ok = await confirm({
-      title: `¿Eliminar «${name}»?`,
-      body: "Solo se puede si no tiene deals, cotizaciones, pedidos ni otros movimientos. Se borran también sus direcciones, notas y contactos sin historial. No se puede deshacer.",
-      confirmLabel: "Eliminar",
+      title: tr("¿Eliminar «{name}»?", { name }),
+      body: tr("Solo se puede si no tiene deals, cotizaciones, pedidos ni otros movimientos. Se borran también sus direcciones, notas y contactos sin historial. No se puede deshacer."),
+      confirmLabel: tr("Eliminar"),
       tone: "danger",
     });
     if (!ok) return;
     start(async () => {
       const r = await deleteAccount(accountId);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok("Cuenta eliminada");
+      toast.ok(tr("Cuenta eliminada"));
       router.push(base);
     });
   };
@@ -51,26 +54,26 @@ export function AccountActions({
   const toggle = async () => {
     const ok = await confirm(
       isActive
-        ? { title: `¿Archivar «${name}»?`, body: "Deja de aparecer en los buscadores. Conserva todo su historial y se puede reactivar.", confirmLabel: "Archivar", tone: "warning" }
-        : { title: `¿Reactivar «${name}»?`, body: "Vuelve a aparecer en los buscadores.", confirmLabel: "Reactivar", tone: "neutral" },
+        ? { title: tr("¿Archivar «{name}»?", { name }), body: tr("Deja de aparecer en los buscadores. Conserva todo su historial y se puede reactivar."), confirmLabel: tr("Archivar"), tone: "warning" }
+        : { title: tr("¿Reactivar «{name}»?", { name }), body: tr("Vuelve a aparecer en los buscadores."), confirmLabel: tr("Reactivar"), tone: "neutral" },
     );
     if (!ok) return;
     start(async () => {
       const r = await setAccountActive(accountId, !isActive);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(isActive ? "Cuenta archivada" : "Cuenta reactivada");
+      toast.ok(isActive ? tr("Cuenta archivada") : tr("Cuenta reactivada"));
       router.refresh();
     });
   };
 
   return (
     <div className="flex flex-wrap gap-2">
-      {canEdit && <ButtonLink href={`${base}/${accountId}/editar`} variant="secondary" size="sm">Editar</ButtonLink>}
+      {canEdit && <ButtonLink href={`${base}/${accountId}/editar`} variant="secondary" size="sm">{tr("Editar")}</ButtonLink>}
       {canArchive && (
-        <Button size="sm" variant="ghost" disabled={pending} onClick={toggle}>{isActive ? "Archivar" : "Reactivar"}</Button>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={toggle}>{isActive ? tr("Archivar") : tr("Reactivar")}</Button>
       )}
       {canDelete && (
-        <Button size="sm" variant="danger" disabled={pending} onClick={remove}>Eliminar</Button>
+        <Button size="sm" variant="danger" disabled={pending} onClick={remove}>{tr("Eliminar")}</Button>
       )}
     </div>
   );

@@ -2,6 +2,8 @@
 
 import { Children, isValidElement, useState } from "react";
 import { cn } from "./cn";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 /**
  * Aviso de MAYA (ADR-064): ícono + título corto + explicación + acción opcional.
@@ -72,6 +74,7 @@ export function Notice({
   progress?: { value: number; max: number; label?: React.ReactNode };
   className?: string;
 }) {
+  const tr = useTr(UI);
   const t = TONE[tone];
   const pct = progress && progress.max > 0 ? Math.max(0, Math.min(100, (progress.value / progress.max) * 100)) : 0;
   return (
@@ -102,7 +105,7 @@ export function Notice({
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Cerrar aviso"
+          aria-label={tr("Cerrar aviso")}
           className="flex size-7 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)"
         >
           ✕

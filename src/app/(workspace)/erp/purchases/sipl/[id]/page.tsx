@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { PURCHASING_PERMS, canManageBills, type LandedData, SIPL_LINE_SELECT, SIPL_SELECT, SIPL_SLAB_SELECT, canSeePurchaseCosts, type PurchaseCosts, type SiplLine, type SiplRow, type SiplSlab } from "../../shared";
 import { SiplView } from "./sipl-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "SIPL" };
 

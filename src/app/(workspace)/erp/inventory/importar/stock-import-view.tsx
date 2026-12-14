@@ -8,6 +8,8 @@ import { formatMoney, formatQty } from "@/lib/erp/inventory";
 import { parseSpsStock, previewStockImport, type CatalogRef, type ExistingUnit, type SpsStockParse, type SpsStockRow } from "@/lib/erp/sps-inventory";
 import { readXlsxFirstSheet } from "@/lib/erp/xlsx-lite";
 import { importSpsStock } from "./actions";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 export type StockImportLog = { id: string; file_name: string | null; rows_total: number; inserted: number; updated: number; unchanged: number; skipped: number; created_at: string };
 
@@ -27,6 +29,7 @@ export function StockImportView({
   imports: StockImportLog[];
   canSeeCosts: boolean;
 }) {
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -78,14 +81,14 @@ export function StockImportView({
     <div className="space-y-5">
       <section className={`${card} flex flex-wrap items-center gap-4 p-5`}>
         <div className="min-w-[260px] flex-1 space-y-1">
-          <h2 className="text-base font-medium text-(--ink)">Reporte de SPS</h2>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Reporte de SPS")}</h2>
           <p className="text-sm text-(--ink-muted)">
-            En SPS: <strong className="font-medium text-(--ink)">Reports → 151 · Inventory Instock Valuation (as of)</strong>, Location MAYA STONE IMPORTS,
-            modo <strong className="font-medium text-(--ink)">Detail</strong>, sin filtros, y exportar a Excel. Trae una fila por placa con su serie.
+            En SPS: <strong className="font-medium text-(--ink)">{tr("Reports → 151 · Inventory Instock Valuation (as of)")}</strong>, Location MAYA STONE IMPORTS,
+            modo <strong className="font-medium text-(--ink)">{tr("Detail")}</strong>, sin filtros, y exportar a Excel. Trae una fila por placa con su serie.
           </p>
           {fileName && <p className="text-xs text-(--ink-muted)">Archivo: {fileName}</p>}
         </div>
-        <input ref={input} type="file" accept=".xlsx" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="Elegir reporte de SPS" />
+        <input ref={input} type="file" accept=".xlsx" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} aria-label={tr("Elegir reporte de SPS")} />
         <Button variant={parsed ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={reading || pending}>
           {reading ? "Leyendo…" : parsed ? "Elegir otro archivo" : "Elegir archivo"}
         </Button>
@@ -94,10 +97,10 @@ export function StockImportView({
       {preview && parsed && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Placas nuevas" value={preview.nuevas.length} hint="Se dan de alta" />
-            <Stat label="Se actualizan" value={preview.actualizadas.length} hint="Misma serie, algo cambió" />
-            <Stat label="Sin cambios" value={preview.sinCambios} hint="Ya estaban igual" />
-            <Stat label="No se importan" value={rejected.length} hint="Cantidad en 0, sin SKU o unidad distinta" tone={rejected.length ? "warning" : undefined} />
+            <Stat label={tr("Placas nuevas")} value={preview.nuevas.length} hint={tr("Se dan de alta")} />
+            <Stat label={tr("Se actualizan")} value={preview.actualizadas.length} hint={tr("Misma serie, algo cambió")} />
+            <Stat label={tr("Sin cambios")} value={preview.sinCambios} hint={tr("Ya estaban igual")} />
+            <Stat label={tr("No se importan")} value={rejected.length} hint={tr("Cantidad en 0, sin SKU o unidad distinta")} tone={rejected.length ? "warning" : undefined} />
           </div>
           <p className="text-sm text-(--ink-muted)">
             Existencia en el archivo: <strong className="font-medium text-(--ink)">{formatQty(preview.totales.m2, "M2")}</strong>
@@ -112,7 +115,7 @@ export function StockImportView({
 
           <div className="overflow-x-auto">
             <SegmentedControl
-              label="Detalle"
+              label={tr("Detalle")}
               size="sm"
               value={tab}
               onChange={setTab}
@@ -136,23 +139,23 @@ export function StockImportView({
           )}
           {tab === "rechazadas" && (
             <Table>
-              <THead><tr><TH>Renglón</TH><TH>Serie</TH><TH>SKU</TH><TH>Motivo</TH></tr></THead>
+              <THead><tr><TH>{tr("Renglón")}</TH><TH>{tr("Serie")}</TH><TH>{tr("SKU")}</TH><TH>{tr("Motivo")}</TH></tr></THead>
               <tbody>
                 {rejected.map((e, i) => (
                   <TR key={i}><TD className="tabular-nums">{e.row || "—"}</TD><TD className="font-mono text-xs">{e.serial ?? "—"}</TD><TD className="font-mono text-xs">{e.sku ?? "—"}</TD><TD>{e.message}</TD></TR>
                 ))}
-                {!rejected.length && <EmptyRow colSpan={4}>Todas las placas se pueden importar.</EmptyRow>}
+                {!rejected.length && <EmptyRow colSpan={4}>{tr("Todas las placas se pueden importar.")}</EmptyRow>}
               </tbody>
             </Table>
           )}
           {tab === "solo" && (
             <Table>
-              <THead><tr><TH>Serie</TH><TH>SKU</TH><TH>Bloque</TH><TH className="text-right">Existencia en MAYA</TH></tr></THead>
+              <THead><tr><TH>{tr("Serie")}</TH><TH>{tr("SKU")}</TH><TH>{tr("Bloque")}</TH><TH className="text-right">{tr("Existencia en MAYA")}</TH></tr></THead>
               <tbody>
                 {preview.soloEnMaya.slice(0, SHOW).map((u) => (
                   <TR key={u.serial}><TD className="font-mono text-xs">{u.serial}</TD><TD className="font-mono text-xs">{u.sku}</TD><TD>{u.block ?? "—"}</TD><TD className="text-right tabular-nums">{Number(u.qty_on_hand)}</TD></TR>
                 ))}
-                {!preview.soloEnMaya.length && <EmptyRow colSpan={4}>Todas las placas de MAYA vienen en el reporte.</EmptyRow>}
+                {!preview.soloEnMaya.length && <EmptyRow colSpan={4}>{tr("Todas las placas de MAYA vienen en el reporte.")}</EmptyRow>}
               </tbody>
             </Table>
           )}
@@ -161,16 +164,16 @@ export function StockImportView({
             <span className="mr-auto text-sm text-(--ink-muted)">
               {toWrite ? `Se guardarán ${toWrite} placas. Cada alta o ajuste queda en la bitácora.` : "No hay nada nuevo que guardar."}
             </span>
-            <BackButton fallback="/erp/inventory/busqueda">Cancelar</BackButton>
+            <BackButton fallback="/erp/inventory/busqueda">{tr("Cancelar")}</BackButton>
             <Button onClick={confirm} disabled={pending || !toWrite}>{pending ? "Importando…" : `Importar ${toWrite || ""}`.trim()}</Button>
           </div>
         </>
       )}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-(--ink)">Importaciones anteriores</h2>
+        <h2 className="text-sm font-medium text-(--ink)">{tr("Importaciones anteriores")}</h2>
         <Table>
-          <THead><tr><TH>Fecha</TH><TH>Archivo</TH><TH className="text-right">Filas</TH><TH className="text-right">Nuevas</TH><TH className="text-right">Actualizadas</TH><TH className="text-right">Sin cambios</TH><TH className="text-right">No importadas</TH></tr></THead>
+          <THead><tr><TH>{tr("Fecha")}</TH><TH>{tr("Archivo")}</TH><TH className="text-right">{tr("Filas")}</TH><TH className="text-right">{tr("Nuevas")}</TH><TH className="text-right">{tr("Actualizadas")}</TH><TH className="text-right">{tr("Sin cambios")}</TH><TH className="text-right">{tr("No importadas")}</TH></tr></THead>
           <tbody>
             {imports.map((i) => (
               <TR key={i.id}>
@@ -183,7 +186,7 @@ export function StockImportView({
                 <TD className="text-right tabular-nums">{i.skipped}</TD>
               </TR>
             ))}
-            {!imports.length && <EmptyRow colSpan={7}>Todavía no se ha importado inventario.</EmptyRow>}
+            {!imports.length && <EmptyRow colSpan={7}>{tr("Todavía no se ha importado inventario.")}</EmptyRow>}
           </tbody>
         </Table>
       </section>
@@ -202,20 +205,21 @@ function Stat({ label, value, hint, tone }: { label: string; value: number; hint
 }
 
 function UnitsTable({ rows, canSeeCosts, empty, extra }: { rows: SpsStockRow[]; canSeeCosts: boolean; empty: string; extra?: (r: SpsStockRow) => string | undefined }) {
+  const tr = useTr(ERP_INVENTORY);
   const cols = 6 + (canSeeCosts ? 1 : 0) + (extra ? 1 : 0);
   return (
     <>
       <Table>
         <THead>
           <tr>
-            <TH>Serie</TH>
-            <TH>Producto</TH>
-            <TH>Bloque</TH>
-            <TH>Bundle</TH>
-            <TH>Recibida</TH>
-            <TH className="text-right">Cantidad</TH>
-            {canSeeCosts && <TH className="text-right">Aterrizado (lote)</TH>}
-            {extra && <TH>Qué cambia</TH>}
+            <TH>{tr("Serie")}</TH>
+            <TH>{tr("Producto")}</TH>
+            <TH>{tr("Bloque")}</TH>
+            <TH>{tr("Bundle")}</TH>
+            <TH>{tr("Recibida")}</TH>
+            <TH className="text-right">{tr("Cantidad")}</TH>
+            {canSeeCosts && <TH className="text-right">{tr("Aterrizado (lote)")}</TH>}
+            {extra && <TH>{tr("Qué cambia")}</TH>}
           </tr>
         </THead>
         <tbody>

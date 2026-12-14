@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "./cn";
 import { SPRING, prefersReducedMotion } from "@/lib/motion";
 import { initials } from "@/lib/initials";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 // ---------------------------------------------------------------------------
 // AnimatedNumber (odómetro)
@@ -185,8 +187,9 @@ export function Skeleton({ className, delay = 0 }: { className?: string; delay?:
 }
 
 export function SkeletonRows({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) {
+  const tr = useTr(UI);
   return (
-    <div role="status" aria-label="Cargando" className="space-y-3 p-4">
+    <div role="status" aria-label={tr("Cargando")} className="space-y-3 p-4">
       {Array.from({ length: rows }).map((_, r) => (
         <div key={r} className="flex items-center gap-4">
           <Skeleton className="h-8 w-56" delay={r * 90} />
@@ -324,15 +327,16 @@ export function SegmentBar({
  * `children` son los botones (usa variant="secondary" sobre fondo oscuro con `inverse` o el primario claro).
  */
 export function SelectionBar({ summary, onClear, children, className }: { summary: React.ReactNode; onClear: () => void; children: React.ReactNode; className?: string }) {
+  const tr = useTr(UI);
   return (
     <div
       role="region"
-      aria-label="Acciones de lo seleccionado"
+      aria-label={tr("Acciones de lo seleccionado")}
       className={cn("sticky bottom-4 z-30 flex flex-wrap items-center gap-2 rounded-(--radius-card) bg-(--maya-neutral-black) px-4 py-3 text-white shadow-(--shadow-card)", className)}
       style={{ animation: `maya-pop ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }}
     >
       <span className="text-sm font-medium tabular-nums">{summary}</span>
-      <button type="button" onClick={onClear} className="rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10 hover:text-white">Quitar selección</button>
+      <button type="button" onClick={onClear} className="rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10 hover:text-white">{tr("Quitar selección")}</button>
       <span className="ml-auto flex flex-wrap items-center gap-2">{children}</span>
     </div>
   );

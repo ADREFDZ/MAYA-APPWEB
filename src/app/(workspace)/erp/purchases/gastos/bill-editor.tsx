@@ -9,6 +9,8 @@ import { money } from "../../sales/shared";
 import { cancelBill, saveBill } from "../actions";
 import { fmtDate, today, type BillLine, type BillRow } from "../shared";
 import type { BillEditorData } from "./editor-data";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 type LineForm = { account_name: string; service: string; description: string; qty: string; unit_code: string; unit_price: string; taxable: boolean };
 const emptyLine = (): LineForm => ({ account_name: "", service: "", description: "", qty: "1", unit_code: "", unit_price: "", taxable: true });
@@ -22,6 +24,7 @@ const n = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export function BillEditor({ bill, lines, data, canManage, presetSipl, people }: {
   bill: BillRow | null; lines: BillLine[]; data: BillEditorData; canManage: boolean; presetSipl: string | null; people: Record<string, string>;
 }) {
+  const tr = useTr(ERP_PURCHASES);
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -119,8 +122,8 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
           {bill && <p className="mt-1 text-xs text-(--ink-muted)">Capturada por {(bill.created_by && people[bill.created_by]) || "—"} el {fmtDate(bill.created_at)}</p>}
         </div>
         <div className="flex items-center gap-2">
-          {bill?.status === "cancelada" && <Badge tone="danger">Cancelada</Badge>}
-          {bill && !readOnly && <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}>Cancelar factura</Button>}
+          {bill?.status === "cancelada" && <Badge tone="danger">{tr("Cancelada")}</Badge>}
+          {bill && !readOnly && <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}>{tr("Cancelar factura")}</Button>}
           {!readOnly && <Button size="sm" onClick={submit} disabled={pending}>{pending ? "Guardando…" : "Guardar"}</Button>}
         </div>
       </div>
@@ -134,31 +137,31 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
 
       <Card className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2">
-          <p className="mb-1.5 text-sm font-medium text-(--ink)">Proveedor</p>
-          {readOnly ? <p className="text-sm font-medium">{vendorOpts.find((v) => v.value === f.vendor_id)?.label ?? "—"}</p> : <Combobox label="Proveedor" value={f.vendor_id} onChange={(v) => set("vendor_id", v)} options={vendorOpts} searchable />}
+          <p className="mb-1.5 text-sm font-medium text-(--ink)">{tr("Proveedor")}</p>
+          {readOnly ? <p className="text-sm font-medium">{vendorOpts.find((v) => v.value === f.vendor_id)?.label ?? "—"}</p> : <Combobox label={tr("Proveedor")} value={f.vendor_id} onChange={(v) => set("vendor_id", v)} options={vendorOpts} searchable />}
         </div>
-        <Field label="Ubicación" htmlFor="b-wh">
+        <Field label={tr("Ubicación")} htmlFor="b-wh">
           <Select id="b-wh" value={f.warehouse_id} disabled={readOnly} onChange={(e) => set("warehouse_id", e.target.value)}>
             <option value="">—</option>
             {data.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}
           </Select>
         </Field>
-        <Field label="Factura #" htmlFor="b-inv"><Input id="b-inv" value={f.invoice_number} disabled={readOnly} onChange={(e) => set("invoice_number", e.target.value)} /></Field>
-        <Field label="Fecha de la factura" htmlFor="b-date"><Input id="b-date" type="date" value={f.invoice_date} disabled={readOnly} onChange={(e) => setDated("invoice_date", e.target.value)} /></Field>
-        <Field label="Condiciones de pago *" htmlFor="b-terms">
+        <Field label={tr("Factura #")} htmlFor="b-inv"><Input id="b-inv" value={f.invoice_number} disabled={readOnly} onChange={(e) => set("invoice_number", e.target.value)} /></Field>
+        <Field label={tr("Fecha de la factura")} htmlFor="b-date"><Input id="b-date" type="date" value={f.invoice_date} disabled={readOnly} onChange={(e) => setDated("invoice_date", e.target.value)} /></Field>
+        <Field label={tr("Condiciones de pago *")} htmlFor="b-terms">
           <Select id="b-terms" value={f.payment_terms_code} disabled={readOnly} onChange={(e) => setDated("payment_terms_code", e.target.value)}>
-            <option value="">Elige…</option>
+            <option value="">{tr("Elige…")}</option>
             {data.terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label="Vence" htmlFor="b-due"><Input id="b-due" type="date" value={f.due_date} disabled={readOnly} onChange={(e) => { setDueAuto(false); set("due_date", e.target.value); }} /></Field>
-        <Field label="Impuesto" htmlFor="b-tax">
+        <Field label={tr("Vence")} htmlFor="b-due"><Input id="b-due" type="date" value={f.due_date} disabled={readOnly} onChange={(e) => { setDueAuto(false); set("due_date", e.target.value); }} /></Field>
+        <Field label={tr("Impuesto")} htmlFor="b-tax">
           <Select id="b-tax" value={f.tax_code} disabled={readOnly} onChange={(e) => set("tax_code", e.target.value)}>
-            <option value="">Sin impuesto</option>
+            <option value="">{tr("Sin impuesto")}</option>
             {data.taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label="Moneda" htmlFor="b-cur">
+        <Field label={tr("Moneda")} htmlFor="b-cur">
           <Select id="b-cur" value={f.currency_code} disabled={readOnly} onChange={(e) => set("currency_code", e.target.value)}>
             {["MXN", "USD", "EUR"].map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
@@ -169,52 +172,52 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
           </Field>
         )}
         <div className="sm:col-span-2">
-          <p className="mb-1.5 text-sm font-medium text-(--ink)">Aplicar al costo aterrizado de la SIPL</p>
-          {readOnly ? <p className="text-sm">{siplLabel ?? "—"}</p> : <Combobox label="SIPL" value={f.sipl_id} onChange={(v) => set("sipl_id", v)} options={data.sipls.map((s) => ({ value: s.id, label: s.label }))} allowClear searchable placeholder="No se aplica a una SIPL" />}
+          <p className="mb-1.5 text-sm font-medium text-(--ink)">{tr("Aplicar al costo aterrizado de la SIPL")}</p>
+          {readOnly ? <p className="text-sm">{siplLabel ?? "—"}</p> : <Combobox label={tr("SIPL")} value={f.sipl_id} onChange={(v) => set("sipl_id", v)} options={data.sipls.map((s) => ({ value: s.id, label: s.label }))} allowClear searchable placeholder={tr("No se aplica a una SIPL")} />}
         </div>
         {f.sipl_id && (
-          <Field label="Parte que se reparte por arancel (MXN)" htmlFor="b-tariff" hint="Lo demás se reparte por cantidad recibida (lo normal en MAYA).">
+          <Field label={tr("Parte que se reparte por arancel (MXN)")} htmlFor="b-tariff" hint={tr("Lo demás se reparte por cantidad recibida (lo normal en MAYA).")}>
             <Input id="b-tariff" inputMode="decimal" value={f.alloc_by_tariff} disabled={readOnly} onChange={(e) => set("alloc_by_tariff", e.target.value)} />
           </Field>
         )}
         <div className="flex flex-col justify-end gap-2">
-          <Checkbox label="Retener pago" checked={f.hold_payment} disabled={readOnly} onChange={(e) => set("hold_payment", e.target.checked)} />
-          {f.hold_payment && <Input aria-label="Motivo de retención" placeholder="Motivo" value={f.hold_reason} disabled={readOnly} onChange={(e) => set("hold_reason", e.target.value)} />}
+          <Checkbox label={tr("Retener pago")} checked={f.hold_payment} disabled={readOnly} onChange={(e) => set("hold_payment", e.target.checked)} />
+          {f.hold_payment && <Input aria-label={tr("Motivo de retención")} placeholder={tr("Motivo")} value={f.hold_reason} disabled={readOnly} onChange={(e) => set("hold_reason", e.target.value)} />}
         </div>
-        <Field label="Notas impresas" htmlFor="b-pn" className="sm:col-span-2"><Textarea id="b-pn" value={f.printed_notes} disabled={readOnly} onChange={(e) => set("printed_notes", e.target.value)} /></Field>
-        <Field label="Notas internas" htmlFor="b-in" className="sm:col-span-2"><Textarea id="b-in" value={f.internal_notes} disabled={readOnly} onChange={(e) => set("internal_notes", e.target.value)} /></Field>
+        <Field label={tr("Notas impresas")} htmlFor="b-pn" className="sm:col-span-2"><Textarea id="b-pn" value={f.printed_notes} disabled={readOnly} onChange={(e) => set("printed_notes", e.target.value)} /></Field>
+        <Field label={tr("Notas internas")} htmlFor="b-in" className="sm:col-span-2"><Textarea id="b-in" value={f.internal_notes} disabled={readOnly} onChange={(e) => set("internal_notes", e.target.value)} /></Field>
       </Card>
 
       <section className="overflow-x-auto rounded-2xl border border-(--border-card)">
         <table className="w-full min-w-[900px] text-xs">
           <thead className="bg-(--surface-subtle) text-(--ink-muted)">
             <tr>
-              <th className="px-2 py-2 text-left font-medium">Cuenta</th>
-              <th className="px-2 py-2 text-left font-medium">Servicio</th>
-              <th className="px-2 py-2 text-left font-medium">Descripción</th>
-              <th className="w-20 px-2 py-2 text-right font-medium">Cant.</th>
-              <th className="w-20 px-2 py-2 text-left font-medium">Unidad</th>
-              <th className="w-28 px-2 py-2 text-right font-medium">Precio</th>
-              <th className="w-28 px-2 py-2 text-right font-medium">Importe</th>
-              <th className="w-12 px-2 py-2 text-center font-medium">IVA</th>
+              <th className="px-2 py-2 text-left font-medium">{tr("Cuenta")}</th>
+              <th className="px-2 py-2 text-left font-medium">{tr("Servicio")}</th>
+              <th className="px-2 py-2 text-left font-medium">{tr("Descripción")}</th>
+              <th className="w-20 px-2 py-2 text-right font-medium">{tr("Cant.")}</th>
+              <th className="w-20 px-2 py-2 text-left font-medium">{tr("Unidad")}</th>
+              <th className="w-28 px-2 py-2 text-right font-medium">{tr("Precio")}</th>
+              <th className="w-28 px-2 py-2 text-right font-medium">{tr("Importe")}</th>
+              <th className="w-12 px-2 py-2 text-center font-medium">{tr("IVA")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
             {rows.map((r, i) => (
               <tr key={i}>
-                <td className="px-2 py-1.5"><Input aria-label="Cuenta" list="bill-accounts" value={r.account_name} disabled={readOnly} onChange={(e) => setRow(i, { account_name: e.target.value })} /></td>
-                <td className="px-2 py-1.5"><Input aria-label="Servicio" value={r.service} disabled={readOnly} onChange={(e) => setRow(i, { service: e.target.value })} /></td>
-                <td className="px-2 py-1.5"><Input aria-label="Descripción" value={r.description} disabled={readOnly} onChange={(e) => setRow(i, { description: e.target.value })} /></td>
-                <td className="px-2 py-1.5"><Input aria-label="Cantidad" inputMode="decimal" className="text-right" value={r.qty} disabled={readOnly} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
+                <td className="px-2 py-1.5"><Input aria-label={tr("Cuenta")} list="bill-accounts" value={r.account_name} disabled={readOnly} onChange={(e) => setRow(i, { account_name: e.target.value })} /></td>
+                <td className="px-2 py-1.5"><Input aria-label={tr("Servicio")} value={r.service} disabled={readOnly} onChange={(e) => setRow(i, { service: e.target.value })} /></td>
+                <td className="px-2 py-1.5"><Input aria-label={tr("Descripción")} value={r.description} disabled={readOnly} onChange={(e) => setRow(i, { description: e.target.value })} /></td>
+                <td className="px-2 py-1.5"><Input aria-label={tr("Cantidad")} inputMode="decimal" className="text-right" value={r.qty} disabled={readOnly} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
                 <td className="px-2 py-1.5">
-                  <Select aria-label="Unidad" value={r.unit_code} disabled={readOnly} onChange={(e) => setRow(i, { unit_code: e.target.value })}>
+                  <Select aria-label={tr("Unidad")} value={r.unit_code} disabled={readOnly} onChange={(e) => setRow(i, { unit_code: e.target.value })}>
                     <option value="">—</option>
                     {data.units.map((u) => <option key={u} value={u}>{u}</option>)}
                   </Select>
                 </td>
-                <td className="px-2 py-1.5"><Input aria-label="Precio" inputMode="decimal" className="text-right" value={r.unit_price} disabled={readOnly} onChange={(e) => setRow(i, { unit_price: e.target.value })} /></td>
+                <td className="px-2 py-1.5"><Input aria-label={tr("Precio")} inputMode="decimal" className="text-right" value={r.unit_price} disabled={readOnly} onChange={(e) => setRow(i, { unit_price: e.target.value })} /></td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{n(r.unit_price) ? money(n(r.qty) * n(r.unit_price), f.currency_code) : ""}</td>
-                <td className="px-2 py-1.5 text-center"><input type="checkbox" aria-label="Lleva IVA" checked={r.taxable} disabled={readOnly} onChange={(e) => setRow(i, { taxable: e.target.checked })} className="size-4 accent-(--maya-neutral-black)" /></td>
+                <td className="px-2 py-1.5 text-center"><input type="checkbox" aria-label={tr("Lleva IVA")} checked={r.taxable} disabled={readOnly} onChange={(e) => setRow(i, { taxable: e.target.checked })} className="size-4 accent-(--maya-neutral-black)" /></td>
               </tr>
             ))}
           </tbody>
@@ -224,25 +227,25 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
           <option value="500.002 - Compras de Importación" />
         </datalist>
         <div className="flex flex-wrap items-start justify-between gap-4 border-t border-(--border-card) px-4 py-3 text-sm">
-          {!readOnly ? <Button size="sm" variant="ghost" onClick={() => setRows((r) => [...r, ...Array.from({ length: 5 }, emptyLine)])}>+ 5 renglones</Button> : <span />}
+          {!readOnly ? <Button size="sm" variant="ghost" onClick={() => setRows((r) => [...r, ...Array.from({ length: 5 }, emptyLine)])}>{tr("+ 5 renglones")}</Button> : <span />}
           <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
-            <dt className="text-(--ink-muted)">Subtotal</dt><dd>{money(totals.sub, f.currency_code)}</dd>
-            <dt className="text-(--ink-muted)">Impuesto</dt><dd>{money(totals.tax, f.currency_code)}</dd>
-            <dt className="font-semibold">Total</dt><dd className="font-semibold">{money(totals.total, f.currency_code)}</dd>
-            {f.currency_code !== "MXN" && rate > 0 && <><dt className="text-(--ink-muted)">Total en MXN</dt><dd>{money(totals.total * rate, "MXN")}</dd></>}
+            <dt className="text-(--ink-muted)">{tr("Subtotal")}</dt><dd>{money(totals.sub, f.currency_code)}</dd>
+            <dt className="text-(--ink-muted)">{tr("Impuesto")}</dt><dd>{money(totals.tax, f.currency_code)}</dd>
+            <dt className="font-semibold">{tr("Total")}</dt><dd className="font-semibold">{money(totals.total, f.currency_code)}</dd>
+            {f.currency_code !== "MXN" && rate > 0 && <><dt className="text-(--ink-muted)">{tr("Total en MXN")}</dt><dd>{money(totals.total * rate, "MXN")}</dd></>}
           </dl>
         </div>
       </section>
-      <p className="text-xs text-(--ink-muted)">Al costo aterrizado entra el subtotal sin IVA, en pesos. Los pagos de esta factura llegan con Cuentas por pagar (Fase 4).</p>
+      <p className="text-xs text-(--ink-muted)">{tr("Al costo aterrizado entra el subtotal sin IVA, en pesos. Los pagos de esta factura llegan con Cuentas por pagar (Fase 4).")}</p>
 
       <Dialog
         open={cancelling}
         onClose={() => setCancelling(false)}
-        title="Cancelar factura"
+        title={tr("Cancelar factura")}
         description={f.sipl_id ? "Se quita del costo aterrizado y las placas de la SIPL se recalculan." : undefined}
-        footer={<><Button variant="ghost" onClick={() => setCancelling(false)}>Regresar</Button><Button variant="danger" disabled={pending || !reason.trim()} onClick={doCancel}>Cancelar factura</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setCancelling(false)}>{tr("Regresar")}</Button><Button variant="danger" disabled={pending || !reason.trim()} onClick={doCancel}>{tr("Cancelar factura")}</Button></>}
       >
-        <Field label="Motivo" htmlFor="b-reason"><Textarea id="b-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label={tr("Motivo")} htmlFor="b-reason"><Textarea id="b-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </Dialog>
     </div>
   );

@@ -9,6 +9,10 @@ import { addDays, calendarLanes, taskKind, timeToMinutes, weekStart, type Agenda
 import { searchAgendaRecords, type AgendaRecordHit } from "@/app/(workspace)/crm/agenda-actions";
 import { AgendaRow } from "./agenda-row";
 import { DocChip, TaskComposer, TaskIcon } from "./task-parts";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_AGENDA } from "@/lib/i18n/phrases/crm-agenda";
+import { useLocale } from "@/lib/i18n/client";
+import { INTL_LOCALE } from "@/lib/i18n";
 
 /**
  * Agenda como calendario (ADR-064): Día, Semana y Mes.
@@ -21,7 +25,9 @@ export type CalendarMode = "dia" | "semana" | "mes";
 const START_HOUR = 7;
 const END_HOUR = 21;
 
-const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-MX", { ...o, timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+// Idioma de las fechas: lo fija el calendario al dibujarse (una sola persona por navegador).
+let INTL = "es-MX";
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(INTL, { ...o, timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 const minutes = timeToMinutes;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
@@ -62,6 +68,8 @@ export function CalendarView({
   /** Selector Día · Semana · Mes · Lista, a la derecha de la barra de fechas. */
   switcher?: React.ReactNode;
 }) {
+  INTL = INTL_LOCALE[useLocale()];
+  const tr = useTr(CRM_AGENDA);
   const [open, setOpen] = useState<AgendaItem | null>(null);
   const [slot, setSlot] = useState<{ date: string; time: string | null } | null>(null);
 
@@ -91,17 +99,17 @@ export function CalendarView({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
-          <NavBtn label="Anterior" onClick={prev}>‹</NavBtn>
-          <NavBtn label="Siguiente" onClick={next}>›</NavBtn>
+          <NavBtn label={tr("Anterior")} onClick={prev}>‹</NavBtn>
+          <NavBtn label={tr("Siguiente")} onClick={next}>›</NavBtn>
         </div>
         <button type="button" onClick={() => onCursor(today)} className="rounded-full border border-(--border-card) bg-white px-3 py-1 text-xs font-medium hover:bg-(--surface-subtle)">
-          Hoy
+          {tr("Hoy")}
         </button>
         <h2 className="ml-1 text-base font-semibold text-(--ink)">{title.charAt(0).toUpperCase() + title.slice(1)}</h2>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {overdueBefore > 0 && (
             <span className="rounded-full bg-danger/10 px-2.5 py-1 text-xs font-medium text-danger">
-              {overdueBefore} {overdueBefore === 1 ? "vencida" : "vencidas"} antes de esta vista
+              {tr(overdueBefore === 1 ? "{n} vencida antes de esta vista" : "{n} vencidas antes de esta vista", { n: overdueBefore })}
             </span>
           )}
           {switcher}
@@ -197,6 +205,7 @@ function TimeGrid({
   onSlot: (date: string, time: string | null) => void;
   wide: boolean;
 }) {
+  const tr = useTr(CRM_AGENDA);
   const [drag, setDrag] = useState<Drag>(null);
   const [over, setOver] = useState<string | null>(null);
   const [now, setNow] = useState(nowInMexico);
@@ -264,7 +273,7 @@ function TimeGrid({
 
           {/* Todo el día: sin hora y sin actividad agendada */}
           <div className={cn("grid border-b border-(--border-card)", wide && "max-h-36 overflow-y-auto")} style={{ gridTemplateColumns: cols }}>
-            <div className="px-2 py-2 text-right text-[10px] font-medium uppercase leading-tight tracking-wide text-(--ink-muted)">Sin hora</div>
+            <div className="px-2 py-2 text-right text-[10px] font-medium uppercase leading-tight tracking-wide text-(--ink-muted)">{tr("Sin hora")}</div>
             {days.map((d) => {
               const key = `${d}|all`;
               const list = items.filter((i) => i.due_date === d && !i.due_time);
@@ -309,7 +318,7 @@ function TimeGrid({
                             key={key}
                             {...dropProps(key, d, t)}
                             onClick={() => onSlot(d, t)}
-                            title={d < today ? undefined : `Agendar ${fmt(d, { weekday: "short", day: "numeric" })} ${t}`}
+                            title={d < today ? undefined : tr("Agendar {when}", { when: `${fmt(d, { weekday: "short", day: "numeric" })} ${t}` })}
                             className={cn(
                               "group/slot relative",
                               m === 0 ? "border-t border-(--border-card)" : "border-t border-dashed border-(--border-card)/60",
@@ -374,6 +383,7 @@ function EventChip({
   onDragEnd: () => void;
   timed?: boolean;
 }) {
+  const tr = useTr(CRM_AGENDA);
   const followup = item.source === "followup";
   const overdue = !item.done_at && item.due_date < today;
   const color = item.kind === "seguimiento" ? "#B0A99A" : taskKind(item.kind).color;
@@ -393,7 +403,7 @@ function EventChip({
         if (followup) onFollowup(item);
         else onOpen(item);
       }}
-      title={`${followup ? "Sin actividad agendada" : item.title} · ${item.record.name}${item.doc ? ` · ${item.doc.label}` : ""}`}
+      title={`${followup ? tr("Sin actividad agendada") : item.title} · ${item.record.name}${item.doc ? ` · ${item.doc.label}` : ""}`}
       className={cn(
         "group flex w-full min-w-0 items-start gap-1.5 overflow-hidden rounded-lg border px-1.5 py-1 text-left transition-all hover:-translate-y-px hover:shadow-(--shadow-card)",
         timed && "h-full",
@@ -406,7 +416,7 @@ function EventChip({
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[11px] font-medium leading-tight", overdue ? "text-danger" : "text-(--ink)")}>
           {item.due_time && <span className="mr-1 tabular-nums">{item.due_time}</span>}
-          {followup ? "Agendar seguimiento" : item.title}
+          {followup ? tr("Agendar seguimiento") : item.title}
         </span>
         <span className="flex min-w-0 items-center gap-1 text-[10px] leading-tight text-(--ink-muted)">
           <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: stage?.color }} />
@@ -440,6 +450,7 @@ function MonthGrid({
   onDay: (d: string) => void;
   onSlot: (date: string, time: string | null) => void;
 }) {
+  const tr = useTr(CRM_AGENDA);
   const [drag, setDrag] = useState<Drag>(null);
   const [over, setOver] = useState<string | null>(null);
   const first = monthStart(cursor);
@@ -493,7 +504,7 @@ function MonthGrid({
                   "mb-1 flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums hover:bg-(--surface-subtle)",
                   d === today ? "bg-ok text-white hover:bg-ok" : inMonth ? "text-(--ink)" : "text-(--ink-muted)/60",
                 )}
-                aria-label={`Ver ${fmt(d, { weekday: "long", day: "numeric", month: "long" })}`}
+                aria-label={tr("Ver {when}", { when: fmt(d, { weekday: "long", day: "numeric", month: "long" }) })}
               >
                 {fmt(d, { day: "numeric" })}
               </button>
@@ -520,6 +531,7 @@ function MonthGrid({
 /* ------------------------------------------------------------------ */
 
 function SlotDialog({ slot, today, onClose, onCreated }: { slot: { date: string; time: string | null } | null; today: string; onClose: () => void; onCreated: (i: AgendaItem) => void }) {
+  const tr = useTr(CRM_AGENDA);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<AgendaRecordHit[] | null>(null);
   const [record, setRecord] = useState<AgendaRecordHit | null>(null);
@@ -547,7 +559,7 @@ function SlotDialog({ slot, today, onClose, onCreated }: { slot: { date: string;
   const when = slot ? `${fmt(slot.date, { weekday: "long", day: "numeric", month: "long" })}${slot.time ? ` · ${slot.time}` : ""}` : "";
 
   return (
-    <Dialog open={slot !== null} onClose={onClose} title="Agendar actividad" description={when}>
+    <Dialog open={slot !== null} onClose={onClose} title={tr("Agendar actividad")} description={when}>
       {slot &&
         (record ? (
           <div className="space-y-2">
@@ -557,18 +569,18 @@ function SlotDialog({ slot, today, onClose, onCreated }: { slot: { date: string;
                 {record.name}
               </span>
               <button type="button" onClick={() => setRecord(null)} className="shrink-0 font-medium text-(--ink-muted) hover:text-(--ink)">
-                Cambiar
+                {tr("Cambiar")}
               </button>
             </div>
             <TaskComposer recordKind={record.kind} recordId={record.id} today={today} initialDate={slot.date} initialTime={slot.time} onCancel={onClose} onCreated={onCreated} />
           </div>
         ) : (
           <div className="space-y-2">
-            <SearchInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="¿Con quién? Busca el deal o lead" aria-label="Buscar deal o lead" />
+            <SearchInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("¿Con quién? Busca el deal o lead")} aria-label={tr("Buscar deal o lead")} />
             {hits === null ? (
-              <p className="px-1 text-xs text-(--ink-muted)">Escribe al menos 2 letras del nombre del deal o lead.</p>
+              <p className="px-1 text-xs text-(--ink-muted)">{tr("Escribe al menos 2 letras del nombre del deal o lead.")}</p>
             ) : hits.length === 0 ? (
-              <p className="px-1 text-xs text-(--ink-muted)">Sin resultados activos con ese nombre.</p>
+              <p className="px-1 text-xs text-(--ink-muted)">{tr("Sin resultados activos con ese nombre.")}</p>
             ) : (
               <div className="max-h-72 divide-y divide-(--border-card) overflow-y-auto rounded-xl border border-(--border-card)">
                 {hits.map((h) => {
@@ -586,7 +598,7 @@ function SlotDialog({ slot, today, onClose, onCreated }: { slot: { date: string;
             )}
             <div className="flex justify-end">
               <Button size="sm" variant="ghost" onClick={onClose}>
-                Cancelar
+                {tr("Cancelar")}
               </Button>
             </div>
           </div>

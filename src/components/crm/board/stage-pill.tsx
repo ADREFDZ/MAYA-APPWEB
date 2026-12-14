@@ -3,6 +3,9 @@
 import { cn } from "@/components/ui";
 import type { StageDef } from "@/lib/crm/config";
 import { MenuLabel, Popover } from "./popover";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 
 /** Etiqueta de etapa con menú para cambiarla (estilo Monday). */
 export function StagePill({
@@ -18,6 +21,8 @@ export function StagePill({
   disabled?: boolean;
   className?: string;
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const active = stages.find((s) => s.code === current);
   const color = active?.color ?? "var(--ink-muted)";
   // Etiqueta suave: fondo con un tinte del color de la etapa y texto en el mismo color, más oscuro.
@@ -31,16 +36,16 @@ export function StagePill({
       )}
     >
       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
-      <span className="truncate">{active?.label ?? "Sin etapa"}</span>
+      <span className="truncate">{active ? L(active.label) : tr("Sin etapa")}</span>
     </span>
   );
   if (disabled) return pill;
 
   return (
-    <Popover label={`Etapa: ${active?.label ?? ""}. Cambiar`} trigger={() => pill} className="w-52">
+    <Popover label={tr("Etapa: {name}. Cambiar", { name: active ? L(active.label) : "" })} trigger={() => pill} className="w-52">
       {(close) => (
         <>
-          <MenuLabel>Mover a</MenuLabel>
+          <MenuLabel>{tr("Mover a")}</MenuLabel>
           <div className="space-y-1">
             {stages.map((s) => (
               <button
@@ -60,7 +65,7 @@ export function StagePill({
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
                   <span className="truncate">
-                    {s.number} · {s.label}
+                    {s.number} · {L(s.label)}
                   </span>
                 </span>
                 {s.code === current && <span aria-hidden>✓</span>}

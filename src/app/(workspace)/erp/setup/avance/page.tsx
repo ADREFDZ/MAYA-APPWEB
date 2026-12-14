@@ -5,10 +5,13 @@ import { TEMPLATES } from "@/lib/erp/import/templates";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { ProgressView, type ModuleRow, type QualityRow, type TemplateSummary } from "./progress-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export const metadata = { title: "Avance del ERP" };
 
 export default async function ErpProgressPage() {
+  const tr = await getTr(ERP_SALES);
   const user = await getCurrentUser();
   const canEdit = user.permissions.has("erp.config.manage") || user.permissions.has("admin.config.manage");
   if (!canEdit && !user.permissions.has("admin.users.read")) redirect("/");
@@ -39,8 +42,8 @@ export default async function ErpProgressPage() {
     <div className="space-y-6">
       <LiveRefresh topics={["erp:progress"]} />
       <PageHeader
-        title="Avance del ERP"
-        description="Qué se ha construido, qué sigue y qué tan listos están los datos de SPS para el corte. Se actualiza en tiempo real."
+        title={tr("Avance del ERP")}
+        description={tr("Qué se ha construido, qué sigue y qué tan listos están los datos de SPS para el corte. Se actualiza en tiempo real.")}
       />
       <ProgressView modules={rows} checks={(checks ?? []) as QualityRow[]} templates={templates} canEdit={canEdit} />
     </div>

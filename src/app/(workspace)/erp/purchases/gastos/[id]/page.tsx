@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/session";
 import { BILL_LINE_SELECT, BILL_READ_PERMS, BILL_SELECT, canManageBills, type BillLine, type BillRow } from "../../shared";
 import { BillEditor } from "../bill-editor";
 import { loadBillEditorData } from "../editor-data";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "Factura de flete" };
 

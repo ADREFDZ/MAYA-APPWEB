@@ -9,6 +9,10 @@ import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { RESULT_LABEL, byBlock, findByScan, receiptSummary, sampleIds, type CheckResult, type ReceivingRules } from "@/lib/erp/receiving";
 import { checkSlabs, finishReceipt } from "../../../actions";
 import { measureOf, supplierName, today, type SiplLine, type SiplRow, type SiplSlab } from "../../../shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export type Check = { result: CheckResult; length_cm: number | null; width_cm: number | null; qty: number | null; notes: string | null; checked_by: string | null; checked_at: string };
 type Wh = { id: string; code: string; name: string };
@@ -30,6 +34,8 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
   sipl: SiplRow; lines: SiplLine[]; slabs: SiplSlab[]; initialChecks: Record<string, Check>; rules: ReceivingRules;
   warehouses: Wh[]; allocations: Record<string, string>; people: Record<string, string>; userId: string;
 }) {
+  const tr = useTr(ERP_PURCHASES);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -115,7 +121,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
     // Escanear = llegó bien. Si es de las que hay que medir, se abre para capturar la medida.
     if (sample.has(u.id) && !checks[u.id]) setEditing(u);
     else if (!checks[u.id]) mark([u.id], "bien");
-    else toast.ok(`${u.serial} ya estaba revisada (${RESULT_LABEL[checks[u.id].result].toLowerCase()}).`);
+    else toast.ok(`${u.serial} ya estaba revisada (${tl(RESULT_LABEL[checks[u.id].result]).toLowerCase()}).`);
   };
 
   const visible = slabs.filter((u) => {
@@ -141,12 +147,12 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
       <BackLink fallback={`/erp/purchases/sipl/${s.id}`} fallbackLabel={`SIPL ${s.folio}`} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">Recibir contenedor · SIPL <span className="font-mono">{s.folio}</span></h1>
+          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{tr("Recibir contenedor · SIPL")} <span className="font-mono">{s.folio}</span></h1>
           <p className="mt-1 text-xs text-(--ink-muted)">
             {[s.container_number && `Contenedor ${s.container_number}`, supplierName(s.accounts), `${slabs.length} placas`].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <a href={`/imprimir/recepcion/${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">Hoja de recepción</a>
+        <a href={`/imprimir/recepcion/${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Hoja de recepción")}</a>
       </div>
 
       <div className="space-y-2">
@@ -158,7 +164,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
           </span>
         </div>
         <SegmentBar
-          label="Avance de la recepción"
+          label={tr("Avance de la recepción")}
           segments={[
             { value: sum.ok, tone: "ok", label: "Bien" },
             { value: sum.damaged, tone: "warning", label: "Dañadas" },
@@ -169,15 +175,15 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <StatFilter label="Sin revisar" value={sum.pending} active={filter === "pendientes"} onClick={() => setFilter((f) => (f === "pendientes" ? null : "pendientes"))} />
-        <StatFilter label="Llegaron bien" value={sum.ok} tone="ok" active={filter === "bien"} onClick={() => setFilter((f) => (f === "bien" ? null : "bien"))} />
-        <StatFilter label="Dañadas" value={sum.damaged} tone="warning" active={filter === "danada"} onClick={() => setFilter((f) => (f === "danada" ? null : "danada"))} />
-        <StatFilter label="No llegaron" value={sum.missing} tone="info" active={filter === "falta"} onClick={() => setFilter((f) => (f === "falta" ? null : "falta"))} />
-        <StatFilter label="Por medir" value={sample.size} hint={`${rules.sample_per_block} por bloque`} active={filter === "medir"} onClick={() => setFilter((f) => (f === "medir" ? null : "medir"))} />
+        <StatFilter label={tr("Sin revisar")} value={sum.pending} active={filter === "pendientes"} onClick={() => setFilter((f) => (f === "pendientes" ? null : "pendientes"))} />
+        <StatFilter label={tr("Llegaron bien")} value={sum.ok} tone="ok" active={filter === "bien"} onClick={() => setFilter((f) => (f === "bien" ? null : "bien"))} />
+        <StatFilter label={tr("Dañadas")} value={sum.damaged} tone="warning" active={filter === "danada"} onClick={() => setFilter((f) => (f === "danada" ? null : "danada"))} />
+        <StatFilter label={tr("No llegaron")} value={sum.missing} tone="info" active={filter === "falta"} onClick={() => setFilter((f) => (f === "falta" ? null : "falta"))} />
+        <StatFilter label={tr("Por medir")} value={sample.size} hint={`${rules.sample_per_block} por bloque`} active={filter === "medir"} onClick={() => setFilter((f) => (f === "medir" ? null : "medir"))} />
       </div>
 
       <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-(--border-card) p-3">
-        <Field label="Escanear placa" htmlFor="rc-scan" hint="Código MSI, serie o código del proveedor. Escanear la marca como «llegó bien»." className="min-w-[240px] flex-1">
+        <Field label={tr("Escanear placa")} htmlFor="rc-scan" hint={tr("Código MSI, serie o código del proveedor. Escanear la marca como «llegó bien».")} className="min-w-[240px] flex-1">
           <Input
             id="rc-scan"
             autoFocus
@@ -190,7 +196,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
                 onScan();
               }
             }}
-            placeholder="Escanea o escribe y presiona Enter"
+            placeholder={tr("Escanea o escribe y presiona Enter")}
           />
         </Field>
         <Button variant="secondary" disabled={pending || !pendingIds.length} onClick={() => mark(pendingIds, "bien")}>
@@ -215,7 +221,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
                       <div className="min-w-[150px] flex-1">
                         <p className="font-mono font-semibold text-(--ink)">
                           {u.serial}
-                          {sample.has(u.id) && <Badge tone="info" className="ml-2 px-2">Medir</Badge>}
+                          {sample.has(u.id) && <Badge tone="info" className="ml-2 px-2">{tr("Medir")}</Badge>}
                           {allocations[u.id] && <Badge className="ml-2 px-2">Pedido {allocations[u.id]}</Badge>}
                         </p>
                         <p className="text-(--ink-muted)">
@@ -223,11 +229,11 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
                         </p>
                       </div>
                       <div className="w-36 text-right tabular-nums">
-                        <p className="text-(--ink-muted)">Packing list</p>
+                        <p className="text-(--ink-muted)">{tr("Packing list")}</p>
                         <p className="text-(--ink)">{pl ? (unit === "M2" ? `${formatDims(pl.length_cm, pl.width_cm)} · ${formatQty(pl.qty, unit)}` : formatQty(pl.qty, unit)) : "—"}</p>
                       </div>
                       <div className="w-36 text-right tabular-nums">
-                        <p className="text-(--ink-muted)">Medida real</p>
+                        <p className="text-(--ink-muted)">{tr("Medida real")}</p>
                         <p className={cn(real ? "font-medium text-(--ink)" : "text-(--ink-muted)")}>
                           {real ? (unit === "M2" ? `${formatDims(c.length_cm, c.width_cm)} · ${formatQty(c.qty, unit)}` : formatQty(c.qty, unit)) : "—"}
                         </p>
@@ -253,7 +259,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
                       {c && (
                         <p className="basis-full text-[11px] text-(--ink-muted)">
                           {c.notes && <span className="text-(--ink)">{c.notes} · </span>}
-                          {RESULT_LABEL[c.result]} · {name(c.checked_by)}
+                          {tl(RESULT_LABEL[c.result])} · {name(c.checked_by)}
                         </p>
                       )}
                     </li>
@@ -264,7 +270,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
           ))}
         </section>
       ))}
-      {!visible.length && <p className="rounded-2xl border border-dashed border-(--border-card) px-4 py-8 text-center text-sm text-(--ink-muted)">No hay placas con ese filtro.</p>}
+      {!visible.length && <p className="rounded-2xl border border-dashed border-(--border-card) px-4 py-8 text-center text-sm text-(--ink-muted)">{tr("No hay placas con ese filtro.")}</p>}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
@@ -273,7 +279,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
               ? `Listo para entrar: ${sum.ok + sum.damaged} placas · ${qtyLabel(sum.inQty)} (packing list ${qtyLabel(sum.plQty)})`
               : `Faltan ${sum.pending} placas por revisar. Tu avance ya está guardado.`}
           </p>
-          <Button disabled={pending || !sum.done} onClick={() => setFinishing(true)}>Terminar recepción</Button>
+          <Button disabled={pending || !sum.done} onClick={() => setFinishing(true)}>{tr("Terminar recepción")}</Button>
         </div>
       </div>
 
@@ -321,6 +327,8 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
 function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
   slab: SiplSlab; unit: string; check?: Check; suggested: boolean; onClose: () => void; onSave: (r: CheckResult, extra: Partial<Check>) => void;
 }) {
+  const tr = useTr(ERP_PURCHASES);
+  const tl = useTrLoose(ERP_LABELS);
   const pl = measureOf(slab, "packing_list");
   const [result, setResult] = useState<CheckResult>(check?.result ?? "bien");
   const [v, setV] = useState({ length_cm: check?.length_cm?.toString() ?? "", width_cm: check?.width_cm?.toString() ?? "", qty: check?.qty?.toString() ?? "", notes: check?.notes ?? "" });
@@ -344,17 +352,17 @@ function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
       description={suggested ? "Es de las sugeridas para medir en su bloque. Escribe la medida real en cm." : "Medida real (opcional) y nota."}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button disabled={!!bad} onClick={save}>Guardar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button disabled={!!bad} onClick={save}>{tr("Guardar")}</Button>
         </div>
       }
     >
       <div className="space-y-4">
-        <div className="flex gap-1" role="group" aria-label="Resultado">
+        <div className="flex gap-1" role="group" aria-label={tr("Resultado")}>
           {(["bien", "danada", "falta"] as CheckResult[]).map((r) => (
             <button key={r} type="button" aria-pressed={result === r} onClick={() => setResult(r)}
               className={cn("rounded-full px-3 py-1.5 text-sm font-medium", result === r ? cn("ring-1", RESULT_TONE[r]) : "text-(--ink-muted) hover:bg-(--surface-subtle)")}>
-              {RESULT_LABEL[r]}
+              {tl(RESULT_LABEL[r])}
             </button>
           ))}
         </div>
@@ -362,14 +370,14 @@ function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
           <div className="grid gap-3 sm:grid-cols-3">
             {isM2 ? (
               <>
-                <Field label="Largo real (cm)" htmlFor="ed-len" hint={pl?.length_cm ? `Packing list: ${pl.length_cm}` : undefined}>
+                <Field label={tr("Largo real (cm)")} htmlFor="ed-len" hint={pl?.length_cm ? `Packing list: ${pl.length_cm}` : undefined}>
                   <Input id="ed-len" autoFocus inputMode="decimal" value={v.length_cm} onChange={(e) => setV((x) => ({ ...x, length_cm: e.target.value }))} />
                 </Field>
-                <Field label="Ancho real (cm)" htmlFor="ed-wid" hint={pl?.width_cm ? `Packing list: ${pl.width_cm}` : undefined}>
+                <Field label={tr("Ancho real (cm)")} htmlFor="ed-wid" hint={pl?.width_cm ? `Packing list: ${pl.width_cm}` : undefined}>
                   <Input id="ed-wid" inputMode="decimal" value={v.width_cm} onChange={(e) => setV((x) => ({ ...x, width_cm: e.target.value }))} />
                 </Field>
                 <div className="text-xs">
-                  <p className="text-(--ink-muted)">m² reales</p>
+                  <p className="text-(--ink-muted)">{tr("m² reales")}</p>
                   <p className="mt-2 font-medium tabular-nums text-(--ink)">{area ? formatQty(area, "M2") : "—"}</p>
                   {pl?.qty != null && <p className="text-(--ink-muted)">Packing list {formatQty(pl.qty, "M2")}</p>}
                 </div>
@@ -381,10 +389,10 @@ function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
             )}
           </div>
         )}
-        <Field label="Nota" htmlFor="ed-notes" hint={result === "danada" ? "Describe el daño (esquina rota, fisura…). Queda en la ficha de la placa." : result === "falta" ? "Se manda a Compras para el reclamo." : undefined}>
+        <Field label={tr("Nota")} htmlFor="ed-notes" hint={result === "danada" ? "Describe el daño (esquina rota, fisura…). Queda en la ficha de la placa." : result === "falta" ? "Se manda a Compras para el reclamo." : undefined}>
           <Textarea id="ed-notes" rows={2} maxLength={500} value={v.notes} onChange={(e) => setV((x) => ({ ...x, notes: e.target.value }))} />
         </Field>
-        {bad && <p className="text-xs text-danger">Revisa la medida: largo y ancho deben ser mayores a 0.</p>}
+        {bad && <p className="text-xs text-danger">{tr("Revisa la medida: largo y ancho deben ser mayores a 0.")}</p>}
       </div>
     </Dialog>
   );
@@ -394,26 +402,27 @@ function FinishDialog({ sipl, sum, qtyLabel, rules, warehouses, pending, onClose
   sipl: SiplRow; sum: ReturnType<typeof receiptSummary>; qtyLabel: (q: number) => string; rules: ReceivingRules; warehouses: Wh[]; pending: boolean;
   onClose: () => void; onSave: (v: { warehouse_id: string; received_on: string }) => void;
 }) {
+  const tr = useTr(ERP_PURCHASES);
   const [v, setV] = useState({ warehouse_id: sipl.warehouse_id ?? warehouses[0]?.id ?? "", received_on: today() });
   return (
     <Dialog
       open
       onClose={onClose}
       title={`Terminar recepción · SIPL ${sipl.folio}`}
-      description="Las placas que llegaron entran a existencia con un movimiento de recepción cada una. Esto no se puede deshacer; un error se corrige con un ajuste."
+      description={tr("Las placas que llegaron entran a existencia con un movimiento de recepción cada una. Esto no se puede deshacer; un error se corrige con un ajuste.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
           <Button disabled={pending || !v.warehouse_id} onClick={() => onSave(v)}>Recibir {sum.ok + sum.damaged} placas</Button>
         </div>
       }
     >
       <div className="space-y-4 text-sm">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Almacén" htmlFor="fn-wh">
+          <Field label={tr("Almacén")} htmlFor="fn-wh">
             <Select id="fn-wh" value={v.warehouse_id} onChange={(e) => setV((x) => ({ ...x, warehouse_id: e.target.value }))}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</Select>
           </Field>
-          <Field label="Fecha de recepción" htmlFor="fn-date"><Input id="fn-date" type="date" max={today()} value={v.received_on} onChange={(e) => setV((x) => ({ ...x, received_on: e.target.value }))} /></Field>
+          <Field label={tr("Fecha de recepción")} htmlFor="fn-date"><Input id="fn-date" type="date" max={today()} value={v.received_on} onChange={(e) => setV((x) => ({ ...x, received_on: e.target.value }))} /></Field>
         </div>
         <ul className="space-y-1 rounded-xl bg-(--surface-subtle) p-3 text-xs">
           <li><b>{sum.ok}</b> {sum.ok === 1 ? "llegó bien → entra disponible" : "llegaron bien → entran disponibles"}.</li>
@@ -421,7 +430,7 @@ function FinishDialog({ sipl, sum, qtyLabel, rules, warehouses, pending, onClose
           {sum.missing > 0 && <li><b>{sum.missing}</b> {sum.missing === 1 ? "no llegó → no entra; se queda como faltante" : "no llegaron → no entran; se quedan como faltantes"} y se avisa a Compras para el reclamo.</li>}
           <li>Entra {qtyLabel(sum.inQty)} contra {qtyLabel(sum.plQty)} del packing list ({rules.measure_wins === "real" ? "con la medida real donde se midió" : "con las medidas del packing list"}).</li>
         </ul>
-        {(sum.damaged > 0 || sum.missing > 0) && <Alert tone="info">Compras recibe un aviso con el resumen para reclamar al proveedor.</Alert>}
+        {(sum.damaged > 0 || sum.missing > 0) && <Alert tone="info">{tr("Compras recibe un aviso con el resumen para reclamar al proveedor.")}</Alert>}
       </div>
     </Dialog>
   );

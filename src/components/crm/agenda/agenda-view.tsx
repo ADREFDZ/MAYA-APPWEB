@@ -8,6 +8,11 @@ import { rescheduleTask } from "@/app/(workspace)/crm/agenda-actions";
 import { AgendaRow } from "./agenda-row";
 import { CalendarView, type CalendarMode } from "./calendar-view";
 import { TaskComposer } from "./task-parts";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_AGENDA } from "@/lib/i18n/phrases/crm-agenda";
+import { useLocale } from "@/lib/i18n/client";
+import { INTL_LOCALE } from "@/lib/i18n";
+import { useTrLoose } from "@/lib/i18n/client";
 
 type View = CalendarMode | "lista";
 const VIEW_KEY = "maya:agenda:vista";
@@ -43,6 +48,9 @@ export function AgendaView({
   owner: string | null;
   currentUserId: string;
 }) {
+  const tl = useTrLoose(CRM_AGENDA);
+  const locale = useLocale();
+  const tr = useTr(CRM_AGENDA);
   const [items, setItems] = useState(initial);
   const [doneToday, setDoneToday] = useState(initialDone);
   useEffect(() => setItems(initial), [initial]);
@@ -113,7 +121,7 @@ export function AgendaView({
     const moved = { ...item, due_date: date, due_time: time };
     setItems((prev) => prev.map((i) => (i.id === item.id ? moved : i)));
     void rescheduleTask(item.id, date, time).then((r) => {
-      if (r.ok) return void toast.ok(`Reprogramada: ${new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}${time ? ` ${time}` : ""}`);
+      if (r.ok) return void toast.ok(tr("Reprogramada: {date}", { date: `${new Intl.DateTimeFormat(INTL_LOCALE[locale], { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}${time ? ` ${time}` : ""}` }));
       setItems((prev) => prev.map((i) => (i.id === item.id ? before : i)));
       toast.error(r.error);
     });
@@ -121,35 +129,35 @@ export function AgendaView({
 
   const switcher = (
     <SegmentedControl
-      label="Vista"
+      label={tr("Vista")}
       size="sm"
       value={view}
       onChange={setView}
       options={[
-        { value: "dia", label: "Día" },
-        { value: "semana", label: "Semana" },
-        { value: "mes", label: "Mes" },
-        { value: "lista", label: "Lista" },
+        { value: "dia", label: tr("Día") },
+        { value: "semana", label: tr("Semana") },
+        { value: "mes", label: tr("Mes") },
+        { value: "lista", label: tr("Lista") },
       ]}
     />
   );
 
   const cards: { key: Bucket | "sin"; label: string; value: number; tone: string }[] = [
-    { key: "vencidas", label: "Vencidas", value: counts.vencidas, tone: "text-danger" },
-    { key: "hoy", label: "Para hoy", value: counts.hoy, tone: "text-ok" },
-    { key: "semana", label: "Próximos 7 días", value: counts.semana, tone: "text-(--ink)" },
-    { key: "sin", label: "Sin actividad agendada", value: counts.sin, tone: "text-warning" },
+    { key: "vencidas", label: tr("Vencidas"), value: counts.vencidas, tone: "text-danger" },
+    { key: "hoy", label: tr("Para hoy"), value: counts.hoy, tone: "text-ok" },
+    { key: "semana", label: tr("Próximos 7 días"), value: counts.semana, tone: "text-(--ink)" },
+    { key: "sin", label: tr("Sin actividad agendada"), value: counts.sin, tone: "text-warning" },
   ];
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">Agenda</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{tr("Agenda")}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {canSeeAll && (
-            <Select aria-label="Vendedor" value={who} onChange={(e) => setWho(e.target.value)} className="h-9 w-48 text-xs">
-              <option value="todos">Todo el equipo</option>
-              <option value={currentUserId}>Mis actividades</option>
+            <Select aria-label={tr("Vendedor")} value={who} onChange={(e) => setWho(e.target.value)} className="h-9 w-48 text-xs">
+              <option value="todos">{tr("Todo el equipo")}</option>
+              <option value={currentUserId}>{tr("Mis actividades")}</option>
               {sellers
                 .filter((s) => s.id !== currentUserId)
                 .map((s) => (
@@ -184,8 +192,8 @@ export function AgendaView({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Tipo">
-        {[{ code: "todas", label: "Todas" }, ...TASK_KINDS, { code: "seguimiento", label: "Sin actividad" }].map((k) => (
+      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={tr("Tipo")}>
+        {[{ code: "todas", label: tr("Todas") }, ...TASK_KINDS, { code: "seguimiento", label: tr("Sin actividad") }].map((k) => (
           <button
             key={k.code}
             type="button"
@@ -197,12 +205,12 @@ export function AgendaView({
               type === k.code ? "border-transparent bg-(--maya-neutral-black) !text-white" : "border-(--border-card) bg-white text-(--ink) hover:bg-(--surface-subtle)",
             )}
           >
-            {k.label}
+            {tl(k.label)}
           </button>
         ))}
         {focus && (
           <button type="button" onClick={() => setFocus(null)} className="ml-1 text-xs font-medium text-(--ink-muted) underline">
-            Quitar filtro
+            {tr("Quitar filtro")}
           </button>
         )}
       </div>
@@ -210,7 +218,7 @@ export function AgendaView({
       {view === "lista" ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-(--ink)">Pendientes por fecha</h2>
+            <h2 className="text-base font-semibold text-(--ink)">{tr("Pendientes por fecha")}</h2>
             <div className="ml-auto">{switcher}</div>
           </div>
           {BUCKETS.map((b) => {
@@ -219,7 +227,7 @@ export function AgendaView({
             return (
               <section key={b.key} style={{ animation: "maya-fade-up 240ms ease-out" }}>
                 <h2 className={cn("mb-2 flex items-center gap-2 text-sm font-semibold", TONE[b.key])}>
-                  {b.label}
+                  {tl(b.label)}
                   <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium tabular-nums text-(--ink-muted)">{rows.length}</span>
                 </h2>
                 <div className="divide-y divide-(--border-card) overflow-hidden rounded-xl border border-(--border-card) bg-white">
@@ -240,14 +248,14 @@ export function AgendaView({
           })}
           {!listed.length && (
             <div className="rounded-(--radius-card) border border-dashed border-(--border-card) bg-white px-6 py-12 text-center">
-              <p className="text-sm font-medium text-(--ink)">Todo al día</p>
-              <p className="mt-1 text-xs text-(--ink-muted)">No hay actividades {focus ? "con este filtro" : "pendientes"}.</p>
+              <p className="text-sm font-medium text-(--ink)">{tr("Todo al día")}</p>
+              <p className="mt-1 text-xs text-(--ink-muted)">{focus ? tr("No hay actividades con este filtro.") : tr("No hay actividades pendientes.")}</p>
             </div>
           )}
           {doneToday.length > 0 && (
             <section>
               <button type="button" onClick={() => setShowDone((s) => !s)} className="mb-2 text-sm font-semibold text-(--ink-muted) hover:text-(--ink)">
-                {showDone ? "▾" : "▸"} Hechas hoy ({doneToday.length})
+                {showDone ? "▾" : "▸"} {tr("Hechas hoy ({n})", { n: doneToday.length })}
               </button>
               {showDone && (
                 <div className="divide-y divide-(--border-card) overflow-hidden rounded-xl border border-(--border-card) bg-white">
@@ -280,7 +288,7 @@ export function AgendaView({
       <Dialog
         open={scheduling !== null}
         onClose={() => setScheduling(null)}
-        title={scheduling?.next ? "¿Cuál es el siguiente paso?" : "Agendar actividad"}
+        title={scheduling?.next ? tr("¿Cuál es el siguiente paso?") : tr("Agendar actividad")}
         description={scheduling?.item.record.name}
       >
         {scheduling && (

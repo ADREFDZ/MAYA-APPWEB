@@ -2,10 +2,15 @@ import { Alert } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
 import { loadBoard } from "@/lib/crm/data";
 import { CrmBoard } from "@/components/crm/board/crm-board";
+import { getTr } from "@/lib/i18n/server";
+import { CRM_PAGES } from "@/lib/i18n/phrases/crm-pages";
 
-export const metadata = { title: "Leads" };
+export async function generateMetadata() {
+  return { title: (await getTr(CRM_PAGES))("Leads") };
+}
 
 export default async function LeadsPage() {
+  const tr = await getTr(CRM_PAGES);
   const [user, board] = await Promise.all([getCurrentUser(), loadBoard("lead")]);
   const canSeeAll = user.permissions.has("crm.deals.read");
 
@@ -15,7 +20,7 @@ export default async function LeadsPage() {
       <CrmBoard
         kind="lead"
         title="Leads"
-        description="Primer contacto y calificación. Cuando el prospecto pide cotización, se convierte en Deal."
+        description={tr("Primer contacto y calificación. Cuando el prospecto pide cotización, se convierte en Deal.")}
         initialRows={board.records}
         options={board.options}
         sellers={board.sellers}

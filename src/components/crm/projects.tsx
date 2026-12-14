@@ -23,6 +23,10 @@ import {
 import { Modal } from "./board/stage-dialog";
 import type { Row } from "./board/cells";
 import { ContactEditButton } from "./contact-edit";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
+import { useTrLoose } from "@/lib/i18n/client";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 
 const money = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n));
 
@@ -49,34 +53,36 @@ function useSimilar(input: { text?: string; location?: string; phone?: string; e
   return hits;
 }
 
-const KIND_LABEL: Record<SimilarHit["kind"], string> = { deal: "Proyecto", lead: "Lead", contact: "Contacto" };
+const KIND_LABEL: Record<SimilarHit["kind"], keyof typeof CRM_ACCOUNTS> = { deal: "Proyecto", lead: "Lead", contact: "Contacto" };
 
-export function SimilarList({ hits, title = "¿Es alguno de estos?" }: { hits: SimilarHit[]; title?: string }) {
+export function SimilarList({ hits, title }: { hits: SimilarHit[]; title?: string }) {
+  const L = useTrLoose(CRM_CONFIG);
+  const tr = useTr(CRM_ACCOUNTS);
   if (!hits.length) return null;
   const others = hits.some((h) => !h.mine && h.owner_name);
   return (
     <div className="rounded-xl border border-warning/30 bg-warning/5 p-3" style={{ animation: "maya-fade-up 220ms ease-out" }}>
-      <p className="text-xs font-medium text-(--ink)">{title}</p>
-      {others && <p className="mt-0.5 text-[11px] text-(--ink-muted)">Si es el mismo proyecto de otra vendedora, avísale antes de seguir.</p>}
+      <p className="text-xs font-medium text-(--ink)">{title ?? tr("¿Es alguno de estos?")}</p>
+      {others && <p className="mt-0.5 text-[11px] text-(--ink-muted)">{tr("Si es el mismo proyecto de otra vendedora, avísale antes de seguir.")}</p>}
       <ul className="mt-2 space-y-1">
         {hits.map((h) => {
           const stage = h.stage ? stageOf(h.kind === "deal" ? "deal" : "lead", h.stage) : undefined;
           const href = h.kind === "deal" ? `/crm/deals?deal=${h.id}` : h.kind === "lead" ? `/crm/leads?lead=${h.id}` : null;
           return (
             <li key={`${h.kind}-${h.id}`} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs">
-              <span className="w-16 shrink-0 text-[10px] font-medium text-(--ink-muted)">{KIND_LABEL[h.kind]}</span>
+              <span className="w-16 shrink-0 text-[10px] font-medium text-(--ink-muted)">{tr(KIND_LABEL[h.kind])}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-(--ink)">{h.name}</span>
                 <span className="block truncate text-[11px] text-(--ink-muted)">
-                  {[h.location, stage?.label, h.reason].filter(Boolean).join(" · ")}
+                  {[h.location, stage ? L(stage.label) : null, h.reason].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className={cn("shrink-0 text-[11px]", h.mine ? "text-(--ink-muted)" : "font-medium text-warning")}>
-                {h.mine ? "Tuyo" : h.owner_name ? `Lo atiende ${h.owner_name.split(" ")[0]}` : "Sin vendedor"}
+                {h.mine ? tr("Tuyo") : h.owner_name ? tr("Lo atiende {name}", { name: h.owner_name.split(" ")[0] }) : tr("Sin vendedor")}
               </span>
               {href && h.can_open && (
                 <Link href={href} className="shrink-0 font-medium text-(--ink) underline-offset-2 hover:underline">
-                  Ver
+                  {tr("Ver")}
                 </Link>
               )}
             </li>
@@ -89,6 +95,7 @@ export function SimilarList({ hits, title = "¿Es alguno de estos?" }: { hits: S
 
 /** «+ Nuevo deal» desde un lead: nombre del proyecto, ciudad, línea y contacto principal. */
 export function NewDealDialog({ lead, options, onClose, onDone }: { lead: Row; options: CrmOption[]; onClose: () => void; onDone: (dealId: string) => void }) {
+  const tr = useTr(CRM_ACCOUNTS);
   const [name, setName] = useState(String(lead.project || lead.name || ""));
   const [location, setLocation] = useState(String(lead.location ?? ""));
   const [line, setLine] = useState("");
@@ -123,19 +130,19 @@ export function NewDealDialog({ lead, options, onClose, onDone }: { lead: Row; o
   }
 
   return (
-    <Modal title="Nuevo deal" onClose={onClose}>
-      <p className="text-sm text-(--ink-muted)">Un deal es un proyecto. Si el lead tiene varios proyectos, crea uno por cada uno.</p>
+    <Modal title={tr("Nuevo deal")} onClose={onClose}>
+      <p className="text-sm text-(--ink-muted)">{tr("Un deal es un proyecto. Si el lead tiene varios proyectos, crea uno por cada uno.")}</p>
       <form onSubmit={submit} className="mt-4 space-y-4">
-        <Field label="Proyecto" htmlFor="nd-name">
-          <Input id="nd-name" required autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Residencia Cumbres" />
+        <Field label={tr("Proyecto")} htmlFor="nd-name">
+          <Input id="nd-name" required autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Residencia Cumbres")} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Ciudad" htmlFor="nd-loc">
-            <Input id="nd-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="León" />
+          <Field label={tr("Ciudad")} htmlFor="nd-loc">
+            <Input id="nd-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tr("León")} />
           </Field>
-          <Field label="Línea de negocio" htmlFor="nd-line">
+          <Field label={tr("Línea de negocio")} htmlFor="nd-line">
             <Select id="nd-line" required value={line} onChange={(e) => setLine(e.target.value)}>
-              <option value="">Elige…</option>
+              <option value="">{tr("Elige…")}</option>
               {lines.map((o) => (
                 <option key={o.code} value={o.code}>
                   {o.label}
@@ -144,7 +151,7 @@ export function NewDealDialog({ lead, options, onClose, onDone }: { lead: Row; o
             </Select>
           </Field>
         </div>
-        <Field label="El contacto del lead participa como" htmlFor="nd-role">
+        <Field label={tr("El contacto del lead participa como")} htmlFor="nd-role">
           <Select id="nd-role" value={role} onChange={(e) => setRole(e.target.value)}>
             {roles.map((o) => (
               <option key={o.code} value={o.code}>
@@ -157,10 +164,10 @@ export function NewDealDialog({ lead, options, onClose, onDone }: { lead: Row; o
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar")}
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Creando…" : hits.some((h) => h.kind === "deal") ? "Es otro proyecto: crear deal" : "Crear deal"}
+            {pending ? tr("Creando…") : hits.some((h) => h.kind === "deal") ? tr("Es otro proyecto: crear deal") : tr("Crear deal")}
           </Button>
         </div>
       </form>
@@ -170,6 +177,7 @@ export function NewDealDialog({ lead, options, onClose, onDone }: { lead: Row; o
 
 /** En el lead: sus deals (proyectos) y el botón para crear otro. */
 export function LeadDealsPanel({ lead, canCreate, onNew, version }: { lead: Row; canCreate: boolean; onNew: () => void; version: number }) {
+  const tr = useTr(CRM_ACCOUNTS);
   const [deals, setDeals] = useState<LeadDeal[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -185,7 +193,7 @@ export function LeadDealsPanel({ lead, canCreate, onNew, version }: { lead: Row;
         <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Deals de este lead{deals?.length ? ` (${deals.length})` : ""}</h3>
         {canCreate && (
           <Button size="sm" variant="secondary" onClick={onNew}>
-            + Nuevo deal
+            {tr("+ Nuevo deal")}
           </Button>
         )}
       </div>
@@ -193,7 +201,7 @@ export function LeadDealsPanel({ lead, canCreate, onNew, version }: { lead: Row;
         <div className="h-10 animate-pulse rounded-xl bg-(--surface-subtle)" />
       ) : deals.length === 0 ? (
         <p className="rounded-xl border border-dashed border-(--border-card) px-3 py-3 text-xs text-(--ink-muted)">
-          {canCreate ? "Aún no tiene deals. Crea uno por cada proyecto que pida cotización." : "Para crear un deal, mueve el lead a «Calificado»."}
+          {canCreate ? tr("Aún no tiene deals. Crea uno por cada proyecto que pida cotización.") : tr("Para crear un deal, mueve el lead a «Calificado».")}
         </p>
       ) : (
         <ul className="divide-y divide-(--border-card) overflow-hidden rounded-xl border border-(--border-card)">
@@ -220,6 +228,7 @@ export function LeadDealsPanel({ lead, canCreate, onNew, version }: { lead: Row;
 
 /** En el deal: las personas del proyecto con su rol (arquitecto, constructora, cliente final…). */
 export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string; canEdit: boolean; options: CrmOption[] }) {
+  const tr = useTr(CRM_ACCOUNTS);
   const toast = useToast();
   const [list, setList] = useState<DealContact[] | null>(null);
   const [adding, setAdding] = useState(false);
@@ -233,7 +242,7 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
     start(async () => {
       const r = await fn();
-      if (!r.ok) toast.error(r.error ?? "No se pudo guardar.");
+      if (!r.ok) toast.error(r.error ?? tr("No se pudo guardar."));
       reload();
     });
 
@@ -243,7 +252,7 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
         <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Contactos del proyecto{list?.length ? ` (${list.length})` : ""}</h3>
         {canEdit && !adding && (
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
-            + Contacto
+            {tr("+ Contacto")}
           </Button>
         )}
       </div>
@@ -263,7 +272,7 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
       {list === null ? (
         <div className="h-10 animate-pulse rounded-xl bg-(--surface-subtle)" />
       ) : list.length === 0 ? (
-        !adding && <p className="rounded-xl border border-dashed border-(--border-card) px-3 py-3 text-xs text-(--ink-muted)">Sin contactos. Agrega a las personas que participan: arquitecto, constructora, cliente final…</p>
+        !adding && <p className="rounded-xl border border-dashed border-(--border-card) px-3 py-3 text-xs text-(--ink-muted)">{tr("Sin contactos. Agrega a las personas que participan: arquitecto, constructora, cliente final…")}</p>
       ) : (
         <ul className="divide-y divide-(--border-card) overflow-hidden rounded-xl border border-(--border-card)">
           {list.map((c) => (
@@ -272,12 +281,12 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 truncate text-sm font-medium text-(--ink)">
                   {c.name}
-                  {c.is_primary && <span className="rounded-full bg-(--surface-subtle) px-1.5 py-px text-[10px] font-medium text-(--ink-muted)">Principal</span>}
+                  {c.is_primary && <span className="rounded-full bg-(--surface-subtle) px-1.5 py-px text-[10px] font-medium text-(--ink-muted)">{tr("Principal")}</span>}
                 </span>
-                <span className="block truncate text-[11px] text-(--ink-muted)">{[c.account, c.phone, c.email].filter(Boolean).join(" · ") || "Sin datos de contacto"}</span>
+                <span className="block truncate text-[11px] text-(--ink-muted)">{[c.account, c.phone, c.email].filter(Boolean).join(" · ") || tr("Sin datos de contacto")}</span>
               </span>
               {canEdit ? (
-                <Select aria-label={`Rol de ${c.name}`} value={c.role} disabled={pending} onChange={(e) => act(() => updateDealContact(dealId, c.contact_id, { role: e.target.value }))} className="h-7 w-36 text-xs">
+                <Select aria-label={tr("Rol de {name}", { name: c.name })} value={c.role} disabled={pending} onChange={(e) => act(() => updateDealContact(dealId, c.contact_id, { role: e.target.value }))} className="h-7 w-36 text-xs">
                   {roles.map((o) => (
                     <option key={o.code} value={o.code}>
                       {o.label}
@@ -290,13 +299,13 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
               {canEdit && (
                 <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/ct:opacity-100 focus-within:opacity-100">
                   {!c.is_primary && (
-                    <button type="button" title="Hacer principal" onClick={() => act(() => updateDealContact(dealId, c.contact_id, { primary: true }))} className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
+                    <button type="button" title={tr("Hacer principal")} onClick={() => act(() => updateDealContact(dealId, c.contact_id, { primary: true }))} className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
                       ★
                     </button>
                   )}
                   {/* Editar datos del contacto (nombre, teléfono, correo) — ADR-059 */}
                   <ContactEditButton contactId={c.contact_id} canArchive={false} onChanged={reload} label="✎" className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)" />
-                  <button type="button" title="Quitar del proyecto" onClick={() => act(() => removeDealContact(dealId, c.contact_id))} className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-danger">
+                  <button type="button" title={tr("Quitar del proyecto")} onClick={() => act(() => removeDealContact(dealId, c.contact_id))} className="rounded-full px-1.5 py-0.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-danger">
                     ✕
                   </button>
                 </span>
@@ -311,6 +320,7 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
 
 /** Buscar un contacto existente o crearlo; avisa si el teléfono o el correo ya existen. */
 function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (contactId: string, role: string) => void; onCancel: () => void }) {
+  const tr = useTr(CRM_ACCOUNTS);
   const [mode, setMode] = useState<"search" | "new">("search");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ id: string; name: string; detail: string | null }[]>([]);
@@ -343,7 +353,7 @@ function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (
   return (
     <div className="mb-3 space-y-3 rounded-xl border border-(--border-card) bg-(--surface-canvas) p-3" style={{ animation: "maya-fade-up 200ms ease-out" }}>
       <div className="flex items-center gap-2">
-        <Select aria-label="Rol en el proyecto" value={role} onChange={(e) => setRole(e.target.value)} className="h-8 w-40 text-xs">
+        <Select aria-label={tr("Rol en el proyecto")} value={role} onChange={(e) => setRole(e.target.value)} className="h-8 w-40 text-xs">
           {roles.map((o) => (
             <option key={o.code} value={o.code}>
               {o.label}
@@ -352,16 +362,16 @@ function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (
         </Select>
         <span className="ml-auto flex gap-1">
           <Button size="sm" variant={mode === "search" ? "activePill" : "pill"} onClick={() => setMode("search")}>
-            Buscar
+            {tr("Buscar")}
           </Button>
           <Button size="sm" variant={mode === "new" ? "activePill" : "pill"} onClick={() => setMode("new")}>
-            Nuevo
+            {tr("Nuevo")}
           </Button>
         </span>
       </div>
       {mode === "search" ? (
         <>
-          <Input autoFocus placeholder="Nombre, teléfono o correo…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar contacto" />
+          <Input autoFocus placeholder={tr("Nombre, teléfono o correo…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Buscar contacto")} />
           <ul className="max-h-44 space-y-0.5 overflow-y-auto">
             {results.map((c) => (
               <li key={c.id}>
@@ -375,7 +385,7 @@ function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (
               <li className="px-2 py-1.5 text-xs text-(--ink-muted)">
                 No existe.{" "}
                 <button type="button" className="font-medium text-(--ink) underline" onClick={() => (setMode("new"), setForm((f) => ({ ...f, firstName: q.trim() })))}>
-                  Crearlo
+                  {tr("Crearlo")}
                 </button>
               </li>
             )}
@@ -384,19 +394,19 @@ function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (
       ) : (
         <form onSubmit={create} className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
-            <Input autoFocus required placeholder="Nombre" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} aria-label="Nombre" />
-            <Input placeholder="Apellidos" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} aria-label="Apellidos" />
-            <Input placeholder="Teléfono / WhatsApp" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} aria-label="Teléfono" inputMode="tel" />
-            <Input placeholder="Correo" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} aria-label="Correo" type="email" />
+            <Input autoFocus required placeholder={tr("Nombre")} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} aria-label={tr("Nombre")} />
+            <Input placeholder={tr("Apellidos")} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} aria-label={tr("Apellidos")} />
+            <Input placeholder={tr("Teléfono / WhatsApp")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} aria-label={tr("Teléfono")} inputMode="tel" />
+            <Input placeholder={tr("Correo")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} aria-label={tr("Correo")} type="email" />
           </div>
-          <SimilarList hits={hits} title="Ya existe alguien con estos datos" />
+          <SimilarList hits={hits} title={tr("Ya existe alguien con estos datos")} />
           {error && <Alert tone="danger">{error}</Alert>}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={onCancel}>
-              Cancelar
+              {tr("Cancelar")}
             </Button>
             <Button size="sm" type="submit" disabled={pending}>
-              {pending ? "Guardando…" : "Crear y agregar"}
+              {pending ? tr("Guardando…") : tr("Crear y agregar")}
             </Button>
           </div>
         </form>
@@ -404,7 +414,7 @@ function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (
       {mode === "search" && (
         <div className="flex justify-end">
           <Button size="sm" variant="ghost" onClick={onCancel}>
-            Cancelar
+            {tr("Cancelar")}
           </Button>
         </div>
       )}

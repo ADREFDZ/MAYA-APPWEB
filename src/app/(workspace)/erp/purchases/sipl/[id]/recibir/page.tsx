@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_RULES, type ReceivingRules } from "@/lib/erp/receiving";
 import { SIPL_LINE_SELECT, SIPL_SELECT, SIPL_SLAB_SELECT, type SiplLine, type SiplRow, type SiplSlab } from "../../../shared";
 import { ReceiveView, type Check } from "./receive-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 export const metadata = { title: "Recibir contenedor" };
 

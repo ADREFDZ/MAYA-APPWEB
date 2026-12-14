@@ -39,6 +39,10 @@ import { exactSlab, holdEndsSoon, isCurrent, isTransit, pickable, productMatches
 import { productImageUrl } from "@/lib/erp/product-image";
 import { holdStockUnit } from "./actions";
 import type { ProductInfo, StockRow } from "./shared";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 
 type GroupBy = "block" | "bundle" | "supplier_ref";
 type Remnants = "todas" | "solo" | "excluir";
@@ -72,6 +76,8 @@ export type MaterialViewProps = {
 };
 
 export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, people, canHold, canQuote, initialQuery = "" }: MaterialViewProps) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const [query, setQuery] = useState(initialQuery);
   const [f, setF] = useState<Filters>(EMPTY);
   const [states, setStates] = useState<Set<SlabState>>(new Set());
@@ -216,10 +222,10 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
     <div className="space-y-4">
       {/* Tarjetas de estado: también son el filtro de estado (como «Slab Status» de SPS). */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatFilter tone="ok" label="Disponibles" value={counts.disponible.n} hint={formatQty(counts.disponible.m2, "M2")} active={states.has("disponible")} onClick={() => toggleState("disponible")} />
-        <StatFilter tone="warning" label="Apartadas" value={counts.apartada.n} hint={counts.apartada.mine ? `${counts.apartada.mine} tuyas` : "Sin vencimiento"} active={states.has("apartada")} onClick={() => toggleState("apartada")} />
-        <StatFilter tone="info" label="En pedido" value={counts.pedido.n} hint={counts.pedido.soon ? `${counts.pedido.soon} vencen pronto` : counts.pedido.pending ? `${counts.pedido.pending} por confirmar` : "Todas confirmadas"} active={states.has("pedido")} onClick={() => toggleState("pedido")} />
-        <StatFilter tone="neutral" label="En tránsito" value={counts.transito.n} hint={counts.transito.n ? formatQty(counts.transito.m2, "M2") : "Nada en camino"} active={states.has("transito")} onClick={() => toggleState("transito")} />
+        <StatFilter tone="ok" label={tr("Disponibles")} value={counts.disponible.n} hint={formatQty(counts.disponible.m2, "M2")} active={states.has("disponible")} onClick={() => toggleState("disponible")} />
+        <StatFilter tone="warning" label={tr("Apartadas")} value={counts.apartada.n} hint={counts.apartada.mine ? `${counts.apartada.mine} tuyas` : "Sin vencimiento"} active={states.has("apartada")} onClick={() => toggleState("apartada")} />
+        <StatFilter tone="info" label={tr("En pedido")} value={counts.pedido.n} hint={counts.pedido.soon ? `${counts.pedido.soon} vencen pronto` : counts.pedido.pending ? `${counts.pedido.pending} por confirmar` : "Todas confirmadas"} active={states.has("pedido")} onClick={() => toggleState("pedido")} />
+        <StatFilter tone="neutral" label={tr("En tránsito")} value={counts.transito.n} hint={counts.transito.n ? formatQty(counts.transito.m2, "M2") : "Nada en camino"} active={states.has("transito")} onClick={() => toggleState("transito")} />
       </div>
 
       <div className="space-y-3">
@@ -232,18 +238,18 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
             const hit = exactSlab(rows.filter(isCurrent), query);
             if (hit) { e.preventDefault(); onOpen(hit.id); }
           }}
-          placeholder="Material, serie, bloque o escanea el código…"
-          aria-label="Buscar en inventario"
+          placeholder={tr("Material, serie, bloque o escanea el código…")}
+          aria-label={tr("Buscar en inventario")}
         />
         <div className="flex flex-wrap items-center gap-2">
-          {select("type", "Tipo", options.types, (v) => PRODUCT_TYPE_LABEL[v as ProductType] ?? v)}
+          {select("type", "Tipo", options.types, (v) => tl(PRODUCT_TYPE_LABEL[v as ProductType]) ?? v)}
           {select("origin", "Origen", options.origins)}
           {select("thickness", "Espesor", options.thicknesses, (v) => `${v} mm`)}
           {select("finish", "Acabado", options.finishes)}
           <Button variant={more ? "activePill" : "pill"} size="sm" onClick={() => setMore((v) => !v)} aria-expanded={more}>
             {more ? "Menos filtros" : extraFilters ? `Más filtros · ${extraFilters}` : "+ Más filtros"}
           </Button>
-          {filtering && <Button variant="ghost" size="sm" onClick={() => { setF(EMPTY); setStates(new Set()); setRemnants("todas"); setQuery(""); }}>Limpiar</Button>}
+          {filtering && <Button variant="ghost" size="sm" onClick={() => { setF(EMPTY); setStates(new Set()); setRemnants("todas"); setQuery(""); }}>{tr("Limpiar")}</Button>}
           <p className="ml-auto text-xs text-(--ink-muted) tabular-nums">
             {materials.length} {materials.length === 1 ? "material" : "materiales"} · {totals.units} {totals.units === 1 ? "placa o lote" : "placas o lotes"} · {formatQty(totals.m2, "M2")}
             {totals.pieces ? ` · ${formatQty(totals.pieces, "PZA")}` : ""}
@@ -251,34 +257,34 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
         </div>
         {more && (
           <div className="grid gap-3 rounded-(--radius-card) bg-(--surface-subtle) p-4 sm:grid-cols-3 lg:grid-cols-6">
-            <Field label="Agrupar placas por" htmlFor="mf-group">
+            <Field label={tr("Agrupar placas por")} htmlFor="mf-group">
               <Select id="mf-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-                {(Object.keys(GROUP_LABEL) as GroupBy[]).map((g) => <option key={g} value={g}>{GROUP_LABEL[g]}</option>)}
+                {(Object.keys(GROUP_LABEL) as GroupBy[]).map((g) => <option key={g} value={g}>{tl(GROUP_LABEL[g])}</option>)}
               </Select>
             </Field>
-            <Field label="Clase" htmlFor="mf-kind">
+            <Field label={tr("Clase")} htmlFor="mf-kind">
               <Select id="mf-kind" value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-                <option value="">Todas</option>
-                {options.kinds.map((v) => <option key={v} value={v}>{STOCK_KIND_LABEL[v as StockKind] ?? v}</option>)}
+                <option value="">{tr("Todas")}</option>
+                {options.kinds.map((v) => <option key={v} value={v}>{tl(STOCK_KIND_LABEL[v as StockKind]) ?? v}</option>)}
               </Select>
             </Field>
-            <Field label="Categoría" htmlFor="mf-category">
+            <Field label={tr("Categoría")} htmlFor="mf-category">
               <Select id="mf-category" value={f.category} onChange={(e) => set("category", e.target.value)}>
-                <option value="">Todas</option>
+                <option value="">{tr("Todas")}</option>
                 {options.categories.map((v) => <option key={v} value={v}>{v}</option>)}
               </Select>
             </Field>
-            <Field label="Remanentes" htmlFor="mf-rem">
+            <Field label={tr("Remanentes")} htmlFor="mf-rem">
               <Select id="mf-rem" value={remnants} onChange={(e) => setRemnants(e.target.value as Remnants)}>
-                <option value="todas">Todas las placas</option>
-                <option value="solo">Solo remanentes</option>
-                <option value="excluir">Sin remanentes</option>
+                <option value="todas">{tr("Todas las placas")}</option>
+                <option value="solo">{tr("Solo remanentes")}</option>
+                <option value="excluir">{tr("Sin remanentes")}</option>
               </Select>
             </Field>
             {options.colors.length > 0 && (
-              <Field label="Color" htmlFor="mf-color">
+              <Field label={tr("Color")} htmlFor="mf-color">
                 <Select id="mf-color" value={f.color} onChange={(e) => set("color", e.target.value)}>
-                  <option value="">Todos</option>
+                  <option value="">{tr("Todos")}</option>
                   {options.colors.map((v) => <option key={v} value={v}>{v}</option>)}
                 </Select>
               </Field>
@@ -324,7 +330,7 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-medium text-(--ink)">{m.first.product_name}</span>
-                    <span className="text-xs text-(--ink-muted)">{PRODUCT_TYPE_LABEL[m.first.product_type as ProductType] ?? m.first.product_type}{m.info && m.info.stock_kind !== "existencia" ? ` · ${STOCK_KIND_LABEL[m.info.stock_kind as StockKind] ?? m.info.stock_kind}` : ""}</span>
+                    <span className="text-xs text-(--ink-muted)">{tl(PRODUCT_TYPE_LABEL[m.first.product_type as ProductType]) ?? m.first.product_type}{m.info && m.info.stock_kind !== "existencia" ? ` · ${tl(STOCK_KIND_LABEL[m.info.stock_kind as StockKind]) ?? m.info.stock_kind}` : ""}</span>
                   </span>
                   <span className="block truncate font-mono text-[11px] text-(--ink-muted)">{facts}</span>
                   {aliases.length > 0 && <span className="block truncate text-[11px] text-(--ink-muted)">También: {aliases.join(", ")}</span>}
@@ -391,7 +397,7 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
               onClick={() => setQuoting(true)}
               className="h-8 rounded-full bg-white px-4 text-xs font-medium text-(--maya-neutral-black) hover:opacity-90 disabled:opacity-40"
             >
-              Agregar a cotización
+              {tr("Agregar a cotización")}
             </button>
           )}
         </SelectionBar>
@@ -436,6 +442,7 @@ function SlabGroups({
   people: Record<string, string>;
   today: string;
 }) {
+  const tl = useTrLoose(ERP_LABELS);
   const groups = useMemo(() => {
     const map = new Map<string, StockRow[]>();
     for (const u of units) {
@@ -458,9 +465,9 @@ function SlabGroups({
         const free = g.list.filter((u) => pickable(u, userId).hold);
         const allFree = free.length > 0 && free.every((u) => selected.has(u.id));
         return (
-          <section key={g.key} aria-label={`${GROUP_LABEL[groupBy]} ${g.key}`}>
+          <section key={g.key} aria-label={`${tl(GROUP_LABEL[groupBy])} ${g.key}`}>
             <header className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-              <span className="font-medium text-(--ink)">{GROUP_LABEL[groupBy]} {g.key}</span>
+              <span className="font-medium text-(--ink)">{tl(GROUP_LABEL[groupBy])} {g.key}</span>
               <span className="text-(--ink-muted) tabular-nums">{g.list.length} {g.list.length === 1 ? "placa" : "placas"} · {formatQty(total, g.list[0].unit_code)}{avg ? ` · ${avg}` : ""}</span>
               {onPick && free.length > 1 && (
                 <button type="button" className="ml-auto text-(--ink-muted) underline-offset-2 hover:text-(--ink) hover:underline" onClick={() => free.forEach((u) => onPick(u.id, !allFree))}>
@@ -513,6 +520,8 @@ function SlabCard({
   people: Record<string, string>;
   today: string;
 }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const state = slabState(u);
   const dims = lengthOf(u) > 0 && widthOf(u) > 0 ? formatDims(lengthOf(u), widthOf(u)) : null;
   return (
@@ -542,9 +551,9 @@ function SlabCard({
         <span className="mt-2 flex flex-wrap items-center gap-1">
           <StatePill row={u} state={state} userId={userId} people={people} today={today} />
           {u.condition_status !== "buena" && !(state === "transito" && u.condition_status === "pendiente_inspeccion") && (
-            <Badge tone={CONDITION_TONE[u.condition_status]} className="px-2 py-0 text-[10px]">{CONDITION_LABEL[u.condition_status]}</Badge>
+            <Badge tone={CONDITION_TONE[u.condition_status]} className="px-2 py-0 text-[10px]">{tl(CONDITION_LABEL[u.condition_status])}</Badge>
           )}
-          {u.is_remnant && <Badge tone="neutral" className="px-2 py-0 text-[10px]">Remanente</Badge>}
+          {u.is_remnant && <Badge tone="neutral" className="px-2 py-0 text-[10px]">{tr("Remanente")}</Badge>}
         </span>
       </button>
     </div>
@@ -552,8 +561,9 @@ function SlabCard({
 }
 
 function StatePill({ row: u, state, userId, people, today }: { row: StockRow; state: SlabState; userId: string; people: Record<string, string>; today: string }) {
+  const tr = useTr(ERP_INVENTORY);
   const cls = "px-2 py-0 text-[10px] max-w-full truncate";
-  if (state === "transito") return <Badge tone="info" className={cls}>En tránsito</Badge>;
+  if (state === "transito") return <Badge tone="info" className={cls}>{tr("En tránsito")}</Badge>;
   if (state === "apartada") {
     const who = u.hold_by === userId ? "tú" : firstName(u.hold_by ? people[u.hold_by] : undefined);
     return <Badge tone="warning" className={cls} title={`Apartada para ${u.hold_customer ?? "—"}`}>Apartada · {u.hold_customer ?? "—"} · {who}</Badge>;
@@ -563,11 +573,12 @@ function StatePill({ row: u, state, userId, people, today }: { row: StockRow; st
     const until = u.alloc_order_status === "por_confirmar" && u.alloc_hold_until ? ` · ${fmtShort(u.alloc_hold_until)}` : "";
     return <Badge tone={soon ? "warning" : "info"} className={cls}>Pedido {u.alloc_order_folio ?? ""}{until}</Badge>;
   }
-  return <Badge tone="ok" className={cls}>Disponible</Badge>;
+  return <Badge tone="ok" className={cls}>{tr("Disponible")}</Badge>;
 }
 
 /** Apartar varias placas para el mismo cliente (Hold de SPS). Una por una; si alguna falla, se dice cuál. */
 function HoldDialog({ units, onClose, onDone }: { units: StockRow[]; onClose: () => void; onDone: (ids: string[]) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [pending, start] = useTransition();
   const [v, setV] = useState({ customer_name: "", project: "", notes: "" });
@@ -593,15 +604,15 @@ function HoldDialog({ units, onClose, onDone }: { units: StockRow[]; onClose: ()
       description={`${formatQty(qty, units[0]?.unit_code ?? "M2")} · ${units.map((u) => u.serial).slice(0, 6).join(", ")}${units.length > 6 ? "…" : ""}. El apartado no vence: queda hasta que tú o Gerencia lo liberen.`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button disabled={pending || !v.customer_name.trim()} onClick={save}>{pending ? "Apartando…" : "Apartar"}</Button>
         </div>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Cliente" htmlFor="h-customer"><Input id="h-customer" autoFocus maxLength={200} value={v.customer_name} onChange={(e) => setV((s) => ({ ...s, customer_name: e.target.value }))} /></Field>
-        <Field label="Proyecto (opcional)" htmlFor="h-project"><Input id="h-project" maxLength={200} value={v.project} onChange={(e) => setV((s) => ({ ...s, project: e.target.value }))} /></Field>
-        <div className="sm:col-span-2"><Field label="Notas (opcional)" htmlFor="h-notes"><Textarea id="h-notes" rows={2} maxLength={1000} value={v.notes} onChange={(e) => setV((s) => ({ ...s, notes: e.target.value }))} /></Field></div>
+        <Field label={tr("Cliente")} htmlFor="h-customer"><Input id="h-customer" autoFocus maxLength={200} value={v.customer_name} onChange={(e) => setV((s) => ({ ...s, customer_name: e.target.value }))} /></Field>
+        <Field label={tr("Proyecto (opcional)")} htmlFor="h-project"><Input id="h-project" maxLength={200} value={v.project} onChange={(e) => setV((s) => ({ ...s, project: e.target.value }))} /></Field>
+        <div className="sm:col-span-2"><Field label={tr("Notas (opcional)")} htmlFor="h-notes"><Textarea id="h-notes" rows={2} maxLength={1000} value={v.notes} onChange={(e) => setV((s) => ({ ...s, notes: e.target.value }))} /></Field></div>
       </div>
     </Dialog>
   );
@@ -615,6 +626,7 @@ const QUOTE_STATUS: Record<string, string> = { borrador: "Borrador", por_aprobar
  * (sin guardar), para revisar precio y cantidades antes de guardar.
  */
 function QuotePickDialog({ units, onClose }: { units: StockRow[]; onClose: () => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const router = useRouter();
   const [quotes, setQuotes] = useState<QuotePick[] | null>(null);
   const [q, setQ] = useState("");
@@ -641,12 +653,12 @@ function QuotePickDialog({ units, onClose }: { units: StockRow[]; onClose: () =>
       size="lg"
       title={`Agregar ${units.length} ${units.length === 1 ? "placa" : "placas"} a una cotización`}
       description={`${materials.join(", ")}. Se abre la cotización con las placas en su línea; revisa y guarda. Para una cotización nueva, créala desde el deal.`}
-      footer={<div className="flex justify-end"><Button variant="ghost" onClick={onClose}>Cancelar</Button></div>}
+      footer={<div className="flex justify-end"><Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button></div>}
     >
       <div className="space-y-3">
-        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Folio, cliente o deal…" aria-label="Buscar cotización" />
+        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Folio, cliente o deal…")} aria-label={tr("Buscar cotización")} />
         {quotes === null ? (
-          <p className="text-sm text-(--ink-muted)">Cargando cotizaciones…</p>
+          <p className="text-sm text-(--ink-muted)">{tr("Cargando cotizaciones…")}</p>
         ) : !list.length ? (
           <p className="text-sm text-(--ink-muted)">{quotes.length ? "Ninguna cotización coincide." : "No tienes cotizaciones abiertas. Crea una desde el deal y vuelve a elegir las placas."}</p>
         ) : (
