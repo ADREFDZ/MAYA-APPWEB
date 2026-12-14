@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Badge, Button, Field, Input, Panel, PanelHeader, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { checkChannel, connectNumber, retrySync } from "./actions";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 /**
  * Administración → WhatsApp → Conexión.
@@ -73,6 +75,7 @@ export function ConnectionView({
   configId: string;
   graphVersion: string;
 }) {
+  const tr = useTr(WHATSAPP);
   const toast = useToast();
   const [rows, setRows] = useState<ChannelRow[]>(initial);
   const [sdkReady, setSdkReady] = useState(false);
@@ -129,7 +132,7 @@ export function ConnectionView({
       script.src = "https://connect.facebook.net/es_LA/sdk.js";
       document.body.appendChild(script);
     }
-    const blocked = () => setSdkError("El navegador no dejó cargar el inicio de sesión de Meta. Desactiva el bloqueador de anuncios o la prevención de seguimiento para localhost, o prueba en otra ventana de Chrome, y recarga la página.");
+    const blocked = () => setSdkError(tr("El navegador no dejó cargar el inicio de sesión de Meta. Desactiva el bloqueador de anuncios o la prevención de seguimiento para localhost, o prueba en otra ventana de Chrome, y recarga la página."));
     script.addEventListener("error", blocked);
     const poll = window.setInterval(ready, 500);
     const timeout = window.setTimeout(() => { if (!done) blocked(); }, 15000);
@@ -160,9 +163,9 @@ export function ConnectionView({
       if (data.event?.startsWith("FINISH")) {
         session.current = { wabaId: data.data?.waba_id ?? "", phoneNumberId: data.data?.phone_number_id ?? "" };
       } else if (data.event === "CANCEL") {
-        toast.info("Se canceló el registro de Meta.", { detail: data.data?.current_step ? `Paso: ${data.data.current_step}` : undefined });
+        toast.info(tr("Se canceló el registro de Meta."), { detail: data.data?.current_step ? `Paso: ${data.data.current_step}` : undefined });
       } else if (data.event === "ERROR") {
-        toast.error("Meta reportó un error en el registro.", { detail: data.data?.error_message });
+        toast.error(tr("Meta reportó un error en el registro."), { detail: data.data?.error_message });
       }
     };
     window.addEventListener("message", onMessage);
@@ -176,7 +179,7 @@ export function ConnectionView({
       const s = session.current;
       if (!s?.wabaId) {
         setBusy(false);
-        toast.error("Meta no devolvió la cuenta de WhatsApp Business. Vuelve a intentarlo.");
+        toast.error(tr("Meta no devolvió la cuenta de WhatsApp Business. Vuelve a intentarlo."));
         return;
       }
       const res = await connectNumber({ code, waba_id: s.wabaId, phone_number_id: s.phoneNumberId || undefined });
@@ -187,8 +190,8 @@ export function ConnectionView({
         return;
       }
       setWarnings(res.data.warnings);
-      toast.ok(`Número ${res.data.display_phone || ""} conectado.`, {
-        detail: res.data.coexistence ? "Sigue funcionando en tu celular. Se pidieron contactos e historial." : undefined,
+      toast.ok(tr("Número {display_phone} conectado.", { display_phone: res.data.display_phone || "" }), {
+        detail: res.data.coexistence ? tr("Sigue funcionando en tu celular. Se pidieron contactos e historial.") : undefined,
       });
     },
     [toast],
@@ -225,9 +228,9 @@ export function ConnectionView({
   const check = async (id: string) => {
     const res = await checkChannel(id);
     if (!res.ok) return toast.error(res.error);
-    if (!res.data.ok) return toast.error(`El token del bot no puede usar el número: ${res.data.error}`);
+    if (!res.data.ok) return toast.error(tr("El token del bot no puede usar el número: {error}", { error: res.data.error ?? "" }));
     const m = res.data.meta ?? {};
-    toast.ok("Meta responde bien con el token del bot.", {
+    toast.ok(tr("Meta responde bien con el token del bot."), {
       detail: [m.verified_name, m.platform_type, m.is_on_biz_app === true ? "coexistencia" : null, m.quality_rating ? `calidad ${m.quality_rating}` : null].filter(Boolean).join(" · "),
     });
   };
@@ -235,8 +238,8 @@ export function ConnectionView({
   const retry = async (id: string, kind: "contacts" | "history") => {
     const res = await retrySync(id, kind);
     if (!res.ok) return toast.error(res.error);
-    if (!res.data.ok) return toast.error(res.data.error ?? "Meta rechazó la sincronización.");
-    toast.ok("Sincronización pedida.");
+    if (!res.data.ok) return toast.error(res.data.error ?? tr("Meta rechazó la sincronización."));
+    toast.ok(tr("Sincronización pedida."));
   };
 
   const real = rows.filter((r) => !r.is_test);
@@ -245,17 +248,17 @@ export function ConnectionView({
   return (
     <div className="space-y-6">
       <Panel>
-        <PanelHeader title="Número real por coexistencia" />
+        <PanelHeader title={tr("Número real por coexistencia")} />
         <div className="space-y-4 px-6 py-5 text-sm text-ink">
           <p className="text-ink-muted">
             Conecta el WhatsApp Business de MAYA sin dejar de usarlo en tu celular. Lo que contestes desde el celular se verá en el
             sistema y el bot se callará en esa conversación.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-ink-muted">
-            <li>WhatsApp Business actualizado (versión 2.24.17 o mayor) y chats respaldados.</li>
-            <li>Al conectar se desvinculan los dispositivos (WhatsApp Web, etc.); después los vuelves a vincular. WhatsApp para Windows no es compatible.</li>
-            <li>Abre la app del celular al menos cada 14 días o Meta desconecta el número del sistema.</li>
-            <li>Contactos e historial (hasta 180 días, sin grupos) se piden una sola vez y solo durante las primeras 24 horas.</li>
+            <li>{tr("WhatsApp Business actualizado (versión 2.24.17 o mayor) y chats respaldados.")}</li>
+            <li>{tr("Al conectar se desvinculan los dispositivos (WhatsApp Web, etc.); después los vuelves a vincular. WhatsApp para Windows no es compatible.")}</li>
+            <li>{tr("Abre la app del celular al menos cada 14 días o Meta desconecta el número del sistema.")}</li>
+            <li>{tr("Contactos e historial (hasta 180 días, sin grupos) se piden una sola vez y solo durante las primeras 24 horas.")}</li>
           </ul>
           {!configured ? (
             <Alert tone="warning">
@@ -264,11 +267,11 @@ export function ConnectionView({
             </Alert>
           ) : (
             <>
-            <Field label="ID del portafolio que será dueño del número (opcional)" htmlFor="portfolio-id">
+            <Field label={tr("ID del portafolio que será dueño del número (opcional)")} htmlFor="portfolio-id">
               <Input
                 id="portfolio-id"
                 inputMode="numeric"
-                placeholder="Ej. 1234567890123456"
+                placeholder={tr("Ej. 1234567890123456")}
                 value={portfolioId}
                 onChange={(e) => savePortfolio(e.target.value)}
               />
@@ -280,7 +283,7 @@ export function ConnectionView({
           )}
           {configured && (
             <Button onClick={connect} disabled={!sdkReady || busy}>
-              {busy ? "Conectando…" : sdkReady ? "Conectar número de WhatsApp Business" : "Cargando Meta…"}
+              {busy ? "Conectando…" : sdkReady ? tr("Conectar número de WhatsApp Business") : tr("Cargando Meta…")}
             </Button>
           )}
           {sdkError && <Alert tone="danger">{sdkError}</Alert>}
@@ -300,6 +303,7 @@ export function ConnectionView({
 }
 
 function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () => void; onRetry: (k: "contacts" | "history") => void }) {
+  const tr = useTr(WHATSAPP);
   const deadline = row.connected_at ? new Date(new Date(row.connected_at).getTime() + 24 * 3600_000) : null;
   const inWindow = deadline ? deadline > new Date() : false;
   const fmt = (d: Date) => d.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
@@ -310,7 +314,7 @@ function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () =
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={row.is_test ? "neutral" : "info"}>{row.is_test ? "Prueba" : "Real"}</Badge>
-            {row.coexistence && <Badge tone="info">Coexistencia</Badge>}
+            {row.coexistence && <Badge tone="info">{tr("Coexistencia")}</Badge>}
             <Badge tone={row.connection_status === "connected" && row.is_active ? "ok" : "danger"}>
               {row.connection_status === "connected" && row.is_active ? "Conectado" : "Desconectado"}
             </Badge>
@@ -320,7 +324,7 @@ function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () =
       <div className="space-y-3 px-6 py-5 text-sm">
         <p className="text-ink-muted">
           {row.display_phone ?? "—"} · ID {row.external_id}
-          {row.connected_at ? ` · conectado el ${fmt(new Date(row.connected_at))}` : ""}
+          {row.connected_at ? tr(" · conectado el {connected_at}", { connected_at: fmt(new Date(row.connected_at)) }) : ""}
         </p>
         {row.connection_status === "disconnected" && (
           <Alert tone="danger">
@@ -331,14 +335,14 @@ function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () =
         {row.coexistence && (
           <div className="grid gap-3 sm:grid-cols-2">
             <SyncLine
-              label="Contactos"
+              label={tr("Contactos")}
               status={row.contacts_sync_status}
               detail={row.contacts_synced_count ? `${row.contacts_synced_count} recibidos` : null}
               canRetry={inWindow && ["not_requested", "failed"].includes(row.contacts_sync_status)}
               onRetry={() => onRetry("contacts")}
             />
             <SyncLine
-              label="Historial"
+              label={tr("Historial")}
               status={row.history_sync_status}
               detail={[row.history_progress !== null ? `${row.history_progress} %` : null, row.history_imported_count ? `${row.history_imported_count} mensajes` : null]
                 .filter(Boolean)
@@ -351,7 +355,7 @@ function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () =
         {row.coexistence && deadline && inWindow && <p className="text-xs text-ink-muted">Las sincronizaciones se pueden pedir hasta el {fmt(deadline)}.</p>}
         {row.last_error && <Alert tone="warning">{row.last_error}</Alert>}
         <Button variant="secondary" size="sm" onClick={onCheck}>
-          Revisar en Meta
+          {tr("Revisar en Meta")}
         </Button>
       </div>
     </Panel>
@@ -359,6 +363,8 @@ function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () =
 }
 
 function SyncLine({ label, status, detail, canRetry, onRetry }: { label: string; status: SyncStatus; detail: string | null; canRetry: boolean; onRetry: () => void }) {
+  const tr = useTr(WHATSAPP);
+  const tl = useTrLoose(WHATSAPP);
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl bg-(--surface-subtle) px-4 py-3">
       <div>
@@ -366,10 +372,10 @@ function SyncLine({ label, status, detail, canRetry, onRetry }: { label: string;
         <p className="text-xs text-ink-muted">{detail ?? "—"}</p>
       </div>
       <div className="flex items-center gap-2">
-        <Badge tone={SYNC_TONE[status]}>{SYNC_LABEL[status]}</Badge>
+        <Badge tone={SYNC_TONE[status]}>{tl(SYNC_LABEL[status])}</Badge>
         {canRetry && (
           <Button variant="ghost" size="sm" onClick={onRetry}>
-            Reintentar
+            {tr("Reintentar")}
           </Button>
         )}
       </div>

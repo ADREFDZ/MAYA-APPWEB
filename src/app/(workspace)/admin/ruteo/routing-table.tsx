@@ -4,6 +4,8 @@ import { useActionState, useEffect, useState } from "react";
 import { Alert, Badge, Button, Checkbox, Input, Table, TD, TH, THead, TR, useConfirm } from "@/components/ui";
 import { updateRoutingContact, type RoutingFormState } from "./actions";
 import { deleteResponsable } from "../whatsapp/actions";
+import { useTr } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 export type RoutingRow = {
   id: string;
@@ -23,6 +25,7 @@ function formatPhone(e164: string | null) {
 }
 
 export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
+  const tr = useTr(WHATSAPP);
   const confirm = useConfirm();
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -30,12 +33,12 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
     <Table>
       <THead>
         <tr>
-          <TH>Área</TH>
-          <TH>Responsable</TH>
+          <TH>{tr("Área")}</TH>
+          <TH>{tr("Responsable")}</TH>
           <TH>WhatsApp</TH>
-          <TH>Estado</TH>
+          <TH>{tr("Estado")}</TH>
           <TH className="text-right">
-            <span className="sr-only">Acciones</span>
+            <span className="sr-only">{tr("Acciones")}</span>
           </TH>
         </tr>
       </THead>
@@ -55,17 +58,17 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
               <TD className="tabular whitespace-nowrap">{formatPhone(r.whatsapp_e164)}</TD>
               <TD>
                 {!r.is_active ? (
-                  <Badge tone="neutral">Inactivo</Badge>
+                  <Badge tone="neutral">{tr("Inactivo")}</Badge>
                 ) : r.whatsapp_e164 ? (
-                  <Badge tone="ok">Activo</Badge>
+                  <Badge tone="ok">{tr("Activo")}</Badge>
                 ) : (
-                  <Badge tone="warning">Sin WhatsApp</Badge>
+                  <Badge tone="warning">{tr("Sin WhatsApp")}</Badge>
                 )}
               </TD>
               <TD className="text-right">
                 <div className="flex justify-end gap-1">
                   <Button size="sm" variant="ghost" onClick={() => setEditing(r.id)}>
-                    Editar
+                    {tr("Editar")}
                   </Button>
                   {r.deletable && (
                     <form
@@ -75,8 +78,8 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
                         if (form.dataset.ok) return;
                         e.preventDefault();
                         const ok = await confirm({
-                          title: `¿Eliminar a ${r.contact_name}?`,
-                          body: `Área: ${r.area}. Las opciones que lo usan quedarán sin responsable.`,
+                          title: tr("¿Eliminar a {contact_name}?", { contact_name: r.contact_name }),
+                          body: tr("Área: {area}. Las opciones que lo usan quedarán sin responsable.", { area: r.area }),
                           confirmLabel: "Eliminar",
                           tone: "danger",
                         });
@@ -87,7 +90,7 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
                       }}
                     >
                       <Button size="sm" variant="ghost" type="submit" className="text-danger">
-                        Eliminar
+                        {tr("Eliminar")}
                       </Button>
                     </form>
                   )}
@@ -102,6 +105,7 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
 }
 
 function EditRow({ row, onDone }: { row: RoutingRow; onDone: () => void }) {
+  const tr = useTr(WHATSAPP);
   const [state, action, pending] = useActionState<RoutingFormState, FormData>(updateRoutingContact, {});
   const err = (k: string) => state.fieldErrors?.[k]?.[0];
   const formId = `routing-${row.id}`;
@@ -124,7 +128,7 @@ function EditRow({ row, onDone }: { row: RoutingRow; onDone: () => void }) {
         <Input
           form={formId}
           name="contact_name"
-          aria-label="Nombre del responsable"
+          aria-label={tr("Nombre del responsable")}
           defaultValue={row.contact_name}
           required
           className="h-9"
@@ -146,12 +150,12 @@ function EditRow({ row, onDone }: { row: RoutingRow; onDone: () => void }) {
         {err("whatsapp_e164") && <p className="mt-1 text-xs text-danger">{err("whatsapp_e164")}</p>}
       </TD>
       <TD className="align-top pt-4">
-        <Checkbox form={formId} name="is_active" defaultChecked={row.is_active} label="Activo" />
+        <Checkbox form={formId} name="is_active" defaultChecked={row.is_active} label={tr("Activo")} />
       </TD>
       <TD className="align-top py-3 text-right">
         <div className="flex justify-end gap-2">
           <Button size="sm" variant="ghost" type="button" onClick={onDone}>
-            Cancelar
+            {tr("Cancelar")}
           </Button>
           <Button size="sm" type="submit" form={formId} disabled={pending}>
             {pending ? "Guardando…" : "Guardar"}

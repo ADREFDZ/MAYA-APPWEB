@@ -5,6 +5,8 @@ import { Badge, Button, Card, Drawer, EmptyState, Field, HoldButton, Input, Sele
 import { formatTranscript, parseTranscript, toList } from "@/lib/validation/bot-ai";
 import { deleteExample, runTest, saveExample } from "./actions";
 import type { ExampleRow, Expectations } from "./types";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 type Tri = "" | "si" | "no";
 const toTri = (v?: boolean): Tri => (v === true ? "si" : v === false ? "no" : "");
@@ -41,6 +43,8 @@ function describe(e: Expectations) {
 }
 
 export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (row: ExampleRow | { id: string; deleted: true }) => void }) {
+  const tr = useTr(WHATSAPP);
+  const tl = useTrLoose(WHATSAPP);
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,9 +138,9 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center gap-4 p-5">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-(--ink)">Pruebas de comportamiento</p>
+          <p className="text-sm font-medium text-(--ink)">{tr("Pruebas de comportamiento")}</p>
           <p className="text-xs text-(--ink-muted)">
-            Conversaciones de ejemplo con lo que esperas que haga. Córrelas después de cambiar la configuración o el conocimiento para confirmar que nada se rompió.
+            {tr("Conversaciones de ejemplo con lo que esperas que haga. Córrelas después de cambiar la configuración o el conocimiento para confirmar que nada se rompió.")}
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -145,7 +149,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => open()}>
-            Agregar prueba
+            {tr("Agregar prueba")}
           </Button>
           <Button size="sm" onClick={runAll} disabled={!active.length || running.size > 0}>
             {running.size ? "Probando…" : "Probar todas"}
@@ -154,7 +158,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
       </Card>
 
       {rows.length === 0 ? (
-        <EmptyState title="Sin pruebas" description="Guarda una conversación del simulador o escribe una nueva." />
+        <EmptyState title={tr("Sin pruebas")} description={tr("Guarda una conversación del simulador o escribe una nueva.")} />
       ) : (
         <div className="maya-stagger space-y-2">
           {rows.map((r) => {
@@ -168,12 +172,12 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
                 />
                 <button type="button" onClick={() => open(r)} className="min-w-0 flex-1 text-left">
                   <p className="truncate text-sm font-medium text-(--ink) hover:underline">{r.title}</p>
-                  <p className="truncate text-xs text-(--ink-muted)">{describe(r.expectations).join(" · ") || "Sin expectativas"}</p>
+                  <p className="truncate text-xs text-(--ink-muted)">{describe(r.expectations).map((d) => tl(d)).join(" · ") || tr("Sin expectativas")}</p>
                   {res && !res.ok && <p className="mt-0.5 text-xs text-danger">{res.problems.join(" · ")}</p>}
                 </button>
                 {res && (
                   <Button variant="ghost" size="sm" onClick={() => setDetail(r)}>
-                    Ver respuesta
+                    {tr("Ver respuesta")}
                   </Button>
                 )}
                 <Button variant="secondary" size="sm" onClick={() => void run(r)} disabled={busy || running.size > 0}>
@@ -190,7 +194,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
           <div className="space-y-3 p-6">
             <p className="text-xs text-(--ink-muted)">
               Última vez: {detail.last_run_at ? new Date(detail.last_run_at).toLocaleString("es-MX") : "—"} · Resultado:{" "}
-              {detail.last_result.outcome ?? "siguió conversando"}
+              {detail.last_result.outcome ?? tr("siguió conversando")}
             </p>
             <div className="space-y-2 rounded-2xl bg-(--surface-subtle) p-3">
               {(detail.last_result.transcript ?? [{ role: "asistente", text: detail.last_result.reply }]).map((t, i) => (
@@ -207,20 +211,20 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
       <Drawer
         open={!!draft}
         onClose={() => setDraft(null)}
-        title={draft?.id ? "Editar prueba" : "Nueva prueba"}
+        title={draft?.id ? tr("Editar prueba") : "Nueva prueba"}
         footer={
           draft && (
             <div className="flex items-center justify-between gap-2">
               {draft.id ? (
                 <HoldButton onConfirm={() => remove(draft.id!)} disabled={pending}>
-                  Mantén para eliminar
+                  {tr("Mantén para eliminar")}
                 </HoldButton>
               ) : (
                 <span />
               )}
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={() => setDraft(null)}>
-                  Cancelar
+                  {tr("Cancelar")}
                 </Button>
                 <Button onClick={save} disabled={pending}>
                   {pending ? "Guardando…" : "Guardar"}
@@ -232,36 +236,36 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
       >
         {draft && (
           <div className="space-y-4 p-6">
-            <Field label="Nombre" htmlFor="ex-title">
-              <Input id="ex-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Ej. Pregunta precio sin dar datos" />
+            <Field label={tr("Nombre")} htmlFor="ex-title">
+              <Input id="ex-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={tr("Ej. Pregunta precio sin dar datos")} />
             </Field>
-            <Field label="Conversación" htmlFor="ex-tr" hint="Un mensaje por renglón empezando con «Cliente:» o «Asistente:». Se prueba hasta el último mensaje del cliente.">
+            <Field label={tr("Conversación")} htmlFor="ex-tr" hint={tr("Un mensaje por renglón empezando con «Cliente:» o «Asistente:». Se prueba hasta el último mensaje del cliente.")}>
               <Textarea id="ex-tr" rows={8} value={draft.transcript} onChange={(e) => setDraft({ ...draft, transcript: e.target.value })} className="font-mono text-xs" />
             </Field>
             <div className="space-y-2">
-              <p className="text-sm font-medium text-(--ink)">Lo que esperas</p>
+              <p className="text-sm font-medium text-(--ink)">{tr("Lo que esperas")}</p>
               {EXPECT_LABELS.map((x) => (
                 <div key={x.key} className="flex items-center justify-between gap-3">
                   <label htmlFor={`ex-${x.key}`} className="text-sm text-(--ink-muted)">
-                    {x.label}
+                    {tl(x.label)}
                   </label>
                   <Select id={`ex-${x.key}`} className="h-9 w-40 text-xs" value={draft[x.key]} onChange={(e) => setDraft({ ...draft, [x.key]: e.target.value as Tri })}>
-                    <option value="">No importa</option>
-                    <option value="si">Sí</option>
-                    <option value="no">No</option>
+                    <option value="">{tr("No importa")}</option>
+                    <option value="si">{tr("Sí")}</option>
+                    <option value="no">{tr("No")}</option>
                   </Select>
                 </div>
               ))}
             </div>
-            <Field label="No debe decir" htmlFor="ex-no" hint="Palabras separadas por coma, ej. $, pesos, por metro">
+            <Field label={tr("No debe decir")} htmlFor="ex-no" hint={tr("Palabras separadas por coma, ej. $, pesos, por metro")}>
               <Input id="ex-no" value={draft.noDecir} onChange={(e) => setDraft({ ...draft, noDecir: e.target.value })} />
             </Field>
-            <Field label="Debe decir" htmlFor="ex-si" hint="Opcional. Palabras que deben aparecer en la respuesta.">
+            <Field label={tr("Debe decir")} htmlFor="ex-si" hint={tr("Opcional. Palabras que deben aparecer en la respuesta.")}>
               <Input id="ex-si" value={draft.decir} onChange={(e) => setDraft({ ...draft, decir: e.target.value })} />
             </Field>
             <div className="flex items-center justify-between gap-3 rounded-xl bg-(--surface-subtle) px-4 py-3">
-              <span className="text-sm text-(--ink)">Incluir en «Probar todas»</span>
-              <Switch checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} label="Incluir en «Probar todas»" />
+              <span className="text-sm text-(--ink)">{tr("Incluir en «Probar todas»")}</span>
+              <Switch checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} label={tr("Incluir en «Probar todas»")} />
             </div>
             {error && <p className="text-sm text-danger">{error}</p>}
           </div>

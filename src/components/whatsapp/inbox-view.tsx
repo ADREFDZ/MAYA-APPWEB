@@ -27,6 +27,8 @@ import {
   type InboxIdentity,
   type InboxMessage,
 } from "@/lib/whatsapp/inbox";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 /**
  * WhatsApp → Bandeja (ADR-077 Parte 3, ADR-078).
@@ -61,6 +63,8 @@ async function callSend(body: Record<string, unknown>): Promise<{ ok: true; data
 }
 
 export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
+  const tr = useTr(WHATSAPP);
+  const tl = useTrLoose(WHATSAPP);
   const toast = useToast();
   const [data, setData] = useState<InboxData>(initial);
   const [filter, setFilter] = useState<InboxFilter>("todos");
@@ -167,17 +171,17 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
   return (
     <div className="grid h-[calc(100dvh-8.5rem)] min-h-[520px] gap-3 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_300px]">
       {/* Lista de chats */}
-      <section className={cn("flex min-h-0 flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white", mobileChat && "hidden lg:flex")} aria-label="Conversaciones">
+      <section className={cn("flex min-h-0 flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white", mobileChat && "hidden lg:flex")} aria-label={tr("Conversaciones")}>
         <div className="space-y-3 border-b border-(--border-card) p-4">
           <div className="flex items-baseline justify-between gap-2">
-            <h1 className="text-lg font-semibold text-ink">Bandeja</h1>
+            <h1 className="text-lg font-semibold text-ink">{tr("Bandeja")}</h1>
             <p className="text-xs text-ink-muted tabular-nums">
               {counts.esperan > 0 ? <span className="font-medium text-(--maya-status-warning)">{counts.esperan} esperan</span> : "Nadie espera"}
-              {counts.sin_leer > 0 ? ` · ${counts.sin_leer} sin leer` : ""}
+              {counts.sin_leer > 0 ? tr(" · {sin_leer} sin leer", { sin_leer: counts.sin_leer }) : ""}
             </p>
           </div>
-          <SearchField value={q} onChange={setQ} label="Buscar conversaciones" placeholder="Buscar por nombre, teléfono o mensaje" />
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtros">
+          <SearchField value={q} onChange={setQ} label={tr("Buscar conversaciones")} placeholder={tr("Buscar por nombre, teléfono o mensaje")} />
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Filtros")}>
             {FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -189,7 +193,7 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
                   filter === f.key ? "bg-(--maya-neutral-black) !text-white" : "bg-(--surface-subtle) text-ink-muted hover:text-ink",
                 )}
               >
-                {f.label}
+                {tl(f.label)}
                 {f.key !== "todos" && counts[f.key] > 0 ? ` · ${counts[f.key]}` : ""}
               </button>
             ))}
@@ -199,7 +203,7 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {visible.length === 0 && (
             <li className="p-6">
-              <EmptyState compact title={data.conversations.length ? "Nada con estos filtros" : "Todavía no hay conversaciones"} description={data.conversations.length ? "Prueba con otro filtro o búsqueda." : "Cuando alguien escriba al WhatsApp de MAYA aparecerá aquí."} />
+              <EmptyState compact title={data.conversations.length ? tr("Nada con estos filtros") : tr("Todavía no hay conversaciones")} description={data.conversations.length ? tr("Prueba con otro filtro o búsqueda.") : tr("Cuando alguien escriba al WhatsApp de MAYA aparecerá aquí.")} />
             </li>
           )}
           {visible.map((c) => {
@@ -230,9 +234,9 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
                     <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <Badge tone={TONE[st.tone]} className="!px-2 !text-[10px]">{st.label}</Badge>
                       {c.location_text && <Badge className="!px-2 !text-[10px]">{c.location_text.slice(0, 24)}</Badge>}
-                      {data.channels[c.channel_id]?.is_test && <Badge className="!px-2 !text-[10px]">Prueba</Badge>}
+                      {data.channels[c.channel_id]?.is_test && <Badge className="!px-2 !text-[10px]">{tr("Prueba")}</Badge>}
                       {c.unread_count > 0 && (
-                        <span className="ml-auto rounded-full bg-(--maya-neutral-black) px-1.5 text-[10px] font-semibold !text-white tabular-nums" aria-label={`${c.unread_count} sin leer`}>
+                        <span className="ml-auto rounded-full bg-(--maya-neutral-black) px-1.5 text-[10px] font-semibold !text-white tabular-nums" aria-label={tr("{unread_count} sin leer", { unread_count: c.unread_count })}>
                           {c.unread_count}
                         </span>
                       )}
@@ -246,7 +250,7 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
       </section>
 
       {/* Conversación */}
-      <section className={cn("min-h-0 flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white", mobileChat ? "flex" : "hidden lg:flex")} aria-label="Conversación">
+      <section className={cn("min-h-0 flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white", mobileChat ? "flex" : "hidden lg:flex")} aria-label={tr("Conversación")}>
         {current ? (
           <Chat
             key={current.id}
@@ -265,17 +269,17 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
           />
         ) : (
           <div className="grid flex-1 place-items-center p-6">
-            <EmptyState title="Elige una conversación" description="Aquí verás los mensajes del cliente, del asistente y los tuyos." />
+            <EmptyState title={tr("Elige una conversación")} description={tr("Aquí verás los mensajes del cliente, del asistente y los tuyos.")} />
           </div>
         )}
       </section>
 
       {/* Datos del cliente */}
-      <aside className="hidden min-h-0 flex-col overflow-y-auto rounded-(--radius-card) border border-(--border-card) bg-white xl:flex" aria-label="Datos del cliente">
+      <aside className="hidden min-h-0 flex-col overflow-y-auto rounded-(--radius-card) border border-(--border-card) bg-white xl:flex" aria-label={tr("Datos del cliente")}>
         {current ? (
           <Details conv={current} identity={data.identities[current.identity_id]} request={data.requests[current.id]} contacts={data.contacts} messages={messages} />
         ) : (
-          <p className="p-5 text-sm text-ink-muted">Los datos del cliente aparecen al abrir una conversación.</p>
+          <p className="p-5 text-sm text-ink-muted">{tr("Los datos del cliente aparecen al abrir una conversación.")}</p>
         )}
       </aside>
     </div>
@@ -301,6 +305,7 @@ function Chat({
   toast: ReturnType<typeof useToast>;
   details: ReactNode;
 }) {
+  const tr = useTr(WHATSAPP);
   const [text, setText] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -388,7 +393,7 @@ function Chat({
       if (sending) {
         const path = `outbound/${conv.id}/${ref}-${safeFileName(sending.name)}`;
         const up = await realtimeClient().storage.from("whatsapp-media").upload(path, sending, { contentType: sending.type || "application/octet-stream", upsert: false });
-        if (up.error) throw new Error("No se pudo subir el archivo. Revisa tu conexión e intenta de nuevo.");
+        if (up.error) throw new Error(tr("No se pudo subir el archivo. Revisa tu conexión e intenta de nuevo."));
         res = await callSend({ action: "send_media", conversation_id: conv.id, storage_path: path, caption: body, client_ref: ref });
       } else {
         res = await callSend({ action: "send_text", conversation_id: conv.id, text: body, client_ref: ref });
@@ -396,7 +401,7 @@ function Chat({
       if (!res.ok) throw new Error(res.error);
       onConv({ taken_by: me.id, status: "human", needs_human: false });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "No se envió el mensaje.";
+      const msg = e instanceof Error ? e.message : tr("No se envió el mensaje.");
       onFailed(ref, msg);
       toast.error(msg);
       if (body) setText(body);
@@ -411,7 +416,7 @@ function Chat({
     onConv({ taken_by: me.id, status: "human", needs_human: false });
     const res = await callSend({ action: "take", conversation_id: conv.id });
     setBusy(null);
-    if (!res.ok) { onConv(prev); toast.error(res.error); } else toast.ok("Tomaste la conversación. El bot ya no contesta aquí.");
+    if (!res.ok) { onConv(prev); toast.error(res.error); } else toast.ok(tr("Tomaste la conversación. El bot ya no contesta aquí."));
   };
   const release = async () => {
     setBusy("release");
@@ -419,24 +424,24 @@ function Chat({
     onConv({ taken_by: null, status: "bot" });
     const res = await callSend({ action: "release", conversation_id: conv.id });
     setBusy(null);
-    if (!res.ok) { onConv(prev); toast.error(res.error); } else toast.ok("La conversación regresó al bot.");
+    if (!res.ok) { onConv(prev); toast.error(res.error); } else toast.ok(tr("La conversación regresó al bot."));
   };
 
   return (
     <>
       <header className="flex flex-wrap items-center gap-3 border-b border-(--border-card) px-4 py-3">
-        <button type="button" onClick={onBack} className="rounded-full px-2 py-1 text-sm text-ink-muted hover:text-ink lg:hidden" aria-label="Volver a la lista">←</button>
+        <button type="button" onClick={onBack} className="rounded-full px-2 py-1 text-sm text-ink-muted hover:text-ink lg:hidden" aria-label={tr("Volver a la lista")}>←</button>
         <Avatar name={contactName(identity)} size={40} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-ink">{contactName(identity)}</p>
           <p className="truncate text-xs text-ink-muted">{identity ? formatPhone(identity.external_id) : ""} · <span>{st.label}</span></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" className="xl:hidden" onClick={() => setShowDetails(true)}>Datos</Button>
+          <Button variant="secondary" size="sm" className="xl:hidden" onClick={() => setShowDetails(true)}>{tr("Datos")}</Button>
           {taken ? (
-            <Button variant="secondary" size="sm" onClick={release} disabled={!!busy}>{busy === "release" ? "Regresando…" : "Regresar al bot"}</Button>
+            <Button variant="secondary" size="sm" onClick={release} disabled={!!busy}>{busy === "release" ? "Regresando…" : tr("Regresar al bot")}</Button>
           ) : (
-            <Button size="sm" onClick={take} disabled={!!busy}>{busy === "take" ? "Tomando…" : "Tomar conversación"}</Button>
+            <Button size="sm" onClick={take} disabled={!!busy}>{busy === "take" ? "Tomando…" : tr("Tomar conversación")}</Button>
           )}
         </div>
       </header>
@@ -449,8 +454,8 @@ function Chat({
         onDrop={(e) => { e.preventDefault(); setDragging(false); if (win.open) pickFile(e.dataTransfer.files?.[0] ?? null); }}
         className={cn("relative min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-(--surface-subtle)/30 px-4 py-4", dragging && "outline-2 -outline-offset-8 outline-dashed outline-(--maya-neutral-black)/40")}
       >
-        {dragging && <p className="pointer-events-none sticky top-2 z-10 mx-auto w-fit rounded-full bg-(--maya-neutral-black) px-4 py-1.5 text-xs font-medium !text-white">Suelta el archivo para adjuntarlo</p>}
-        {loading && messages.length === 0 && <p className="text-center text-sm text-ink-muted">Cargando mensajes…</p>}
+        {dragging && <p className="pointer-events-none sticky top-2 z-10 mx-auto w-fit rounded-full bg-(--maya-neutral-black) px-4 py-1.5 text-xs font-medium !text-white">{tr("Suelta el archivo para adjuntarlo")}</p>}
+        {loading && messages.length === 0 && <p className="text-center text-sm text-ink-muted">{tr("Cargando mensajes…")}</p>}
         {messages.map((m, i) => {
           const day = new Date(m.created_at).toDateString();
           const prevDay = i > 0 ? new Date(messages[i - 1].created_at).toDateString() : null;
@@ -491,7 +496,7 @@ function Chat({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {preview ? <img src={preview} alt="" className="size-12 rounded-lg object-cover" /> : <span aria-hidden>📎</span>}
             <span className="min-w-0 truncate">{file.name} · {formatBytes(file.size)}</span>
-            <button type="button" className="ml-auto text-ink-muted hover:text-ink" onClick={() => setFile(null)} aria-label="Quitar archivo">Quitar</button>
+            <button type="button" className="ml-auto text-ink-muted hover:text-ink" onClick={() => setFile(null)} aria-label={tr("Quitar archivo")}>{tr("Quitar")}</button>
           </div>
         )}
         <form
@@ -502,10 +507,10 @@ function Chat({
           }}
         >
           <input ref={fileInput} id={`file-${conv.id}`} type="file" className="hidden" onChange={(e) => { pickFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-          <button type="button" disabled={!win.open} onClick={() => fileInput.current?.click()} className="grid size-10 shrink-0 place-items-center rounded-full bg-(--surface-subtle) text-ink-muted hover:text-ink disabled:opacity-40" aria-label="Adjuntar archivo">
+          <button type="button" disabled={!win.open} onClick={() => fileInput.current?.click()} className="grid size-10 shrink-0 place-items-center rounded-full bg-(--surface-subtle) text-ink-muted hover:text-ink disabled:opacity-40" aria-label={tr("Adjuntar archivo")}>
             📎
           </button>
-          <label htmlFor={`msg-${conv.id}`} className="sr-only">Mensaje</label>
+          <label htmlFor={`msg-${conv.id}`} className="sr-only">{tr("Mensaje")}</label>
           <textarea
             ref={textarea}
             onPaste={(e) => {
@@ -523,15 +528,15 @@ function Chat({
                 void send();
               }
             }}
-            placeholder={win.open ? (file ? "Agrega un comentario (opcional)…" : "Escribe una respuesta…") : "Ventana cerrada: se necesita una plantilla (próximamente)"}
+            placeholder={win.open ? (file ? tr("Agrega un comentario (opcional)…") : tr("Escribe una respuesta…")) : tr("Ventana cerrada: se necesita una plantilla (próximamente)")}
             className="max-h-40 min-h-10 flex-1 resize-none rounded-2xl border border-(--border-card) bg-(--surface-subtle)/40 px-4 py-2.5 text-sm text-ink outline-none focus:border-(--maya-neutral-black) disabled:opacity-60"
           />
           <Button type="submit" disabled={!win.open || (!text.trim() && !file) || busy === "send"}>{busy === "send" ? "Enviando…" : "Enviar"}</Button>
         </form>
-        {win.open && <p className="mt-1.5 text-[11px] text-ink-muted">Enter envía · Shift + Enter hace salto de línea · Arrastra o pega fotos y PDF</p>}
+        {win.open && <p className="mt-1.5 text-[11px] text-ink-muted">{tr("Enter envía · Shift + Enter hace salto de línea · Arrastra o pega fotos y PDF")}</p>}
       </footer>
 
-      <Drawer open={showDetails} onClose={() => setShowDetails(false)} title="Datos del cliente" width="max-w-sm">
+      <Drawer open={showDetails} onClose={() => setShowDetails(false)} title={tr("Datos del cliente")} width="max-w-sm">
         {details}
       </Drawer>
     </>
@@ -560,8 +565,9 @@ function useSignedUrl(path: string | null) {
 }
 
 function Bubble({ m, me, names, grouped }: { m: InboxMessage; me: Me; names: Record<string, string>; grouped?: boolean }) {
+  const tr = useTr(WHATSAPP);
   const out = m.direction === "out";
-  const who = m.author === "user" ? (m.sent_by && m.sent_by !== me.id ? names[m.sent_by] || "Equipo" : "Tú") : AUTHOR_LABEL[m.author] ?? m.author;
+  const who = m.author === "user" ? (m.sent_by && m.sent_by !== me.id ? names[m.sent_by] || "Equipo" : tr("Tú")) : AUTHOR_LABEL[m.author] ?? m.author;
   const text = messageText(m);
   return (
     <div className={cn("flex", out ? "justify-end" : "justify-start", !grouped && "pt-1.5")}>
@@ -588,17 +594,18 @@ function Bubble({ m, me, names, grouped }: { m: InboxMessage; me: Me; names: Rec
 }
 
 function Media({ m }: { m: InboxMessage }) {
+  const tr = useTr(WHATSAPP);
   const url = useSignedUrl(m.media_status === "stored" || m.media_status === "uploading" ? m.media_path : null);
   const kind = m.msg_type;
   if (!["image", "video", "audio", "document", "sticker"].includes(kind)) return null;
-  if (m.media_status === "pending") return <p className="mb-1 text-xs text-ink-muted">Guardando archivo…</p>;
-  if (m.media_status === "failed" && m.direction === "in") return <p className="mb-1 text-xs text-(--maya-status-danger)">No se pudo descargar el archivo de WhatsApp.</p>;
-  if (!url) return m.media_path ? <p className="mb-1 text-xs text-ink-muted">Cargando archivo…</p> : null;
+  if (m.media_status === "pending") return <p className="mb-1 text-xs text-ink-muted">{tr("Guardando archivo…")}</p>;
+  if (m.media_status === "failed" && m.direction === "in") return <p className="mb-1 text-xs text-(--maya-status-danger)">{tr("No se pudo descargar el archivo de WhatsApp.")}</p>;
+  if (!url) return m.media_path ? <p className="mb-1 text-xs text-ink-muted">{tr("Cargando archivo…")}</p> : null;
   if (kind === "image" || kind === "sticker") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="mb-1 block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt={m.media_filename ?? "Imagen del chat"} className={cn("rounded-xl object-cover", kind === "sticker" ? "size-28" : "max-h-72 w-full max-w-xs")} />
+        <img src={url} alt={m.media_filename ?? tr("Imagen del chat")} className={cn("rounded-xl object-cover", kind === "sticker" ? "size-28" : "max-h-72 w-full max-w-xs")} />
       </a>
     );
   }
@@ -629,14 +636,15 @@ function Details({
   contacts: Record<string, string>;
   messages: InboxMessage[];
 }) {
+  const tr = useTr(WHATSAPP);
   const ai = (conv.ai_state && typeof conv.ai_state === "object" ? (conv.ai_state as { data?: Record<string, unknown> }).data : null) ?? null;
   const ad = conv.ad_referral && typeof conv.ad_referral === "object" ? (conv.ad_referral as Record<string, unknown>) : null;
   const files = messages.filter((m) => m.media_path && m.media_status === "stored");
-  const LABELS: Record<string, string> = { nombre: "Nombre", perfil: "Perfil", ubicacion: "Ubicación", necesidad: "Necesita", proyecto: "Proyecto", empresa: "Empresa" };
+  const LABELS: Record<string, string> = { nombre: "Nombre", perfil: "Perfil", ubicacion: tr("Ubicación"), necesidad: "Necesita", proyecto: "Proyecto", empresa: "Empresa" };
   return (
     <div className="divide-y divide-(--border-card) text-sm">
       <section className="p-5">
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Contacto</p>
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Contacto")}</p>
         <p className="font-semibold text-ink">{contactName(identity)}</p>
         <p className="text-ink-muted">{identity ? formatPhone(identity.external_id) : "—"}</p>
         {identity?.display_name && identity.address_book_name && <p className="text-xs text-ink-muted">En WhatsApp: {identity.display_name}</p>}
@@ -644,7 +652,7 @@ function Details({
       </section>
 
       <section className="p-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Lo que reunió el asistente</p>
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Lo que reunió el asistente")}</p>
         {ai && Object.keys(ai).length > 0 ? (
           <dl className="space-y-1">
             {Object.entries(ai).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").map(([k, v]) => (
@@ -666,11 +674,11 @@ function Details({
       </section>
 
       <section className="p-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Solicitud</p>
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Solicitud")}</p>
         {request ? (
           <div className="space-y-1">
-            <div className="flex justify-between gap-3"><span className="text-ink-muted">Estado</span><Badge tone={request.assigned_contact_id ? "ok" : "warning"}>{request.assigned_contact_id ? "Asignada" : "Por asignar"}</Badge></div>
-            {request.profile && <div className="flex justify-between gap-3"><span className="text-ink-muted">Perfil</span><span className="text-right">{request.profile}</span></div>}
+            <div className="flex justify-between gap-3"><span className="text-ink-muted">{tr("Estado")}</span><Badge tone={request.assigned_contact_id ? "ok" : "warning"}>{request.assigned_contact_id ? "Asignada" : "Por asignar"}</Badge></div>
+            {request.profile && <div className="flex justify-between gap-3"><span className="text-ink-muted">{tr("Perfil")}</span><span className="text-right">{request.profile}</span></div>}
             {(request.assigned_contact_id || request.suggested_contact_id) && (
               <div className="flex justify-between gap-3">
                 <span className="text-ink-muted">{request.assigned_contact_id ? "Asignada a" : "Sugerido"}</span>
@@ -679,16 +687,16 @@ function Details({
             )}
             {request.summary && <p className="pt-1 text-xs text-ink-muted">{request.summary}</p>}
             <Link href="/whatsapp/solicitudes" className="mt-2 inline-flex rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-ink hover:bg-(--surface-subtle)">
-              {request.assigned_contact_id ? "Ver en Solicitudes" : "Asignar en Solicitudes"}
+              {request.assigned_contact_id ? tr("Ver en Solicitudes") : tr("Asignar en Solicitudes")}
             </Link>
           </div>
         ) : (
-          <p className="text-ink-muted">Todavía no hay solicitud registrada.</p>
+          <p className="text-ink-muted">{tr("Todavía no hay solicitud registrada.")}</p>
         )}
       </section>
 
       <section className="p-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Archivos del chat</p>
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Archivos del chat")}</p>
         {files.length ? (
           <ul className="space-y-1">
             {files.map((f) => (

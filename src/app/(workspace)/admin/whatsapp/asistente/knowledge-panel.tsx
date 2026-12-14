@@ -5,6 +5,8 @@ import { Badge, Button, Card, Drawer, EmptyState, Field, HoldButton, Input, Sear
 import { AI_LIMITS, KNOWLEDGE_CATEGORIES, toList } from "@/lib/validation/bot-ai";
 import { deleteKnowledge, saveKnowledge } from "./actions";
 import type { KnowledgeRow } from "./types";
+import { useTr } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 const catLabel = (c: string) => KNOWLEDGE_CATEGORIES.find((k) => k.value === c)?.label ?? c;
 const isPending = (k: { content: string }) => /PENDIENTE/i.test(k.content);
@@ -13,6 +15,7 @@ type Draft = { id?: string; category: string; title: string; content: string; qu
 const blank: Draft = { category: "empresa", title: "", content: "", questions: "", keywords: "", is_active: true };
 
 export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onChange: (row: KnowledgeRow | { id: string; deleted: true }) => void }) {
+  const tr = useTr(WHATSAPP);
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<string>("todas");
@@ -85,7 +88,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField label="Buscar en el conocimiento" value={query} onChange={setQuery} placeholder="Buscar tema, pregunta o palabra…" />
+        <SearchField label={tr("Buscar en el conocimiento")} value={query} onChange={setQuery} placeholder={tr("Buscar tema, pregunta o palabra…")} />
         <div className="flex flex-wrap gap-1.5">
           {[{ value: "todas", label: "Todas" }, ...KNOWLEDGE_CATEGORIES, ...(pendingCount ? [{ value: "pendientes", label: `Pendientes · ${pendingCount}` }] : [])].map((c) => (
             <button
@@ -102,7 +105,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
           ))}
         </div>
         <Button size="sm" className="ml-auto" onClick={() => open()}>
-          Agregar tema
+          {tr("Agregar tema")}
         </Button>
       </div>
 
@@ -113,7 +116,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
       )}
 
       {filtered.length === 0 ? (
-        <EmptyState title="Sin temas" description={query ? "Nada coincide con la búsqueda." : "Agrega lo que el asistente debe saber responder."} />
+        <EmptyState title={tr("Sin temas")} description={query ? tr("Nada coincide con la búsqueda.") : tr("Agrega lo que el asistente debe saber responder.")} />
       ) : (
         <div className="maya-stagger grid gap-3 md:grid-cols-2">
           {filtered.map((r) => (
@@ -123,7 +126,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
                   <p className="truncate text-sm font-medium text-(--ink) group-hover:underline">{r.title}</p>
                   <p className="mt-0.5 flex flex-wrap gap-1.5">
                     <Badge>{catLabel(r.category)}</Badge>
-                    {isPending(r) && <Badge tone="warning">Pendiente</Badge>}
+                    {isPending(r) && <Badge tone="warning">{tr("Pendiente")}</Badge>}
                   </p>
                 </button>
                 <Switch size="sm" checked={r.is_active} onChange={(v) => toggle(r, v)} disabled={pending || (isPending(r) && !r.is_active)} label={r.is_active ? "Activo" : "Apagado"} />
@@ -138,20 +141,20 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
       <Drawer
         open={!!draft}
         onClose={() => setDraft(null)}
-        title={draft?.id ? "Editar tema" : "Nuevo tema"}
+        title={draft?.id ? tr("Editar tema") : "Nuevo tema"}
         footer={
           draft && (
             <div className="flex items-center justify-between gap-2">
               {draft.id ? (
                 <HoldButton onConfirm={() => remove(draft.id!)} disabled={pending}>
-                  Mantén para eliminar
+                  {tr("Mantén para eliminar")}
                 </HoldButton>
               ) : (
                 <span />
               )}
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={() => setDraft(null)}>
-                  Cancelar
+                  {tr("Cancelar")}
                 </Button>
                 <Button onClick={save} disabled={pending}>
                   {pending ? "Guardando…" : "Guardar"}
@@ -164,10 +167,10 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
         {draft && (
           <div className="space-y-4 p-6">
             <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
-              <Field label="Tema" htmlFor="kb-title">
-                <Input id="kb-title" value={draft.title} maxLength={AI_LIMITS.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Ej. Dirección del showroom" />
+              <Field label={tr("Tema")} htmlFor="kb-title">
+                <Input id="kb-title" value={draft.title} maxLength={AI_LIMITS.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={tr("Ej. Dirección del showroom")} />
               </Field>
-              <Field label="Categoría" htmlFor="kb-cat">
+              <Field label={tr("Categoría")} htmlFor="kb-cat">
                 <Select id="kb-cat" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
                   {KNOWLEDGE_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
@@ -177,20 +180,20 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
                 </Select>
               </Field>
             </div>
-            <Field label="Lo que debe saber" htmlFor="kb-content" hint={`${draft.content.length}/${AI_LIMITS.content} · Escríbelo como se lo explicarías a alguien nuevo del equipo. El asistente lo dice con sus palabras.`}>
+            <Field label={tr("Lo que debe saber")} htmlFor="kb-content" hint={tr("{content}/{content2} · Escríbelo como se lo explicarías a alguien nuevo del equipo. El asistente lo dice con sus palabras.", { content: draft.content.length, content2: AI_LIMITS.content })}>
               <Textarea id="kb-content" rows={8} value={draft.content} maxLength={AI_LIMITS.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} />
             </Field>
-            <Field label="Preguntas parecidas" htmlFor="kb-q" hint="Una por renglón: cómo lo preguntan los clientes. Ayuda a reconocer el tema aunque lo escriban distinto.">
+            <Field label={tr("Preguntas parecidas")} htmlFor="kb-q" hint={tr("Una por renglón: cómo lo preguntan los clientes. Ayuda a reconocer el tema aunque lo escriban distinto.")}>
               <Textarea id="kb-q" rows={4} value={draft.questions} onChange={(e) => setDraft({ ...draft, questions: e.target.value })} placeholder={"¿Dónde están?\n¿Tienen showroom?"} />
             </Field>
-            <Field label="Palabras clave" htmlFor="kb-k" hint="Separadas por coma. Sirven para buscar y ordenar los temas.">
+            <Field label={tr("Palabras clave")} htmlFor="kb-k" hint={tr("Separadas por coma. Sirven para buscar y ordenar los temas.")}>
               <Input id="kb-k" value={draft.keywords} onChange={(e) => setDraft({ ...draft, keywords: e.target.value })} placeholder="dirección, ubicación, showroom" />
             </Field>
             <div className="flex items-center justify-between gap-3 rounded-xl bg-(--surface-subtle) px-4 py-3">
-              <span className="text-sm text-(--ink)">{draft.is_active ? "Activo: el asistente lo usa" : "Apagado: el asistente no lo usa"}</span>
-              <Switch checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} label="Activo" />
+              <span className="text-sm text-(--ink)">{draft.is_active ? tr("Activo: el asistente lo usa") : tr("Apagado: el asistente no lo usa")}</span>
+              <Switch checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} label={tr("Activo")} />
             </div>
-            {isPending(draft) && draft.is_active && <p className="text-xs text-warning">Reemplaza «PENDIENTE» con la información real para poder activarlo.</p>}
+            {isPending(draft) && draft.is_active && <p className="text-xs text-warning">{tr("Reemplaza «PENDIENTE» con la información real para poder activarlo.")}</p>}
             {error && <p className="text-sm text-danger">{error}</p>}
           </div>
         )}

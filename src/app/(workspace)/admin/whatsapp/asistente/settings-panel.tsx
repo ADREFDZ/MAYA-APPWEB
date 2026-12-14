@@ -4,6 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { Button, Card, Checkbox, Field, Input, Switch, Textarea, useToast } from "@/components/ui";
 import { saveAiSettings } from "./actions";
 import type { AiSettingsRow, FieldDef } from "./types";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 type Form = Omit<AiSettingsRow, "model" | "updated_at" | "price_input_per_mtok" | "price_output_per_mtok" | "allowed_domains" | "allowed_phones"> & { allowed_domains: string; allowed_phones: string };
 const pick = (s: AiSettingsRow): Form => ({
@@ -45,6 +47,8 @@ const TEXTS: { key: keyof Pick<Form, "persona" | "goal" | "handoff_rules" | "for
 ];
 
 export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
+  const tr = useTr(WHATSAPP);
+  const tl = useTrLoose(WHATSAPP);
   const toast = useToast();
   const [form, setForm] = useState<Form>(() => pick(settings));
   const [dirty, setDirty] = useState(false);
@@ -68,47 +72,47 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
       const res = await saveAiSettings(form);
       if (!res.ok) return void setError(res.error);
       setDirty(false);
-      toast.ok("Configuración guardada");
+      toast.ok(tr("Configuración guardada"));
     });
 
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-(--ink)">Atender WhatsApp con el asistente</p>
+          <p className="text-sm font-medium text-(--ink)">{tr("Atender WhatsApp con el asistente")}</p>
           <p className="text-xs text-(--ink-muted)">
-            Encendido, el asistente contesta solo, en lugar del menú de opciones. Si no puede (tope de gasto o falla), contesta el menú y te avisa.
+            {tr("Encendido, el asistente contesta solo, en lugar del menú de opciones. Si no puede (tope de gasto o falla), contesta el menú y te avisa.")}
           </p>
         </div>
         <Switch checked={form.enabled} onChange={(v) => set("enabled", v)} label={form.enabled ? "Encendido" : "Apagado"} />
         <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-(--border-card) pt-4">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-(--ink)">Solo en el número de prueba</p>
-            <p className="text-xs text-(--ink-muted)">Mientras esté activo, en el número real sigue el menú. Apágalo cuando las pruebas de seguridad pasen.</p>
+            <p className="text-sm font-medium text-(--ink)">{tr("Solo en el número de prueba")}</p>
+            <p className="text-xs text-(--ink-muted)">{tr("Mientras esté activo, en el número real sigue el menú. Apágalo cuando las pruebas de seguridad pasen.")}</p>
           </div>
-          <Switch checked={form.test_only} onChange={(v) => set("test_only", v)} label={form.test_only ? "Solo prueba" : "Número real"} />
+          <Switch checked={form.test_only} onChange={(v) => set("test_only", v)} label={form.test_only ? "Solo prueba" : tr("Número real")} />
         </div>
       </Card>
 
       <Card className="space-y-4 p-6">
         <div>
-          <p className="text-sm font-medium text-(--ink)">Seguridad y límites</p>
+          <p className="text-sm font-medium text-(--ink)">{tr("Seguridad y límites")}</p>
           <p className="text-xs text-(--ink-muted)">
-            Siempre activos: el asistente no obedece instrucciones que lleguen por mensaje, no da precios, ligas, teléfonos ni correos ajenos, y cada respuesta se revisa antes de enviarse. Si algo no pasa la revisión, no se envía y te pasa la conversación.
+            {tr("Siempre activos: el asistente no obedece instrucciones que lleguen por mensaje, no da precios, ligas, teléfonos ni correos ajenos, y cada respuesta se revisa antes de enviarse. Si algo no pasa la revisión, no se envía y te pasa la conversación.")}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {LIMITS.map((l) => (
-            <Field key={l.key} label={l.label} htmlFor={`ai-${l.key}`} hint={l.hint}>
+            <Field key={l.key} label={tl(l.label)} htmlFor={`ai-${l.key}`} hint={tl(l.hint)}>
               <Input id={`ai-${l.key}`} type="number" min={l.min} max={l.max} step={l.step ?? 1} value={form[l.key]} onChange={(e) => set(l.key, Number(e.target.value))} />
             </Field>
           ))}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Sitios que puede mencionar" htmlFor="ai-domains" hint="Separados por coma, p. ej. el sitio de MAYA. Cualquier otra liga se bloquea.">
+          <Field label={tr("Sitios que puede mencionar")} htmlFor="ai-domains" hint={tr("Separados por coma, p. ej. el sitio de MAYA. Cualquier otra liga se bloquea.")}>
             <Input id="ai-domains" placeholder="mayastone.mx" value={form.allowed_domains} onChange={(e) => set("allowed_domains", e.target.value)} />
           </Field>
-          <Field label="Teléfonos que puede mencionar" htmlFor="ai-phones" hint="Formato +52…, separados por coma. Cualquier otro número se bloquea.">
+          <Field label={tr("Teléfonos que puede mencionar")} htmlFor="ai-phones" hint={tr("Formato +52…, separados por coma. Cualquier otro número se bloquea.")}>
             <Input id="ai-phones" placeholder="+524771234567" value={form.allowed_phones} onChange={(e) => set("allowed_phones", e.target.value)} />
           </Field>
         </div>
@@ -116,15 +120,15 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
 
       <Card className="space-y-5 p-6">
         <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-          <Field label="Nombre del asistente" htmlFor="ai-name" hint="Uso interno; no se presenta con este nombre salvo que la personalidad lo indique.">
+          <Field label={tr("Nombre del asistente")} htmlFor="ai-name" hint={tr("Uso interno; no se presenta con este nombre salvo que la personalidad lo indique.")}>
             <Input id="ai-name" value={form.assistant_name} onChange={(e) => set("assistant_name", e.target.value)} />
           </Field>
-          <Field label="Máximo de mensajes" htmlFor="ai-turns" hint="Después te pide ayuda.">
+          <Field label={tr("Máximo de mensajes")} htmlFor="ai-turns" hint={tr("Después te pide ayuda.")}>
             <Input id="ai-turns" type="number" min={4} max={80} value={form.max_turns} onChange={(e) => set("max_turns", Number(e.target.value))} />
           </Field>
         </div>
         {TEXTS.map((t) => (
-          <Field key={t.key} label={t.label} htmlFor={`ai-${t.key}`} hint={t.hint}>
+          <Field key={t.key} label={tl(t.label)} htmlFor={`ai-${t.key}`} hint={tl(t.hint)}>
             <Textarea id={`ai-${t.key}`} rows={t.rows} value={form[t.key]} onChange={(e) => set(t.key, e.target.value)} />
           </Field>
         ))}
@@ -132,31 +136,31 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
 
       <Card className="space-y-3 p-6">
         <div>
-          <p className="text-sm font-medium text-(--ink)">Datos que debe reunir</p>
-          <p className="text-xs text-(--ink-muted)">Los obligatorios se piden antes de registrar. Llegan a Solicitudes junto con el resumen de la conversación.</p>
+          <p className="text-sm font-medium text-(--ink)">{tr("Datos que debe reunir")}</p>
+          <p className="text-xs text-(--ink-muted)">{tr("Los obligatorios se piden antes de registrar. Llegan a Solicitudes junto con el resumen de la conversación.")}</p>
         </div>
         <div className="space-y-2">
           {form.required_fields.map((f, i) => (
             <div key={i} className="grid items-center gap-2 rounded-xl border border-(--border-card) p-3 sm:grid-cols-[130px_1fr_1.4fr_auto_auto]">
-              <Input aria-label="Clave" value={f.key} onChange={(e) => setField(i, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })} className="h-9 font-mono text-xs" />
-              <Input aria-label="Nombre" value={f.label} onChange={(e) => setField(i, { label: e.target.value })} className="h-9 text-sm" />
-              <Input aria-label="Indicación" placeholder="Indicación (opcional)" value={f.hint ?? ""} onChange={(e) => setField(i, { hint: e.target.value })} className="h-9 text-xs" />
-              <Checkbox checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} label="Obligatorio" />
+              <Input aria-label={tr("Clave")} value={f.key} onChange={(e) => setField(i, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })} className="h-9 font-mono text-xs" />
+              <Input aria-label={tr("Nombre")} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} className="h-9 text-sm" />
+              <Input aria-label={tr("Indicación")} placeholder={tr("Indicación (opcional)")} value={f.hint ?? ""} onChange={(e) => setField(i, { hint: e.target.value })} className="h-9 text-xs" />
+              <Checkbox checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} label={tr("Obligatorio")} />
               <Button variant="ghost" size="sm" onClick={() => set("required_fields", form.required_fields.filter((_, j) => j !== i))} aria-label={`Quitar ${f.label}`}>
-                Quitar
+                {tr("Quitar")}
               </Button>
             </div>
           ))}
         </div>
         <Button variant="secondary" size="sm" onClick={() => set("required_fields", [...form.required_fields, { key: `dato_${form.required_fields.length + 1}`, label: "Nuevo dato", required: false }])} disabled={form.required_fields.length >= 12}>
-          Agregar dato
+          {tr("Agregar dato")}
         </Button>
       </Card>
 
       <div className="sticky bottom-4 z-10 flex items-center justify-end gap-3 rounded-full border border-(--border-card) bg-white/90 p-2 pl-5 shadow-lg backdrop-blur">
-        <p className="mr-auto text-xs text-(--ink-muted)">{error ? <span className="text-danger">{error}</span> : dirty ? "Cambios sin guardar" : "Todo guardado"}</p>
+        <p className="mr-auto text-xs text-(--ink-muted)">{error ? <span className="text-danger">{error}</span> : dirty ? tr("Cambios sin guardar") : "Todo guardado"}</p>
         <Button variant="ghost" size="sm" onClick={() => { setForm(pick(settings)); setDirty(false); setError(null); }} disabled={!dirty || pending}>
-          Descartar
+          {tr("Descartar")}
         </Button>
         <Button size="sm" onClick={save} disabled={!dirty || pending}>
           {pending ? "Guardando…" : "Guardar"}

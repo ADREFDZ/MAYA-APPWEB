@@ -11,6 +11,8 @@ import { AssistantTab } from "@/app/(workspace)/admin/whatsapp/asistente/assista
 import { ConnectionView, type ChannelRow } from "@/app/(workspace)/admin/whatsapp/conexion/connection-view";
 import { FlowEditor, type FlowContact, type FlowOption } from "@/app/(workspace)/admin/whatsapp/flow-editor";
 import { RequestsInbox, type RequestRow } from "@/app/(workspace)/admin/whatsapp/requests-inbox";
+import { getTr, getTrLoose } from "@/lib/i18n/server";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 
 /** Secciones de WhatsApp (menú lateral del espacio WhatsApp, ADR-078). */
@@ -42,6 +44,8 @@ type RawContact = {
 const KIND_ORDER = { region: 0, compras: 1, persona: 2, general: 3 } as const;
 
 export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; estado?: string }) {
+  const tr = await getTr(WHATSAPP);
+  const tl = await getTrLoose(WHATSAPP);
   const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
   const params = { tab: rawTab, estado };
   if (!user.permissions.has("crm.whatsapp.manage")) redirect("/");
@@ -56,11 +60,11 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
   const contacts = ((contactRows ?? []) as unknown as RawContact[]).sort(
     (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.region?.name ?? a.label).localeCompare(b.region?.name ?? b.label, "es"),
   );
-  const areaOf = (c: RawContact) => (c.kind === "region" ? `Región ${c.region?.name ?? ""}` : c.kind === "compras" ? "Compras" : c.label);
+  const areaOf = (c: RawContact) => (c.kind === "region" ? tr("Región {name}", { name: c.region?.name ?? "" }) : c.kind === "compras" ? tr("Compras") : c.label);
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="WhatsApp" title={section.label} description={section.description} />
+      <PageHeader eyebrow="WhatsApp" title={tl(section.label)} description={tl(section.description)} />
 
       {tab === "solicitudes" &&
         (user.permissions.has("crm.whatsapp.manage") ? (
@@ -69,7 +73,7 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
             contacts={contacts.filter((c) => c.is_active).map((c) => ({ id: c.id, label: `${areaOf(c)} · ${c.contact_name}` }))}
           />
         ) : (
-          <p className="text-sm text-ink-muted">Tu rol no tiene acceso a las solicitudes de WhatsApp.</p>
+          <p className="text-sm text-ink-muted">{tr("Tu rol no tiene acceso a las solicitudes de WhatsApp.")}</p>
         ))}
 
       {tab === "flujo" && <FlowTab contacts={contacts.filter((c) => c.is_active).map((c) => ({ id: c.id, area: areaOf(c), contact_name: c.contact_name, has_whatsapp: !!c.whatsapp_e164 }))} />}
@@ -107,6 +111,7 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
 }
 
 async function FlowTab({ contacts }: { contacts: FlowContact[] }) {
+  const tr = await getTr(WHATSAPP);
   const supabase = await createClient();
   const [{ data: welcome }, { data: options }, { data: closing }] = await Promise.all([
     supabase.from("bot_messages").select("body, list_button").eq("key", "bienvenida").maybeSingle(),
@@ -115,7 +120,7 @@ async function FlowTab({ contacts }: { contacts: FlowContact[] }) {
   ]);
   return (
     <FlowEditor
-      welcome={{ body: welcome?.body ?? "", list_button: welcome?.list_button ?? "Ver opciones" }}
+      welcome={{ body: welcome?.body ?? "", list_button: welcome?.list_button ?? tr("Ver opciones") }}
       closing={closing?.body ?? ""}
       options={(options ?? []) as FlowOption[]}
       contacts={contacts}
@@ -171,6 +176,7 @@ type RawRequest = {
 };
 
 async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { id: string; label: string }[] }) {
+  const tr = await getTr(WHATSAPP);
   const status = STATUS_FILTERS.some((f) => f.key === estado) ? (estado as RequestRow["status"]) : "nuevo";
   const supabase = await createClient();
   const [{ data }, { count: nuevos }] = await Promise.all([
@@ -193,7 +199,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
     phone_e164: r.phone_e164,
     display_name: r.display_name,
     profile: r.profile,
-    location: [r.location_text, r.region ? `Región ${r.region.name}` : null].filter(Boolean).join(" · "),
+    location: [r.location_text, r.region ? tr("Región {name}", { name: r.region.name }) : null].filter(Boolean).join(" · "),
     suggested_contact_id: r.suggested_contact_id,
     assigned_label: r.assigned ? `${r.assigned.kind === "region" ? "" : `${r.assigned.label} · `}${r.assigned.contact_name}` : null,
   }));
@@ -201,7 +207,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex gap-2" aria-label="Filtrar solicitudes">
+        <nav className="flex gap-2" aria-label={tr("Filtrar solicitudes")}>
           {STATUS_FILTERS.map((f) => (
             <Link
               key={f.key}
@@ -216,7 +222,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
             </Link>
           ))}
         </nav>
-        <p className="text-xs text-ink-muted">Al asignar, en la siguiente fase se creará el lead y se avisará al vendedor.</p>
+        <p className="text-xs text-ink-muted">{tr("Al asignar, en la siguiente fase se creará el lead y se avisará al vendedor.")}</p>
       </div>
       <RequestsInbox rows={rows} contacts={contacts} />
     </div>
