@@ -1,14 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
-import { PRODUCT_TYPE_LABEL, formatDims, formatQty, type ProductType } from "@/lib/erp/inventory";
 import { LabelSheet, type LabelData } from "./label-sheet";
 
 export const metadata = { title: "Etiquetas de placas" };
 const UUID = /^[0-9a-f-]{36}$/;
 
 /**
- * Etiquetas por placa (como las de SPS): tipo, nombre, serie, código de barras y medidas.
+ * Etiquetas por placa iguales a las de SPS: código de barras con el código MSI y serie / (bloque) / medidas / m² / material (SKU).
  * ?placas=id,id · ?producto=id (todas sus placas en bodega) · ?sipl=id (las de una recepción).
  */
 export default async function PrintLabels({ searchParams }: { searchParams: Promise<{ placas?: string; producto?: string; sipl?: string; formato?: string }> }) {
@@ -40,22 +39,19 @@ export default async function PrintLabels({ searchParams }: { searchParams: Prom
     .map((u) => {
       const l = u.length_cm ?? u.rec_length_cm ?? u.pl_length_cm;
       const w = u.width_cm ?? u.rec_width_cm ?? u.pl_width_cm;
-      return {
-        id: u.id,
-        type: PRODUCT_TYPE_LABEL[u.product_type as ProductType] ?? u.product_type,
-        name: u.product_name,
-        sku: u.sku,
-        serial: u.serial,
-        barcode: u.barcode ?? u.serial,
-        block: u.block,
-        bundle: u.bundle,
-        dims: l && w ? formatDims(l, w) : null,
-        // En tránsito el saldo es 0: se usa el área de las medidas (packing list o recibidas).
-        qty: Number(u.qty_on_hand) > 0
-          ? formatQty(u.qty_on_hand, u.unit_code)
-          : u.unit_code === "M2" && l && w ? formatQty(Math.round(((Number(l) * Number(w)) / 10000) * 10000) / 10000, "M2") : null,
-        extra: [u.thickness_mm ? (Number(u.thickness_mm) % 10 === 0 ? `${Number(u.thickness_mm) / 10} cm` : `${u.thickness_mm} mm`) : null, u.finish].filter(Boolean).join(" · "),
-      };
+      // En tránsito el saldo es 0: se usa el área de las medidas (packing list o recibidas).
+      const qty = Number(u.qty_on_hand) > 0 ? Number(u.qty_on_hand) : u.unit_code === "M2" && l && w ? (Number(l) * Number(w)) / 10000 : null;
+      const unit = u.unit_code === "M2" ? "SQM" : u.unit_code;
+      // Como SPS: el nombre del material ya trae el acabado (p. ej. «ARABESCATO GRIGIO HONED»).
+      const name = u.product_name.toUpperCase();
+      const text = [
+        u.serial.replace(/-/g, " - "),
+        u.block ? `(${u.block})` : null,
+        l && w ? `${Number(l)}x${Number(w)}` : null,
+        qty != null ? `${qty.toFixed(2)} ${unit}` : null,
+        `${name} (${u.sku})`,
+      ].filter(Boolean).join(" / ");
+      return { id: u.id, barcode: u.barcode ?? u.serial, text };
     });
   if (!labels.length) notFound();
   return <LabelSheet labels={labels} initialFormat={sp.formato === "carta" ? "carta" : "termica"} />;
