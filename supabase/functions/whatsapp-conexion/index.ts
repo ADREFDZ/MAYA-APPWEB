@@ -13,7 +13,7 @@
  *   POST { action: "status", channel_id }            revisa el número con WHATSAPP_TOKEN
  *   POST { action: "sync", channel_id, kind }        reintenta una sincronización que falló (dentro de 24 h)
  *
- * Seguridad: verify_jwt = true y permiso crm.config.manage. Secretos: META_APP_ID, META_APP_SECRET,
+ * Seguridad: verify_jwt = true y permiso crm.whatsapp.manage. Secretos: META_APP_ID, META_APP_SECRET,
  * WHATSAPP_TOKEN (usuario del sistema con acceso a la WABA real) y opcional GRAPH_API_VERSION.
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -56,7 +56,7 @@ async function canManage(userId: string): Promise<boolean> {
   const { data: roles } = await admin.from("user_roles").select("role_id").eq("user_id", userId);
   const ids = (roles ?? []).map((r) => r.role_id);
   if (!ids.length) return false;
-  const { count } = await admin.from("role_permissions").select("role_id", { count: "exact", head: true }).in("role_id", ids).eq("permission_code", "crm.config.manage");
+  const { count } = await admin.from("role_permissions").select("role_id", { count: "exact", head: true }).in("role_id", ids).eq("permission_code", "crm.whatsapp.manage");
   return (count ?? 0) > 0;
 }
 

@@ -5,6 +5,8 @@ import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Textarea, u
 import { BOT_LIMITS, MAX_MENU_OPTIONS, MENU_ACTIONS, type MenuActionValue } from "@/lib/validation/bot";
 import { updateBotMessage, type BotFormState } from "../bot-mensajes/actions";
 import { addOption, deleteOption, moveOption, saveOption, type FlowFormState } from "./actions";
+import { useTr } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 export type FlowOption = {
   id: string;
@@ -35,6 +37,7 @@ export function FlowEditor({
   options: FlowOption[];
   contacts: FlowContact[];
 }) {
+  const tr = useTr(WHATSAPP);
   const [welcomeDraft, setWelcomeDraft] = useState(welcome);
   const [drafts, setDrafts] = useState<Record<string, FlowOption>>(() => Object.fromEntries(options.map((o) => [o.id, o])));
   const [open, setOpen] = useState<string | null>(null);
@@ -55,14 +58,14 @@ export function FlowEditor({
 
         <div className="flex items-end justify-between gap-3 pt-2">
           <div>
-            <h2 className="text-base font-medium text-ink">Opciones del menú</h2>
+            <h2 className="text-base font-medium text-ink">{tr("Opciones del menú")}</h2>
             <p className="text-xs text-ink-muted">
-              {active.length} de {MAX_MENU_OPTIONS} activas · {active.length <= MAX_BUTTONS ? "se muestran como botones" : "se muestran como lista"}
+              {tr("{n} de {max} activas", { n: active.length, max: MAX_MENU_OPTIONS })} · {active.length <= MAX_BUTTONS ? tr("se muestran como botones") : tr("se muestran como lista")}
             </p>
           </div>
           <form action={addOption}>
             <Button type="submit" size="sm" variant="secondary">
-              + Agregar opción
+              {tr("+ Agregar opción")}
             </Button>
           </form>
         </div>
@@ -86,7 +89,7 @@ export function FlowEditor({
           />
         ))}
         {ordered.length === 0 && (
-          <Card className="p-6 text-sm text-ink-muted">Aún no hay opciones. Agrega la primera.</Card>
+          <Card className="p-6 text-sm text-ink-muted">{tr("Aún no hay opciones. Agrega la primera.")}</Card>
         )}
       </div>
 
@@ -107,6 +110,7 @@ export function FlowEditor({
 // ---------------------------------------------------------------------------
 
 function WelcomeCard({ value, onChange, activeCount }: { value: Welcome; onChange: (v: Welcome) => void; activeCount: number }) {
+  const tr = useTr(WHATSAPP);
   const [state, action, pending] = useActionState<BotFormState, FormData>(updateBotMessage, {});
   const err = (k: string) => state.fieldErrors?.[k]?.[0];
 
@@ -116,10 +120,10 @@ function WelcomeCard({ value, onChange, activeCount }: { value: Welcome; onChang
         <input type="hidden" name="key" value="bienvenida" />
         <input type="hidden" name="is_active" value="on" />
         <div>
-          <h2 className="text-base font-medium text-ink">Bienvenida</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">Primer mensaje de cada conversación. Debajo aparecen las opciones del menú.</p>
+          <h2 className="text-base font-medium text-ink">{tr("Bienvenida")}</h2>
+          <p className="mt-0.5 text-xs text-ink-muted">{tr("Primer mensaje de cada conversación. Debajo aparecen las opciones del menú.")}</p>
         </div>
-        <Field label="Mensaje" htmlFor="welcome-body" error={err("body")} hint={`${value.body.length}/${BOT_LIMITS.body} caracteres`}>
+        <Field label={tr("Mensaje")} htmlFor="welcome-body" error={err("body")} hint={`${value.body.length}/${BOT_LIMITS.body} caracteres`}>
           <Textarea
             id="welcome-body"
             name="body"
@@ -130,10 +134,10 @@ function WelcomeCard({ value, onChange, activeCount }: { value: Welcome; onChang
           />
         </Field>
         <Field
-          label="Texto del botón de la lista"
+          label={tr("Texto del botón de la lista")}
           htmlFor="welcome-list"
           error={err("list_button")}
-          hint={activeCount > MAX_BUTTONS ? "Se usa porque hay más de 3 opciones activas." : "Solo se usa con 4 o más opciones activas."}
+          hint={activeCount > MAX_BUTTONS ? tr("Se usa porque hay más de 3 opciones activas.") : tr("Solo se usa con 4 o más opciones activas.")}
           className="max-w-xs"
         >
           <Input
@@ -147,9 +151,9 @@ function WelcomeCard({ value, onChange, activeCount }: { value: Welcome; onChang
         </Field>
         {state.error && <Alert tone="danger">{state.error}</Alert>}
         <div className="flex items-center justify-end gap-3">
-          {state.ok && !pending && <span className="text-xs text-ok">Guardado</span>}
+          {state.ok && !pending && <span className="text-xs text-ok">{tr("Guardado")}</span>}
           <Button type="submit" size="sm" disabled={pending}>
-            {pending ? "Guardando…" : "Guardar bienvenida"}
+            {pending ? "Guardando…" : tr("Guardar bienvenida")}
           </Button>
         </div>
       </form>
@@ -176,6 +180,7 @@ function OptionCard({
   onToggle: () => void;
   onChange: (o: FlowOption) => void;
 }) {
+  const tr = useTr(WHATSAPP);
   const confirm = useConfirm();
   const [state, action, pending] = useActionState<FlowFormState, FormData>(saveOption, {});
   const err = (k: string) => state.fieldErrors?.[k]?.[0];
@@ -190,27 +195,27 @@ function OptionCard({
           {index + 1}
         </span>
         <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
-          <div className="truncate text-sm font-medium text-ink">{option.title || "Sin título"}</div>
+          <div className="truncate text-sm font-medium text-ink">{option.title || tr("Sin título")}</div>
           <div className="truncate text-xs text-ink-muted">
             {actionShort(option.action)}
             {option.action === "registro" && contact ? ` · ${contact.area}` : ""}
           </div>
         </button>
-        <Badge tone={option.is_active ? "ok" : "neutral"}>{option.is_active ? "Activa" : "Inactiva"}</Badge>
+        <Badge tone={option.is_active ? "ok" : "neutral"}>{option.is_active ? tr("Activa") : tr("Inactiva")}</Badge>
         <div className="flex items-center">
           <form action={moveOption.bind(null, option.id, "up")}>
-            <Button type="submit" size="icon" variant="ghost" disabled={index === 0} aria-label="Subir" className="size-8">
+            <Button type="submit" size="icon" variant="ghost" disabled={index === 0} aria-label={tr("Subir")} className="size-8">
               ↑
             </Button>
           </form>
           <form action={moveOption.bind(null, option.id, "down")}>
-            <Button type="submit" size="icon" variant="ghost" disabled={index === total - 1} aria-label="Bajar" className="size-8">
+            <Button type="submit" size="icon" variant="ghost" disabled={index === total - 1} aria-label={tr("Bajar")} className="size-8">
               ↓
             </Button>
           </form>
         </div>
         <Button type="button" size="sm" variant={expanded ? "activePill" : "pill"} onClick={onToggle}>
-          {expanded ? "Cerrar" : "Editar"}
+          {expanded ? tr("Cerrar") : tr("Editar")}
         </Button>
       </div>
 
@@ -218,7 +223,7 @@ function OptionCard({
         <form action={action} className="space-y-4 border-t border-card-border px-5 py-5">
           <input type="hidden" name="id" value={option.id} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Texto de la opción" htmlFor={id("title")} error={err("title")} hint={`${option.title.length}/${BOT_LIMITS.buttonTitle}`}>
+            <Field label={tr("Texto de la opción")} htmlFor={id("title")} error={err("title")} hint={`${option.title.length}/${BOT_LIMITS.buttonTitle}`}>
               <Input
                 id={id("title")}
                 name="title"
@@ -228,7 +233,7 @@ function OptionCard({
                 className="h-10"
               />
             </Field>
-            <Field label="Cuando el cliente la elige" htmlFor={id("action")}>
+            <Field label={tr("Cuando el cliente la elige")} htmlFor={id("action")}>
               <Select id={id("action")} name="action" value={option.action} onChange={(e) => set({ action: e.target.value as MenuActionValue })} className="h-10">
                 {MENU_ACTIONS.map((a) => (
                   <option key={a.value} value={a.value}>
@@ -240,7 +245,7 @@ function OptionCard({
           </div>
 
           {option.action === "registro" && (
-            <Field label="Área que recibe la solicitud" htmlFor={id("contact")} error={err("routing_contact_id")} hint="No se comparte su número; tú asignas la solicitud desde «Solicitudes».">
+            <Field label={tr("Área que recibe la solicitud")} htmlFor={id("contact")} error={err("routing_contact_id")} hint={tr("No se comparte su número; tú asignas la solicitud desde «Solicitudes».")}>
               <Select
                 id={id("contact")}
                 name="routing_contact_id"
@@ -248,7 +253,7 @@ function OptionCard({
                 onChange={(e) => set({ routing_contact_id: e.target.value || null })}
                 className="h-10"
               >
-                <option value="">Elige…</option>
+                <option value="">{tr("Elige…")}</option>
                 {contacts.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.area} · {c.contact_name}
@@ -259,17 +264,17 @@ function OptionCard({
           )}
 
           <Field
-            label={option.action === "ubicacion" ? "Pregunta de ciudad" : "Respuesta"}
+            label={option.action === "ubicacion" ? tr("Pregunta de ciudad") : "Respuesta"}
             htmlFor={id("reply")}
             error={err("reply")}
             hint={
               option.action === "registro"
-                ? "Mensaje de cierre; la solicitud queda en «Solicitudes» para que la asignes."
+                ? tr("Mensaje de cierre; la solicitud queda en «Solicitudes» para que la asignes.")
                 : option.action === "ubicacion"
-                  ? "Después de la ciudad se envía «Cierre para prospectos» y la solicitud queda en «Solicitudes» con el vendedor sugerido."
+                  ? tr("Después de la ciudad se envía «Cierre para prospectos» y la solicitud queda en «Solicitudes» con el vendedor sugerido.")
                   : option.action === "chat"
-                    ? "Se registra en «Solicitudes» y el bot deja de contestar; la conversación la atiende una persona."
-                    : "Información fija; el cliente puede elegir otra opción después."
+                    ? tr("Se registra en «Solicitudes» y el bot deja de contestar; la conversación la atiende una persona.")
+                    : tr("Información fija; el cliente puede elegir otra opción después.")
             }
           >
             <Textarea
@@ -283,7 +288,7 @@ function OptionCard({
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Descripción en la lista (opcional)" htmlFor={id("desc")} error={err("description")} hint="Solo se ve cuando el menú es lista. Máx. 72.">
+            <Field label={tr("Descripción en la lista (opcional)")} htmlFor={id("desc")} error={err("description")} hint={tr("Solo se ve cuando el menú es lista. Máx. 72.")}>
               <Input
                 id={id("desc")}
                 name="description"
@@ -293,7 +298,7 @@ function OptionCard({
                 className="h-10"
               />
             </Field>
-            <Field label="Palabras clave (opcional)" htmlFor={id("kw")} error={err("keywords")} hint="Separadas por coma. Activan la opción si el cliente escribe en vez de tocar.">
+            <Field label={tr("Palabras clave (opcional)")} htmlFor={id("kw")} error={err("keywords")} hint={tr("Separadas por coma. Activan la opción si el cliente escribe en vez de tocar.")}>
               <Input
                 id={id("kw")}
                 name="keywords"
@@ -305,7 +310,7 @@ function OptionCard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Checkbox name="is_active" checked={option.is_active} onChange={(e) => set({ is_active: e.target.checked })} label="Mostrar en el menú" />
+            <Checkbox name="is_active" checked={option.is_active} onChange={(e) => set({ is_active: e.target.checked })} label={tr("Mostrar en el menú")} />
             {/* Guardar va primero en el DOM: es el que se usa al presionar Enter. */}
             <div className="flex flex-row-reverse items-center gap-2">
               <Button type="submit" size="sm" disabled={pending}>
@@ -320,16 +325,16 @@ function OptionCard({
                   const btn = e.currentTarget;
                   if (btn.dataset.ok) return;
                   e.preventDefault();
-                  const ok = await confirm({ title: `¿Eliminar la opción «${option.title}»?`, body: "Deja de aparecer en el menú del bot.", confirmLabel: "Eliminar", tone: "danger" });
+                  const ok = await confirm({ title: tr("¿Eliminar la opción «{title}»?", { title: option.title }), body: tr("Deja de aparecer en el menú del bot."), confirmLabel: "Eliminar", tone: "danger" });
                   if (ok) {
                     btn.dataset.ok = "1";
                     btn.form?.requestSubmit(btn);
                   }
                 }}
               >
-                Eliminar
+                {tr("Eliminar")}
               </Button>
-              {state.ok && !pending && <span className="text-xs text-ok">Guardado</span>}
+              {state.ok && !pending && <span className="text-xs text-ok">{tr("Guardado")}</span>}
             </div>
           </div>
           {state.error && <Alert tone="danger">{state.error}</Alert>}
@@ -356,6 +361,7 @@ function PhonePreview({
   onSelect: (id: string) => void;
   contacts: FlowContact[];
 }) {
+  const tr = useTr(WHATSAPP);
   const asList = options.length > MAX_BUTTONS;
   const contact = selected?.action === "registro" ? contacts.find((c) => c.id === selected.routing_contact_id) : null;
   const reply = selected?.reply ?? "";
@@ -366,7 +372,7 @@ function PhonePreview({
         <span className="flex size-8 items-center justify-center rounded-full bg-surface-inverse text-[10px] font-medium text-ink-on-inverse">M</span>
         <div>
           <div className="text-sm font-medium text-ink">MAYA Stone Imports</div>
-          <div className="text-[11px] text-ink-muted">Vista previa · toca una opción</div>
+          <div className="text-[11px] text-ink-muted">{tr("Vista previa · toca una opción")}</div>
         </div>
       </div>
       <div className="space-y-2 bg-surface-subtle p-4 text-sm">
@@ -374,7 +380,7 @@ function PhonePreview({
         <Bubble>{welcome.body || "—"}</Bubble>
         {asList ? (
           <div className="max-w-[85%] space-y-1.5">
-            <div className="rounded-xl bg-surface py-2 text-center text-sm font-medium text-info shadow-sm">☰ {welcome.list_button || "Ver opciones"}</div>
+            <div className="rounded-xl bg-surface py-2 text-center text-sm font-medium text-info shadow-sm">☰ {welcome.list_button || tr("Ver opciones")}</div>
             <div className="rounded-xl bg-surface p-2 shadow-sm">
               {options.map((o) => (
                 <button
@@ -412,18 +418,18 @@ function PhonePreview({
               <>
                 <Bubble from="client">León, Guanajuato</Bubble>
                 <Bubble>{closing || "—"}</Bubble>
-                <p className="pt-1 text-center text-[11px] text-ink-muted">Queda en «Solicitudes» con el vendedor sugerido de esa región.</p>
+                <p className="pt-1 text-center text-[11px] text-ink-muted">{tr("Queda en «Solicitudes» con el vendedor sugerido de esa región.")}</p>
               </>
             )}
             {selected.action === "registro" && (
-              <p className="pt-1 text-center text-[11px] text-ink-muted">Queda en «Solicitudes» para {contact?.area ?? "el área elegida"}.</p>
+              <p className="pt-1 text-center text-[11px] text-ink-muted">Queda en «Solicitudes» para {contact?.area ?? tr("el área elegida")}.</p>
             )}
             {selected.action === "chat" && (
-              <p className="pt-1 text-center text-[11px] text-ink-muted">Queda en «Solicitudes» y el bot deja de contestar.</p>
+              <p className="pt-1 text-center text-[11px] text-ink-muted">{tr("Queda en «Solicitudes» y el bot deja de contestar.")}</p>
             )}
           </>
         )}
-        {options.length === 0 && <p className="text-center text-xs text-ink-muted">No hay opciones activas.</p>}
+        {options.length === 0 && <p className="text-center text-xs text-ink-muted">{tr("No hay opciones activas.")}</p>}
       </div>
     </div>
   );

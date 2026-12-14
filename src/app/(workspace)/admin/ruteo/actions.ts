@@ -13,7 +13,7 @@ export type RoutingFormState = {
 
 export async function updateRoutingContact(_prev: RoutingFormState, formData: FormData): Promise<RoutingFormState> {
   const user = await getCurrentUser();
-  if (!user.permissions.has("crm.config.manage")) return { error: "Tu rol no tiene permiso para configurar el ruteo." };
+  if (!user.permissions.has("crm.whatsapp.manage")) return { error: "Tu rol no tiene permiso para configurar el ruteo." };
 
   const parsed = routingContactFromFormData(formData);
   if (!parsed.success) return { error: "Revisa los campos marcados.", fieldErrors: parsed.error.flatten().fieldErrors };
@@ -29,6 +29,6 @@ export async function updateRoutingContact(_prev: RoutingFormState, formData: Fo
     if (error.code === "42501") return { error: "Tu rol no tiene permiso para esta acción." };
     return { error: "No se pudo guardar. Intenta de nuevo." };
   }
-  revalidatePath("/admin/whatsapp");
+  revalidatePath("/whatsapp", "layout");
   return { ok: true };
 }

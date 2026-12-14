@@ -2,6 +2,8 @@
 
 import { Card, cn } from "@/components/ui";
 import type { LiveMetrics } from "./types";
+import { useTr } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 const usd = (n: number) => `US$${n.toFixed(2)}`;
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
@@ -18,28 +20,29 @@ function Kpi({ label, value, hint, tone }: { label: string; value: string | numb
 
 /** Cómo le va al asistente en WhatsApp (últimos 30 días, solo conversaciones reales). */
 export function MetricsPanel({ m, budget }: { m: LiveMetrics; budget: number }) {
+  const tr = useTr(WHATSAPP);
   const resolved = m.prospects + m.suppliers + m.advisors;
   const maxDay = Math.max(0.01, ...m.daily.map((d) => d.cost));
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Conversaciones atendidas" value={m.conversations} hint={`${m.replies} respuestas`} />
-        <Kpi label="Resueltas solo" value={pct(resolved, m.conversations)} hint={`${m.prospects} prospectos · ${m.suppliers} proveedores · ${m.advisors} a su asesor`} />
-        <Kpi label="Pasadas a ti" value={m.handoffs} hint={pct(m.handoffs, m.conversations) + " de las conversaciones"} />
-        <Kpi label="Tiempo de respuesta" value={m.avgLatencyMs ? `${(m.avgLatencyMs / 1000).toFixed(1)} s` : "—"} hint="Promedio de la IA (sin contar la espera de ráfagas)" />
+        <Kpi label={tr("Conversaciones atendidas")} value={m.conversations} hint={`${m.replies} respuestas`} />
+        <Kpi label={tr("Resueltas solo")} value={pct(resolved, m.conversations)} hint={`${m.prospects} prospectos · ${m.suppliers} proveedores · ${m.advisors} a su asesor`} />
+        <Kpi label={tr("Pasadas a ti")} value={m.handoffs} hint={pct(m.handoffs, m.conversations) + tr(" de las conversaciones")} />
+        <Kpi label={tr("Tiempo de respuesta")} value={m.avgLatencyMs ? `${(m.avgLatencyMs / 1000).toFixed(1)} s` : "—"} hint={tr("Promedio de la IA (sin contar la espera de ráfagas)")} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Gasto de hoy" value={usd(m.costToday)} hint={`Tope ${usd(budget)}`} tone={m.costToday >= budget ? "danger" : m.costToday >= budget * 0.8 ? "warning" : undefined} />
-        <Kpi label="Gasto en 30 días" value={usd(m.costMonth)} hint={m.conversations ? `${usd(m.costMonth / m.conversations)} por conversación` : "Estimado con el precio configurado"} />
-        <Kpi label="Llegaron por anuncio" value={m.fromAds} hint={m.fromAds ? `${m.fromAdsRegistered} registradas (${pct(m.fromAdsRegistered, m.fromAds)})` : "Click-to-WhatsApp de Meta"} />
-        <Kpi label="Seguridad" value={m.manipulation + m.blocked} hint={`${m.manipulation} intentos de manipulación · ${m.blocked} respuestas bloqueadas · ${m.aiOff} IA apagada`} tone={m.aiOff ? "warning" : undefined} />
+        <Kpi label={tr("Gasto de hoy")} value={usd(m.costToday)} hint={`Tope ${usd(budget)}`} tone={m.costToday >= budget ? "danger" : m.costToday >= budget * 0.8 ? "warning" : undefined} />
+        <Kpi label={tr("Gasto en 30 días")} value={usd(m.costMonth)} hint={m.conversations ? tr("{conversations} por conversación", { conversations: usd(m.costMonth / m.conversations) }) : tr("Estimado con el precio configurado")} />
+        <Kpi label={tr("Llegaron por anuncio")} value={m.fromAds} hint={m.fromAds ? `${m.fromAdsRegistered} registradas (${pct(m.fromAdsRegistered, m.fromAds)})` : tr("Click-to-WhatsApp de Meta")} />
+        <Kpi label={tr("Seguridad")} value={m.manipulation + m.blocked} hint={tr("{manipulation} intentos de manipulación · {blocked} respuestas bloqueadas · {aiOff} IA apagada", { manipulation: m.manipulation, blocked: m.blocked, aiOff: m.aiOff })} tone={m.aiOff ? "warning" : undefined} />
       </div>
       {m.errors > 0 && <p className="text-xs text-danger">{m.errors} veces Claude no respondió; en esos casos contestó el menú.</p>}
 
       <Card className="p-5">
-        <p className="text-sm font-medium text-(--ink)">Gasto por día</p>
+        <p className="text-sm font-medium text-(--ink)">{tr("Gasto por día")}</p>
         {m.daily.some((d) => d.replies) ? (
-          <div className="mt-4 flex h-32 items-end gap-1" role="img" aria-label="Gasto diario de los últimos 30 días">
+          <div className="mt-4 flex h-32 items-end gap-1" role="img" aria-label={tr("Gasto diario de los últimos 30 días")}>
             {m.daily.map((d) => (
               <div key={d.day} className="group relative flex-1">
                 <div className="w-full rounded-t bg-(--maya-neutral-black)/70 transition-colors group-hover:bg-(--maya-neutral-black)" style={{ height: `${Math.max(2, (d.cost / maxDay) * 120)}px` }} />
@@ -50,7 +53,7 @@ export function MetricsPanel({ m, budget }: { m: LiveMetrics; budget: number }) 
             ))}
           </div>
         ) : (
-          <p className="mt-2 text-xs text-(--ink-muted)">Todavía no hay conversaciones reales con el asistente.</p>
+          <p className="mt-2 text-xs text-(--ink-muted)">{tr("Todavía no hay conversaciones reales con el asistente.")}</p>
         )}
       </Card>
     </div>

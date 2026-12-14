@@ -17,6 +17,7 @@ import { ERP_PURCHASES } from "./erp-purchases";
 import { ERP_SALES } from "./erp-sales";
 import { ADMIN } from "./admin";
 import { TITLES } from "./titles";
+import { WHATSAPP } from "./whatsapp";
 
 export const ALL_PHRASES: Record<string, Phrases> = {
   home: HOME,
@@ -36,4 +37,5 @@ export const ALL_PHRASES: Record<string, Phrases> = {
   erpSales: ERP_SALES,
   admin: ADMIN,
   titles: TITLES,
+  whatsapp: WHATSAPP,
 };

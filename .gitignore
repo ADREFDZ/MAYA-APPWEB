@@ -51,3 +51,5 @@ playwright-report/
 
 # Archivos de trabajo de Claude (pueden traer datos reales: nunca al repositorio)
 Claude outputs/
+
+certificates

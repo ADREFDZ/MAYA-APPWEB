@@ -93,6 +93,22 @@ export default async function Home() {
         })
       : null;
 
+  // WhatsApp (ADR-078): resumen para Administración y Marketing.
+  const inbox = user.permissions.has("crm.inbox.manage");
+  const wa = inbox || user.permissions.has("crm.whatsapp.manage")
+    ? await Promise.all([
+        inbox ? supabase.from("conversations").select("unread_count, needs_human, taken_by").or("unread_count.gt.0,needs_human.eq.true").limit(2000) : Promise.resolve({ data: [] }),
+        supabase.from("whatsapp_requests").select("id", { count: "exact", head: true }).eq("status", "nuevo"),
+      ]).then(([c, r]) => {
+        const rows = (c.data ?? []) as { unread_count: number; needs_human: boolean | null; taken_by: string | null }[];
+        return {
+          waiting: rows.filter((x) => x.needs_human && !x.taken_by).length,
+          unreadChats: rows.filter((x) => x.unread_count > 0).length,
+          requests: r.count ?? 0,
+        };
+      })
+    : null;
+
   const leads = (leadsRes?.data ?? []) as LeadRow[];
   const deals = (dealsRes?.data ?? []) as DealRow[];
   const alerts = (alertsRes?.data ?? []) as AlertRow[];
@@ -151,13 +167,49 @@ export default async function Home() {
 
       {user.roles.length === 0 && <Alert tone="warning">{tr("Tu usuario todavía no tiene un rol. Pide a un administrador que te lo asigne en Administración → Usuarios y permisos.")}</Alert>}
 
+      {wa && (
+        <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)">
+          {inbox && <LiveRefresh topics={["whatsapp:inbox:all"]} />}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-full bg-(--surface-subtle)"><Icon name="whatsapp" className="size-5" /></span>
+              <div>
+                <p className="font-semibold text-(--ink)">WhatsApp</p>
+                <p className="text-xs text-(--ink-muted)">Conversaciones del bot y solicitudes de clientes.</p>
+              </div>
+            </div>
+            <Link href={inbox ? "/whatsapp" : "/whatsapp/solicitudes"} className="inline-flex h-9 items-center rounded-full bg-(--maya-neutral-black) px-4 text-xs font-medium !text-white">
+              {inbox ? "Abrir Bandeja" : "Ver solicitudes"}
+            </Link>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {inbox && (
+              <Link href="/whatsapp" className="rounded-2xl bg-(--surface-subtle)/60 p-4 transition-colors hover:bg-(--surface-subtle)">
+                <p className="text-2xl font-semibold tabular-nums text-(--ink)">{wa.waiting}</p>
+                <p className="text-xs text-(--ink-muted)">Esperan a una persona</p>
+              </Link>
+            )}
+            {inbox && (
+              <Link href="/whatsapp" className="rounded-2xl bg-(--surface-subtle)/60 p-4 transition-colors hover:bg-(--surface-subtle)">
+                <p className="text-2xl font-semibold tabular-nums text-(--ink)">{wa.unreadChats}</p>
+                <p className="text-xs text-(--ink-muted)">Chats sin leer</p>
+              </Link>
+            )}
+            <Link href="/whatsapp/solicitudes?estado=nuevo" className="rounded-2xl bg-(--surface-subtle)/60 p-4 transition-colors hover:bg-(--surface-subtle)">
+              <p className="text-2xl font-semibold tabular-nums text-(--ink)">{wa.requests}</p>
+              <p className="text-xs text-(--ink-muted)">Solicitudes por asignar</p>
+            </Link>
+          </div>
+        </section>
+      )}
+
       {crm && (
         <>
           <LiveRefresh
             topics={user.permissions.has("crm.deals.read") ? ["crm:lead:all", "crm:deal:all"] : [`crm:lead:owner:${user.id}`, `crm:deal:owner:${user.id}`]}
           />
           {pendingRequests ? (
-            <Link href="/admin/whatsapp?tab=solicitudes&estado=nuevo" className="maya-stagger flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-(--ink) transition-colors hover:bg-warning/15">
+            <Link href="/whatsapp/solicitudes?estado=nuevo" className="maya-stagger flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-(--ink) transition-colors hover:bg-warning/15">
               <Icon name="whatsapp" className="size-4" />
               <span className="flex-1">
                 <span className="font-medium">{tr(pendingRequests === 1 ? "{n} solicitud de WhatsApp" : "{n} solicitudes de WhatsApp", { n: pendingRequests })}</span> {tr("sin asignar a un vendedor.")}

@@ -8,12 +8,12 @@ import { MAX_MENU_OPTIONS, botOptionFromFormData, newResponsableSchema } from "@
 
 export type FlowFormState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string[] | undefined> };
 
-const PATH = "/admin/whatsapp";
+const PATH = "/whatsapp";
 const DENIED = "Tu rol no tiene permiso para configurar el bot.";
 
 async function guard() {
   const user = await getCurrentUser();
-  return user.permissions.has("crm.config.manage");
+  return user.permissions.has("crm.whatsapp.manage");
 }
 
 export async function saveOption(_prev: FlowFormState, formData: FormData): Promise<FlowFormState> {
@@ -34,7 +34,7 @@ export async function saveOption(_prev: FlowFormState, formData: FormData): Prom
     .update({ ...data, routing_contact_id: data.action === "registro" ? data.routing_contact_id : null })
     .eq("id", id);
   if (error) return { error: error.code === "42501" ? DENIED : "No se pudo guardar. Intenta de nuevo." };
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
   return { ok: true };
 }
 
@@ -49,14 +49,14 @@ export async function addOption(): Promise<void> {
     reply: "Escriba aquí la respuesta para esta opción.",
     is_active: false,
   });
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
 }
 
 export async function deleteOption(id: string): Promise<void> {
   if (!(await guard())) return;
   const supabase = await createClient();
   await supabase.from("bot_menu_options").delete().eq("id", id);
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
 }
 
 export async function moveOption(id: string, direction: "up" | "down"): Promise<void> {
@@ -75,7 +75,7 @@ export async function moveOption(id: string, direction: "up" | "down"): Promise<
       await supabase.from("bot_menu_options").update({ position: k + 1 }).eq("id", ordered[k].id);
     }
   }
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
 }
 
 export async function addResponsable(_prev: FlowFormState, formData: FormData): Promise<FlowFormState> {
@@ -92,7 +92,7 @@ export async function addResponsable(_prev: FlowFormState, formData: FormData): 
   const supabase = await createClient();
   const { error } = await supabase.from("routing_contacts").insert({ kind: "persona", ...parsed.data });
   if (error) return { error: error.code === "42501" ? DENIED : "No se pudo agregar. Intenta de nuevo." };
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
   return { ok: true };
 }
 
@@ -101,7 +101,7 @@ export async function deleteResponsable(id: string): Promise<void> {
   const supabase = await createClient();
   // Solo responsables adicionales; vendedores por región y Compras se editan, no se borran.
   await supabase.from("routing_contacts").delete().eq("id", id).eq("kind", "persona");
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
 }
 
 // ---------------------------------------------------------------------------
@@ -130,7 +130,7 @@ export async function assignRequest(_prev: FlowFormState, formData: FormData): P
     if (error.code === "42501") return { error: "Tu rol no tiene permiso para asignar solicitudes." };
     return { error: "No se pudo asignar. Intenta de nuevo." };
   }
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
   revalidatePath("/crm/leads");
   return { ok: true };
 }
@@ -142,5 +142,5 @@ export async function setRequestStatus(id: string, status: "nuevo" | "descartado
     .from("whatsapp_requests")
     .update(status === "nuevo" ? { status, assigned_contact_id: null, assigned_by: null, assigned_at: null } : { status })
     .eq("id", id);
-  revalidatePath(PATH);
+  revalidatePath(PATH, "layout");
 }

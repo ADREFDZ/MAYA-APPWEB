@@ -3,6 +3,9 @@
 import { useActionState, useState } from "react";
 import { Alert, Badge, Button, Select, Table, TD, TH, THead, TR } from "@/components/ui";
 import { assignRequest, setRequestStatus, type FlowFormState } from "./actions";
+import { useTr } from "@/lib/i18n/client";
+import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type RequestRow = {
   id: string;
@@ -24,7 +27,7 @@ const STATUS_TONE = { nuevo: "info", asignado: "ok", descartado: "neutral" } as 
 const STATUS_LABEL = { nuevo: "Nuevo", asignado: "Asignado", descartado: "Descartado" } as const;
 
 function fmtDate(iso: string) {
-  return new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  return dateFormat({ timeZone: "America/Mexico_City", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 function fmtPhone(e164: string) {
   const m = e164.match(/^\+52(\d{2,3})(\d{3,4})(\d{4})$/);
@@ -32,16 +35,17 @@ function fmtPhone(e164: string) {
 }
 
 export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts: ContactOption[] }) {
+  const tr = useTr(WHATSAPP);
   return (
     <Table>
       <THead>
         <tr>
-          <TH>Fecha</TH>
-          <TH>Persona</TH>
-          <TH>Perfil</TH>
-          <TH>Ubicación</TH>
-          <TH>Estado</TH>
-          <TH className="min-w-[280px]">Asignación</TH>
+          <TH>{tr("Fecha")}</TH>
+          <TH>{tr("Persona")}</TH>
+          <TH>{tr("Perfil")}</TH>
+          <TH>{tr("Ubicación")}</TH>
+          <TH>{tr("Estado")}</TH>
+          <TH className="min-w-[280px]">{tr("Asignación")}</TH>
         </tr>
       </THead>
       <tbody>
@@ -67,7 +71,7 @@ export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts
               {r.location || "—"}
             </TD>
             <TD>
-              <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+              <Badge tone={STATUS_TONE[r.status]}>{tr(STATUS_LABEL[r.status])}</Badge>
             </TD>
             <TD>
               {r.status === "nuevo" ? (
@@ -77,7 +81,7 @@ export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts
                   <span className="text-sm">{r.status === "asignado" ? r.assigned_label ?? "—" : "—"}</span>
                   <form action={setRequestStatus.bind(null, r.id, "nuevo")}>
                     <Button type="submit" size="sm" variant="ghost">
-                      Reabrir
+                      {tr("Reabrir")}
                     </Button>
                   </form>
                 </div>
@@ -88,7 +92,7 @@ export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts
         {rows.length === 0 && (
           <tr>
             <td colSpan={6} className="px-5 py-10 text-center text-sm text-ink-muted">
-              No hay solicitudes en esta vista.
+              {tr("No hay solicitudes en esta vista.")}
             </td>
           </tr>
         )}
@@ -98,14 +102,15 @@ export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts
 }
 
 function AssignForm({ row, contacts }: { row: RequestRow; contacts: ContactOption[] }) {
+  const tr = useTr(WHATSAPP);
   const [state, action, pending] = useActionState<FlowFormState, FormData>(assignRequest, {});
   const [value, setValue] = useState(row.suggested_contact_id ?? "");
   return (
     <form action={action} className="space-y-1.5">
       <input type="hidden" name="id" value={row.id} />
       <div className="flex items-center gap-2">
-        <Select name="assigned_contact_id" aria-label="Asignar a" value={value} onChange={(e) => setValue(e.target.value)} className="h-9 min-w-0 flex-1 text-xs">
-          <option value="">Asignar a…</option>
+        <Select name="assigned_contact_id" aria-label={tr("Asignar a")} value={value} onChange={(e) => setValue(e.target.value)} className="h-9 min-w-0 flex-1 text-xs">
+          <option value="">{tr("Asignar a…")}</option>
           {contacts.map((c) => (
             <option key={c.id} value={c.id}>
               {c.label}
@@ -117,7 +122,7 @@ function AssignForm({ row, contacts }: { row: RequestRow; contacts: ContactOptio
           {pending ? "…" : "Asignar"}
         </Button>
         <Button type="submit" size="sm" variant="ghost" formAction={setRequestStatus.bind(null, row.id, "descartado")}>
-          Descartar
+          {tr("Descartar")}
         </Button>
       </div>
       {state.error && <Alert tone="danger" className="p-2 text-xs">{state.error}</Alert>}

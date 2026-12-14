@@ -15,7 +15,7 @@ const DENIED = "Tu rol no tiene permiso para configurar el asistente.";
 
 async function guard() {
   const user = await getCurrentUser();
-  return user.permissions.has("crm.whatsapp.manage") || user.permissions.has("crm.config.manage");
+  return user.permissions.has("crm.whatsapp.manage");
 }
 const dbError = (code?: string) => (code === "42501" ? DENIED : "No se pudo guardar. Intenta de nuevo.");
 
@@ -76,7 +76,7 @@ export async function deleteExample(id: string): Promise<AiResult> {
 
 // ---------------------------------------------------------------------------
 // Catálogos en PDF (ADR-047). El archivo se sube desde el navegador al bucket privado `bot-catalogos`
-// (RLS: crm.whatsapp.manage / crm.config.manage); aquí se guarda su ficha.
+// (RLS: crm.whatsapp.manage); aquí se guarda su ficha.
 // ---------------------------------------------------------------------------
 const catalogSchema = z.object({
   id: z.string().uuid().optional(),

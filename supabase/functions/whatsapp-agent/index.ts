@@ -5,7 +5,7 @@
  * POST { mode: "prueba", example_id: string }
  *
  * Seguridad: exige el JWT de la persona (verify_jwt = true) y que pueda leer `bot_ai_settings`
- * (RLS: crm.whatsapp.manage o crm.config.manage). No escribe conversaciones ni solicitudes:
+ * (RLS: crm.whatsapp.manage). No escribe conversaciones ni solicitudes:
  * solo registra el consumo en `bot_ai_runs` y el resultado de la prueba en `bot_examples`.
  * La llave de Claude vive en el secreto ANTHROPIC_API_KEY (nunca en el repositorio).
  */
