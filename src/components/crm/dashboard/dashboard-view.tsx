@@ -107,7 +107,7 @@ export function DashboardView({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={tr("Embudo de leads")} hint={tr("Leads activos por etapa hoy; No calificado cuenta solo los descartados en el periodo.")}>
-          <Funnel rows={data.leadFunnel.map((r) => ({ key: r.stage, label: stageOf("lead", r.stage)?.label ?? r.stage, color: stageOf("lead", r.stage)?.color, value: r.count, text: String(r.count) }))} />
+          <Funnel rows={data.leadFunnel.map((r) => ({ key: r.stage, label: L(stageOf("lead", r.stage)?.label ?? r.stage), color: stageOf("lead", r.stage)?.color, value: r.count, text: String(r.count) }))} />
         </Card>
         <Card title={tr("Pipeline de deals")} hint={tr("Deals abiertos por etapa: cantidad y valor (MXN sin IVA).")}>
           <Funnel rows={data.dealFunnel.map((r) => ({ key: r.stage, label: L(stageOf("deal", r.stage)?.label ?? r.stage), color: stageOf("deal", r.stage)?.color, value: r.value, count: r.count, text: `${r.count} · ${money(r.value)}` }))} />
