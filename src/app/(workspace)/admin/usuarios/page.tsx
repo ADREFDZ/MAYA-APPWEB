@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { roleRank } from "@/lib/roles";
 import { UsersView, type UserRow } from "./users-view";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 export const metadata = { title: "Usuarios" };
 

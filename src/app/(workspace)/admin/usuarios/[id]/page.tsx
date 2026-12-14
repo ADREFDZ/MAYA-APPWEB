@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { UserForm } from "./user-form";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 export const metadata = { title: "Editar usuario" };
 

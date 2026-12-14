@@ -5,6 +5,8 @@ import type { RuleRow } from "@/lib/crm/automations";
 import { loadPeople, type CrmOption } from "@/lib/crm/data";
 import { parseLayout } from "@/lib/crm/layout";
 import { AutomationsPanel, type RunRow } from "./automations-panel";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 export const metadata = { title: "Automatizaciones" };
 

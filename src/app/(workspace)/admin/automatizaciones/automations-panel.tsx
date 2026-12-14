@@ -27,6 +27,8 @@ import {
 } from "@/lib/crm/automations";
 import { Modal } from "@/components/crm/board/stage-dialog";
 import { deleteRule, duplicateRule, runRuleNow, saveRule, toggleRule } from "./actions";
+import { useTr } from "@/lib/i18n/client";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 export type RunRow = {
   id: string;
@@ -160,6 +162,7 @@ export function AutomationsPanel({
   layouts: Record<CrmKind, BoardLayout>;
   loadError: string | null;
 }) {
+  const tr = useTr(ADMIN);
   const [tab, setTab] = useState<"lead" | "deal" | "plantillas" | "historial">("lead");
   const [editing, setEditing] = useState<Rule | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
@@ -197,8 +200,8 @@ export function AutomationsPanel({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Administración"
-        title="Automatizaciones"
+        eyebrow={tr("Administración")}
+        title={tr("Automatizaciones")}
         description={
           <>
             Reglas «Cuando… y solo si… entonces…» para Leads y Deals. Las de tiempo y fecha corren todos los días a la 1:15 a. m.; las demás, al momento.
@@ -210,7 +213,7 @@ export function AutomationsPanel({
             <Button variant="secondary" disabled={pending} onClick={() => run(() => runRuleNow())}>
               {pending ? "Ejecutando…" : "Ejecutar programadas ahora"}
             </Button>
-            <Button onClick={() => setEditing(blank(tab === "deal" ? "deal" : "lead"))}>Nueva automatización</Button>
+            <Button onClick={() => setEditing(blank(tab === "deal" ? "deal" : "lead"))}>{tr("Nueva automatización")}</Button>
           </>
         }
       />
@@ -219,7 +222,7 @@ export function AutomationsPanel({
 
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
-          label="Secciones de automatizaciones"
+          label={tr("Secciones de automatizaciones")}
           value={tab}
           onChange={(k) => {
             setTab(k);
@@ -232,16 +235,16 @@ export function AutomationsPanel({
             { value: "historial", label: "Historial" },
           ]}
         />
-        {(tab === "lead" || tab === "deal") && <SearchField className="w-64" value={query} onChange={setQuery} placeholder="Buscar automatización…" label="Buscar automatización" />}
+        {(tab === "lead" || tab === "deal") && <SearchField className="w-64" value={query} onChange={setQuery} placeholder={tr("Buscar automatización…")} label={tr("Buscar automatización")} />}
       </div>
 
       {(tab === "lead" || tab === "deal") && (
         <div className="space-y-3">
           {list.length === 0 && (
             <div className="rounded-(--radius-card) border border-dashed border-(--border-card) p-10 text-center">
-              <p className="text-sm text-(--ink-muted)">Aún no hay automatizaciones aquí.</p>
+              <p className="text-sm text-(--ink-muted)">{tr("Aún no hay automatizaciones aquí.")}</p>
               <Button variant="secondary" size="sm" className="mt-3" onClick={() => setTab("plantillas")}>
-                Ver plantillas
+                {tr("Ver plantillas")}
               </Button>
             </div>
           )}
@@ -300,7 +303,7 @@ export function AutomationsPanel({
             </h2>
             {historyFor && (
               <Button size="sm" variant="ghost" onClick={() => setHistoryFor(null)}>
-                Ver todo
+                {tr("Ver todo")}
               </Button>
             )}
           </div>
@@ -308,12 +311,12 @@ export function AutomationsPanel({
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="bg-(--surface-canvas) text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
                 <tr>
-                  <th className="px-5 py-2.5">Fecha</th>
-                  <th className="px-3 py-2.5">Automatización</th>
-                  <th className="px-3 py-2.5">Origen</th>
-                  <th className="px-3 py-2.5 text-right">Registros</th>
-                  <th className="px-3 py-2.5">Detalle</th>
-                  <th className="px-5 py-2.5">Resultado</th>
+                  <th className="px-5 py-2.5">{tr("Fecha")}</th>
+                  <th className="px-3 py-2.5">{tr("Automatización")}</th>
+                  <th className="px-3 py-2.5">{tr("Origen")}</th>
+                  <th className="px-3 py-2.5 text-right">{tr("Registros")}</th>
+                  <th className="px-3 py-2.5">{tr("Detalle")}</th>
+                  <th className="px-5 py-2.5">{tr("Resultado")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-(--border-card)">
@@ -331,10 +334,10 @@ export function AutomationsPanel({
                     </td>
                     <td className="px-5 py-2.5">
                       {r.status === "ok" ? (
-                        <Badge tone="ok" className="px-2 py-0 text-[10px]">Correcta</Badge>
+                        <Badge tone="ok" className="px-2 py-0 text-[10px]">{tr("Correcta")}</Badge>
                       ) : (
                         <span title={r.error ?? ""} className="inline-flex items-center gap-1.5">
-                          <Badge tone="danger" className="px-2 py-0 text-[10px]">Error</Badge>
+                          <Badge tone="danger" className="px-2 py-0 text-[10px]">{tr("Error")}</Badge>
                           <span className="max-w-[200px] truncate text-[11px] text-danger">{r.error}</span>
                         </span>
                       )}
@@ -344,7 +347,7 @@ export function AutomationsPanel({
                 {visibleRuns.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-5 py-10 text-center text-sm text-(--ink-muted)">
-                      Todavía no hay ejecuciones que mostrar.
+                      {tr("Todavía no hay ejecuciones que mostrar.")}
                     </td>
                   </tr>
                 )}
@@ -372,6 +375,7 @@ export function AutomationsPanel({
 }
 
 function Sentence({ d }: { d: ReturnType<typeof describeRule> }) {
+  const tr = useTr(ADMIN);
   const periodic = /^Cada/.test(d.when);
   return (
     <>
@@ -379,12 +383,12 @@ function Sentence({ d }: { d: ReturnType<typeof describeRule> }) {
         <span className="font-medium">{d.when}</span>
       ) : (
         <>
-          <span className="font-medium">Cuando</span> {d.when.replace(/^Cuando /, "")}
+          <span className="font-medium">{tr("Cuando")}</span> {d.when.replace(/^Cuando /, "")}
         </>
       )}
       {d.conditions.length > 0 && (
         <>
-          , <span className="font-medium">y solo si</span> {d.conditions.join(" y ")}
+          , <span className="font-medium">{tr("y solo si")}</span> {d.conditions.join(" y ")}
         </>
       )}
       , <span className="font-medium">entonces</span> {d.actions.join(", y ")}.
@@ -413,6 +417,7 @@ function RuleCard({
   onHistory: () => void;
   onDelete: () => void;
 }) {
+  const tr = useTr(ADMIN);
   const scheduled = TRIGGERS.find((t) => t.code === rule.trigger_type)?.scheduled;
   const d = describeRule(rule, labelsFor(rule.kind, ctx));
   return (
@@ -422,7 +427,7 @@ function RuleCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium text-(--ink)">{rule.name}</h3>
-            {rule.is_system && <Badge tone="inverse" className="px-2 py-0 text-[10px]">Regla de la propuesta</Badge>}
+            {rule.is_system && <Badge tone="inverse" className="px-2 py-0 text-[10px]">{tr("Regla de la propuesta")}</Badge>}
             <Badge tone="neutral" className="px-2 py-0 text-[10px]">{scheduled ? "Diaria" : "Al momento"}</Badge>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-(--ink)">
@@ -430,22 +435,22 @@ function RuleCard({
           </p>
           <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-(--ink-muted)">
             <div>
-              <dt className="inline">Ejecuciones: </dt>
+              <dt className="inline">{tr("Ejecuciones:")} </dt>
               <dd className="inline font-medium tabular-nums text-(--ink)">{rule.run_count}</dd>
             </div>
             <div>
-              <dt className="inline">Registros afectados: </dt>
+              <dt className="inline">{tr("Registros afectados:")} </dt>
               <dd className="inline font-medium tabular-nums text-(--ink)">{rule.affected_total}</dd>
             </div>
             <div>
-              <dt className="inline">Última vez: </dt>
+              <dt className="inline">{tr("Última vez:")} </dt>
               <dd className="inline text-(--ink)">
                 {fmt(rule.last_run_at)}
                 {rule.last_run_at && rule.last_affected !== null ? ` (${rule.last_affected})` : ""}
               </dd>
             </div>
             <div>
-              <dt className="inline">Modificada: </dt>
+              <dt className="inline">{tr("Modificada:")} </dt>
               <dd className="inline text-(--ink)">
                 {fmt(rule.updated_at)}
                 {rule.updated_by && ctx.names[rule.updated_by] ? ` · ${ctx.names[rule.updated_by]}` : rule.is_system ? " · Sistema" : ""}
@@ -455,22 +460,22 @@ function RuleCard({
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant="ghost" onClick={onHistory}>
-            Historial
+            {tr("Historial")}
           </Button>
           {scheduled && (
             <Button size="sm" variant="ghost" disabled={pending} onClick={onRun}>
-              Ejecutar
+              {tr("Ejecutar")}
             </Button>
           )}
           <Button size="sm" variant="ghost" disabled={pending} onClick={onDuplicate}>
-            Duplicar
+            {tr("Duplicar")}
           </Button>
           <Button size="sm" variant="secondary" onClick={onEdit}>
-            Editar
+            {tr("Editar")}
           </Button>
           {!rule.is_system && (
-            <HoldButton disabled={pending} onConfirm={onDelete} doneLabel="Eliminada">
-              Eliminar
+            <HoldButton disabled={pending} onConfirm={onDelete} doneLabel={tr("Eliminada")}>
+              {tr("Eliminar")}
             </HoldButton>
           )}
         </div>
@@ -486,8 +491,9 @@ const ctl =
   "inline-flex h-9 rounded-xl border border-(--maya-border-soft) bg-white px-3 text-sm text-(--ink) outline-none focus:border-(--maya-neutral-black)/40 focus:ring-2 focus:ring-(--maya-neutral-black)/10";
 
 function StageSelect({ kind, value, onChange, any, exclude }: { kind: CrmKind; value?: string; onChange: (v?: string) => void; any?: string; exclude?: string[] }) {
+  const tr = useTr(ADMIN);
   return (
-    <select value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)} className={ctl} aria-label="Etapa">
+    <select value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)} className={ctl} aria-label={tr("Etapa")}>
       <option value="">{any ?? "Elige etapa…"}</option>
       {stagesFor(kind)
         .filter((s) => !(kind === "lead" && s.code === "deal") && !exclude?.includes(s.code))
@@ -516,12 +522,13 @@ function ValueInput({
   ctx: Ctx;
   allowToday?: boolean;
 }) {
-  if (!field) return <input className={cn(ctl, "w-40")} disabled aria-label="Valor" />;
+  const tr = useTr(ADMIN);
+  if (!field) return <input className={cn(ctl, "w-40")} disabled aria-label={tr("Valor")} />;
   const v = value ?? "";
   const sel = (opts: { value: string; label: string }[]) => (
-    <select value={v} onChange={(e) => onChange(e.target.value)} className={ctl} aria-label="Valor">
-      <option value="">Elige…</option>
-      {allowToday && <option value="__vacio__">(vacío)</option>}
+    <select value={v} onChange={(e) => onChange(e.target.value)} className={ctl} aria-label={tr("Valor")}>
+      <option value="">{tr("Elige…")}</option>
+      {allowToday && <option value="__vacio__">{tr("(vacío)")}</option>}
       {opts.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -549,21 +556,22 @@ function ValueInput({
       return (
         <span className="inline-flex items-center gap-2">
           {allowToday && (
-            <select value={v === "__hoy__" || v === "__vacio__" ? v : "fecha"} onChange={(e) => onChange(e.target.value === "fecha" ? "" : e.target.value)} className={ctl} aria-label="Tipo de fecha">
+            <select value={v === "__hoy__" || v === "__vacio__" ? v : "fecha"} onChange={(e) => onChange(e.target.value === "fecha" ? "" : e.target.value)} className={ctl} aria-label={tr("Tipo de fecha")}>
               <option value="__hoy__">hoy</option>
-              <option value="fecha">una fecha</option>
-              <option value="__vacio__">(vacío)</option>
+              <option value="fecha">{tr("una fecha")}</option>
+              <option value="__vacio__">{tr("(vacío)")}</option>
             </select>
           )}
-          {!(v === "__hoy__" || v === "__vacio__") && <input type="date" value={v} onChange={(e) => onChange(e.target.value)} className={ctl} aria-label="Fecha" />}
+          {!(v === "__hoy__" || v === "__vacio__") && <input type="date" value={v} onChange={(e) => onChange(e.target.value)} className={ctl} aria-label={tr("Fecha")} />}
         </span>
       );
     default:
-      return <input value={v} onChange={(e) => onChange(e.target.value)} className={cn(ctl, "w-44")} aria-label="Valor" placeholder="Valor" />;
+      return <input value={v} onChange={(e) => onChange(e.target.value)} className={cn(ctl, "w-44")} aria-label={tr("Valor")} placeholder={tr("Valor")} />;
   }
 }
 
 function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; onClose: () => void; onSaved: (msg: string) => void }) {
+  const tr = useTr(ADMIN);
   const [r, setR] = useState<Rule>(value);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -619,8 +627,8 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
       <form onSubmit={submit} className="max-h-[72vh] space-y-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1">
-            <span className="mb-1.5 block text-xs font-medium text-(--ink-muted)">Nombre</span>
-            <input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder="Se genera solo si lo dejas vacío" maxLength={120} className={cn(ctl, "w-full")} />
+            <span className="mb-1.5 block text-xs font-medium text-(--ink-muted)">{tr("Nombre")}</span>
+            <input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder={tr("Se genera solo si lo dejas vacío")} maxLength={120} className={cn(ctl, "w-full")} />
           </label>
           {isNew && (
             <div className="flex rounded-full bg-(--surface-subtle) p-1">
@@ -639,12 +647,12 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
         </div>
 
         <fieldset className={section}>
-          <legend className={legend}>Cuando</legend>
+          <legend className={legend}>{tr("Cuando")}</legend>
           <select
             value={r.trigger_type}
             onChange={(e) => setR({ ...r, trigger_type: e.target.value as TriggerType, trigger_config: e.target.value === "periodico" ? { frequency: "diario" } : {} })}
             className={cn(ctl, "w-full")}
-            aria-label="Disparador"
+            aria-label={tr("Disparador")}
           >
             {TRIGGERS.map((x) => (
               <option key={x.code} value={x.code}>
@@ -664,8 +672,8 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
             {r.trigger_type === "cambio_columna" && (
               <>
                 la columna
-                <select value={t.column ?? ""} onChange={(e) => setT({ column: e.target.value || undefined, to_value: undefined })} className={ctl} aria-label="Columna">
-                  <option value="">Elige…</option>
+                <select value={t.column ?? ""} onChange={(e) => setT({ column: e.target.value || undefined, to_value: undefined })} className={ctl} aria-label={tr("Columna")}>
+                  <option value="">{tr("Elige…")}</option>
                   {fields
                     .filter((f) => f.key !== "stage" && f.type !== "file")
                     .map((f) => (
@@ -676,13 +684,13 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 </select>
                 cambia a
                 <ValueInput field={fields.find((f) => f.key === t.column)} kind={r.kind} value={t.to_value} onChange={(v) => setT({ to_value: v || undefined })} ctx={ctx} />
-                <span className="text-xs text-(--ink-muted)">(vacío = cualquier valor)</span>
+                <span className="text-xs text-(--ink-muted)">{tr("(vacío = cualquier valor)")}</span>
               </>
             )}
             {r.trigger_type === "actividad_registrada" && (
               <>
                 se registra
-                <select value={t.activity ?? ""} onChange={(e) => setT({ activity: e.target.value as Rule["trigger_config"]["activity"] })} className={ctl} aria-label="Actividad">
+                <select value={t.activity ?? ""} onChange={(e) => setT({ activity: e.target.value as Rule["trigger_config"]["activity"] })} className={ctl} aria-label={tr("Actividad")}>
                   {ACTIVITY_TYPES.map((a) => (
                     <option key={a.code} value={a.code}>
                       {a.label}
@@ -694,13 +702,13 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
             {r.trigger_type === "tiempo_en_etapa" && (
               <>
                 lleva
-                <input type="number" min={0} max={365} value={t.days ?? 0} onChange={(e) => setT({ days: Number(e.target.value) })} className={cn(ctl, "w-20")} aria-label="Días" />
+                <input type="number" min={0} max={365} value={t.days ?? 0} onChange={(e) => setT({ days: Number(e.target.value) })} className={cn(ctl, "w-20")} aria-label={tr("Días")} />
                 días en
                 <StageSelect kind={r.kind} value={t.stage} onChange={(v) => setT({ stage: v })} />
                 {r.kind === "deal" && (
-                  <select value={t.desde ?? "etapa"} onChange={(e) => setT({ desde: e.target.value as "etapa" | "cotizacion" })} className={ctl} aria-label="Contar desde">
-                    <option value="etapa">desde que entró a la etapa</option>
-                    <option value="cotizacion">desde que se envió la cotización</option>
+                  <select value={t.desde ?? "etapa"} onChange={(e) => setT({ desde: e.target.value as "etapa" | "cotizacion" })} className={ctl} aria-label={tr("Contar desde")}>
+                    <option value="etapa">{tr("desde que entró a la etapa")}</option>
+                    <option value="cotizacion">{tr("desde que se envió la cotización")}</option>
                   </select>
                 )}
                 <div className="flex w-full flex-wrap items-center gap-4 pt-1 text-xs">
@@ -715,7 +723,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                       value={t.min_intentos ?? 3}
                       onChange={(e) => setT({ min_intentos: Number(e.target.value) })}
                       className={cn(ctl, "h-8 w-16 text-xs disabled:opacity-40")}
-                      aria-label="Intentos mínimos"
+                      aria-label={tr("Intentos mínimos")}
                     />
                     intentos de contacto
                   </label>
@@ -732,11 +740,11 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                   value={String(Math.sign(t.offset_days ?? 0))}
                   onChange={(e) => setT({ offset_days: Number(e.target.value) * Math.max(1, Math.abs(t.offset_days ?? 1)) })}
                   className={ctl}
-                  aria-label="Momento"
+                  aria-label={tr("Momento")}
                 >
-                  <option value="0">el mismo día de</option>
-                  <option value="-1">días antes de</option>
-                  <option value="1">días después de</option>
+                  <option value="0">{tr("el mismo día de")}</option>
+                  <option value="-1">{tr("días antes de")}</option>
+                  <option value="1">{tr("días después de")}</option>
                 </select>
                 {(t.offset_days ?? 0) !== 0 && (
                   <input
@@ -746,12 +754,12 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                     value={Math.abs(t.offset_days ?? 1)}
                     onChange={(e) => setT({ offset_days: Math.sign(t.offset_days ?? 1) * Math.max(1, Number(e.target.value)) })}
                     className={cn(ctl, "w-20")}
-                    aria-label="Días"
+                    aria-label={tr("Días")}
                   />
                 )}
                 la fecha de
-                <select value={t.column ?? ""} onChange={(e) => setT({ column: e.target.value || undefined })} className={ctl} aria-label="Columna de fecha">
-                  <option value="">Elige…</option>
+                <select value={t.column ?? ""} onChange={(e) => setT({ column: e.target.value || undefined })} className={ctl} aria-label={tr("Columna de fecha")}>
+                  <option value="">{tr("Elige…")}</option>
                   {dates.map((f) => (
                     <option key={f.key} value={f.key}>
                       {f.label}
@@ -762,13 +770,13 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
             )}
             {r.trigger_type === "periodico" && (
               <>
-                <select value={t.frequency ?? "diario"} onChange={(e) => setT({ frequency: e.target.value as "diario" | "semanal" | "mensual" })} className={ctl} aria-label="Frecuencia">
-                  <option value="diario">cada día</option>
-                  <option value="semanal">cada semana</option>
-                  <option value="mensual">cada mes</option>
+                <select value={t.frequency ?? "diario"} onChange={(e) => setT({ frequency: e.target.value as "diario" | "semanal" | "mensual" })} className={ctl} aria-label={tr("Frecuencia")}>
+                  <option value="diario">{tr("cada día")}</option>
+                  <option value="semanal">{tr("cada semana")}</option>
+                  <option value="mensual">{tr("cada mes")}</option>
                 </select>
                 {t.frequency === "semanal" && (
-                  <select value={t.weekday ?? 1} onChange={(e) => setT({ weekday: Number(e.target.value) })} className={ctl} aria-label="Día">
+                  <select value={t.weekday ?? 1} onChange={(e) => setT({ weekday: Number(e.target.value) })} className={ctl} aria-label={tr("Día")}>
                     {WEEKDAYS.slice(1).map((w, i) => (
                       <option key={w} value={i + 1}>
                         el {w}
@@ -779,26 +787,26 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 {t.frequency === "mensual" && (
                   <>
                     el día
-                    <input type="number" min={1} max={31} value={t.monthday ?? 1} onChange={(e) => setT({ monthday: Number(e.target.value) })} className={cn(ctl, "w-20")} aria-label="Día del mes" />
+                    <input type="number" min={1} max={31} value={t.monthday ?? 1} onChange={(e) => setT({ monthday: Number(e.target.value) })} className={cn(ctl, "w-20")} aria-label={tr("Día del mes")} />
                   </>
                 )}
-                <span className="text-xs text-(--ink-muted)">(se aplica a cada registro que cumpla las condiciones)</span>
+                <span className="text-xs text-(--ink-muted)">{tr("(se aplica a cada registro que cumpla las condiciones)")}</span>
               </>
             )}
           </div>
-          {scheduled && <p className="text-[11px] text-(--ink-muted)">Se revisa todos los días a la 1:15 a. m. Cada registro se procesa una sola vez por ocasión. Los leads ya convertidos en Deal no se tocan.</p>}
+          {scheduled && <p className="text-[11px] text-(--ink-muted)">{tr("Se revisa todos los días a la 1:15 a. m. Cada registro se procesa una sola vez por ocasión. Los leads ya convertidos en Deal no se tocan.")}</p>}
         </fieldset>
 
         <fieldset className={section}>
-          <legend className={legend}>Y solo si (opcional)</legend>
-          {r.conditions.length === 0 && <p className="text-xs text-(--ink-muted)">Sin condiciones: aplica a todos los registros.</p>}
+          <legend className={legend}>{tr("Y solo si (opcional)")}</legend>
+          {r.conditions.length === 0 && <p className="text-xs text-(--ink-muted)">{tr("Sin condiciones: aplica a todos los registros.")}</p>}
           {r.conditions.map((c, i) => {
             const f = fields.find((x) => x.key === c.field);
             const op = OPERATORS.find((o) => o.code === c.op);
             return (
               <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
                 {i > 0 && <span className="text-xs font-medium text-(--ink-muted)">y</span>}
-                <select value={c.field} onChange={(e) => setCond(i, { field: e.target.value, value: "" })} className={ctl} aria-label="Columna">
+                <select value={c.field} onChange={(e) => setCond(i, { field: e.target.value, value: "" })} className={ctl} aria-label={tr("Columna")}>
                   {fields
                     .filter((x) => x.type !== "file")
                     .map((x) => (
@@ -807,7 +815,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                       </option>
                     ))}
                 </select>
-                <select value={c.op} onChange={(e) => setCond(i, { op: e.target.value as Condition["op"] })} className={ctl} aria-label="Operador">
+                <select value={c.op} onChange={(e) => setCond(i, { op: e.target.value as Condition["op"] })} className={ctl} aria-label={tr("Operador")}>
                   {OPERATORS.map((o) => (
                     <option key={o.code} value={o.code}>
                       {o.label}
@@ -815,26 +823,26 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                   ))}
                 </select>
                 {op?.needsValue && <ValueInput field={f} kind={r.kind} value={c.value} onChange={(v) => setCond(i, { value: v })} ctx={ctx} />}
-                <button type="button" onClick={() => setR({ ...r, conditions: r.conditions.filter((_, j) => j !== i) })} className="ml-auto text-xs text-(--ink-muted) hover:text-danger" aria-label="Quitar condición">
-                  Quitar
+                <button type="button" onClick={() => setR({ ...r, conditions: r.conditions.filter((_, j) => j !== i) })} className="ml-auto text-xs text-(--ink-muted) hover:text-danger" aria-label={tr("Quitar condición")}>
+                  {tr("Quitar")}
                 </button>
               </div>
             );
           })}
           {r.conditions.length < 10 && (
             <Button size="sm" variant="pill" onClick={() => setR({ ...r, conditions: [...r.conditions, { field: "stage", op: "es", value: "" }] })}>
-              + Agregar condición
+              {tr("+ Agregar condición")}
             </Button>
           )}
         </fieldset>
 
         <fieldset className={section}>
-          <legend className={legend}>Entonces</legend>
+          <legend className={legend}>{tr("Entonces")}</legend>
           {r.actions.map((a, i) => (
             <div key={i} className="space-y-2 rounded-xl bg-(--surface-canvas) p-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-xs font-medium text-(--ink-muted)">{i + 1}.</span>
-                <select value={a.type} onChange={(e) => setAction(i, newAction(e.target.value as ActionType))} className={ctl} aria-label="Acción">
+                <select value={a.type} onChange={(e) => setAction(i, newAction(e.target.value as ActionType))} className={ctl} aria-label={tr("Acción")}>
                   {ACTIONS.filter((x) => x.code !== "convertir_deal" || r.kind === "lead").map((x) => (
                     <option key={x.code} value={x.code}>
                       {x.label}
@@ -843,7 +851,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 </select>
                 {a.type === "avisar" && (
                   <>
-                    <select value={a.to} onChange={(e) => setAction(i, { ...a, to: e.target.value as typeof a.to })} className={ctl} aria-label="A quién">
+                    <select value={a.to} onChange={(e) => setAction(i, { ...a, to: e.target.value as typeof a.to })} className={ctl} aria-label={tr("A quién")}>
                       {RECIPIENTS.map((x) => (
                         <option key={x.code} value={x.code}>
                           {x.label}
@@ -851,8 +859,8 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                       ))}
                     </select>
                     {a.to === "equipo" && (
-                      <select value={a.team_id ?? ""} onChange={(e) => setAction(i, { ...a, team_id: e.target.value || undefined })} className={ctl} aria-label="Equipo">
-                        <option value="">Elige…</option>
+                      <select value={a.team_id ?? ""} onChange={(e) => setAction(i, { ...a, team_id: e.target.value || undefined })} className={ctl} aria-label={tr("Equipo")}>
+                        <option value="">{tr("Elige…")}</option>
                         {ctx.teams.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name}
@@ -861,8 +869,8 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                       </select>
                     )}
                     {a.to === "usuario" && (
-                      <select value={a.user_id ?? ""} onChange={(e) => setAction(i, { ...a, user_id: e.target.value || undefined })} className={ctl} aria-label="Persona">
-                        <option value="">Elige…</option>
+                      <select value={a.user_id ?? ""} onChange={(e) => setAction(i, { ...a, user_id: e.target.value || undefined })} className={ctl} aria-label={tr("Persona")}>
+                        <option value="">{tr("Elige…")}</option>
                         {Object.entries(ctx.names).map(([id, n]) => (
                           <option key={id} value={id}>
                             {n}
@@ -878,7 +886,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 {a.type === "mover_etapa" && (a.to_stage === "no_calificado" || a.to_stage === "perdida") && (
                   <>
                     con motivo
-                    <select value={a.motivo ?? "sin_respuesta"} onChange={(e) => setAction(i, { ...a, motivo: e.target.value })} className={ctl} aria-label="Motivo">
+                    <select value={a.motivo ?? "sin_respuesta"} onChange={(e) => setAction(i, { ...a, motivo: e.target.value })} className={ctl} aria-label={tr("Motivo")}>
                       {ctx.options
                         .filter((o) => o.list === (r.kind === "lead" ? "motivo_no_calificado" : "motivo_perdida") && o.is_active)
                         .map((o) => (
@@ -891,7 +899,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 )}
                 {a.type === "cambiar_campo" && (
                   <>
-                    <select value={a.field} onChange={(e) => setAction(i, { ...a, field: e.target.value, value: "" })} className={ctl} aria-label="Columna">
+                    <select value={a.field} onChange={(e) => setAction(i, { ...a, field: e.target.value, value: "" })} className={ctl} aria-label={tr("Columna")}>
                       {writable
                         .filter((f) => f.type !== "file")
                         .map((f) => (
@@ -905,7 +913,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                   </>
                 )}
                 {a.type === "asignar" && (
-                  <select value={a.user_id} onChange={(e) => setAction(i, { ...a, user_id: e.target.value })} className={ctl} aria-label="Vendedor">
+                  <select value={a.user_id} onChange={(e) => setAction(i, { ...a, user_id: e.target.value })} className={ctl} aria-label={tr("Vendedor")}>
                     {ctx.sellers.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -914,8 +922,8 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                   </select>
                 )}
                 {a.type === "asignar_rueda" && (
-                  <select value={a.team_id} onChange={(e) => setAction(i, { ...a, team_id: e.target.value })} className={ctl} aria-label="Equipo">
-                    <option value="">Elige el equipo…</option>
+                  <select value={a.team_id} onChange={(e) => setAction(i, { ...a, team_id: e.target.value })} className={ctl} aria-label={tr("Equipo")}>
+                    <option value="">{tr("Elige el equipo…")}</option>
                     {ctx.teams.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -926,13 +934,13 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 {a.type === "programar_seguimiento" && (
                   <>
                     en
-                    <input type="number" min={0} max={365} value={a.days} onChange={(e) => setAction(i, { ...a, days: Number(e.target.value) })} className={cn(ctl, "w-20")} aria-label="Días" />
+                    <input type="number" min={0} max={365} value={a.days} onChange={(e) => setAction(i, { ...a, days: Number(e.target.value) })} className={cn(ctl, "w-20")} aria-label={tr("Días")} />
                     días
                   </>
                 )}
                 {a.type === "convertir_deal" && (
-                  <select value={a.business_line ?? ""} onChange={(e) => setAction(i, { ...a, business_line: e.target.value || undefined })} className={ctl} aria-label="Línea">
-                    <option value="">sin línea de negocio</option>
+                  <select value={a.business_line ?? ""} onChange={(e) => setAction(i, { ...a, business_line: e.target.value || undefined })} className={ctl} aria-label={tr("Línea")}>
+                    <option value="">{tr("sin línea de negocio")}</option>
                     {ctx.options
                       .filter((o) => o.list === "linea_negocio" && o.is_active)
                       .map((o) => (
@@ -944,7 +952,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 )}
                 {r.actions.length > 1 && (
                   <button type="button" onClick={() => setR({ ...r, actions: r.actions.filter((_, j) => j !== i) })} className="ml-auto text-xs text-(--ink-muted) hover:text-danger">
-                    Quitar
+                    {tr("Quitar")}
                   </button>
                 )}
               </div>
@@ -959,13 +967,13 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
                 />
               )}
               {a.type === "nota" && (
-                <textarea value={a.texto} onChange={(e) => setAction(i, { ...a, texto: e.target.value })} maxLength={500} rows={2} placeholder="Texto de la nota" className={cn(ctl, "h-auto w-full py-2")} />
+                <textarea value={a.texto} onChange={(e) => setAction(i, { ...a, texto: e.target.value })} maxLength={500} rows={2} placeholder={tr("Texto de la nota")} className={cn(ctl, "h-auto w-full py-2")} />
               )}
             </div>
           ))}
           {r.actions.length < 10 && (
             <Button size="sm" variant="pill" onClick={() => setR({ ...r, actions: [...r.actions, newAction("avisar")] })}>
-              + Agregar acción
+              {tr("+ Agregar acción")}
             </Button>
           )}
         </fieldset>
@@ -978,11 +986,11 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
         <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-2 text-sm text-(--ink)">
             <input type="checkbox" checked={r.is_active} onChange={(e) => setR({ ...r, is_active: e.target.checked })} className="accent-(--maya-neutral-black)" />
-            Activa
+            {tr("Activa")}
           </label>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={onClose}>
-              Cancelar
+              {tr("Cancelar")}
             </Button>
             <Button type="submit" disabled={pending}>
               {pending ? "Guardando…" : "Guardar"}

@@ -9,6 +9,8 @@ import { CATALOGS as ALL } from "@/lib/erp/catalogs";
 /** Catálogos generales. Ubicaciones, almacenes y racks viven en el ERP → Configuración → Ubicaciones (como SPS). */
 const CATALOGS = ALL.filter((c) => c.table !== "warehouses" && c.table !== "warehouse_locations");
 import { saveCatalogRow } from "@/app/(workspace)/erp/setup/actions";
+import { useTr } from "@/lib/i18n/client";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 type Option = { value: string; label: string };
 
@@ -23,6 +25,7 @@ export function CatalogsView({
   editable: Record<string, boolean>;
   initial?: string;
 }) {
+  const tr = useTr(ADMIN);
   const [table, setTable] = useState(CATALOGS.some((c) => c.table === initial) ? initial! : CATALOGS[0].table);
   const toast = useToast();
   const router = useRouter();
@@ -33,7 +36,7 @@ export function CatalogsView({
     <section className="rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
       <header className="space-y-3 border-b border-(--border-card) px-5 pb-4 pt-4">
         <SegmentedControl
-          label="Catálogo"
+          label={tr("Catálogo")}
           size="sm"
           value={table}
           onChange={(t) => {
@@ -49,7 +52,7 @@ export function CatalogsView({
         <div key={table} style={{ animation: "maya-fade-up 220ms ease-out" }}>
           <h2 className="text-base font-medium text-(--ink)">{def.title}</h2>
           <p className="mt-0.5 text-xs text-(--ink-muted)">{def.description}</p>
-          {!canEdit && <p className="mt-1 text-[11px] text-(--ink-muted)">Solo lectura para tu rol.</p>}
+          {!canEdit && <p className="mt-1 text-[11px] text-(--ink-muted)">{tr("Solo lectura para tu rol.")}</p>}
         </div>
       </header>
       <div key={table} style={{ animation: "maya-fade-up 260ms ease-out" }}>

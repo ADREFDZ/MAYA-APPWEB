@@ -5,10 +5,13 @@ import { CATALOGS } from "@/lib/erp/catalogs";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { CatalogsView } from "./catalogs-view";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 export const metadata = { title: "Catálogos generales" };
 
 export default async function ErpCatalogsPage({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
+  const tr = await getTr(ADMIN);
   const [user, { t }] = await Promise.all([getCurrentUser(), searchParams]);
   const canSee = ["erp.config.manage", "admin.config.manage", "finance.fx.manage"].some((p) => user.permissions.has(p));
   if (!canSee) redirect("/");
@@ -42,8 +45,8 @@ export default async function ErpCatalogsPage({ searchParams }: { searchParams: 
       {/* Tiempo real: si alguien cambia un catálogo, aquí se ve sin recargar. */}
       <LiveRefresh topics={["erp:config"]} />
       <PageHeader
-        title="Catálogos generales"
-        description="Monedas y tipo de cambio, unidades, condiciones de pago, impuestos, folios y motivos de ajuste. Desactivar no borra: lo que ya lo usa lo conserva."
+        title={tr("Catálogos generales")}
+        description={tr("Monedas y tipo de cambio, unidades, condiciones de pago, impuestos, folios y motivos de ajuste. Desactivar no borra: lo que ya lo usa lo conserva.")}
       />
       <CatalogsView data={data} options={options} editable={editable} initial={t} />
     </div>

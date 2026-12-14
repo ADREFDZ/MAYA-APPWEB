@@ -5,10 +5,13 @@ import { getCurrentUser } from "@/lib/session";
 import { DEAL_STAGES, LEAD_STAGES, OPTION_LISTS } from "@/lib/crm/config";
 import type { CrmOption } from "@/lib/crm/data";
 import { OptionsEditor } from "./options-editor";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
 
 export const metadata = { title: "Listas del CRM" };
 
 export default async function CrmAdminPage() {
+  const tr = await getTr(ADMIN);
   const user = await getCurrentUser();
   if (!user.permissions.has("crm.config.manage")) redirect("/");
   const supabase = await createClient();
@@ -18,9 +21,9 @@ export default async function CrmAdminPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Administración"
-        title="Listas del CRM"
-        description="Renombra, agrega u oculta opciones. Ocultar no borra: los registros que ya la usan la conservan."
+        eyebrow={tr("Administración")}
+        title={tr("Listas del CRM")}
+        description={tr("Renombra, agrega u oculta opciones. Ocultar no borra: los registros que ya la usan la conservan.")}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -30,9 +33,9 @@ export default async function CrmAdminPage() {
       </div>
 
       <section className="rounded-(--radius-card) border border-(--border-card) bg-white p-6 shadow-(--shadow-card)">
-        <h2 className="text-sm font-medium text-(--ink)">Etapas y reglas (fijas)</h2>
+        <h2 className="text-sm font-medium text-(--ink)">{tr("Etapas y reglas (fijas)")}</h2>
         <p className="mt-1 text-xs text-(--ink-muted)">
-          Las etapas vienen de la propuesta aprobada y las usan las automatizaciones diarias (1:15 a. m.). Para cambiarlas se ajusta el sistema.
+          {tr("Las etapas vienen de la propuesta aprobada y las usan las automatizaciones diarias (1:15 a. m.). Para cambiarlas se ajusta el sistema.")}
         </p>
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           {[
