@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { Badge, Button, Checkbox, Dialog, Field, Input, MayaLogo, Select, Textarea, cn, useToast } from "@/components/ui";
 import { setUrlParam } from "@/config/erp-screens";
 import { addRack, saveLocation, setRackActive } from "./actions";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
 export type Location = {
   id: string;
@@ -61,6 +63,7 @@ export function LocationsView({
   canEdit: boolean;
   startNew: boolean;
 }) {
+  const tr = useTr(ERP_SALES);
   const [open, setOpen] = useState<"new" | null>(startNew ? "new" : null);
   const whOf = (l: Location) => warehouses.find((w) => w.branch_id === l.id);
   const termName = (c: string | null) => terms.find((t) => t.code === c)?.name ?? "—";
@@ -86,25 +89,25 @@ export function LocationsView({
                 <span>
                   <span className="block font-medium text-(--ink)">{l.legal_name || l.name} <span className="font-normal text-(--ink-muted)">({l.code})</span></span>
                   <span className="mt-1 grid grid-cols-[96px_1fr] gap-x-2 text-xs">
-                    <span className="text-(--ink-muted)">Nombre corto</span><span>{l.name}</span>
-                    <span className="text-(--ink-muted)">Tipo</span><span>{KIND_LABEL[l.kind]}</span>
+                    <span className="text-(--ink-muted)">{tr("Nombre corto")}</span><span>{l.name}</span>
+                    <span className="text-(--ink-muted)">{tr("Tipo")}</span><span>{KIND_LABEL[l.kind]}</span>
                   </span>
                 </span>
                 <span className="text-xs leading-relaxed text-(--ink)">
                   {[l.address_line1, l.address_line2, [l.city, l.state, l.postal_code].filter(Boolean).join(" "), l.country].filter(Boolean).map((x) => <span key={x} className="block">{x}</span>)}
-                  {l.phone && <span className="block"><span className="text-(--ink-muted)">Tel.</span> {l.phone}</span>}
+                  {l.phone && <span className="block"><span className="text-(--ink-muted)">{tr("Tel.")}</span> {l.phone}</span>}
                 </span>
                 <span className="mt-auto grid grid-cols-[96px_1fr] gap-x-2 border-t border-(--border-card) pt-3 text-xs">
-                  <span className="text-(--ink-muted)">Condición</span><span>{termName(l.payment_terms_code)}</span>
-                  <span className="text-(--ink-muted)">Inventario</span>
+                  <span className="text-(--ink-muted)">{tr("Condición")}</span><span>{termName(l.payment_terms_code)}</span>
+                  <span className="text-(--ink-muted)">{tr("Inventario")}</span>
                   <span>{wh?.holds_stock ? `${unitsByWarehouse[wh.id] ?? 0} placas · ${racks.filter((r) => r.warehouse_id === wh.id && r.is_active).length} racks/zonas` : "Solo exhibe"}</span>
                 </span>
-                {!l.is_active && <Badge className="self-start">Inactiva</Badge>}
+                {!l.is_active && <Badge className="self-start">{tr("Inactiva")}</Badge>}
               </span>
             </Link>
           );
         })}
-        {!locations.length && <p className="text-sm text-(--ink-muted)">Aún no hay ubicaciones.</p>}
+        {!locations.length && <p className="text-sm text-(--ink-muted)">{tr("Aún no hay ubicaciones.")}</p>}
       </div>
       {open === "new" && (
         <LocationDialog
@@ -119,6 +122,7 @@ export function LocationsView({
 }
 
 export function LocationDialog({ location, warehouse, terms, canEdit, onClose }: { location: Location | null; warehouse?: Warehouse; terms: { code: string; name: string }[]; canEdit: boolean; onClose: () => void }) {
+  const tr = useTr(ERP_SALES);
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -160,10 +164,10 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
       onClose={onClose}
       size="lg"
       dismissible={false}
-      title={location ? location.legal_name || location.name : "Nueva ubicación"}
+      title={location ? location.legal_name || location.name : tr("Nueva ubicación")}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{canEdit ? "Cancelar" : "Cerrar"}</Button>
+          <Button variant="ghost" onClick={onClose}>{canEdit ? tr("Cancelar") : tr("Cerrar")}</Button>
           {canEdit && (
             <Button
               disabled={pending}
@@ -171,13 +175,13 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
                 start(async () => {
                   const r = await saveLocation(location?.id ?? null, f);
                   if (!r.ok) return void toast.error(r.error);
-                  toast.ok(location ? "Ubicación guardada" : "Ubicación creada");
+                  toast.ok(location ? tr("Ubicación guardada") : tr("Ubicación creada"));
                   onClose();
                   router.refresh();
                 })
               }
             >
-              Guardar
+              {tr("Guardar")}
             </Button>
           )}
         </div>
@@ -185,45 +189,45 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
     >
       <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          {text("legal_name", "Razón social", "sm:col-span-2")}
+          {text("legal_name", tr("Razón social"), "sm:col-span-2")}
           {text("name", "Nombre *")}
-          <Field label="Nombre corto (código) *" htmlFor="l-code" hint="Como en SPS: MSI, MSI-SURESTE">
+          <Field label={tr("Nombre corto (código) *")} htmlFor="l-code" hint={tr("Como en SPS: MSI, MSI-SURESTE")}>
             <Input id="l-code" value={f.code} disabled={!canEdit || !!location} onChange={(e) => set("code", e.target.value.toUpperCase())} />
           </Field>
-          <Field label="Tipo" htmlFor="l-kind">
+          <Field label={tr("Tipo")} htmlFor="l-kind">
             <Select id="l-kind" value={f.kind} disabled={!canEdit} onChange={(e) => set("kind", e.target.value)}>
               {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
-          <Field label="Condición de pago por defecto" htmlFor="l-terms">
+          <Field label={tr("Condición de pago por defecto")} htmlFor="l-terms">
             <Select id="l-terms" value={f.payment_terms_code} disabled={!canEdit} onChange={(e) => set("payment_terms_code", e.target.value)}>
               <option value="">—</option>
               {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
             </Select>
           </Field>
-          {text("address_line1", "Calle y número", "sm:col-span-2")}
+          {text("address_line1", tr("Calle y número"), "sm:col-span-2")}
           {text("address_line2", "Colonia / referencia", "sm:col-span-2")}
           {text("city", "Ciudad")}
           {text("state", "Estado")}
-          {text("postal_code", "Código postal")}
-          {text("country", "País")}
-          {text("phone", "Teléfono")}
+          {text("postal_code", tr("Código postal"))}
+          {text("country", tr("País"))}
+          {text("phone", tr("Teléfono"))}
           {text("email", "Correo")}
           {text("website", "Sitio web")}
           {text("latitude", "Latitud")}
           {text("longitude", "Longitud")}
-          <p className="pt-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted) sm:col-span-2">Contacto de contabilidad</p>
-          {text("billing_address_line1", "Calle y número", "sm:col-span-2")}
+          <p className="pt-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted) sm:col-span-2">{tr("Contacto de contabilidad")}</p>
+          {text("billing_address_line1", tr("Calle y número"), "sm:col-span-2")}
           {text("billing_address_line2", "Colonia", "sm:col-span-2")}
           {text("billing_city_line", "Ciudad, estado y CP", "sm:col-span-2")}
-          <Field label="Notas" htmlFor="l-notes" className="sm:col-span-2">
+          <Field label={tr("Notas")} htmlFor="l-notes" className="sm:col-span-2">
             <Textarea id="l-notes" value={f.notes} disabled={!canEdit} onChange={(e) => set("notes", e.target.value)} />
           </Field>
         </div>
         <div className="flex flex-wrap gap-6">
-          <Checkbox label="Es centro de utilidad" checked={f.is_profit_center} disabled={!canEdit} onChange={(e) => set("is_profit_center", e.target.checked)} />
-          <Checkbox label="Es bodega (maneja inventario)" checked={f.holds_stock} disabled={!canEdit} onChange={(e) => set("holds_stock", e.target.checked)} />
-          <Checkbox label="Activa" checked={f.is_active} disabled={!canEdit} onChange={(e) => set("is_active", e.target.checked)} />
+          <Checkbox label={tr("Es centro de utilidad")} checked={f.is_profit_center} disabled={!canEdit} onChange={(e) => set("is_profit_center", e.target.checked)} />
+          <Checkbox label={tr("Es bodega (maneja inventario)")} checked={f.holds_stock} disabled={!canEdit} onChange={(e) => set("holds_stock", e.target.checked)} />
+          <Checkbox label={tr("Activa")} checked={f.is_active} disabled={!canEdit} onChange={(e) => set("is_active", e.target.checked)} />
         </div>
       </div>
     </Dialog>
@@ -232,13 +236,14 @@ export function LocationDialog({ location, warehouse, terms, canEdit, onClose }:
 
 /** Racks, zonas y patio de la bodega (Bins en SPS): dónde se acomoda cada placa. */
 export function RacksEditor({ warehouse, racks, canEdit }: { warehouse: Warehouse; racks: Rack[]; canEdit: boolean }) {
+  const tr = useTr(ERP_SALES);
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [r, setR] = useState({ code: "", name: "", kind: "rack" });
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-medium text-(--ink)">Racks y zonas de la bodega</h3>
+      <h3 className="text-sm font-medium text-(--ink)">{tr("Racks y zonas de la bodega")}</h3>
       <ul className="divide-y divide-(--border-card) rounded-2xl border border-(--border-card)">
         {racks.map((x) => (
           <li key={x.id} className={cn("flex items-center justify-between gap-2 px-3 py-2 text-sm", !x.is_active && "opacity-50")}>
@@ -250,23 +255,23 @@ export function RacksEditor({ warehouse, racks, canEdit }: { warehouse: Warehous
             )}
           </li>
         ))}
-        {!racks.length && <li className="px-3 py-2 text-xs text-(--ink-muted)">Sin racks ni zonas. Agrega el primero para acomodar placas.</li>}
+        {!racks.length && <li className="px-3 py-2 text-xs text-(--ink-muted)">{tr("Sin racks ni zonas. Agrega el primero para acomodar placas.")}</li>}
       </ul>
       {canEdit && (
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Código" htmlFor="r-code"><Input id="r-code" value={r.code} placeholder="R-01" onChange={(e) => setR({ ...r, code: e.target.value.toUpperCase() })} className="w-28" /></Field>
-          <Field label="Tipo" htmlFor="r-kind">
+          <Field label={tr("Código")} htmlFor="r-code"><Input id="r-code" value={r.code} placeholder="R-01" onChange={(e) => setR({ ...r, code: e.target.value.toUpperCase() })} className="w-28" /></Field>
+          <Field label={tr("Tipo")} htmlFor="r-kind">
             <Select id="r-kind" value={r.kind} onChange={(e) => setR({ ...r, kind: e.target.value })} className="w-36">
               {Object.entries(RACK_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
-          <Field label="Descripción" htmlFor="r-name" className="min-w-0 flex-1"><Input id="r-name" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} /></Field>
+          <Field label={tr("Descripción")} htmlFor="r-name" className="min-w-0 flex-1"><Input id="r-name" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} /></Field>
           <Button
             size="sm"
             disabled={pending || !r.code}
             onClick={() => start(async () => { const res = await addRack(warehouse.id, r); if (!res.ok) return void toast.error(res.error); setR({ code: "", name: "", kind: "rack" }); router.refresh(); })}
           >
-            Agregar
+            {tr("Agregar")}
           </Button>
         </div>
       )}

@@ -1,0 +1,31 @@
+import { definePhrases } from "../index";
+
+/** Barra, avisos de la campana y menús generales. */
+export const SHELL = definePhrases({
+  "Todas": "All",
+  "Sin leer": "Unread",
+  "Asignadas a mí": "Assigned to me",
+  "Archivadas": "Archived",
+  "Hoy": "Today",
+  "Ayer": "Yesterday",
+  "Esta semana": "This week",
+  "Anteriores": "Earlier",
+  "ahora": "now",
+  "hace {n} min": "{n} min ago",
+  "hace {n} h": "{n} h ago",
+  "Avisos": "Notifications",
+  "Avisos: {n} sin leer": "Notifications: {n} unread",
+  "Filtrar avisos": "Filter notifications",
+  "Estás al día": "You're all caught up",
+  "Sin avisos aquí": "No notifications here",
+  "Aquí aparecen asignaciones y avisos de las automatizaciones.": "Assignments and automation alerts show up here.",
+  "Automatización": "Automation",
+  "Por {name}": "By {name}",
+  "Marcar no leído": "Mark unread",
+  "Marcar leído": "Mark read",
+  "Desarchivar": "Unarchive",
+  "Archivar": "Archive",
+  "Marcar todo como leído": "Mark all as read",
+  "Mostrar menú": "Show menu",
+  "Cerrar": "Close",
+});

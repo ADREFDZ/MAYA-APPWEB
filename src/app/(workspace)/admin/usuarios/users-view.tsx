@@ -5,6 +5,9 @@ import { Avatar } from "@/components/ui/display";
 import { EmptyRow, InfoHint, SearchInput, SegmentedControl, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
 import { ScopedLink } from "@/components/layout/scoped-link";
 import { roleColor } from "@/lib/roles";
+import { useTr } from "@/lib/i18n/client";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type UserRow = {
   id: string;
@@ -19,12 +22,13 @@ export type UserRow = {
 };
 type Team = { id: string; name: string; color: string };
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const daysAgo = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
 
 type Focus = "todos" | "prueba" | "sin_rol" | "recientes";
 
 export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { code: string; name: string }[]; teams: Team[] }) {
+  const tr = useTr(ADMIN);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
   const [team, setTeam] = useState("");
@@ -51,8 +55,8 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
   const active = rows.filter((u) => u.active);
   const stats: { key: Focus; label: string; value: number; tone?: string }[] = [
     { key: "todos", label: "Usuarios activos", value: active.length },
-    { key: "recientes", label: "Entraron en 30 días", value: active.filter((u) => (daysAgo(u.lastSignIn) ?? 999) <= 30).length },
-    { key: "prueba", label: "Cuentas de prueba", value: active.filter((u) => u.isTest).length, tone: "text-warning" },
+    { key: "recientes", label: tr("Entraron en 30 días"), value: active.filter((u) => (daysAgo(u.lastSignIn) ?? 999) <= 30).length },
+    { key: "prueba", label: tr("Cuentas de prueba"), value: active.filter((u) => u.isTest).length, tone: "text-warning" },
     { key: "sin_rol", label: "Sin rol", value: active.filter((u) => !u.roles.length).length, tone: "text-danger" },
   ];
   const distribution = roles
@@ -63,8 +67,8 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">Usuarios</h1>
-        <InfoHint>Las cuentas de acceso se crean en Supabase (Authentication → Users → Add user). Aquí se asignan rol y estado; los equipos se arman en Administración → Equipos. Las cuentas @test.local se marcan como «Prueba».</InfoHint>
+        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{tr("Usuarios")}</h1>
+        <InfoHint>{tr("Las cuentas de acceso se crean en Supabase (Authentication → Users → Add user). Aquí se asignan rol y estado; los equipos se arman en Administración → Equipos. Las cuentas @test.local se marcan como «Prueba».")}</InfoHint>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -87,10 +91,10 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
 
       <section className="rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-(--ink)">Personas por rol</h2>
+          <h2 className="text-sm font-semibold text-(--ink)">{tr("Personas por rol")}</h2>
           <span className="flex items-center gap-3 text-[11px] text-(--ink-muted)">
-            <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-(--ink)/70" /> Reales</span>
-            <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm border border-dashed border-(--ink)/50" /> Prueba</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-(--ink)/70" /> {tr("Reales")}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm border border-dashed border-(--ink)/50" /> {tr("Prueba")}</span>
           </span>
         </div>
         <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
@@ -114,37 +118,37 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
       </section>
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nombre o correo…" aria-label="Buscar usuarios" className="w-64" />
-        <Select aria-label="Rol" value={role} onChange={(e) => setRole(e.target.value)} className="h-9 w-44 text-xs">
-          <option value="">Todos los roles</option>
+        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar nombre o correo…")} aria-label={tr("Buscar usuarios")} className="w-64" />
+        <Select aria-label={tr("Rol")} value={role} onChange={(e) => setRole(e.target.value)} className="h-9 w-44 text-xs">
+          <option value="">{tr("Todos los roles")}</option>
           {roles.map((r) => (
             <option key={r.code} value={r.code}>
               {r.name}
             </option>
           ))}
-          <option value="_sin">Sin rol</option>
+          <option value="_sin">{tr("Sin rol")}</option>
         </Select>
-        <Select aria-label="Equipo" value={team} onChange={(e) => setTeam(e.target.value)} className="h-9 w-44 text-xs">
-          <option value="">Todos los equipos</option>
+        <Select aria-label={tr("Equipo")} value={team} onChange={(e) => setTeam(e.target.value)} className="h-9 w-44 text-xs">
+          <option value="">{tr("Todos los equipos")}</option>
           {teams.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
             </option>
           ))}
         </Select>
-        <SegmentedControl label="Tipo de cuenta" size="sm" value={kind} onChange={setKind} options={[{ value: "todas", label: "Todas" }, { value: "reales", label: "Reales" }, { value: "prueba", label: "Prueba" }]} />
-        <SegmentedControl label="Estado" size="sm" value={status} onChange={setStatus} options={[{ value: "activos", label: "Activos" }, { value: "inactivos", label: "Inactivos" }, { value: "todos", label: "Todos" }]} />
+        <SegmentedControl label={tr("Tipo de cuenta")} size="sm" value={kind} onChange={setKind} options={[{ value: "todas", label: "Todas" }, { value: "reales", label: "Reales" }, { value: "prueba", label: "Prueba" }]} />
+        <SegmentedControl label={tr("Estado")} size="sm" value={status} onChange={setStatus} options={[{ value: "activos", label: "Activos" }, { value: "inactivos", label: "Inactivos" }, { value: "todos", label: "Todos" }]} />
         <span className="ml-auto text-xs tabular-nums text-(--ink-muted)">{visible.length} de {byStatus.length}</span>
       </div>
 
       <Table>
         <THead>
           <tr>
-            <TH>Persona</TH>
-            <TH>Rol</TH>
-            <TH>Equipos</TH>
-            <TH>Último acceso</TH>
-            <TH>Estado</TH>
+            <TH>{tr("Persona")}</TH>
+            <TH>{tr("Rol")}</TH>
+            <TH>{tr("Equipos")}</TH>
+            <TH>{tr("Último acceso")}</TH>
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -158,7 +162,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 font-medium text-(--ink) group-hover:underline">
                         {u.name}
-                        {u.isTest && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning no-underline">Prueba</span>}
+                        {u.isTest && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning no-underline">{tr("Prueba")}</span>}
                       </span>
                       <span className="block text-xs text-(--ink-muted)">{u.email}</span>
                     </span>
@@ -177,7 +181,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                         </span>
                       ))
                     ) : (
-                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger">Sin rol</span>
+                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger">{tr("Sin rol")}</span>
                     )}
                   </span>
                 </TD>
@@ -201,11 +205,11 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                 <TD className="whitespace-nowrap text-sm">
                   {u.lastSignIn ? (
                     <>
-                      {d === 0 ? "Hoy" : d === 1 ? "Ayer" : `Hace ${d} días`}
+                      {d === 0 ? tr("Hoy") : d === 1 ? tr("Ayer") : tr("Hace {d} días", { d: d ?? 0 })}
                       <span className="block text-xs text-(--ink-muted)">{dateFmt.format(new Date(u.lastSignIn))}</span>
                     </>
                   ) : (
-                    <span className="text-(--ink-muted)">Nunca ha entrado</span>
+                    <span className="text-(--ink-muted)">{tr("Nunca ha entrado")}</span>
                   )}
                 </TD>
                 <TD>
@@ -217,7 +221,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
               </TR>
             );
           })}
-          {!visible.length && <EmptyRow colSpan={5}>Nadie coincide con los filtros.</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={5}>{tr("Nadie coincide con los filtros.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

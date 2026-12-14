@@ -6,8 +6,14 @@ import { sectionHref, type SectionKey } from "@/config/sps-nav";
 import { pick, t, type Locale, type Localized } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/session";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "ERP" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("ERP") };
+}
 
 type FlowItem = Localized & { href?: string; phase?: number };
 
@@ -73,6 +79,7 @@ const Arrow = () => <span aria-hidden className="hidden items-center justify-cen
 
 /** Inicio del ERP: el mismo diagrama de flujo que la pantalla de inicio de SPS. */
 export default async function ErpHome() {
+  const tr = await getTr(ERP_INVENTORY);
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const access = spaceAccess(user.permissions);
   const seesProgress = access.has(["erp.config.manage", "admin.config.manage"]) || user.permissions.has("admin.users.manage");
@@ -121,7 +128,7 @@ export default async function ErpHome() {
           href={sectionHref("reports")}
           className="flex items-center justify-center rounded-2xl border border-(--border-card) bg-white p-4 text-center text-sm font-medium text-(--ink) shadow-(--shadow-card) transition-colors hover:bg-(--surface-subtle)"
         >
-          {locale === "en" ? "Reports & Analysis" : "Reportes y análisis"}
+          {locale === "en" ? "Reports & Analysis" : tr("Reportes y análisis")}
         </Link>
       </div>
 

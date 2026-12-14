@@ -5,10 +5,17 @@ import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { InventoryView } from "../inventory-view";
 import { STOCK_SELECT, type ProductInfo, type StockRow } from "../shared";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Inventario por placa" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Inventario por placa") };
+}
 
 export default async function InventarioPage({ searchParams }: { searchParams: Promise<{ filtro?: string; vista?: string; placa?: string; tipo?: string; almacen?: string; q?: string }> }) {
+  const tr = await getTr(ERP_INVENTORY);
   const sp = await searchParams;
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const en = locale === "en";
@@ -31,10 +38,10 @@ export default async function InventarioPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6">
       <PageHeader
-        title={en ? "Current Inventory Search" : "Búsqueda de inventario"}
-        description={en ? "Search by material, serial or block (or scan a barcode). Tap a status to filter; select slabs to hold them or add them to a quote." : "Busca por material, serie o bloque (o escanea el código). Toca un estado para filtrar; elige placas para apartarlas o agregarlas a una cotización."}
+        title={en ? "Current Inventory Search" : tr("Búsqueda de inventario")}
+        description={en ? "Search by material, serial or block (or scan a barcode). Tap a status to filter; select slabs to hold them or add them to a quote." : tr("Busca por material, serie o bloque (o escanea el código). Toca un estado para filtrar; elige placas para apartarlas o agregarlas a una cotización.")}
       />
-      {stock.error && <Alert tone="danger">No se pudo cargar el inventario. Intenta de nuevo.</Alert>}
+      {stock.error && <Alert tone="danger">{tr("No se pudo cargar el inventario. Intenta de nuevo.")}</Alert>}
       <InventoryView
         key={`${sp.filtro ?? ""}-${sp.vista ?? ""}-${sp.tipo ?? ""}-${sp.almacen ?? ""}-${sp.q ?? ""}`}
         initialRows={(stock.data ?? []) as unknown as StockRow[]}

@@ -1,8 +1,11 @@
 import { Skeleton, SkeletonRows } from "@/components/ui";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
-export default function Loading() {
+export default async function Loading() {
+  const tr = await getTr(ERP_SALES);
   return (
-    <div className="space-y-6" role="status" aria-label="Cargando">
+    <div className="space-y-6" role="status" aria-label={tr("Cargando")}>
       <Skeleton className="h-3 w-32" />
       <Skeleton className="h-8 w-72" delay={60} />
       <Skeleton className="h-28 w-full rounded-2xl" delay={100} />

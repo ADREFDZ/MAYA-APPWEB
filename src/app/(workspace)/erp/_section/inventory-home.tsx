@@ -6,6 +6,10 @@ import { PRODUCT_TYPE_LABEL, formatQty, type ProductType } from "@/lib/erp/inven
 import type { Locale } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser } from "@/lib/session";
+import { getTrLoose } from "@/lib/i18n/server";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 type L = { label: string; href?: string; count?: number | null; tone?: "warning" };
 
@@ -15,6 +19,8 @@ type L = { label: string; href?: string; count?: number | null; tone?: "warning"
  * Cada número sale de la base de datos y se actualiza solo (tiempo real).
  */
 export async function InventoryHome({ user, locale }: { user: CurrentUser; locale: Locale }) {
+  const tr = await getTr(ERP_INVENTORY);
+  const tl = await getTrLoose(ERP_LABELS);
   const en = locale === "en";
   const p = user.permissions;
   const seeStock = p.has("erp.inventory.read") || p.has("erp.inventory.manage");
@@ -47,7 +53,7 @@ export async function InventoryHome({ user, locale }: { user: CurrentUser; local
   return (
     <div className="space-y-6">
       <LiveRefresh topics={["erp:inventory", "erp:catalog"]} />
-      <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{en ? "Inventory Home" : "Inicio de Inventario"}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{en ? "Inventory Home" : tr("Inicio de Inventario")}</h1>
 
       {/* Catálogo */}
       {seeCatalog && (
@@ -64,13 +70,13 @@ export async function InventoryHome({ user, locale }: { user: CurrentUser; local
       {/* Flujo principal */}
       {seeStock && (
         <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1.6fr_auto_1fr]">
-          <Card icon="ship" title={en ? "Inventory in Transit" : "En tránsito"} big={n(transit)} bigLabel={en ? "slabs" : "placas"} links={[
+          <Card icon="ship" title={en ? "Inventory in Transit" : tr("En tránsito")} big={n(transit)} bigLabel={en ? "slabs" : "placas"} links={[
             { label: en ? "List" : "Lista", href: "/erp/inventory/busqueda?filtro=transito" },
             { label: en ? "Calendar" : "Calendario" },
           ]} />
           <Arrow />
-          <Card icon="stock" title={en ? "All Inventory" : "Todo el inventario"} emphasis href="/erp/inventory/busqueda" big={n(inStock.length)} bigLabel={`${en ? "slabs" : "placas"} · ${formatQty(m2, "M2")}`} links={[
-            { label: en ? "Current Inventory Search" : "Búsqueda de inventario", href: "/erp/inventory/busqueda" },
+          <Card icon="stock" title={en ? "All Inventory" : tr("Todo el inventario")} emphasis href="/erp/inventory/busqueda" big={n(inStock.length)} bigLabel={`${en ? "slabs" : "placas"} · ${formatQty(m2, "M2")}`} links={[
+            { label: en ? "Current Inventory Search" : tr("Búsqueda de inventario"), href: "/erp/inventory/busqueda" },
             { label: en ? "Inventory Walkthrough" : "Bitácora de movimientos", href: "/erp/inventory/bitacora" },
           ]} />
           <Arrow />
@@ -97,20 +103,20 @@ export async function InventoryHome({ user, locale }: { user: CurrentUser; local
           ]} />
         )}
         {seeStock && (
-          <Card icon="location" title={en ? "Inventory by Location" : "Por ubicación"} links={((warehouses.data ?? []) as { code: string; name: string }[]).map((w) => ({
+          <Card icon="location" title={en ? "Inventory by Location" : tr("Por ubicación")} links={((warehouses.data ?? []) as { code: string; name: string }[]).map((w) => ({
             label: `${w.code} · ${w.name}`, href: `/erp/inventory/busqueda?almacen=${encodeURIComponent(w.code)}`, count: byWh[w.code] ?? 0,
           }))} />
         )}
         {seeStock && (
           <Card icon="catalog" title={en ? "Inventory by Type" : "Por tipo"} links={(Object.keys(PRODUCT_TYPE_LABEL) as ProductType[]).map((t) => ({
-            label: PRODUCT_TYPE_LABEL[t], href: `/erp/inventory/busqueda?tipo=${t}`, count: byType[t] ?? 0,
+            label: tl(PRODUCT_TYPE_LABEL[t]), href: `/erp/inventory/busqueda?tipo=${t}`, count: byType[t] ?? 0,
           }))} />
         )}
         {seeAdjust && (
           <Card icon="adjust" title={en ? "Adjustments & counts" : "Ajustes y conteos"} links={[
             { label: en ? "Inventory Adjustments" : "Ajustes de inventario", href: "/erp/inventory/ajustes", count: adjs?.count ?? 0, tone: (adjs?.count ?? 0) > 0 ? "warning" : undefined },
             { label: en ? "Physical Count" : "Conteo físico" },
-            { label: en ? "Showroom Count" : "Conteo de showroom" },
+            { label: en ? "Showroom Count" : tr("Conteo de showroom") },
           ]} />
         )}
       </div>

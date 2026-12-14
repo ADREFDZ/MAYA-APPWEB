@@ -5,10 +5,17 @@ import type { RuleRow } from "@/lib/crm/automations";
 import { loadPeople, type CrmOption } from "@/lib/crm/data";
 import { parseLayout } from "@/lib/crm/layout";
 import { AutomationsPanel, type RunRow } from "./automations-panel";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Automatizaciones" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Automatizaciones") };
+}
 
 export default async function AutomationsPage() {
+  const tr = await getTr(ADMIN);
   const user = await getCurrentUser();
   if (!user.permissions.has("crm.config.manage")) redirect("/");
   const supabase = await createClient();
@@ -39,7 +46,7 @@ export default async function AutomationsPage() {
       teams={(teams.data ?? []) as { id: string; name: string }[]}
       options={(options.data ?? []) as CrmOption[]}
       layouts={layoutByKind}
-      loadError={rules.error ? "No se pudieron cargar las automatizaciones." : null}
+      loadError={rules.error ? tr("No se pudieron cargar las automatizaciones.") : null}
     />
   );
 }

@@ -51,6 +51,10 @@ import {
 } from "@/lib/erp/inventory";
 import { deactivatePrice, savePrice, saveProduct, setProductImage, type PriceRow, type ProductRow, type SkuCode, type StockRow } from "./actions";
 import { PRICE_COLUMNS, PRODUCT_COLUMNS } from "./shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 type Option = { value: string; label: string };
 export type TypeFilter = "todos" | ProductType;
@@ -193,6 +197,8 @@ export function ProductsView({
   initialType?: TypeFilter;
   initialQuery?: string;
 }) {
+  const tr = useTr(ERP_LISTS);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [products, setProducts] = useState(initialProducts);
@@ -346,10 +352,10 @@ export function ProductsView({
   const tabTitle = applied.status === "inactivos" ? "Inactivos" : applied.kinds.length === 1 ? KIND_TITLE[applied.kinds[0]] : "Todos";
 
   const exportCsv = () => {
-    const head = ["Nombre", "AKA", "SKU", "SKU anterior", "Manejo", "Tipo/Forma", "Categoría", "Subcategoría", "Grupo", "Origen", "Espesor", "Acabado", "Color", ...(canSeePrices ? ["Rango de precio"] : []), "Proveedor preferido", "Estado"];
+    const head = ["Nombre", "AKA", "SKU", "SKU anterior", "Manejo", "Tipo/Forma", "Categoría", "Subcategoría", "Grupo", "Origen", "Espesor", "Acabado", "Color", ...(canSeePrices ? [tr("Rango de precio")] : []), "Proveedor preferido", "Estado"];
     const body = visible.map((p) => [
       p.name, (p.aliases ?? []).join(", "), p.sku, p.legacy_sku ?? "", KIND_LABEL[p.stock_kind as Kind] ?? p.stock_kind,
-      PRODUCT_TYPE_LABEL[p.product_type as ProductType] ?? p.product_type, p.category ?? "", p.material ?? "", p.collection ?? "", p.origin ?? "",
+      tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type, p.category ?? "", p.material ?? "", p.collection ?? "", p.origin ?? "",
       thicknessText(p.thickness_mm) ?? "", p.finish ?? "", p.color ?? "", ...(canSeePrices ? [priceRange(p)] : []), p.sps_supplier_name ?? "", p.is_active ? "Activo" : "Inactivo",
     ]);
     const csv = [head, ...body].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
@@ -368,25 +374,25 @@ export function ProductsView({
       {/* Panel de búsqueda (arriba, como en SPS) */}
       <Card className="space-y-4 p-5 print:hidden">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
-          <Field label="Nombre, AKA, SKU o SKU anterior" htmlFor="f-q" className="sm:col-span-2">
+          <Field label={tr("Nombre, AKA, SKU o SKU anterior")} htmlFor="f-q" className="sm:col-span-2">
             <SearchInput
               id="f-q"
               value={draft.query}
               onChange={(e) => setDraft((d) => ({ ...d, query: e.target.value }))}
-              placeholder="Buscar…"
-              aria-label="Buscar productos"
+              placeholder={tr("Buscar…")}
+              aria-label={tr("Buscar productos")}
             />
           </Field>
-          <Field label="Tipo / Forma" htmlFor="f-type">
+          <Field label={tr("Tipo / Forma")} htmlFor="f-type">
             <Select id="f-type" value={draft.type} onChange={(e) => setDraft((d) => ({ ...d, type: e.target.value as TypeFilter }))}>
-              <option value="todos">Todos</option>
-              {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{PRODUCT_TYPE_LABEL[t]}</option>)}
+              <option value="todos">{tr("Todos")}</option>
+              {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{tl(PRODUCT_TYPE_LABEL[t])}</option>)}
             </Select>
           </Field>
           {FACETS.map((f) => (
             <Field key={f.key} label={f.label} htmlFor={`f-${f.key}`}>
               <Select id={`f-${f.key}`} value={draft.facets[f.key]} onChange={(e) => setFacet(f.key, e.target.value)}>
-                <option value="">Todos</option>
+                <option value="">{tr("Todos")}</option>
                 {facetOptions(f.key).map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
               </Select>
             </Field>
@@ -395,22 +401,22 @@ export function ProductsView({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <SegmentedControl
-              label="Estado"
+              label={tr("Estado")}
               size="sm"
               value={draft.status}
               onChange={(v) => setDraft((d) => ({ ...d, status: v }))}
               options={[{ value: "activos", label: "Activos" }, { value: "inactivos", label: "Inactivos" }, { value: "ambos", label: "Ambos" }]}
             />
-            <div className="flex flex-wrap items-center gap-4" role="group" aria-label="Manejo">
+            <div className="flex flex-wrap items-center gap-4" role="group" aria-label={tr("Manejo")}>
               {KINDS.map((k) => <Checkbox key={k} label={KIND_LABEL[k]} checked={draft.kinds.includes(k)} onChange={() => toggleKind(k)} />)}
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {anyFilter && <Button variant="ghost" size="sm" onClick={listAll}>Limpiar filtros</Button>}
+            {anyFilter && <Button variant="ghost" size="sm" onClick={listAll}>{tr("Limpiar filtros")}</Button>}
           </div>
         </div>
         {/* Letras A–Z */}
-        <nav className="flex flex-wrap gap-1" aria-label="Filtrar por letra">
+        <nav className="flex flex-wrap gap-1" aria-label={tr("Filtrar por letra")}>
           {["", ...LETTERS].map((l) => (
             <button
               key={l || "all"}
@@ -437,40 +443,40 @@ export function ProductsView({
           </span>
         </p>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <Select aria-label="Columna" className="w-40" value={colFilter.field} onChange={(e) => setColFilter((c) => ({ ...c, field: e.target.value as ColField }))}>
+          <Select aria-label={tr("Columna")} className="w-40" value={colFilter.field} onChange={(e) => setColFilter((c) => ({ ...c, field: e.target.value as ColField }))}>
             {COL_FIELDS.filter((c) => canSeePrices || c.value !== "price").map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </Select>
-          <Select aria-label="Condición" className="w-36" value={colFilter.op} onChange={(e) => setColFilter((c) => ({ ...c, op: e.target.value as ColOp }))}>
+          <Select aria-label={tr("Condición")} className="w-36" value={colFilter.op} onChange={(e) => setColFilter((c) => ({ ...c, op: e.target.value as ColOp }))}>
             {COL_OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
           <Input
-            aria-label="Valor"
+            aria-label={tr("Valor")}
             className="w-40"
             value={colFilter.value}
             onChange={(e) => setColFilter((c) => ({ ...c, value: e.target.value }))}
           />
-          <Button variant="ghost" size="sm" onClick={exportCsv} disabled={!visible.length}>Excel</Button>
-          <Button variant="ghost" size="sm" onClick={() => window.print()}>Imprimir</Button>
-          {canManage && <Button size="sm" onClick={() => { setRemoteNotice(false); setEditing("new"); }}>+ Nuevo producto</Button>}
+          <Button variant="ghost" size="sm" onClick={exportCsv} disabled={!visible.length}>{tr("Excel")}</Button>
+          <Button variant="ghost" size="sm" onClick={() => window.print()}>{tr("Imprimir")}</Button>
+          {canManage && <Button size="sm" onClick={() => { setRemoteNotice(false); setEditing("new"); }}>{tr("+ Nuevo producto")}</Button>}
         </div>
       </div>
 
       <Table>
         <THead>
           <tr>
-            <TH className="w-14">Foto</TH>
-            <TH>Nombre</TH>
-            <TH>SKU</TH>
-            <TH>Manejo</TH>
-            <TH>Tipo / Forma</TH>
-            <TH>Categoría</TH>
-            <TH>Subcategoría</TH>
-            <TH>Grupo</TH>
-            <TH>Origen</TH>
-            {canSeePrices ? <TH className="text-right">Rango de precio</TH> : <TH>Espesor</TH>}
-            {canSeeInventory && <TH className="text-right">Disponible</TH>}
-            <TH>Proveedor preferido</TH>
-            <TH>Estado</TH>
+            <TH className="w-14">{tr("Foto")}</TH>
+            <TH>{tr("Nombre")}</TH>
+            <TH>{tr("SKU")}</TH>
+            <TH>{tr("Manejo")}</TH>
+            <TH>{tr("Tipo / Forma")}</TH>
+            <TH>{tr("Categoría")}</TH>
+            <TH>{tr("Subcategoría")}</TH>
+            <TH>{tr("Grupo")}</TH>
+            <TH>{tr("Origen")}</TH>
+            {canSeePrices ? <TH className="text-right">{tr("Rango de precio")}</TH> : <TH>{tr("Espesor")}</TH>}
+            {canSeeInventory && <TH className="text-right">{tr("Disponible")}</TH>}
+            <TH>{tr("Proveedor preferido")}</TH>
+            <TH>{tr("Estado")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -491,10 +497,10 @@ export function ProductsView({
                 </TD>
                 <TD className="font-mono text-xs text-(--ink-muted)">
                   {p.sku}
-                  {p.product_type === "placa" && <span className="ml-1.5 rounded bg-(--surface-subtle) px-1 font-sans text-[10px] text-(--ink-muted)" title="Se controla por placa con número de serie">S</span>}
+                  {p.product_type === "placa" && <span className="ml-1.5 rounded bg-(--surface-subtle) px-1 font-sans text-[10px] text-(--ink-muted)" title={tr("Se controla por placa con número de serie")}>S</span>}
                 </TD>
                 <TD className="text-sm">{KIND_LABEL[p.stock_kind as Kind] ?? p.stock_kind}</TD>
-                <TD className="text-sm">{PRODUCT_TYPE_LABEL[p.product_type as ProductType] ?? p.product_type}</TD>
+                <TD className="text-sm">{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type}</TD>
                 <TD className="text-sm">{p.category ?? ""}</TD>
                 <TD className="text-sm">{p.material ?? ""}</TD>
                 <TD className="text-sm">{p.collection ?? ""}</TD>
@@ -507,25 +513,25 @@ export function ProductsView({
                 {canSeeInventory && (
                   <TD className="whitespace-nowrap text-right text-sm tabular-nums">
                     {state === "sobre_pedido" ? (
-                      <span className="text-xs text-(--ink-muted)">Sobre pedido</span>
+                      <span className="text-xs text-(--ink-muted)">{tr("Sobre pedido")}</span>
                     ) : Number(s?.qty_available ?? 0) > 0 ? (
                       <>
                         {formatQty(s?.qty_available, p.unit_code)}
                         {p.product_type === "placa" && <span className="block text-xs text-(--ink-muted)">{s?.units_available} {s?.units_available === 1 ? "placa" : "placas"}</span>}
                       </>
                     ) : (
-                      <Badge tone={STOCK_STATE_TONE[state]}>{STOCK_STATE_LABEL[state]}</Badge>
+                      <Badge tone={STOCK_STATE_TONE[state]}>{tl(STOCK_STATE_LABEL[state])}</Badge>
                     )}
                   </TD>
                 )}
                 <TD className="text-sm">{p.sps_supplier_name ?? ""}</TD>
-                <TD>{p.is_active ? <Badge tone="ok">Activo</Badge> : <Badge tone="neutral">Inactivo</Badge>}</TD>
+                <TD>{p.is_active ? <Badge tone="ok">{tr("Activo")}</Badge> : <Badge tone="neutral">{tr("Inactivo")}</Badge>}</TD>
               </TR>
             );
           })}
           {!rows.length && (
             <EmptyRow colSpan={colSpan}>
-              {products.length ? "Ningún producto coincide con la búsqueda." : canManage ? "Aún no hay productos. Crea el primero o impórtalos desde SPS." : "Aún no hay productos en el catálogo."}
+              {products.length ? tr("Ningún producto coincide con la búsqueda.") : canManage ? tr("Aún no hay productos. Crea el primero o impórtalos desde SPS.") : tr("Aún no hay productos en el catálogo.")}
             </EmptyRow>
           )}
         </tbody>
@@ -533,15 +539,15 @@ export function ProductsView({
 
       {pages > 1 && (
         <div className="flex items-center justify-center gap-3 pt-1 text-sm text-(--ink-muted) print:hidden">
-          <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</Button>
+          <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>{tr("Anterior")}</Button>
           <label className="flex items-center gap-2">
-            Página
-            <Select aria-label="Página" className="w-20" value={current} onChange={(e) => setPage(Number(e.target.value))}>
+            {tr("Página")}
+            <Select aria-label={tr("Página")} className="w-20" value={current} onChange={(e) => setPage(Number(e.target.value))}>
               {Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{i + 1}</option>)}
             </Select>
             de {pages}
           </label>
-          <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Siguiente</Button>
+          <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>{tr("Siguiente")}</Button>
         </div>
       )}
       {editing && (
@@ -598,6 +604,8 @@ export function ProductDialog({
   onSaved: (row: ProductRow, isNew: boolean) => void;
   onPrice: (row: PriceRow, removed?: boolean) => void;
 }) {
+  const tr = useTr(ERP_LISTS);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const [form, setForm] = useState<FormState>(() => (product ? toForm(product) : emptyForm()));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -633,33 +641,33 @@ export function ProductDialog({
       size="lg"
       dismissible={false}
       title={product ? product.name : "Nuevo producto"}
-      description={product ? `SKU ${product.sku}` : "Los campos con * son obligatorios para este tipo de producto."}
+      description={product ? `SKU ${product.sku}` : tr("Los campos con * son obligatorios para este tipo de producto.")}
       footer={
         canManage ? (
           <div className="flex w-full items-center justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-            <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : product ? "Guardar cambios" : "Crear producto"}</Button>
+            <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
+            <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : product ? tr("Guardar cambios") : "Crear producto"}</Button>
           </div>
         ) : (
-          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+          <Button variant="secondary" onClick={onClose}>{tr("Cerrar")}</Button>
         )
       }
     >
       <div className="space-y-5">
-        {remoteNotice && <Alert tone="warning">Otra persona acaba de actualizar este producto. Cierra y vuelve a abrirlo para ver la versión más reciente antes de guardar.</Alert>}
+        {remoteNotice && <Alert tone="warning">{tr("Otra persona acaba de actualizar este producto. Cierra y vuelve a abrirlo para ver la versión más reciente antes de guardar.")}</Alert>}
 
         {product && state && (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-(--surface-subtle) px-4 py-3 text-sm">
-            <Badge tone={STOCK_STATE_TONE[state]}>{STOCK_STATE_LABEL[state]}</Badge>
-            <span>Disponible: <strong className="font-medium">{formatQty(stock?.qty_available, product.unit_code)}</strong>{stock?.units_available ? ` en ${stock.units_available} ${product.product_type === "placa" ? "placas" : "lotes"}` : ""}</span>
+            <Badge tone={STOCK_STATE_TONE[state]}>{tl(STOCK_STATE_LABEL[state])}</Badge>
+            <span>{tr("Disponible:")} <strong className="font-medium">{formatQty(stock?.qty_available, product.unit_code)}</strong>{stock?.units_available ? tr(" en {units_available} {lotes}", { units_available: stock.units_available, lotes: product.product_type === "placa" ? "placas" : "lotes" }) : ""}</span>
             {Number(stock?.qty_reserved ?? 0) > 0 && <span>Apartado o en pedido: {formatQty(stock?.qty_reserved, product.unit_code)}</span>}
             {Number(stock?.qty_transit ?? 0) > 0 && <span>En tránsito: {formatQty(stock?.qty_transit, product.unit_code)}</span>}
           </div>
         )}
         {product?.source === "sps" && (
           <p className="text-xs text-(--ink-muted)">
-            Viene del catálogo de SPS{product.sps_supplier_name ? ` · proveedor en SPS: ${product.sps_supplier_name}` : ""}
-            {product.aliases?.length ? ` · también se llama: ${product.aliases.join(", ")}` : ""}. Al volver a importar se actualiza por SKU; lo que corrijas aquí de material, acabado, espesor o medidas se respeta.
+            Viene del catálogo de SPS{product.sps_supplier_name ? tr(" · proveedor en SPS: {sps_supplier_name}", { sps_supplier_name: product.sps_supplier_name }) : ""}
+            {product.aliases?.length ? tr(" · también se llama: {aliases}", { aliases: product.aliases.join(", ") }) : ""}. Al volver a importar se actualiza por SKU; lo que corrijas aquí de material, acabado, espesor o medidas se respeta.
           </p>
         )}
 
@@ -668,13 +676,13 @@ export function ProductDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           {product ? (
-            <Field label="SKU" htmlFor="p-sku" hint={product.sku_generated ? "Generado por MAYA Systems. No se cambia." : "SKU de SPS. No se cambia."}>
+            <Field label={tr("SKU")} htmlFor="p-sku" hint={product.sku_generated ? tr("Generado por MAYA Systems. No se cambia.") : tr("SKU de SPS. No se cambia.")}>
               <Input id="p-sku" value={product.sku} readOnly disabled className="font-mono" />
             </Field>
           ) : null}
           {text("name", "Nombre *")}
-          {product && text("legacy_sku", "SKU anterior", { placeholder: "SKU de SPS o del archivo V2" }, "Se puede buscar por este SKU.")}
-          <Field label="Tipo *" htmlFor="p-type" error={errors.product_type}>
+          {product && text("legacy_sku", "SKU anterior", { placeholder: tr("SKU de SPS o del archivo V2") }, tr("Se puede buscar por este SKU."))}
+          <Field label={tr("Tipo *")} htmlFor="p-type" error={errors.product_type}>
             <Select
               id="p-type"
               value={form.product_type}
@@ -684,47 +692,47 @@ export function ProductDialog({
                 setForm((f) => ({ ...f, product_type: t, unit_code: product ? f.unit_code : DEFAULT_UNIT[t] }));
               }}
             >
-              {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{PRODUCT_TYPE_LABEL[t]}</option>)}
+              {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{tl(PRODUCT_TYPE_LABEL[t])}</option>)}
             </Select>
           </Field>
-          <Field label="Unidad *" htmlFor="p-unit" error={errors.unit_code} hint="Unidad en la que se controla el inventario.">
+          <Field label={tr("Unidad *")} htmlFor="p-unit" error={errors.unit_code} hint={tr("Unidad en la que se controla el inventario.")}>
             <Select id="p-unit" value={form.unit_code} disabled={readOnly} onChange={(e) => set("unit_code", e.target.value)}>
               {units.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
             </Select>
           </Field>
-          <Field label="Cómo se maneja" htmlFor="p-kind" hint="«Stock» = MAYA lo mantiene en bodega (Stock en SPS). «Sobre pedido» = se pide cuando se vende (Non Stock).">
+          <Field label={tr("Cómo se maneja")} htmlFor="p-kind" hint={tr("«Stock» = MAYA lo mantiene en bodega (Stock en SPS). «Sobre pedido» = se pide cuando se vende (Non Stock).")}>
             <Select id="p-kind" value={form.stock_kind} disabled={readOnly} onChange={(e) => set("stock_kind", e.target.value)}>
-              {STOCK_KINDS.map((k) => <option key={k} value={k}>{STOCK_KIND_LABEL[k]}</option>)}
+              {STOCK_KINDS.map((k) => <option key={k} value={k}>{tl(STOCK_KIND_LABEL[k])}</option>)}
             </Select>
           </Field>
           {text(
             "reorder_min_qty",
-            `Mínimo para resurtir (${unitShort})`,
-            { inputMode: "decimal", placeholder: "Vacío = no se resurte" },
-            "Si lo llenas, avisa «Por resurtir» cuando lo disponible llegue a este mínimo. Déjalo vacío en materiales que ya no se piden.",
+            tr("Mínimo para resurtir ({unitShort})", { unitShort: unitShort }),
+            { inputMode: "decimal", placeholder: tr("Vacío = no se resurte") },
+            tr("Si lo llenas, avisa «Por resurtir» cuando lo disponible llegue a este mínimo. Déjalo vacío en materiales que ya no se piden."),
           )}
-          {text("material", "Material", { placeholder: "Ej. Mármol, Cuarcita, Granito" })}
-          {text("collection", "Colección", { placeholder: "Ej. ALEXIA, URBAN CHIC" })}
+          {text("material", "Material", { placeholder: tr("Ej. Mármol, Cuarcita, Granito") })}
+          {text("collection", tr("Colección"), { placeholder: "Ej. ALEXIA, URBAN CHIC" })}
           <Field label={required.has("finish") ? "Acabado *" : "Acabado"} htmlFor="p-finish" error={errors.finish}>
             <Input id="p-finish" list="maya-finishes" value={form.finish} disabled={readOnly} onChange={(e) => set("finish", e.target.value)} aria-invalid={!!errors.finish} />
             <datalist id="maya-finishes">{FINISHES.map((f) => <option key={f} value={f} />)}</datalist>
           </Field>
-          {text("origin", "Origen", { placeholder: "País", list: "maya-countries" })}
+          {text("origin", "Origen", { placeholder: tr("País"), list: "maya-countries" })}
           <datalist id="maya-countries">{ORIGIN_COUNTRIES.map((c) => <option key={c.label} value={c.label} />)}</datalist>
           {text("thickness_mm", "Espesor (mm)", { inputMode: "decimal" })}
           {text("color", "Color")}
           {text("category", "Categoría")}
           {text("weight_kg", "Peso (kg)", { inputMode: "decimal" })}
-          {text("default_length_cm", "Largo típico (cm)", { inputMode: "decimal" })}
-          {text("default_width_cm", "Ancho típico (cm)", { inputMode: "decimal" })}
+          {text("default_length_cm", tr("Largo típico (cm)"), { inputMode: "decimal" })}
+          {text("default_width_cm", tr("Ancho típico (cm)"), { inputMode: "decimal" })}
         </div>
         <OriginMap origin={form.origin} />
-        <Field label="Notas" htmlFor="p-notes" error={errors.notes}>
+        <Field label={tr("Notas")} htmlFor="p-notes" error={errors.notes}>
           <Textarea id="p-notes" value={form.notes} disabled={readOnly} onChange={(e) => set("notes", e.target.value)} />
         </Field>
         {product && canManage && (
           <Checkbox
-            label="Archivar: lo quita del catálogo sin borrarlo (para productos dados de alta por error, no para los que no tienen existencia)"
+            label={tr("Archivar: lo quita del catálogo sin borrarlo (para productos dados de alta por error, no para los que no tienen existencia)")}
             checked={!form.is_active}
             onChange={(e) => set("is_active", !e.target.checked)}
           />
@@ -733,7 +741,7 @@ export function ProductDialog({
         {product && canSeePrices && (
           <PricesEditor product={product} prices={prices} units={units} currencies={currencies} canManage={canManage} onPrice={onPrice} />
         )}
-        {!product && canSeePrices && <p className="text-xs text-(--ink-muted)">El precio de lista se agrega después de crear el producto.</p>}
+        {!product && canSeePrices && <p className="text-xs text-(--ink-muted)">{tr("El precio de lista se agrega después de crear el producto.")}</p>}
       </div>
     </Dialog>
   );
@@ -754,6 +762,7 @@ function PricesEditor({
   canManage: boolean;
   onPrice: (row: PriceRow, removed?: boolean) => void;
 }) {
+  const tr = useTr(ERP_LISTS);
   const toast = useToast();
   const [currency, setCurrency] = useState(currencies.includes("USD") ? "USD" : currencies[0] ?? "MXN");
   const [unit, setUnit] = useState(product.unit_code);
@@ -772,8 +781,8 @@ function PricesEditor({
   return (
     <div className="space-y-3 rounded-2xl border border-(--border-card) p-4">
       <div>
-        <h3 className="text-sm font-medium text-(--ink)">Precio de lista</h3>
-        <p className="text-xs text-(--ink-muted)">Uno por moneda. Las demás listas (por ejemplo para arquitectos) se agregan cuando Ventas las defina.</p>
+        <h3 className="text-sm font-medium text-(--ink)">{tr("Precio de lista")}</h3>
+        <p className="text-xs text-(--ink-muted)">{tr("Uno por moneda. Las demás listas (por ejemplo para arquitectos) se agregan cuando Ventas las defina.")}</p>
       </div>
       {prices.length ? (
         <ul className="divide-y divide-(--border-card)">
@@ -794,31 +803,31 @@ function PricesEditor({
                     })
                   }
                 >
-                  Quitar
+                  {tr("Quitar")}
                 </Button>
               )}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-(--ink-muted)">Sin precio de lista.</p>
+        <p className="text-sm text-(--ink-muted)">{tr("Sin precio de lista.")}</p>
       )}
       {canManage && (
         <div className="grid gap-2 sm:grid-cols-[110px_130px_1fr_auto] sm:items-end">
-          <Field label="Moneda" htmlFor="pr-cur">
+          <Field label={tr("Moneda")} htmlFor="pr-cur">
             <Select id="pr-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>
               {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </Field>
-          <Field label="Por" htmlFor="pr-unit">
+          <Field label={tr("Por")} htmlFor="pr-unit">
             <Select id="pr-unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
               {units.map((u) => <option key={u.value} value={u.value}>{UNIT_SHORT[u.value] ?? u.value}</option>)}
             </Select>
           </Field>
-          <Field label="Precio" htmlFor="pr-price">
+          <Field label={tr("Precio")} htmlFor="pr-price">
             <Input id="pr-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
           </Field>
-          <Button variant="secondary" onClick={add} disabled={pending || !price}>Guardar precio</Button>
+          <Button variant="secondary" onClick={add} disabled={pending || !price}>{tr("Guardar precio")}</Button>
         </div>
       )}
     </div>
@@ -841,11 +850,12 @@ function SkuGenerator({
   disabled: boolean;
   onChange: (key: SkuPartKey, code: string, name: string) => void;
 }) {
+  const tr = useTr(ERP_LISTS);
   const base = skuBase(form);
   return (
     <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-medium text-(--ink)">SKU</h3>
+        <h3 className="text-sm font-medium text-(--ink)">{tr("SKU")}</h3>
         <p className="font-mono text-sm tabular-nums text-(--ink)">
           {SKU_PARTS.map((p) => (form[p.key] ? form[p.key] : "·".repeat(p.digits))).join(" ")} <span className="text-(--ink-muted)">···</span>
         </p>
@@ -859,7 +869,7 @@ function SkuGenerator({
               disabled={disabled}
               onChange={(e) => onChange(p.key, e.target.value, codes.find((c) => c.kind === p.kind && c.code === e.target.value)?.name ?? "")}
             >
-              <option value="">Elige…</option>
+              <option value="">{tr("Elige…")}</option>
               {codes.filter((c) => c.kind === p.kind).map((c) => (
                 <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
               ))}
@@ -868,7 +878,7 @@ function SkuGenerator({
         ))}
       </div>
       <p className="text-xs text-(--ink-muted)">
-        {base ? `Código base ${base}. ` : ""}El consecutivo (últimos 3 dígitos) se asigna al guardar y el SKU ya no cambia.
+        {base ? tr("Código base {base}. ", { base: base }) : ""}El consecutivo (últimos 3 dígitos) se asigna al guardar y el SKU ya no cambia.
       </p>
     </section>
   );
@@ -888,11 +898,12 @@ function fillFromSku(f: FormState, key: SkuPartKey, name: string): FormState {
  * miniatura hechas en el navegador. Si algo falla, se borra lo que alcanzó a subir.
  */
 function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; canManage: boolean; onSaved: (path: string) => void }) {
+  const tr = useTr(ERP_LISTS);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15 * 1024 * 1024) return void toast.error("Usa una foto JPG, PNG o WebP de máximo 15 MB.");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15 * 1024 * 1024) return void toast.error(tr("Usa una foto JPG, PNG o WebP de máximo 15 MB."));
     setBusy(true);
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = `${product.id}/${Date.now()}.${ext}`;
@@ -907,7 +918,7 @@ function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; can
     try {
       copies = { lg: await makeCopy(file, PHOTO_COPIES.lg.max, PHOTO_COPIES.lg.quality), sm: await makeCopy(file, PHOTO_COPIES.sm.max, PHOTO_COPIES.sm.quality) };
     } catch {
-      return void fail("No se pudo leer la foto. Prueba con otra.");
+      return void fail(tr("No se pudo leer la foto. Prueba con otra."));
     }
     const parts: [string, Blob, string][] = [
       [path, file, file.type],
@@ -916,7 +927,7 @@ function PhotoEditor({ product, canManage, onSaved }: { product: ProductRow; can
     ];
     for (const [to, blob, contentType] of parts) {
       const { error } = await bucket.upload(to, blob, { contentType, upsert: false, cacheControl: "31536000" });
-      if (error) return void fail("No se pudo subir la foto.");
+      if (error) return void fail(tr("No se pudo subir la foto."));
       uploaded.push(to);
     }
     const r = await setProductImage(product.id, path);

@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { cn } from "./cn";
 import { SPRING } from "@/lib/motion";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 export type FacetOption = { value: string; label: string; count: number; color?: string; leading?: React.ReactNode };
 
@@ -37,6 +39,7 @@ export function FacetList({
   maxHeight?: number;
   className?: string;
 }) {
+  const tr = useTr(UI);
   const [q, setQ] = useState("");
   const shown = useMemo(() => (q ? options.filter((o) => norm(o.label).includes(norm(q))) : options), [options, q]);
   const active = selected.length;
@@ -51,7 +54,7 @@ export function FacetList({
             onClick={onClear}
             className="rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium tabular-nums !text-white transition-opacity hover:opacity-80"
             style={{ animation: `maya-pop ${SPRING.bouncy.ms}ms ${SPRING.bouncy.ease}` }}
-            title="Quitar este filtro"
+            title={tr("Quitar este filtro")}
           >
             {active} ✕
           </button>
@@ -64,14 +67,14 @@ export function FacetList({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar…"
-            aria-label={`Buscar en ${title}`}
+            placeholder={tr("Buscar…")}
+            aria-label={tr("Buscar en {title}", { title: title })}
             className="h-8 w-full rounded-lg bg-(--surface-canvas) px-2.5 text-xs text-(--ink) outline-none placeholder:text-(--ink-muted) focus:bg-white focus:ring-1 focus:ring-(--border-card)"
           />
         </div>
       )}
       <div className="overflow-y-auto overscroll-contain px-1.5 pb-1.5" style={{ maxHeight }}>
-        {shown.length === 0 && <p className="px-2 py-3 text-center text-[11px] text-(--ink-muted)">Sin resultados</p>}
+        {shown.length === 0 && <p className="px-2 py-3 text-center text-[11px] text-(--ink-muted)">{tr("Sin resultados")}</p>}
         {shown.map((o) => {
           const on = selected.includes(o.value);
           return (

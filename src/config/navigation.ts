@@ -40,6 +40,7 @@ export type NavItem = {
   icon?: IconName;
   /** Texto corto para las tarjetas del panel de administración. */
   description?: string;
+  descriptionEn?: string;
 };
 
 export type SpaceKey = "inicio" | "crm" | "erp" | "admin";
@@ -78,6 +79,7 @@ export const SPACES: Space[] = [
     key: "erp",
     label: "ERP",
     title: "ERP · Operación",
+    titleEn: "ERP · Operations",
     icon: "erp",
     match: ["/erp"],
     items: [
@@ -99,58 +101,72 @@ export const ADMIN_ITEMS: NavItem[] = [
   {
     href: "/admin/usuarios",
     label: "Usuarios y permisos",
+    labelEn: "Users & permissions",
     ready: true,
     permission: "admin.users.read",
     icon: "users",
     description: "Alta de personas, roles, accesos y contraseñas temporales.",
+    descriptionEn: "Add people, roles, access and temporary passwords.",
   },
   {
     href: "/admin/roles",
     label: "Roles y permisos",
+    labelEn: "Roles & permissions",
     ready: true,
     permission: "admin.users.read",
     icon: "shield",
     description: "Qué puede ver y hacer cada rol: ventas, operaciones, compras, almacén y finanzas.",
+    descriptionEn: "What each role can see and do: sales, operations, purchasing, warehouse and finance.",
   },
   {
     href: "/admin/catalogos",
     label: "Catálogos generales",
+    labelEn: "General catalogs",
     ready: true,
     permission: ["erp.config.manage", "admin.config.manage", "finance.fx.manage"],
     icon: "catalog",
     description: "Monedas y tipo de cambio, unidades, condiciones de pago, impuestos, folios y motivos de ajuste.",
+    descriptionEn: "Currencies and exchange rates, units, payment terms, taxes, folios and adjustment reasons.",
   },
   {
     href: "/admin/equipos",
     label: "Equipos",
+    labelEn: "Teams",
     ready: true,
     permission: "crm.config.manage",
     icon: "accounts",
     description: "Vendedores y otros equipos para filtros y automatizaciones.",
+    descriptionEn: "Salespeople and other teams for filters and automations.",
   },
   {
     href: "/admin/automatizaciones",
     label: "Automatizaciones",
+    labelEn: "Automations",
     ready: true,
     permission: "crm.config.manage",
     icon: "automation",
     description: "Reglas «cuando… entonces…» para Leads y Deals, con historial.",
+    descriptionEn: "“When… then…” rules for Leads and Deals, with history.",
   },
   {
     href: "/admin/crm",
     label: "Listas del CRM",
+    labelEn: "CRM lists",
     ready: true,
     permission: "crm.config.manage",
     icon: "lists",
     description: "Orígenes, tipos de cliente, motivos y demás opciones.",
+    descriptionEn: "Sources, client types, reasons and other options.",
   },
   {
     href: "/admin/whatsapp",
     label: "WhatsApp",
+    labelEn: "WhatsApp",
     ready: true,
     permission: "crm.config.manage",
     icon: "whatsapp",
     description: "Bandeja de solicitudes, responsables y mensajes del bot.",
+    descriptionEn: "Request inbox, owners and bot messages.",
   },
 ];
 

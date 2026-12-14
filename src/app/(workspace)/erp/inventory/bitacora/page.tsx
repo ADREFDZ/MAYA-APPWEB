@@ -4,10 +4,17 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { MOVEMENT_SELECT, type MovementRow } from "../shared";
 import { MovementsView } from "./movements-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Bitácora de movimientos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Bitácora de movimientos") };
+}
 
 export default async function BitacoraPage() {
+  const tr = await getTr(ERP_INVENTORY);
   const user = await getCurrentUser();
   if (!(user.permissions.has("erp.inventory.read") || user.permissions.has("erp.inventory.manage"))) redirect("/");
 
@@ -30,10 +37,10 @@ export default async function BitacoraPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Bitácora de movimientos"
-        description="Cada entrada, salida, ajuste y cambio de lugar, con quién y cuándo. No se edita ni se borra: los errores se corrigen con un ajuste."
+        title={tr("Bitácora de movimientos")}
+        description={tr("Cada entrada, salida, ajuste y cambio de lugar, con quién y cuándo. No se edita ni se borra: los errores se corrigen con un ajuste.")}
       />
-      {moves.error && <Alert tone="danger">No se pudo cargar la bitácora. Intenta de nuevo.</Alert>}
+      {moves.error && <Alert tone="danger">{tr("No se pudo cargar la bitácora. Intenta de nuevo.")}</Alert>}
       <MovementsView
         initialRows={(moves.data ?? []) as unknown as MovementRow[]}
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]))}

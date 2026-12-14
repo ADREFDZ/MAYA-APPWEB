@@ -7,12 +7,19 @@ import { ProductsView } from "./products-view";
 import { PRICE_COLUMNS, PRODUCT_COLUMNS } from "./shared";
 import { PRODUCT_TYPES, type ProductType } from "@/lib/erp/inventory";
 import type { PriceRow, ProductRow, SkuCode, StockRow } from "./actions";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Catálogo de productos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Catálogo de productos") };
+}
 
 const READERS = ["erp.catalog.read", "erp.catalog.manage", "erp.inventory.read", "erp.inventory.manage"];
 
 export default async function CatalogoPage({ searchParams }: { searchParams: Promise<{ kind?: string; nuevo?: string; tipo?: string; q?: string }> }) {
+  const tr = await getTr(ERP_LISTS);
   const { kind, nuevo, tipo, q } = await searchParams;
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const en = locale === "en";
@@ -36,9 +43,9 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader
         title={en ? "Products" : "Productos"}
-        description={en ? "Every material with its data and list price. Status comes from stock: in stock, to reorder, out of stock or non stock." : "Cada material con sus datos y su precio de lista. El estado sale de la existencia: con existencia, por resurtir, sin existencia o sobre pedido."}
+        description={en ? "Every material with its data and list price. Status comes from stock: in stock, to reorder, out of stock or non stock." : tr("Cada material con sus datos y su precio de lista. El estado sale de la existencia: con existencia, por resurtir, sin existencia o sobre pedido.")}
       />
-      {products.error && <Alert tone="danger">No se pudo cargar el catálogo. Intenta de nuevo.</Alert>}
+      {products.error && <Alert tone="danger">{tr("No se pudo cargar el catálogo. Intenta de nuevo.")}</Alert>}
       <ProductsView
         key={`${kind ?? ""}-${nuevo ?? ""}-${tipo ?? ""}-${q ?? ""}`}
         initialType={tipo && (PRODUCT_TYPES as readonly string[]).includes(tipo) ? (tipo as ProductType) : "todos"}

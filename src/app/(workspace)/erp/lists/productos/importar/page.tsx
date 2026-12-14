@@ -4,10 +4,17 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { ImportView, type ImportLog } from "./import-view";
 import type { ExistingProduct } from "@/lib/erp/sps-catalog";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Importar catálogo desde SPS" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Importar catálogo desde SPS") };
+}
 
 export default async function ImportarCatalogoPage() {
+  const tr = await getTr(ERP_LISTS);
   const user = await getCurrentUser();
   if (!user.permissions.has("erp.catalog.manage")) redirect("/erp/lists/productos");
 
@@ -25,8 +32,8 @@ export default async function ImportarCatalogoPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Importar desde SPS"
-        description="Sube el Excel tal como lo exporta SPS. Antes de guardar ves qué productos son nuevos, cuáles cambian y cuáles parecen repetidos. Se actualiza por SKU, así que importar el mismo archivo otra vez no duplica nada."
+        title={tr("Importar desde SPS")}
+        description={tr("Sube el Excel tal como lo exporta SPS. Antes de guardar ves qué productos son nuevos, cuáles cambian y cuáles parecen repetidos. Se actualiza por SKU, así que importar el mismo archivo otra vez no duplica nada.")}
       />
       <ImportView existing={(products.data ?? []) as ExistingProduct[]} imports={(imports.data ?? []) as ImportLog[]} />
     </div>

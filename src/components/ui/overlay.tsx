@@ -4,6 +4,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
 import { SPRING, prefersReducedMotion, useEscape, useFocusTrap, usePresence, useScrollLock, useStableId } from "@/lib/motion";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 /**
  * true solo en el navegador y después de la hidratación. Evita el error de hidratación cuando un
@@ -47,6 +49,7 @@ export function Dialog({
   /** Sin encabezado (confirmaciones): el título va dentro del contenido; se usa como etiqueta accesible. */
   bare?: boolean;
 }) {
+  const tr = useTr(UI);
   const { mounted, visible } = usePresence(open, 180);
   const hydrated = useHydrated();
   const trap = useFocusTrap(open);
@@ -90,7 +93,7 @@ export function Dialog({
             </h2>
             {description && <p className="mt-1 text-sm text-(--ink-muted)">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="-mr-2 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)">
+          <button type="button" onClick={onClose} aria-label={tr("Cerrar")} className="-mr-2 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)">
             {closeIcon}
           </button>
         </header>}
@@ -130,6 +133,7 @@ export function Drawer({
   width?: string;
   label?: string;
 }) {
+  const tr = useTr(UI);
   const { mounted, visible } = usePresence(open, 220);
   const hydrated = useHydrated();
   const trap = useFocusTrap(open);
@@ -195,7 +199,7 @@ export function Drawer({
           {header ?? (
             <div className="flex items-center justify-between gap-3 border-b border-(--border-card) px-6 py-4">
               <h2 className="truncate text-base font-medium text-(--ink)">{title}</h2>
-              <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-8 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
+              <button type="button" onClick={onClose} aria-label={tr("Cerrar")} className="flex size-8 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
                 {closeIcon}
               </button>
             </div>

@@ -1,13 +1,18 @@
 import { Alert, Button, Field, Input, MayaLogo } from "@/components/ui";
 import { signIn } from "./actions";
+import { getTr } from "@/lib/i18n/server";
+import { PROFILE } from "@/lib/i18n/phrases/profile";
 
-export const metadata = { title: "Entrar" };
+export async function generateMetadata() {
+  return { title: (await getTr(PROFILE))("Entrar") };
+}
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  const tr = await getTr(PROFILE);
   const { error } = await searchParams;
 
   return (
@@ -17,8 +22,8 @@ export default async function LoginPage({
         <div>
           <p className="type-data text-ink-muted">Stone Imports</p>
           <p className="mt-3 max-w-sm text-highlight">
-            Clientes, inventario por placa, ventas y cobranza en un solo
-            sistema.
+            {tr("Clientes, inventario por placa, ventas y cobranza en un solo")}
+            {tr("sistema.")}
           </p>
         </div>
         <p className="type-data text-ink-muted">MAYA</p>
@@ -31,10 +36,10 @@ export default async function LoginPage({
           </div>
           <div>
             <p className="type-data text-ink-muted">MAYA</p>
-            <h1 className="mt-1 text-title">Entrar</h1>
+            <h1 className="mt-1 text-title">{tr("Entrar")}</h1>
           </div>
 
-          <Field label="Correo" htmlFor="email">
+          <Field label={tr("Correo")} htmlFor="email">
             <Input
               id="email"
               name="email"
@@ -44,7 +49,7 @@ export default async function LoginPage({
             />
           </Field>
 
-          <Field label="Contraseña" htmlFor="password">
+          <Field label={tr("Contraseña")} htmlFor="password">
             <Input
               id="password"
               name="password"
@@ -57,7 +62,7 @@ export default async function LoginPage({
           {error && <Alert tone="danger">{error}</Alert>}
 
           <Button type="submit" className="w-full">
-            Entrar
+            {tr("Entrar")}
           </Button>
         </form>
       </section>

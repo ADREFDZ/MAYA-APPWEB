@@ -8,11 +8,16 @@ import { computeErpSales, type DErpDeal, type DOrder, type DPayment, type DRate 
 import { ERP_ENABLED } from "@/config/features";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { DashboardView } from "@/components/crm/dashboard/dashboard-view";
+import { getTr } from "@/lib/i18n/server";
+import { CRM_PAGES } from "@/lib/i18n/phrases/crm-pages";
 
-export const metadata = { title: "Tablero" };
+export async function generateMetadata() {
+  return { title: (await getTr(CRM_PAGES))("Tablero") };
+}
 
 /** Tablero de dirección: solo administración, dirección y gerencia de ventas (crm.config.manage). */
 export default async function TableroPage({ searchParams }: { searchParams: Promise<{ periodo?: string; vendedor?: string; dias?: string }> }) {
+  const tr = await getTr(CRM_PAGES);
   const [sp, user, supabase] = await Promise.all([searchParams, getCurrentUser(), createClient()]);
   if (!user.permissions.has("crm.config.manage") && !user.permissions.has("admin.users.manage")) redirect("/crm/leads");
 
@@ -80,7 +85,7 @@ export default async function TableroPage({ searchParams }: { searchParams: Prom
         sellers={people.sellers}
         options={(opts.data ?? []) as CrmOption[]}
         erp={erp}
-        error={l.error || d.error ? "No se pudieron cargar todos los datos." : null}
+        error={l.error || d.error ? tr("No se pudieron cargar todos los datos.") : null}
       />
     </>
   );

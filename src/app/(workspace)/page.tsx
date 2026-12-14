@@ -10,8 +10,17 @@ import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { ERP_ENABLED } from "@/config/features";
 import { periodRange } from "@/lib/crm/dashboard";
 import { computeErpSales, type DOrder, type DPayment, type DRate } from "@/lib/crm/dashboard-erp";
+import { INTL_LOCALE, makeTr, trLoose, type Locale, type Tr } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n/server";
+import { HOME } from "@/lib/i18n/phrases/home";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
+import { getTr } from "@/lib/i18n/server";
 
-export const metadata = { title: "Inicio" };
+type T = Tr<typeof HOME>;
+
+export async function generateMetadata() {
+  return { title: makeTr(HOME, await getLocale())("Inicio") };
+}
 
 const OPEN_LEADS = ["por_contactar", "contactado_sin_respuesta", "contactado_con_respuesta", "calificado"];
 const OPEN_DEALS = ["cotizacion_solicitada", "cotizacion_enviada", "en_negociacion", "en_pausa"];
@@ -23,7 +32,7 @@ type AlertRow = { id: string; entity: string; name: string; owner_id: string | n
 type Persona = "direccion" | "gerencia" | "vendedor" | "marketing" | "operaciones" | "compras" | "almacen" | "finanzas" | "general";
 
 const mxDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const money = (n: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
+const money = (n: number, locale: Locale = "es") => new Intl.NumberFormat(INTL_LOCALE[locale], { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
 
 function personaOf(codes: Set<string>): Persona {
   if (codes.has("direccion") || codes.has("admin_sistema")) return "direccion";
@@ -46,7 +55,9 @@ function personaOf(codes: Set<string>): Persona {
  * - Compras, almacén y finanzas: sus módulos del ERP (llegan en la siguiente fase).
  */
 export default async function Home() {
-  const user = await getCurrentUser();
+  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
+  const tr = makeTr(HOME, locale);
+  const L = (s: string) => trLoose(CRM_CONFIG, s, locale);
   const access = spaceAccess(user.permissions);
   const persona = personaOf(new Set(user.roles.map((r) => r.code)));
   const first = user.fullName ? user.fullName.split(" ")[0] : "";
@@ -102,43 +113,43 @@ export default async function Home() {
   const kpis: Kpi[] =
     persona === "vendedor"
       ? [
-          { label: "Seguimientos pendientes", value: alerts.length, context: overdue.length ? `${overdue.length} vencidos` : "Nada vencido", href: "/crm/seguimiento", icon: "follow" },
+          { label: tr("Seguimientos pendientes"), value: alerts.length, context: overdue.length ? tr("{n} vencidos", { n: overdue.length }) : tr("Nada vencido"), href: "/crm/seguimiento", icon: "follow" },
           ...(sellerErp
             ? ([
-                { label: "Mis deals abiertos", value: openDeals.length, context: `${activeLeads.length} leads activos`, href: "/crm/deals", icon: "deals" },
-                { label: "Vendido este mes", value: sellerErp.sold.mxn, format: "money", context: `${sellerErp.sold.count} pedidos confirmados (sin IVA)`, href: "/erp/sales/pedidos", icon: "finance" },
-                { label: "Cobrado este mes", value: sellerErp.paid.mxn, format: "money", context: sellerErp.pending.count ? `${sellerErp.pending.count} pedidos esperando anticipo` : "Anticipos y pagos (con IVA)", href: "/erp/sales/pedidos", icon: "finance" },
+                { label: tr("Mis deals abiertos"), value: openDeals.length, context: tr("{n} leads activos", { n: activeLeads.length }), href: "/crm/deals", icon: "deals" },
+                { label: tr("Vendido este mes"), value: sellerErp.sold.mxn, format: "money", context: tr("{n} pedidos confirmados (sin IVA)", { n: sellerErp.sold.count }), href: "/erp/sales/pedidos", icon: "finance" },
+                { label: tr("Cobrado este mes"), value: sellerErp.paid.mxn, format: "money", context: sellerErp.pending.count ? tr("{n} pedidos esperando anticipo", { n: sellerErp.pending.count }) : tr("Anticipos y pagos (con IVA)"), href: "/erp/sales/pedidos", icon: "finance" },
               ] as Kpi[])
             : ([
-                { label: "Mis leads activos", value: activeLeads.length, context: `${newLeadsWeek.length} nuevos esta semana`, href: "/crm/leads", icon: "leads" },
-                { label: "Mis deals abiertos", value: openDeals.length, context: "Cotización a negociación", href: "/crm/deals", icon: "deals" },
-                { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals ganados (sin IVA)`, href: "/crm/deals", icon: "finance" },
+                { label: tr("Mis leads activos"), value: activeLeads.length, context: tr("{n} nuevos esta semana", { n: newLeadsWeek.length }), href: "/crm/leads", icon: "leads" },
+                { label: tr("Mis deals abiertos"), value: openDeals.length, context: tr("Cotización a negociación"), href: "/crm/deals", icon: "deals" },
+                { label: tr("Ganado este mes"), value: wonValue, format: "money", context: tr("{n} deals ganados (sin IVA)", { n: wonMonth.length }), href: "/crm/deals", icon: "finance" },
               ] as Kpi[])),
         ]
       : persona === "marketing"
         ? [
-            { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: "Todos los orígenes", href: "/crm/leads", icon: "leads" },
-            { label: "Leads este mes", value: leads.filter((l) => mxDay(l.created_at).startsWith(month)).length, context: "Desde el día 1", href: "/crm/leads", icon: "leads" },
-            { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/crm/deals", icon: "deals" },
-            { label: "Leads activos", value: activeLeads.length, context: "En seguimiento por ventas", href: "/crm/leads", icon: "follow" },
+            { label: tr("Leads nuevos (7 días)"), value: newLeadsWeek.length, context: tr("Todos los orígenes"), href: "/crm/leads", icon: "leads" },
+            { label: tr("Leads este mes"), value: leads.filter((l) => mxDay(l.created_at).startsWith(month)).length, context: tr("Desde el día 1"), href: "/crm/leads", icon: "leads" },
+            { label: tr("Conversión a Deal"), value: conversion, format: "percent", context: tr("Leads de los últimos 90 días"), href: "/crm/deals", icon: "deals" },
+            { label: tr("Leads activos"), value: activeLeads.length, context: tr("En seguimiento por ventas"), href: "/crm/leads", icon: "follow" },
           ]
         : [
-            { label: "Ganado este mes", value: wonValue, format: "money", context: `${wonMonth.length} deals (sin IVA)`, href: "/crm/deals", icon: "finance" },
-            { label: "En juego", value: pipeline, format: "money", context: "Cotización enviada y negociación", href: "/crm/deals", icon: "deals" },
+            { label: tr("Ganado este mes"), value: wonValue, format: "money", context: tr("{n} deals (sin IVA)", { n: wonMonth.length }), href: "/crm/deals", icon: "finance" },
+            { label: tr("En juego"), value: pipeline, format: "money", context: tr("Cotización enviada y negociación"), href: "/crm/deals", icon: "deals" },
             persona === "direccion"
-              ? { label: "Conversión a Deal", value: conversion, format: "percent", context: "Leads de los últimos 90 días", href: "/crm/leads", icon: "leads" }
-              : { label: "Leads nuevos (7 días)", value: newLeadsWeek.length, context: `${activeLeads.length} activos en total`, href: "/crm/leads", icon: "leads" },
-            { label: "Seguimientos vencidos", value: overdue.length, context: `${alerts.length} pendientes en el equipo`, href: "/crm/seguimiento", icon: "follow" },
+              ? { label: tr("Conversión a Deal"), value: conversion, format: "percent", context: tr("Leads de los últimos 90 días"), href: "/crm/leads", icon: "leads" }
+              : { label: tr("Leads nuevos (7 días)"), value: newLeadsWeek.length, context: tr("{n} activos en total", { n: activeLeads.length }), href: "/crm/leads", icon: "leads" },
+            { label: tr("Seguimientos vencidos"), value: overdue.length, context: tr("{n} pendientes en el equipo", { n: alerts.length }), href: "/crm/seguimiento", icon: "follow" },
           ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" })}
-        title={first ? `Hola, ${first}` : "Hola"}
+        eyebrow={new Date().toLocaleDateString(INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" })}
+        title={first ? tr("Hola, {name}", { name: first }) : tr("Hola")}
       />
 
-      {user.roles.length === 0 && <Alert tone="warning">Tu usuario todavía no tiene un rol. Pide a un administrador que te lo asigne en Administración → Usuarios y permisos.</Alert>}
+      {user.roles.length === 0 && <Alert tone="warning">{tr("Tu usuario todavía no tiene un rol. Pide a un administrador que te lo asigne en Administración → Usuarios y permisos.")}</Alert>}
 
       {crm && (
         <>
@@ -149,9 +160,9 @@ export default async function Home() {
             <Link href="/admin/whatsapp?tab=solicitudes&estado=nuevo" className="maya-stagger flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-(--ink) transition-colors hover:bg-warning/15">
               <Icon name="whatsapp" className="size-4" />
               <span className="flex-1">
-                <span className="font-medium">{pendingRequests} solicitud{pendingRequests === 1 ? "" : "es"} de WhatsApp</span> sin asignar a un vendedor.
+                <span className="font-medium">{tr(pendingRequests === 1 ? "{n} solicitud de WhatsApp" : "{n} solicitudes de WhatsApp", { n: pendingRequests })}</span> {tr("sin asignar a un vendedor.")}
               </span>
-              <span className="text-xs font-medium">Asignar →</span>
+              <span className="text-xs font-medium">{tr("Asignar →")}</span>
             </Link>
           ) : null}
 
@@ -166,29 +177,29 @@ export default async function Home() {
           <div className="grid gap-6 xl:grid-cols-5">
             <div className="space-y-6 xl:col-span-3">
               {persona === "marketing" ? (
-                <OriginCard leads={leads.filter((l) => mxDay(l.created_at).startsWith(month))} labels={Object.fromEntries((originOptions ?? []).map((o) => [o.code, o.label]))} />
+                <OriginCard tr={tr} leads={leads.filter((l) => mxDay(l.created_at).startsWith(month))} labels={Object.fromEntries((originOptions ?? []).map((o) => [o.code, o.label]))} />
               ) : persona === "vendedor" ? (
-                <ForToday alerts={alerts} />
+                <ForToday tr={tr} alerts={alerts} />
               ) : (
-                <SellerTable sellers={people?.sellers ?? []} leads={activeLeads} deals={deals} alerts={alerts} month={month} />
+                <SellerTable tr={tr} locale={locale} sellers={people?.sellers ?? []} leads={activeLeads} deals={deals} alerts={alerts} month={month} />
               )}
-              {persona === "vendedor" && <RecentLeads leads={newLeadsWeek.filter((l) => OPEN_LEADS.includes(l.stage))} />}
+              {persona === "vendedor" && <RecentLeads tr={tr} locale={locale} leads={newLeadsWeek.filter((l) => OPEN_LEADS.includes(l.stage))} />}
             </div>
             <div className="space-y-6 xl:col-span-2">
-              <Funnel title="Embudo de leads" href="/crm/leads" stages={LEAD_STAGES.filter((s) => s.code !== "deal").map((s) => ({ ...s, count: leads.filter((l) => l.stage === s.code && !(s.code === "calificado" && l.deal_id)).length }))} />
-              {persona !== "marketing" && <Funnel title="Embudo de deals" href="/crm/deals" stages={DEAL_STAGES.map((s) => ({ ...s, count: deals.filter((d) => d.stage === s.code).length }))} />}
-              {persona !== "vendedor" && persona !== "marketing" && <ForToday alerts={overdue.length ? overdue : alerts} title={overdue.length ? "Vencidos del equipo" : "Pendientes del equipo"} names={people?.names} />}
+              <Funnel tr={tr} title={tr("Embudo de leads")} href="/crm/leads" stages={LEAD_STAGES.filter((s) => s.code !== "deal").map((s) => ({ ...s, label: L(s.label), count: leads.filter((l) => l.stage === s.code && !(s.code === "calificado" && l.deal_id)).length }))} />
+              {persona !== "marketing" && <Funnel tr={tr} title={tr("Embudo de deals")} href="/crm/deals" stages={DEAL_STAGES.map((s) => ({ ...s, label: L(s.label), count: deals.filter((d) => d.stage === s.code).length }))} />}
+              {persona !== "vendedor" && persona !== "marketing" && <ForToday tr={tr} alerts={overdue.length ? overdue : alerts} title={overdue.length ? tr("Vencidos del equipo") : tr("Pendientes del equipo")} names={people?.names} />}
             </div>
           </div>
         </>
       )}
 
-      {!crm && <OperationsHome persona={persona} />}
+      {!crm && <OperationsHome tr={tr} persona={persona} />}
     </div>
   );
 }
 
-function Card({ title, subtitle, href, children }: { title: string; subtitle?: string; href?: string; children: React.ReactNode }) {
+async function Card({ tr, title, subtitle, href, children }: { tr: T; title: string; subtitle?: string; href?: string; children: React.ReactNode }) {
   return (
     <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)" style={{ animationDelay: "120ms" }}>
       <header className="flex items-center justify-between gap-3 border-b border-(--border-card) px-5 py-4">
@@ -198,7 +209,7 @@ function Card({ title, subtitle, href, children }: { title: string; subtitle?: s
         </div>
         {href && (
           <Link href={href} className="rounded-full px-3 py-1.5 text-xs font-medium text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
-            Ver todo →
+            {tr("Ver todo →")}
           </Link>
         )}
       </header>
@@ -207,12 +218,12 @@ function Card({ title, subtitle, href, children }: { title: string; subtitle?: s
   );
 }
 
-function ForToday({ alerts, title = "Para hoy", names }: { alerts: AlertRow[]; title?: string; names?: Record<string, string> }) {
+async function ForToday({ tr, alerts, title, names }: { tr: T; alerts: AlertRow[]; title?: string; names?: Record<string, string> }) {
   const sorted = [...alerts].sort((a, b) => (a.severity === "vencido" ? -1 : 0) - (b.severity === "vencido" ? -1 : 0)).slice(0, 8);
   return (
-    <Card title={title} subtitle="Lo más urgente primero." href="/crm/seguimiento">
+    <Card tr={tr} title={title ?? tr("Para hoy")} subtitle={tr("Lo más urgente primero.")} href="/crm/seguimiento">
       {sorted.length === 0 ? (
-        <p className="px-5 py-10 text-center text-sm text-(--ink-muted)">Al día. No hay seguimientos pendientes.</p>
+        <p className="px-5 py-10 text-center text-sm text-(--ink-muted)">{tr("Al día. No hay seguimientos pendientes.")}</p>
       ) : (
         <ul className="divide-y divide-(--border-card)">
           {sorted.map((a, i) => (
@@ -236,7 +247,7 @@ function ForToday({ alerts, title = "Para hoy", names }: { alerts: AlertRow[]; t
   );
 }
 
-function SellerTable({ sellers, leads, deals, alerts, month }: { sellers: { id: string; name: string }[]; leads: LeadRow[]; deals: DealRow[]; alerts: AlertRow[]; month: string }) {
+async function SellerTable({ tr, locale, sellers, leads, deals, alerts, month }: { tr: T; locale: Locale; sellers: { id: string; name: string }[]; leads: LeadRow[]; deals: DealRow[]; alerts: AlertRow[]; month: string }) {
   const rows = sellers
     .map((s) => {
       const mine = deals.filter((d) => d.owner_id === s.id);
@@ -252,17 +263,17 @@ function SellerTable({ sellers, leads, deals, alerts, month }: { sellers: { id: 
     .sort((a, b) => b.pipeline - a.pipeline);
   const unassigned = leads.filter((l) => !l.owner_id).length;
   return (
-    <Card title="Equipo de ventas" subtitle={unassigned ? `${unassigned} leads activos sin vendedor` : "Montos sin IVA"}>
+    <Card tr={tr} title={tr("Equipo de ventas")} subtitle={unassigned ? tr("{n} leads activos sin vendedor", { n: unassigned }) : tr("Montos sin IVA")}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
           <thead className="text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
             <tr className="border-b border-(--border-card)">
-              <th className="px-5 py-2.5">Vendedor</th>
+              <th className="px-5 py-2.5">{tr("Vendedor")}</th>
               <th className="px-3 py-2.5 text-right">Leads</th>
               <th className="px-3 py-2.5 text-right">Deals</th>
-              <th className="px-3 py-2.5 text-right">En juego</th>
-              <th className="px-3 py-2.5 text-right">Ganado mes</th>
-              <th className="px-5 py-2.5 text-right">Vencidos</th>
+              <th className="px-3 py-2.5 text-right">{tr("En juego")}</th>
+              <th className="px-3 py-2.5 text-right">{tr("Ganado mes")}</th>
+              <th className="px-5 py-2.5 text-right">{tr("Vencidos")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
@@ -271,8 +282,8 @@ function SellerTable({ sellers, leads, deals, alerts, month }: { sellers: { id: 
                 <td className="px-5 py-2.5 font-medium text-(--ink)">{r.name}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.leads}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.deals}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{money(r.pipeline)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{money(r.won)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(r.pipeline, locale)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(r.won, locale)}</td>
                 <td className="px-5 py-2.5 text-right">
                   <span className={`inline-block min-w-6 rounded-full px-2 py-0.5 text-center text-xs tabular-nums ${r.overdue ? "bg-danger/10 font-medium text-danger" : "text-(--ink-muted)"}`}>{r.overdue}</span>
                 </td>
@@ -281,7 +292,7 @@ function SellerTable({ sellers, leads, deals, alerts, month }: { sellers: { id: 
             {rows.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-sm text-(--ink-muted)">
-                  Agrega vendedores en Administración → Equipo de ventas.
+                  {tr("Agrega vendedores en Administración → Equipo de ventas.")}
                 </td>
               </tr>
             )}
@@ -292,10 +303,10 @@ function SellerTable({ sellers, leads, deals, alerts, month }: { sellers: { id: 
   );
 }
 
-function Funnel({ title, href, stages }: { title: string; href: string; stages: { code: string; number: string; label: string; color: string; count: number }[] }) {
+function Funnel({ tr, title, href, stages }: { tr: T; title: string; href: string; stages: { code: string; number: string; label: string; color: string; count: number }[] }) {
   const max = Math.max(1, ...stages.map((s) => s.count));
   return (
-    <Card title={title} href={href}>
+    <Card tr={tr} title={title} href={href}>
       <ul className="space-y-2.5 px-5 py-4">
         {stages.map((s, i) => (
           <li key={s.code} className="text-xs">
@@ -315,18 +326,18 @@ function Funnel({ title, href, stages }: { title: string; href: string; stages: 
   );
 }
 
-function RecentLeads({ leads }: { leads: LeadRow[] }) {
+async function RecentLeads({ tr, locale, leads }: { tr: T; locale: Locale; leads: LeadRow[] }) {
   return (
-    <Card title="Nuevos esta semana" subtitle="Leads que llegaron en los últimos 7 días." href="/crm/leads">
+    <Card tr={tr} title={tr("Nuevos esta semana")} subtitle={tr("Leads que llegaron en los últimos 7 días.")} href="/crm/leads">
       {leads.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-(--ink-muted)">Sin leads nuevos esta semana.</p>
+        <p className="px-5 py-8 text-center text-sm text-(--ink-muted)">{tr("Sin leads nuevos esta semana.")}</p>
       ) : (
         <ul className="divide-y divide-(--border-card)">
           {leads.slice(0, 6).map((l) => (
             <li key={l.id}>
               <Link href={`/crm/leads?lead=${l.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-(--surface-canvas)">
                 <span className="truncate font-medium text-(--ink)">{l.name}</span>
-                <span className="shrink-0 text-xs text-(--ink-muted)">{new Date(l.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
+                <span className="shrink-0 text-xs text-(--ink-muted)">{new Date(l.created_at).toLocaleDateString(INTL_LOCALE[locale], { day: "numeric", month: "short" })}</span>
               </Link>
             </li>
           ))}
@@ -336,7 +347,7 @@ function RecentLeads({ leads }: { leads: LeadRow[] }) {
   );
 }
 
-function OriginCard({ leads, labels }: { leads: LeadRow[]; labels: Record<string, string> }) {
+async function OriginCard({ tr, leads, labels }: { tr: T; leads: LeadRow[]; labels: Record<string, string> }) {
   const groups = new Map<string, { total: number; deals: number }>();
   for (const l of leads) {
     const g = groups.get(l.origin ?? "") ?? { total: 0, deals: 0 };
@@ -347,15 +358,15 @@ function OriginCard({ leads, labels }: { leads: LeadRow[]; labels: Record<string
   const rows = Array.from(groups.entries()).sort((a, b) => b[1].total - a[1].total);
   const max = Math.max(1, ...rows.map(([, g]) => g.total));
   return (
-    <Card title="Leads por origen este mes" subtitle="Cuántos llegan y qué parte ya pidió cotización.">
+    <Card tr={tr} title={tr("Leads por origen este mes")} subtitle={tr("Cuántos llegan y qué parte ya pidió cotización.")}>
       <ul className="space-y-3 px-5 py-4">
-        {rows.length === 0 && <li className="py-6 text-center text-sm text-(--ink-muted)">Aún no hay leads este mes.</li>}
+        {rows.length === 0 && <li className="py-6 text-center text-sm text-(--ink-muted)">{tr("Aún no hay leads este mes.")}</li>}
         {rows.map(([code, g], i) => (
           <li key={code || "sin"} className="text-xs">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="text-(--ink)">{labels[code] ?? (code || "Sin origen")}</span>
+              <span className="text-(--ink)">{labels[code] ?? (code || tr("Sin origen"))}</span>
               <span className="tabular-nums text-(--ink-muted)">
-                {g.total} · {g.total ? Math.round((g.deals / g.total) * 100) : 0}% a Deal
+                {g.total} · {tr("{pct}% a Deal", { pct: g.total ? Math.round((g.deals / g.total) * 100) : 0 })}
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)">
@@ -368,7 +379,7 @@ function OriginCard({ leads, labels }: { leads: LeadRow[]; labels: Record<string
   );
 }
 
-const OPS: Record<string, { title: string; items: string[] }> = {
+const OPS: Record<string, { title: keyof typeof HOME; items: (keyof typeof HOME)[] }> = {
   operaciones: { title: "Operaciones", items: ["Pedidos por entregar y entregas de hoy", "Embarques en camino y recepciones esperadas", "Ajustes de inventario por aprobar", "Inventario envejecido y placas sin ubicación"] },
   compras: { title: "Compras", items: ["Ofertas de proveedores que llegan por WhatsApp", "Órdenes de compra por recibir", "Embarques en camino y fechas de arribo"] },
   almacen: { title: "Almacén", items: ["Pedidos por surtir hoy", "Placas por recibir y ubicar", "Inventario por placa con fotos"] },
@@ -376,23 +387,23 @@ const OPS: Record<string, { title: string; items: string[] }> = {
   general: { title: "MAYA Systems", items: ["Pide a un administrador los permisos de tu área"] },
 };
 
-function OperationsHome({ persona }: { persona: Persona }) {
+async function OperationsHome({ tr, persona }: { tr: T; persona: Persona }) {
   const ops = OPS[persona] ?? OPS.general;
   return (
     <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-6 shadow-(--shadow-card)">
-      <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-[11px] font-medium text-(--ink-muted)">Siguiente fase · ERP</span>
-      <h2 className="mt-3 text-base font-medium text-(--ink)">Tu inicio de {ops.title}</h2>
-      <p className="mt-1 text-sm text-(--ink-muted)">Cuando el ERP esté listo, aquí verás:</p>
+      <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-[11px] font-medium text-(--ink-muted)">{tr("Siguiente fase · ERP")}</span>
+      <h2 className="mt-3 text-base font-medium text-(--ink)">{tr("Tu inicio de {area}", { area: tr(ops.title) })}</h2>
+      <p className="mt-1 text-sm text-(--ink-muted)">{tr("Cuando el ERP esté listo, aquí verás:")}</p>
       <ul className="mt-4 space-y-2">
         {ops.items.map((it) => (
           <li key={it} className="flex items-center gap-2 text-sm text-(--ink)">
             <span className="size-1.5 rounded-full bg-(--maya-neutral-black)" aria-hidden />
-            {it}
+            {tr(it)}
           </li>
         ))}
       </ul>
       <Link href="/erp" className="mt-5 inline-flex h-9 items-center rounded-full border border-(--border-card) px-4 text-xs font-medium text-(--ink) transition-colors hover:bg-(--surface-canvas)">
-        Ver el plan del ERP →
+        {tr("Ver el plan del ERP →")}
       </Link>
     </section>
   );

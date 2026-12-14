@@ -20,6 +20,10 @@ import {
   type Operator,
 } from "@/lib/crm/filters";
 import { ToolLabel } from "./board-toolbar";
+import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
+import { INTL_LOCALE } from "@/lib/i18n";
+import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 
 type AnyRow = Record<string, unknown> & { id: string };
 
@@ -73,6 +77,9 @@ const QUICK_TYPES = new Set(["option", "owner", "dropdown", "bool", "rating"]);
  * Todo aplica solo a la vista de quien filtra.
  */
 export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: FilterContext; filters: BoardFilters; onChange: (f: BoardFilters) => void; onSaveView: () => void }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const [mode, setMode] = useState<"quick" | "advanced">(filters.rules.length ? "advanced" : "quick");
   const count = activeFilterCount(filters);
   const quickFields = useMemo(() => {
@@ -105,15 +112,15 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
       remove: () => onChange({ ...filters, rules: filters.rules.filter((x) => x.id !== r.id) }),
     });
   }
-  if (filters.onlyAlerts) chips.push({ key: "alerts", label: "Seguimiento", value: "con alerta", remove: () => onChange({ ...filters, onlyAlerts: false }) });
+  if (filters.onlyAlerts) chips.push({ key: "alerts", label: "Seguimiento", value: tr("con alerta"), remove: () => onChange({ ...filters, onlyAlerts: false }) });
 
   return (
     <Popover
-      label="Filtrar"
+      label={tr("Filtrar")}
       className="w-[min(590px,calc(100vw-24px))] max-h-[min(80vh,720px)] p-0"
       trigger={() => (
         <ToolLabel icon="filter" active={count > 0} count={count}>
-          Filtrar
+          {tr("Filtrar")}
         </ToolLabel>
       )}
     >
@@ -123,20 +130,20 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
           <header className="space-y-3 border-b border-(--border-card) px-5 pb-3.5 pt-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-(--ink)">Filtrar {ctx.noun}s</p>
+                <p className="text-sm font-medium text-(--ink)">{tr("Filtrar {noun}s", { noun: ctx.noun })}</p>
                 <p className="text-xs text-(--ink-muted)">
-                  Se muestran <span className="font-medium tabular-nums text-(--ink)">{ctx.shown}</span> de {ctx.rows.length} · solo cambia tu vista
+                  {tr("Se muestran")} <span className="font-medium tabular-nums text-(--ink)">{ctx.shown}</span> {tr("de {n} · solo cambia tu vista", { n: ctx.rows.length })}
                 </p>
               </div>
               <SegmentedControl
                 className="ml-auto"
                 size="sm"
-                label="Tipo de filtro"
+                label={tr("Tipo de filtro")}
                 value={mode}
                 onChange={setMode}
                 options={[
-                  { value: "quick", label: "Rápidos" },
-                  { value: "advanced", label: "Avanzados", count: filters.rules.length || undefined },
+                  { value: "quick", label: tr("Rápidos") },
+                  { value: "advanced", label: tr("Avanzados"), count: filters.rules.length || undefined },
                 ]}
               />
             </div>
@@ -157,8 +164,8 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
           {/* Pie */}
           <footer className="flex flex-wrap items-center gap-3 border-t border-(--border-card) px-5 py-3">
             <label className="flex cursor-pointer items-center gap-2.5 text-xs text-(--ink)">
-              <Switch size="sm" checked={filters.onlyAlerts} onChange={(v) => onChange({ ...filters, onlyAlerts: v })} label="Solo con alertas" />
-              Solo con alertas
+              <Switch size="sm" checked={filters.onlyAlerts} onChange={(v) => onChange({ ...filters, onlyAlerts: v })} label={tr("Solo con alertas")} />
+              {tr("Solo con alertas")}
               <span className="rounded-full bg-(--surface-subtle) px-1.5 text-[10px] tabular-nums text-(--ink-muted)">{ctx.alertCount}</span>
             </label>
             <div className="ml-auto flex items-center gap-2">
@@ -168,7 +175,7 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
                 onClick={() => onChange(EMPTY_FILTERS)}
                 className="h-8 rounded-full px-3 text-xs text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink) disabled:pointer-events-none disabled:opacity-40"
               >
-                Borrar todo
+                {tr("Borrar todo")}
               </button>
               <button
                 type="button"
@@ -177,7 +184,7 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
                 className="inline-flex h-8 items-center gap-1.5 rounded-full bg-(--maya-neutral-black) px-4 text-xs font-medium !text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-30"
               >
                 <Icon name="plus" className="size-3.5" />
-                Guardar como vista
+                {tr("Guardar como vista")}
               </button>
             </div>
           </footer>
@@ -188,6 +195,9 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
 }
 
 function QuickFilters({ ctx, fields, filters, onChange }: { ctx: FilterContext; fields: FieldDef[]; filters: BoardFilters; onChange: (f: BoardFilters) => void }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const facets = useMemo(
     () =>
       fields.map((field) => {
@@ -239,6 +249,9 @@ function QuickFilters({ ctx, fields, filters, onChange }: { ctx: FilterContext; 
 }
 
 function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filters: BoardFilters; onChange: (f: BoardFilters) => void }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const fields: FieldDef[] = useMemo(() => [{ key: "name", label: "Nombre", type: "text" }, STAGE_FIELD, ...ctx.fields.filter((f) => f.key !== "name")], [ctx.fields]);
   const rules = filters.rules;
   const setRules = (next: AdvancedRule[]) => onChange({ ...filters, rules: next });
@@ -249,8 +262,8 @@ function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filte
     <div className="space-y-2.5 p-4">
       {rules.length === 0 && (
         <div className="rounded-2xl border border-dashed border-(--border-card) bg-white px-5 py-6 text-center">
-          <p className="text-sm font-medium text-(--ink)">Combina condiciones</p>
-          <p className="mt-1 text-xs text-(--ink-muted)">Por ejemplo: «Origen es MAYA ADS» y «Próximo seguimiento antes de» una fecha. Todas deben cumplirse.</p>
+          <p className="text-sm font-medium text-(--ink)">{tr("Combina condiciones")}</p>
+          <p className="mt-1 text-xs text-(--ink-muted)">{tr("Por ejemplo: «Origen es MAYA ADS» y «Próximo seguimiento antes de» una fecha. Todas deben cumplirse.")}</p>
         </div>
       )}
       {rules.map((rule, i) => {
@@ -259,13 +272,13 @@ function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filte
         const choices = field ? choicesFor(ctx, field) : null;
         return (
           <div key={rule.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-(--border-card) bg-white p-2.5" style={{ animation: "maya-fade-up 200ms ease-out" }}>
-            <span className={cn("w-14 shrink-0 rounded-full px-2 py-1 text-center text-[11px] font-medium", i === 0 ? "text-(--ink-muted)" : "bg-(--surface-subtle) text-(--ink)")}>{i === 0 ? "Dónde" : "y"}</span>
+            <span className={cn("w-14 shrink-0 rounded-full px-2 py-1 text-center text-[11px] font-medium", i === 0 ? "text-(--ink-muted)" : "bg-(--surface-subtle) text-(--ink)")}>{i === 0 ? tr("Dónde") : tr("y")}</span>
             <Combobox
               className="min-w-0 flex-1 basis-36"
-              label="Columna"
-              placeholder="Columna…"
+              label={tr("Columna")}
+              placeholder={tr("Columna…")}
               value={rule.field || null}
-              options={fields.map((f) => ({ value: f.key, label: f.label }))}
+              options={fields.map((f) => ({ value: f.key, label: L(f.label) }))}
               onChange={(key) => {
                 const f = fields.find((x) => x.key === key);
                 patch(rule.id, { field: key ?? "", op: f ? (f.key === "stage" ? "is" : operatorsFor(f.type)[0]) : "contains", value: "" });
@@ -273,23 +286,23 @@ function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filte
             />
             <Combobox
               className="w-full min-[440px]:w-36"
-              label="Condición"
+              label={tr("Condición")}
               value={rule.op}
-              options={ops.map((op) => ({ value: op, label: OPERATOR_LABEL[op] }))}
+              options={ops.map((op) => ({ value: op, label: tr(OPERATOR_LABEL[op] as keyof typeof CRM_BOARD) }))}
               onChange={(op) => op && patch(rule.id, { op: op as Operator })}
             />
             {needsValue(rule.op) && (
               <div className="order-last min-w-0 basis-full pl-16">
                 {choices ? (
-                  <Combobox label="Valor" placeholder="Valor…" value={rule.value || null} options={choices} onChange={(v) => patch(rule.id, { value: v ?? "" })} />
+                  <Combobox label={tr("Valor")} placeholder={tr("Valor…")} value={rule.value || null} options={choices} onChange={(v) => patch(rule.id, { value: v ?? "" })} />
                 ) : (
                   <PillInput
                     value={rule.value}
                     disabled={!field}
                     type={field?.type === "date" ? "date" : field && ["money", "number", "rating"].includes(field.type) ? "number" : "text"}
                     onChange={(e) => patch(rule.id, { value: e.target.value })}
-                    placeholder={field ? "Escribe el valor…" : "Elige una columna"}
-                    aria-label="Valor"
+                    placeholder={field ? tr("Escribe el valor…") : tr("Elige una columna")}
+                    aria-label={tr("Valor")}
                   />
                 )}
               </div>
@@ -297,7 +310,7 @@ function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filte
             <button
               type="button"
               onClick={() => setRules(rules.filter((r) => r.id !== rule.id))}
-              aria-label="Quitar condición"
+              aria-label={tr("Quitar condición")}
               className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-danger/10 hover:text-danger"
             >
               <svg className="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>

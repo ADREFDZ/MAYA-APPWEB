@@ -3,8 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { TeamsView, type Person, type Team } from "./teams-view";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Equipos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Equipos") };
+}
 
 export default async function TeamsPage() {
   const user = await getCurrentUser();

@@ -5,13 +5,20 @@ import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { ORDER_SELECT, type OrderRow } from "../orders-shared";
 import { OrdersView } from "./orders-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Pedidos de venta" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Pedidos de venta") };
+}
 
 const ORDER_PERMS = ["erp.orders.read", "erp.orders.manage", "crm.deals.read", "crm.deals.read_own", "finance.receivables.manage"];
 
 /** Pedidos de venta (All Sale Order / Open Sale Order de SPS). Nacen al aceptar una cotización. */
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<{ estado?: string; mias?: string }> }) {
+  const tr = await getTr(ERP_SALES);
   const sp = await searchParams;
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const p = user.permissions;
@@ -29,8 +36,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const title = estado ? TITLES[estado][en ? 1 : 0] : sp.mias === "1" ? (en ? "My Sale Order" : "Mis pedidos") : en ? "Sale Order" : "Pedidos de venta";
   return (
     <div className="space-y-6">
-      <PageHeader title={title} description="Un pedido nace al aceptar la cotización; con el primer anticipo queda confirmado." />
-      {orders.error && <Alert tone="danger">No se pudieron cargar los pedidos. Si es la primera vez, falta correr la migración de pedidos.</Alert>}
+      <PageHeader title={title} description={tr("Un pedido nace al aceptar la cotización; con el primer anticipo queda confirmado.")} />
+      {orders.error && <Alert tone="danger">{tr("No se pudieron cargar los pedidos. Si es la primera vez, falta correr la migración de pedidos.")}</Alert>}
       <OrdersView
         key={`${sp.estado ?? ""}-${sp.mias ?? ""}`}
         initialRows={(orders.data ?? []) as unknown as OrderRow[]}

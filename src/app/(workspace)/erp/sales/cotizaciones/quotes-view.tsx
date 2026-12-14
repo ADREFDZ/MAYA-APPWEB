@@ -5,10 +5,17 @@ import { useMemo, useState } from "react";
 import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { QUOTE_SELECT, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "../shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import { dateFormat } from "@/lib/i18n/format";
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 
 export function QuotesView({ initialRows, people, userId, topic, initialStatus, onlyMine }: { initialRows: QuoteRow[]; people: Record<string, string>; userId: string; topic: string; initialStatus: string | null; onlyMine: boolean }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState("");
   const [flash, setFlash] = useState<Set<string>>(new Set());
@@ -49,17 +56,17 @@ export function QuotesView({ initialRows, people, userId, topic, initialStatus, 
 
   return (
     <div className="space-y-4">
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por folio, cliente o deal…" aria-label="Buscar cotizaciones" />
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por folio, cliente o deal…")} aria-label={tr("Buscar cotizaciones")} />
       <Table>
         <THead>
           <tr>
-            <TH>Folio</TH>
-            <TH>Cliente</TH>
-            <TH>Deal</TH>
-            <TH>Vendedor</TH>
-            <TH className="text-right">Total</TH>
-            <TH>Estado</TH>
-            <TH>Actualizada</TH>
+            <TH>{tr("Folio")}</TH>
+            <TH>{tr("Cliente")}</TH>
+            <TH>{tr("Deal")}</TH>
+            <TH>{tr("Vendedor")}</TH>
+            <TH className="text-right">{tr("Total")}</TH>
+            <TH>{tr("Estado")}</TH>
+            <TH>{tr("Actualizada")}</TH>
           </tr>
         </THead>
         <tbody>
@@ -68,13 +75,13 @@ export function QuotesView({ initialRows, people, userId, topic, initialStatus, 
               <TD className="font-mono text-xs"><Link href={`/erp/sales/cotizaciones/${r.id}`} className="hover:underline">{r.folio}</Link></TD>
               <TD>{r.accounts?.trade_name || r.accounts?.legal_name || "—"}</TD>
               <TD className="text-sm">{r.deals?.name ?? "—"}</TD>
-              <TD className="text-sm">{r.owner_id === userId ? "Tú" : (people[r.owner_id] ?? "—")}</TD>
+              <TD className="text-sm">{r.owner_id === userId ? tr("Tú") : (people[r.owner_id] ?? "—")}</TD>
               <TD className="whitespace-nowrap text-right tabular-nums">{money(r.total, r.currency_code)} <span className="text-xs text-(--ink-muted)">{r.currency_code}</span></TD>
-              <TD><Badge tone={QUOTE_STATUS_TONE[r.status]}>{QUOTE_STATUS_LABEL[r.status]}</Badge></TD>
+              <TD><Badge tone={QUOTE_STATUS_TONE[r.status]}>{tl(QUOTE_STATUS_LABEL[r.status])}</Badge></TD>
               <TD className="whitespace-nowrap text-sm">{dateFmt.format(new Date(r.updated_at))}</TD>
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={7}>{rows.length ? "Nada coincide con el filtro." : "Aún no hay cotizaciones. Se crean desde el deal."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={7}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay cotizaciones. Se crean desde el deal.")}</EmptyRow>}
         </tbody>
       </Table>
     </div>

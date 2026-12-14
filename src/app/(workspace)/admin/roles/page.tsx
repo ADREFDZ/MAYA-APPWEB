@@ -4,13 +4,20 @@ import { AvatarGroup } from "@/components/ui/display";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { CRM_ROLES, capabilities, roleColor, roleRank, type Capability } from "@/lib/roles";
+import { getTr } from "@/lib/i18n/server";
+import { ADMIN } from "@/lib/i18n/phrases/admin";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Roles y permisos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Roles y permisos") };
+}
 
 type Role = { id: string; code: string; name: string; description: string | null };
 
 /** Roles en palabras: qué puede hacer cada uno y quién lo tiene. Los permisos técnicos quedan en un desplegable. */
 export default async function RolesPage() {
+  const tr = await getTr(ADMIN);
   const user = await getCurrentUser();
   if (!user.permissions.has("admin.users.read")) redirect("/");
   const supabase = await createClient();
@@ -33,8 +40,8 @@ export default async function RolesPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">Roles y permisos</h1>
-        <InfoHint>Qué puede hacer cada rol, en palabras. Lo aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite. Las personas se asignan a un rol en Usuarios.</InfoHint>
+        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{tr("Roles y permisos")}</h1>
+        <InfoHint>{tr("Qué puede hacer cada rol, en palabras. Lo aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite. Las personas se asignan a un rol en Usuarios.")}</InfoHint>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
@@ -61,7 +68,7 @@ export default async function RolesPage() {
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-(--ink-muted)">{r.description}</span>
                   </span>
-                  {people.length ? <AvatarGroup names={people} max={3} size={24} /> : <span className="text-[11px] text-(--ink-muted)">Nadie</span>}
+                  {people.length ? <AvatarGroup names={people} max={3} size={24} /> : <span className="text-[11px] text-(--ink-muted)">{tr("Nadie")}</span>}
                 </div>
               );
             })}
@@ -78,7 +85,8 @@ const LEVEL = {
   no: { label: "No", cls: "bg-(--surface-subtle) text-(--ink-muted)/70" },
 } as const;
 
-function RoleCard({ role, caps, people, technical, delay }: { role: Role; caps: Capability[]; people: string[]; technical: { code: string; description: string | null }[]; delay: number }) {
+async function RoleCard({ role, caps, people, technical, delay }: { role: Role; caps: Capability[]; people: string[]; technical: { code: string; description: string | null }[]; delay: number }) {
+  const tr = await getTr(ADMIN);
   const areas = [...new Set(caps.map((c) => c.area))];
   return (
     <section className="flex flex-col overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)" style={{ animation: `maya-fade-up 280ms ease-out ${delay}ms both` }}>
@@ -104,7 +112,7 @@ function RoleCard({ role, caps, people, technical, delay }: { role: Role; caps: 
                 .map((c) => (
                   <li key={c.label} className="flex items-center justify-between gap-3 text-sm">
                     <span className={c.level === "no" ? "text-(--ink-muted)/70" : "text-(--ink)"}>{c.label}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith("Ver") || c.label.startsWith("Editar") ? LEVEL[c.level].label : c.level === "no" ? "No" : "Sí"}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith(tr("Ver")) || c.label.startsWith(tr("Editar")) ? LEVEL[c.level].label : c.level === "no" ? "No" : tr("Sí")}</span>
                   </li>
                 ))}
             </ul>

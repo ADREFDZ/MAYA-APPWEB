@@ -11,7 +11,9 @@ import { Avatar } from "@/components/ui/display";
 import { SPACES, activeSpace, spaceAccess, type Space, type SpaceKey } from "@/config/navigation";
 import { SPRING } from "@/lib/motion";
 import { Icon } from "./icons";
-import { LANG_COOKIE, LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
+import { LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
+import { setLanguage } from "@/lib/i18n/actions";
+import { useToast } from "@/components/ui/toast";
 import { ErpSidebar, ErpTopMenu, SpaceSidebar } from "./nav-links";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
 
@@ -130,7 +132,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={toggleSidebar}
-                aria-label="Mostrar menú"
+                aria-label={t(locale, "showMenu")}
                 className="absolute left-0 top-4 z-10 flex size-7 -translate-x-1/2 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink-muted) shadow-sm hover:text-(--ink)"
               >
                 <Icon name="collapse" className="size-3.5 rotate-180" />
@@ -176,10 +178,18 @@ function RailItem({ space, label, href, active }: { space: Space; label: string;
 
 function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
   const router = useRouter();
-  // El idioma es de cada persona: se guarda en su navegador y la página se vuelve a cargar ya traducida.
-  const changeLanguage = (next: Locale) => {
-    if (next === locale) return;
-    document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+  // El idioma es de cada persona (ADR-079): se guarda en su perfil y en este navegador, y su página se vuelve
+  // a cargar ya traducida. A nadie más le cambia nada.
+  const changeLanguage = async (next: Locale) => {
+    if (next === locale || saving) return;
+    setSaving(true);
+    const r = await setLanguage(next);
+    if (!r.ok) {
+      setSaving(false);
+      return void toast.error(t(locale, "languageError"));
+    }
     window.location.reload();
   };
   return (
@@ -208,7 +218,8 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
               <button
                 key={l}
                 type="button"
-                onClick={() => changeLanguage(l)}
+                onClick={() => void changeLanguage(l)}
+                disabled={saving}
                 aria-pressed={l === locale}
                 className={cn(
                   "flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
@@ -238,7 +249,7 @@ function MobileBar({ spaces, space, current, locale, allowItem }: { spaces: Spac
   const pathname = usePathname();
   const items = (space?.items ?? []).filter((i) => i.ready && allowItem(i)).slice(0, 4);
   return (
-    <nav aria-label="Navegación" className="fixed inset-x-3 bottom-3 z-50 flex h-16 items-center justify-around gap-1 rounded-3xl border border-(--border-card) bg-white/95 px-2 shadow-(--shadow-floating) backdrop-blur-md md:hidden">
+    <nav aria-label={en ? "Navigation" : "Navegación"} className="fixed inset-x-3 bottom-3 z-50 flex h-16 items-center justify-around gap-1 rounded-3xl border border-(--border-card) bg-white/95 px-2 shadow-(--shadow-floating) backdrop-blur-md md:hidden">
       {items.length === 0
         ? spaces.map((s) => (
             <MobileLink key={s.key} href={s.key === "inicio" ? "/" : (s.items.find((i) => i.ready)?.href ?? "/")} active={current === s.key} icon={s.icon} label={s.key === "inicio" ? t(locale, "home") : s.label} />

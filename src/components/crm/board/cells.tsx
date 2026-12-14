@@ -11,6 +11,10 @@ import type { FileRef } from "@/lib/crm/layout";
 import { fileDownloadUrl, updateField } from "@/app/(workspace)/crm/actions";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { MenuLabel, Popover } from "./popover";
+import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
+import { INTL_LOCALE } from "@/lib/i18n";
+import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 
 export type Row = Record<string, unknown> & { id: string; stage: string };
 
@@ -107,6 +111,9 @@ export function EditableCell({ row, field, ctx }: { row: Row; field: FieldDef; c
 }
 
 function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const value = cellValue(row, field.key);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -173,7 +180,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
           className={inputClass}
           aria-label={field.label}
         >
-          <option value="">{field.key === "origin" ? "Elige…" : "—"}</option>
+          <option value="">{field.key === "origin" ? tr("Elige…") : "—"}</option>
           {choices.map((c) => (
             <option key={c.value} value={c.value}>
               {c.label}
@@ -215,7 +222,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
         type="button"
         onClick={open}
         disabled={readOnly}
-        title={lockedBy ? `Viene de ${lockedBy}: para cambiarlo, modifica ese documento.` : readOnly ? undefined : `Editar ${field.label.toLowerCase()}`}
+        title={lockedBy ? tr("Viene de {doc}: para cambiarlo, modifica ese documento.", { doc: lockedBy }) : readOnly ? undefined : tr("Editar {name}", { name: L(field.label).toLowerCase() })}
         className={cn(
           cellBtn,
           !readOnly && "hover:bg-(--surface-subtle)",
@@ -240,7 +247,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate tabular-nums">{text}</span>
             {row[field.byKey] ? (
-              <span title={`${field.byLabel ?? "Por"}: ${ctx.names[String(row[field.byKey])] ?? "Otro usuario"}`} className="shrink-0">
+              <span title={`${field.byLabel ? L(field.byLabel) : tr("Por")}: ${ctx.names[String(row[field.byKey])] ?? tr("Otro usuario")}`} className="shrink-0">
                 <Avatar name={ctx.names[String(row[field.byKey])] ?? "?"} size={18} />
               </span>
             ) : null}
@@ -258,7 +265,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          title={field.type === "phone" ? "Abrir WhatsApp" : field.type === "email" ? "Escribir correo" : "Abrir enlace"}
+          title={field.type === "phone" ? tr("Abrir WhatsApp") : field.type === "email" ? tr("Escribir correo") : tr("Abrir enlace")}
           className="absolute right-1 flex size-6 items-center justify-center rounded-md text-(--ink-muted) opacity-0 transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) group-hover/cell:opacity-100"
         >
           <svg className="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -271,6 +278,9 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
 }
 
 function RatingCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const value = Number(cellValue(row, field.key) ?? 0);
   const [hover, setHover] = useState(0);
   const { pending, save } = useSave(ctx, row, field);
@@ -282,7 +292,7 @@ function RatingCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellC
           type="button"
           role="radio"
           aria-checked={value === n}
-          aria-label={`${n} de 5`}
+          aria-label={tr("{n} de 5", { n })}
           onMouseEnter={() => setHover(n)}
           onClick={() => save(value === n ? 0 : n)}
           className={cn("text-sm leading-none transition-colors", (hover || value) >= n ? "text-warning" : "text-(--ink-muted)/25")}
@@ -295,6 +305,9 @@ function RatingCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellC
 }
 
 function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const raw = cellValue(row, field.key);
   const selected = Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : [];
   const { pending, save } = useSave(ctx, row, field);
@@ -312,7 +325,7 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
 
   return (
     <Popover
-      label={`${field.label}: ${selected.join(", ") || "vacío"}`}
+      label={`${L(field.label)}: ${selected.join(", ") || tr("vacío")}`}
       className="w-56"
       trigger={() => (
         <span className={cn(cellBtn, "gap-1 hover:bg-(--surface-subtle)", pending && "opacity-50")}>
@@ -331,8 +344,8 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
     >
       {(close) => (
         <>
-          <MenuLabel>{field.multiple ? "Elige una o varias" : "Elige una"}</MenuLabel>
-          {options.length === 0 && <p className="px-2.5 py-2 text-xs text-(--ink-muted)">Esta lista no tiene opciones. Agrégalas desde el menú de la columna.</p>}
+          <MenuLabel>{field.multiple ? tr("Elige una o varias") : tr("Elige una")}</MenuLabel>
+          {options.length === 0 && <p className="px-2.5 py-2 text-xs text-(--ink-muted)">{tr("Esta lista no tiene opciones. Agrégalas desde el menú de la columna.")}</p>}
           {options.map((o) => (
             <button
               key={o}
@@ -361,6 +374,9 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
 }
 
 function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const confirm = useConfirm();
   const files = (Array.isArray(cellValue(row, field.key)) ? cellValue(row, field.key) : []) as FileRef[];
   const { pending, save } = useSave(ctx, row, field);
@@ -375,13 +391,13 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
       const added: FileRef[] = [];
       for (const f of Array.from(list)) {
         if (f.size > 10 * 1024 * 1024) {
-          ctx.onError(`«${f.name}» pesa más de 10 MB.`);
+          ctx.onError(tr("«{name}» pesa más de 10 MB.", { name: f.name }));
           continue;
         }
         const safe = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
         const path = `${ctx.kind}/${row.id}/${Date.now()}-${safe}`;
         const { error } = await supabase.storage.from("crm-archivos").upload(path, f, { upsert: false, contentType: f.type || undefined });
-        if (error) ctx.onError(`No se pudo subir «${f.name}».`);
+        if (error) ctx.onError(tr("No se pudo subir «{name}».", { name: f.name }));
         else added.push({ path, name: f.name, size: f.size });
       }
       if (added.length) save([...files, ...added]);
@@ -394,11 +410,11 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
   async function open(f: FileRef) {
     const url = await fileDownloadUrl(ctx.kind, row.id, f.path);
     if (url) window.open(url, "_blank", "noopener,noreferrer");
-    else ctx.onError("No se pudo abrir el archivo.");
+    else ctx.onError(tr("No se pudo abrir el archivo."));
   }
 
   async function remove(f: FileRef) {
-    if (!(await confirm({ title: `¿Quitar «${f.name}»?`, body: "El archivo se borra de este registro.", confirmLabel: "Quitar", tone: "danger" }))) return;
+    if (!(await confirm({ title: tr("¿Quitar «{name}»?", { name: f.name }), body: tr("El archivo se borra de este registro."), confirmLabel: tr("Quitar"), tone: "danger" }))) return;
     const supabase = createBrowserClient();
     await supabase.storage.from("crm-archivos").remove([f.path]);
     save(files.filter((x) => x.path !== f.path));
@@ -406,7 +422,7 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
 
   return (
     <Popover
-      label={`${field.label}: ${files.length} archivos`}
+      label={tr("{name}: {n} archivos", { name: L(field.label), n: files.length })}
       className="w-72"
       trigger={() => (
         <span className={cn(cellBtn, "gap-1.5 hover:bg-(--surface-subtle)", (pending || busy) && "opacity-50")}>
@@ -417,7 +433,7 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
               <svg className="size-3.5 shrink-0 text-(--ink-muted)" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
                 <path d="M13 7l-5.5 5.5a1.5 1.5 0 0 0 2 2L15 9a3 3 0 0 0-4-4l-5.5 5.5a4.5 4.5 0 0 0 6.4 6.4L16 13" strokeLinecap="round" />
               </svg>
-              <span className="truncate text-(--ink)">{files.length === 1 ? files[0].name : `${files.length} archivos`}</span>
+              <span className="truncate text-(--ink)">{files.length === 1 ? files[0].name : tr("{n} archivos", { n: files.length })}</span>
             </>
           )}
         </span>
@@ -425,8 +441,8 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
     >
       {() => (
         <>
-          <MenuLabel>Archivos</MenuLabel>
-          {files.length === 0 && <p className="px-2.5 pb-2 text-xs text-(--ink-muted)">Aún no hay archivos.</p>}
+          <MenuLabel>{tr("Archivos")}</MenuLabel>
+          {files.length === 0 && <p className="px-2.5 pb-2 text-xs text-(--ink-muted)">{tr("Aún no hay archivos.")}</p>}
           {files.map((f) => (
             <div key={f.path} className="group/file flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-(--surface-subtle)">
               <button type="button" onClick={() => open(f)} className="min-w-0 flex-1 truncate text-left text-xs text-(--ink) underline-offset-2 hover:underline">
@@ -446,7 +462,7 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
               onClick={() => input.current?.click()}
               className="w-full rounded-lg bg-(--surface-subtle) px-3 py-2 text-xs font-medium text-(--ink) hover:brightness-95 disabled:opacity-50"
             >
-              {busy ? "Subiendo…" : "Subir archivo"}
+              {busy ? tr("Subiendo…") : tr("Subir archivo")}
             </button>
           </div>
         </>
@@ -455,7 +471,6 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const DAY_MS = 86_400_000;
 
 /**
@@ -463,18 +478,21 @@ const DAY_MS = 86_400_000;
  * neutro con el día si viene después y «Agendar» si no tiene fecha.
  */
 function FollowUpChip({ date, today, state, canEdit }: { date: string | null; today: string; state: "none" | "overdue" | "today" | "upcoming"; canEdit: boolean }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   if (state === "none" || !date) {
     return canEdit ? (
       <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-(--border-card) px-2 py-0.5 text-[11px] text-(--ink-muted) opacity-70 transition-opacity group-hover/cell:opacity-100">
         <svg className="size-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M10 4v12M4 10h12" strokeLinecap="round" /></svg>
-        Agendar
+        {tr("Agendar")}
       </span>
     ) : (
       <span className="text-(--ink-muted)/60">—</span>
     );
   }
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / DAY_MS);
-  const label = state === "overdue" ? `Vencido · ${days} d` : state === "today" ? "Hoy" : dayFmt.format(new Date(`${date}T12:00:00Z`)).replace(".", "");
+  const label = state === "overdue" ? tr("Vencido · {n} d", { n: days }) : state === "today" ? tr("Hoy") : new Intl.DateTimeFormat(INTL_LOCALE[locale], { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`)).replace(".", "");
   return (
     <span
       title={date}

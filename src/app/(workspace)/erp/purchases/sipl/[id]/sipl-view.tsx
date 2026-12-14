@@ -13,10 +13,15 @@ import {
   INCOTERMS, SHIPMENT_METHOD_LABEL, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, TRANSIT_STATUSES,
   fmtDate, measureOf, supplierName, type LandedData, type SiplLine, type SiplRow, type SiplSlab, type TransitStatus,
 } from "../../shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import { dateFormat } from "@/lib/i18n/format";
 
 type Wh = { id: string; code: string; name: string };
 type Check = { result: "bien" | "danada" | "falta"; notes: string | null };
-const whenFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /**
  * SIPL como en SPS: 1 captura del packing list (placas en tránsito con serie SIPL-n y código MSI) → 2 etiquetas →
@@ -26,6 +31,8 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
   sipl: SiplRow; lines: SiplLine[]; slabs: SiplSlab[]; warehouses?: Wh[]; checks?: Record<string, Check>; people: Record<string, string>; userId: string;
   canPurchase: boolean; canPackingList: boolean; canReceive: boolean; showCosts: boolean; landed?: LandedData | null; canBills?: boolean;
 }) {
+  const tr = useTr(ERP_PURCHASES);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -33,7 +40,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
   const [transit, setTransit] = useState<TransitStatus>(s.transit_status);
   const [stale, setStale] = useState(false);
   const own = useRef(0);
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
   const open = s.status === "capturada";
   const byLine = useMemo(() => {
     const m = new Map<string, SiplSlab[]>();
@@ -62,7 +69,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
     start(async () => {
       own.current = Date.now();
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       setDialog(null);
       router.refresh();
@@ -88,7 +95,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            SIPL <span className="font-mono">{s.folio}</span>
+            {tr("SIPL")} <span className="font-mono">{s.folio}</span>
             {s.warehouses?.code && <span className="text-(--ink-muted)"> @ {s.warehouses.code}</span>}
           </h1>
           <p className="mt-1 text-xs text-(--ink-muted)">
@@ -96,7 +103,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={SIPL_STATUS_TONE[s.status]}>{SIPL_STATUS_LABEL[s.status]}</Badge>
+          <Badge tone={SIPL_STATUS_TONE[s.status]}>{tl(SIPL_STATUS_LABEL[s.status])}</Badge>
           {s.status !== "cancelada" && slabs.length > 0 && (
             <a href={`/imprimir/etiquetas?sipl=${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">
               Etiquetas ({slabs.length})
@@ -104,11 +111,11 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
           )}
           {s.status !== "cancelada" && slabs.length > 0 && (
             <a href={`/imprimir/recepcion/${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">
-              Hoja de recepción
+              {tr("Hoja de recepción")}
             </a>
           )}
-          {open && canPurchase && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "shipment" })}>Editar embarque</Button>}
-          {open && canPurchase && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "cancel" })}>Cancelar</Button>}
+          {open && canPurchase && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "shipment" })}>{tr("Editar embarque")}</Button>}
+          {open && canPurchase && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "cancel" })}>{tr("Cancelar")}</Button>}
         </div>
       </div>
 
@@ -122,9 +129,9 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
                 <span className="font-medium">{i + 1}. {label}</span>
                 <span className="block text-(--ink-muted)">
                   {i === 0 && `${slabs.length} placa${slabs.length === 1 ? "" : "s"}`}
-                  {i === 1 && (slabs.length ? "Listas para imprimir" : "Después del packing list")}
+                  {i === 1 && (slabs.length ? tr("Listas para imprimir") : tr("Después del packing list"))}
                   {i === 2 && (s.received_on ? fmtDate(s.received_on) : open ? "Almacén" : "")}
-                  {i === 3 && "Con Cuentas por pagar"}
+                  {i === 3 && tr("Con Cuentas por pagar")}
                 </span>
               </li>
             );
@@ -133,35 +140,35 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
       ) : (
         <Alert tone="danger">Cancelada{s.cancel_reason ? `: ${s.cancel_reason}` : "."}</Alert>
       )}
-      {stale && <Alert tone="info">Otra persona actualizó esta SIPL; ya ves la versión más reciente.</Alert>}
+      {stale && <Alert tone="info">{tr("Otra persona actualizó esta SIPL; ya ves la versión más reciente.")}</Alert>}
       {s.status === "recibida" && <Alert tone="info">Recibida por {name(s.received_by)} el {fmtDate(s.received_on)}. Las placas ya están en existencia con su costo.</Alert>}
       {s.status === "recibida" && missing.length > 0 && (
         <Alert tone="warning">{missing.length} placa{missing.length === 1 ? "" : "s"} no llegaron ({missing.map((u) => u.serial).join(", ")}): quedan como faltantes para el reclamo al proveedor.</Alert>
       )}
 
       <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Info label="Proveedor" value={supplierName(s.accounts)} />
-        <Info label="Factura del proveedor" value={[s.invoice_number, s.invoice_date && fmtDate(s.invoice_date)].filter(Boolean).join(" · ") || "—"} />
-        <Info label="Vence" value={fmtDate(s.due_date)} />
-        <Info label="Condiciones de pago" value={s.payment_terms_text ?? "—"} />
-        <Info label="Embarque (B/L)" value={fmtDate(s.bl_date)} />
-        <Info label="ETA" value={fmtDate(s.eta)} />
-        <Info label="Método · Incoterm" value={[s.shipment_method && SHIPMENT_METHOD_LABEL[s.shipment_method], s.shipment_terms].filter(Boolean).join(" · ") || "—"} />
+        <Info label={tr("Proveedor")} value={supplierName(s.accounts)} />
+        <Info label={tr("Factura del proveedor")} value={[s.invoice_number, s.invoice_date && fmtDate(s.invoice_date)].filter(Boolean).join(" · ") || "—"} />
+        <Info label={tr("Vence")} value={fmtDate(s.due_date)} />
+        <Info label={tr("Condiciones de pago")} value={s.payment_terms_text ?? "—"} />
+        <Info label={tr("Embarque (B/L)")} value={fmtDate(s.bl_date)} />
+        <Info label={tr("ETA")} value={fmtDate(s.eta)} />
+        <Info label={tr("Método · Incoterm")} value={[s.shipment_method && tl(SHIPMENT_METHOD_LABEL[s.shipment_method]), s.shipment_terms].filter(Boolean).join(" · ") || "—"} />
         <div className="min-w-0">
-          <p className="text-[11px] text-(--ink-muted)">Estado del viaje</p>
+          <p className="text-[11px] text-(--ink-muted)">{tr("Estado del viaje")}</p>
           {open && canPurchase ? (
-            <Select aria-label="Estado del viaje" className="mt-0.5 h-9" value={transit} onChange={(e) => changeTransit(e.target.value as TransitStatus)}>
-              {TRANSIT_STATUSES.map((t) => <option key={t} value={t}>{TRANSIT_LABEL[t]}</option>)}
+            <Select aria-label={tr("Estado del viaje")} className="mt-0.5 h-9" value={transit} onChange={(e) => changeTransit(e.target.value as TransitStatus)}>
+              {TRANSIT_STATUSES.map((t) => <option key={t} value={t}>{tl(TRANSIT_LABEL[t])}</option>)}
             </Select>
           ) : (
-            <p className="mt-0.5 font-medium text-(--ink)">{open ? TRANSIT_LABEL[transit] : "—"}</p>
+            <p className="mt-0.5 font-medium text-(--ink)">{open ? tl(TRANSIT_LABEL[transit]) : "—"}</p>
           )}
         </div>
-        <Info label="Contenedor" value={s.container_number ?? "—"} />
-        <Info label="Agente de carga" value={s.freight_forwarder ?? "—"} />
-        <Info label="Moneda" value={s.currency_code + (s.exchange_rate ? ` · TC ${Number(s.exchange_rate).toFixed(4)}` : "")} />
-        {showCosts && <Info label="Importe de la factura" value={money(s.total, s.currency_code)} />}
-        {s.notes && <Info label="Notas impresas" value={s.notes} />}
+        <Info label={tr("Contenedor")} value={s.container_number ?? "—"} />
+        <Info label={tr("Agente de carga")} value={s.freight_forwarder ?? "—"} />
+        <Info label={tr("Moneda")} value={s.currency_code + (s.exchange_rate ? ` · TC ${Number(s.exchange_rate).toFixed(4)}` : "")} />
+        {showCosts && <Info label={tr("Importe de la factura")} value={money(s.total, s.currency_code)} />}
+        {s.notes && <Info label={tr("Notas impresas")} value={s.notes} />}
       </section>
 
       {lines.map((l) => {
@@ -176,17 +183,17 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
                 <p className="text-(--ink-muted)">{l.products?.sku ? <span className="font-mono">{l.products.sku}</span> : "Cargo extra"}</p>
               </div>
               <dl className="flex flex-wrap gap-x-5 gap-y-1 text-right">
-                <Num label="Facturado" value={formatQty(l.billed_qty, l.unit_code)} />
-                {l.product_id && <Num label="Packing list" value={formatQty(plQty, l.unit_code)} />}
-                {l.product_id && <Num label="Recibido" value={recQty ? formatQty(recQty, l.unit_code) : "—"} />}
-                {showCosts && <Num label="Costo unitario" value={money(l.unit_cost, s.currency_code)} />}
-                {showCosts && <Num label="Importe" value={money(l.line_total, s.currency_code)} />}
+                <Num label={tr("Facturado")} value={formatQty(l.billed_qty, l.unit_code)} />
+                {l.product_id && <Num label={tr("Packing list")} value={formatQty(plQty, l.unit_code)} />}
+                {l.product_id && <Num label={tr("Recibido")} value={recQty ? formatQty(recQty, l.unit_code) : "—"} />}
+                {showCosts && <Num label={tr("Costo unitario")} value={money(l.unit_cost, s.currency_code)} />}
+                {showCosts && <Num label={tr("Importe")} value={money(l.line_total, s.currency_code)} />}
                 {landed && l.product_id && (() => {
                   const x = landed.lines.find((y) => y.line_id === l.id);
-                  return x?.unit_landed != null ? <Num label="Costo aterrizado unitario" value={money(x.unit_landed, "MXN")} /> : null;
+                  return x?.unit_landed != null ? <Num label={tr("Costo aterrizado unitario")} value={money(x.unit_landed, "MXN")} /> : null;
                 })()}
               </dl>
-              {open && canPackingList && l.product_id && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "slabs", line: l })}>Capturar packing list</Button>}
+              {open && canPackingList && l.product_id && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "slabs", line: l })}>{tr("Capturar packing list")}</Button>}
             </header>
             {l.product_id && (
               units.length ? (
@@ -194,14 +201,14 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
                   <table className="w-full min-w-[860px] text-xs">
                     <thead className="text-(--ink-muted)">
                       <tr>
-                        <th className="px-3 py-2 text-left font-medium">Serie</th>
-                        <th className="px-3 py-2 text-left font-medium">Código</th>
-                        <th className="px-3 py-2 text-left font-medium">Bloque</th>
-                        <th className="px-3 py-2 text-left font-medium">Bundle</th>
-                        <th className="px-3 py-2 text-left font-medium">Núm. proveedor</th>
-                        <th className="px-3 py-2 text-right font-medium">Packing list</th>
-                        <th className="px-3 py-2 text-right font-medium">Recibida</th>
-                        <th className="px-3 py-2 text-left font-medium">Estado</th>
+                        <th className="px-3 py-2 text-left font-medium">{tr("Serie")}</th>
+                        <th className="px-3 py-2 text-left font-medium">{tr("Código")}</th>
+                        <th className="px-3 py-2 text-left font-medium">{tr("Bloque")}</th>
+                        <th className="px-3 py-2 text-left font-medium">{tr("Bundle")}</th>
+                        <th className="px-3 py-2 text-left font-medium">{tr("Núm. proveedor")}</th>
+                        <th className="px-3 py-2 text-right font-medium">{tr("Packing list")}</th>
+                        <th className="px-3 py-2 text-right font-medium">{tr("Recibida")}</th>
+                        <th className="px-3 py-2 text-left font-medium">{tr("Estado")}</th>
                         <th className="w-10" />
                       </tr>
                     </thead>
@@ -219,12 +226,12 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
                             <td className="px-3 py-2 text-right tabular-nums">{pl ? <MeasureCell m={pl} unit={l.unit_code} /> : "—"}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{rc ? <MeasureCell m={rc} unit={l.unit_code} /> : ""}</td>
                             <td className="px-3 py-2">
-                              {u.logistics_status === "en_transito" ? (checks[u.id]?.result === "falta" ? <span className="font-medium text-info">No llegó</span> : "En tránsito") : u.condition_status === "danada" ? <span className="font-medium text-warning">En existencia · dañada</span> : "En existencia"}
+                              {u.logistics_status === "en_transito" ? (checks[u.id]?.result === "falta" ? <span className="font-medium text-info">{tr("No llegó")}</span> : tr("En tránsito")) : u.condition_status === "danada" ? <span className="font-medium text-warning">{tr("En existencia · dañada")}</span> : "En existencia"}
                               {checks[u.id]?.notes && <span className="block text-(--ink-muted)">{checks[u.id]?.notes}</span>}
                             </td>
                             <td className="px-1 py-2">
                               {open && canPackingList && u.logistics_status === "en_transito" && (
-                                <Button size="sm" variant="ghost" aria-label={`Quitar ${u.serial}`} disabled={pending} onClick={() => run(() => removeSlab(u.id), `Placa ${u.serial} quitada`)}>×</Button>
+                                <Button size="sm" variant="ghost" aria-label={`Quitar ${u.serial}`} disabled={pending} onClick={() => run(() => removeSlab(u.id), tr("Placa {serial} quitada", { serial: u.serial }))}>×</Button>
                               )}
                             </td>
                           </tr>
@@ -234,7 +241,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
                   </table>
                 </div>
               ) : (
-                <p className="px-4 py-4 text-xs text-(--ink-muted)">{open ? "Sin placas todavía. Captura o pega el packing list del proveedor." : "Sin placas."}</p>
+                <p className="px-4 py-4 text-xs text-(--ink-muted)">{open ? tr("Sin placas todavía. Captura o pega el packing list del proveedor.") : "Sin placas."}</p>
               )
             )}
           </section>
@@ -247,20 +254,20 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
         <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
           <p className="text-xs text-(--ink-muted)">
             {reviewed > 0
-              ? `Recepción en curso: ${reviewed} de ${inTransit.length} placas revisadas.`
-              : !inTransit.length ? "Captura el packing list para poder recibir el contenedor."
-              : canReceive ? `Almacén: cuando llegue el contenedor, revisa las ${inTransit.length} placas una por una.` : "Almacén recibe el inventario cuando llega."}
+              ? tr("Recepción en curso: {reviewed} de {inTransit} placas revisadas.", { reviewed: reviewed, inTransit: inTransit.length })
+              : !inTransit.length ? tr("Captura el packing list para poder recibir el contenedor.")
+              : canReceive ? tr("Almacén: cuando llegue el contenedor, revisa las {inTransit} placas una por una.", { inTransit: inTransit.length }) : tr("Almacén recibe el inventario cuando llega.")}
           </p>
           {canReceive && inTransit.length > 0 && (
             <Link href={`/erp/purchases/sipl/${s.id}/recibir`} className="rounded-full bg-(--maya-neutral-black) px-4 py-2 text-sm font-medium text-white">
-              {reviewed > 0 ? "Seguir recepción" : "Recibir contenedor"}
+              {reviewed > 0 ? tr("Seguir recepción") : "Recibir contenedor"}
             </Link>
           )}
         </div>
       )}
 
       {dialog?.kind === "slabs" && (
-        <SlabsDialog line={dialog.line} pending={pending} onClose={() => setDialog(null)} onSave={(rows) => run(() => addSlabs(dialog.line.id, rows), `${rows.length} placa${rows.length === 1 ? "" : "s"} en tránsito`)} />
+        <SlabsDialog line={dialog.line} pending={pending} onClose={() => setDialog(null)} onSave={(rows) => run(() => addSlabs(dialog.line.id, rows), tr("{rows} placa{s} en tránsito", { rows: rows.length, s: rows.length === 1 ? "" : "s" }))} />
       )}
       {dialog?.kind === "shipment" && <ShipmentDialog sipl={s} pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => updateSipl(s.id, v), "Embarque guardado")} />}
       {dialog?.kind === "cancel" && <CancelDialog folio={s.folio} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => cancelSipl(s.id, t), "SIPL cancelada")} />}
@@ -299,6 +306,7 @@ const n = (v: string) => v.trim().replace(/\s/g, "").replace(/,(?=\d{1,2}$)/, ".
 
 /** Captura del packing list. Acepta pegar desde Excel (una placa por renglón, columnas separadas por tabulador). */
 function SlabsDialog({ line, pending, onClose, onSave }: { line: SiplLine; pending: boolean; onClose: () => void; onSave: (rows: Record<string, unknown>[]) => void }) {
+  const tr = useTr(ERP_PURCHASES);
   const isM2 = line.unit_code === "M2";
   const [rows, setRows] = useState<SlabInput[]>([{ ...EMPTY_SLAB }]);
   const [paste, setPaste] = useState("");
@@ -331,22 +339,22 @@ function SlabsDialog({ line, pending, onClose, onSave }: { line: SiplLine; pendi
       open
       onClose={onClose}
       title={`Packing list · ${line.description}`}
-      description={isM2 ? "Una placa por renglón con sus medidas del packing list; los m² se calculan. La serie (SIPL-n) y el código MSI los pone el sistema." : "Un renglón por lote con su cantidad."}
+      description={isM2 ? tr("Una placa por renglón con sus medidas del packing list; los m² se calculan. La serie (SIPL-n) y el código MSI los pone el sistema.") : tr("Un renglón por lote con su cantidad.")}
       footer={
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-(--ink-muted)">{filled.length} {isM2 ? `placas · ${formatQty(m2, "M2")}` : "lotes"} · facturado {formatQty(line.billed_qty, line.unit_code)}</span>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={onClose}>Regresar</Button>
-            <Button disabled={pending || !filled.length} onClick={save}>Guardar placas</Button>
+            <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+            <Button disabled={pending || !filled.length} onClick={save}>{tr("Guardar placas")}</Button>
           </div>
         </div>
       }
     >
       <div className="space-y-4">
-        <Field label="Pegar desde Excel" htmlFor="pl-paste" hint={`Columnas en este orden: ${cols.map((k) => labels[k]).join(" · ")}.`}>
-          <Textarea id="pl-paste" rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Copia las celdas del packing list y pégalas aquí" />
+        <Field label={tr("Pegar desde Excel")} htmlFor="pl-paste" hint={tr("Columnas en este orden: {k}.", { k: cols.map((k) => labels[k]).join(" · ") })}>
+          <Textarea id="pl-paste" rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={tr("Copia las celdas del packing list y pégalas aquí")} />
         </Field>
-        <Button size="sm" variant="secondary" disabled={!paste.trim()} onClick={applyPaste}>Agregar lo pegado</Button>
+        <Button size="sm" variant="secondary" disabled={!paste.trim()} onClick={applyPaste}>{tr("Agregar lo pegado")}</Button>
         <div className="max-h-[45vh] overflow-auto rounded-xl border border-(--border-card)">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-(--surface-subtle) text-(--ink-muted)">
@@ -365,13 +373,13 @@ function SlabsDialog({ line, pending, onClose, onSave }: { line: SiplLine; pendi
                       <Input aria-label={`${labels[k]} ${i + 1}`} className="h-9" inputMode={k === "block" || k === "bundle" || k === "supplier_ref" ? undefined : "decimal"} value={r[k]} onChange={(e) => set(i, k, e.target.value)} />
                     </td>
                   ))}
-                  <td className="px-1 py-1"><Button size="sm" variant="ghost" aria-label="Quitar" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>×</Button></td>
+                  <td className="px-1 py-1"><Button size="sm" variant="ghost" aria-label={tr("Quitar")} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>×</Button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => setRows((rs) => [...rs, { ...EMPTY_SLAB, block: rs.at(-1)?.block ?? "", bundle: rs.at(-1)?.bundle ?? "", thickness_mm: rs.at(-1)?.thickness_mm ?? "" }])}>+ Renglón</Button>
+        <Button size="sm" variant="ghost" onClick={() => setRows((rs) => [...rs, { ...EMPTY_SLAB, block: rs.at(-1)?.block ?? "", bundle: rs.at(-1)?.bundle ?? "", thickness_mm: rs.at(-1)?.thickness_mm ?? "" }])}>{tr("+ Renglón")}</Button>
       </div>
     </Dialog>
   );
@@ -379,6 +387,7 @@ function SlabsDialog({ line, pending, onClose, onSave }: { line: SiplLine; pendi
 
 // ------------------------------------------------------------------ embarque y cancelación
 function ShipmentDialog({ sipl: s, pending, onClose, onSave }: { sipl: SiplRow; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+  const tr = useTr(ERP_PURCHASES);
   const initial = {
     invoice_number: s.invoice_number ?? "", invoice_date: s.invoice_date ?? "", due_date: s.due_date ?? "", bl_date: s.bl_date ?? "", eta: s.eta ?? "",
     shipment_method: s.shipment_method ?? "", shipment_terms: s.shipment_terms ?? "", container_number: s.container_number ?? "", freight_forwarder: s.freight_forwarder ?? "",
@@ -395,51 +404,54 @@ function ShipmentDialog({ sipl: s, pending, onClose, onSave }: { sipl: SiplRow; 
       title={`Embarque · SIPL ${s.folio}`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button disabled={pending || !Object.keys(changed).length} onClick={() => onSave(changed)}>Guardar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button disabled={pending || !Object.keys(changed).length} onClick={() => onSave(changed)}>{tr("Guardar")}</Button>
         </div>
       }
     >
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Factura del proveedor" htmlFor="sh-inv"><Input id="sh-inv" maxLength={80} {...f("invoice_number")} /></Field>
-        <Field label="Fecha de factura" htmlFor="sh-invd"><Input id="sh-invd" type="date" {...f("invoice_date")} /></Field>
-        <Field label="Vence" htmlFor="sh-due"><Input id="sh-due" type="date" {...f("due_date")} /></Field>
-        <Field label="Fecha de B/L" htmlFor="sh-bl"><Input id="sh-bl" type="date" {...f("bl_date")} /></Field>
-        <Field label="ETA" htmlFor="sh-eta"><Input id="sh-eta" type="date" {...f("eta")} /></Field>
-        <Field label="Contenedor" htmlFor="sh-cont"><Input id="sh-cont" maxLength={40} {...f("container_number")} /></Field>
-        <Field label="Método" htmlFor="sh-met"><Select id="sh-met" {...f("shipment_method")}><option value="">—</option>{Object.entries(SHIPMENT_METHOD_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
-        <Field label="Incoterm" htmlFor="sh-inc"><Select id="sh-inc" {...f("shipment_terms")}><option value="">—</option>{INCOTERMS.map((t) => <option key={t} value={t}>{t === "otro" ? "Otro" : t}</option>)}</Select></Field>
-        {s.currency_code !== "MXN" && <Field label="Tipo de cambio" htmlFor="sh-rate"><Input id="sh-rate" inputMode="decimal" {...f("exchange_rate")} /></Field>}
-        <Field label="Agente de carga" htmlFor="sh-ff" className="sm:col-span-3"><Input id="sh-ff" maxLength={120} {...f("freight_forwarder")} /></Field>
-        <Field label="Notas impresas" htmlFor="sh-notes" className="sm:col-span-3"><Textarea id="sh-notes" rows={2} maxLength={2000} {...f("notes")} /></Field>
-        <Field label="Notas internas" htmlFor="sh-inotes" className="sm:col-span-3"><Textarea id="sh-inotes" rows={2} maxLength={2000} {...f("internal_notes")} /></Field>
+        <Field label={tr("Factura del proveedor")} htmlFor="sh-inv"><Input id="sh-inv" maxLength={80} {...f("invoice_number")} /></Field>
+        <Field label={tr("Fecha de factura")} htmlFor="sh-invd"><Input id="sh-invd" type="date" {...f("invoice_date")} /></Field>
+        <Field label={tr("Vence")} htmlFor="sh-due"><Input id="sh-due" type="date" {...f("due_date")} /></Field>
+        <Field label={tr("Fecha de B/L")} htmlFor="sh-bl"><Input id="sh-bl" type="date" {...f("bl_date")} /></Field>
+        <Field label={tr("ETA")} htmlFor="sh-eta"><Input id="sh-eta" type="date" {...f("eta")} /></Field>
+        <Field label={tr("Contenedor")} htmlFor="sh-cont"><Input id="sh-cont" maxLength={40} {...f("container_number")} /></Field>
+        <Field label={tr("Método")} htmlFor="sh-met"><Select id="sh-met" {...f("shipment_method")}><option value="">—</option>{Object.entries(SHIPMENT_METHOD_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
+        <Field label={tr("Incoterm")} htmlFor="sh-inc"><Select id="sh-inc" {...f("shipment_terms")}><option value="">—</option>{INCOTERMS.map((t) => <option key={t} value={t}>{t === "otro" ? "Otro" : t}</option>)}</Select></Field>
+        {s.currency_code !== "MXN" && <Field label={tr("Tipo de cambio")} htmlFor="sh-rate"><Input id="sh-rate" inputMode="decimal" {...f("exchange_rate")} /></Field>}
+        <Field label={tr("Agente de carga")} htmlFor="sh-ff" className="sm:col-span-3"><Input id="sh-ff" maxLength={120} {...f("freight_forwarder")} /></Field>
+        <Field label={tr("Notas impresas")} htmlFor="sh-notes" className="sm:col-span-3"><Textarea id="sh-notes" rows={2} maxLength={2000} {...f("notes")} /></Field>
+        <Field label={tr("Notas internas")} htmlFor="sh-inotes" className="sm:col-span-3"><Textarea id="sh-inotes" rows={2} maxLength={2000} {...f("internal_notes")} /></Field>
       </div>
     </Dialog>
   );
 }
 
 function CancelDialog({ folio, pending, onClose, onSave }: { folio: string; pending: boolean; onClose: () => void; onSave: (t: string) => void }) {
+  const tr = useTr(ERP_PURCHASES);
   const [t, setT] = useState("");
   return (
     <Dialog
       open
       onClose={onClose}
-      title={`Cancelar SIPL ${folio}`}
-      description="Se quitan sus placas en tránsito (no tienen historia). La OC sigue abierta."
+      title={tr("Cancelar SIPL {folio}", { folio: folio })}
+      description={tr("Se quitan sus placas en tránsito (no tienen historia). La OC sigue abierta.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button variant="danger" disabled={pending || !t.trim()} onClick={() => onSave(t)}>Cancelar SIPL</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button variant="danger" disabled={pending || !t.trim()} onClick={() => onSave(t)}>{tr("Cancelar SIPL")}</Button>
         </div>
       }
     >
-      <Field label="Motivo" htmlFor="cn-text"><Textarea id="cn-text" rows={3} maxLength={500} value={t} onChange={(e) => setT(e.target.value)} /></Field>
+      <Field label={tr("Motivo")} htmlFor="cn-text"><Textarea id="cn-text" rows={3} maxLength={500} value={t} onChange={(e) => setT(e.target.value)} /></Field>
     </Dialog>
   );
 }
 
 /** Pestaña «Freight Bills» de la SIPL en SPS: gastos aplicados y reparto por renglón según lo recibido. Importes en MXN. */
 function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: LandedData; canBills: boolean }) {
+  const tr = useTr(ERP_PURCHASES);
+  const tl = useTrLoose(ERP_LABELS);
   const m = (v: number | null | undefined) => (v == null ? "—" : money(v, "MXN"));
   const totQty = landed.bills.reduce((t, b) => t + Number(b.by_qty), 0) + Number(landed.other_charges);
   const totTariff = landed.bills.reduce((t, b) => t + Number(b.by_tariff), 0);
@@ -453,21 +465,21 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-(--ink)">Fletes y gastos ({landed.bills.length + (Number(landed.other_charges) ? 1 : 0)})</h2>
         {canBills && sipl.status !== "cancelada" && (
-          <Link href={`/erp/purchases/gastos/nueva?sipl=${sipl.id}`} className="rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium text-white">+ Agregar factura de flete</Link>
+          <Link href={`/erp/purchases/gastos/nueva?sipl=${sipl.id}`} className="rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium text-white">{tr("+ Agregar factura de flete")}</Link>
         )}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-xs">
           <thead className="text-(--ink-muted)">
             <tr>
-              <th className={`${th} text-left`}>Factura</th><th className={`${th} text-left`}>Fecha</th><th className={`${th} text-left`}>Proveedor</th>
-              <th className={`${th} text-right`}>Por cantidad/peso</th><th className={`${th} text-right`}>Por arancel</th><th className={`${th} text-right`}>Flete extendido</th>
+              <th className={`${th} text-left`}>{tr("Factura")}</th><th className={`${th} text-left`}>{tr("Fecha")}</th><th className={`${th} text-left`}>{tr("Proveedor")}</th>
+              <th className={`${th} text-right`}>{tr("Por cantidad/peso")}</th><th className={`${th} text-right`}>{tr("Por arancel")}</th><th className={`${th} text-right`}>{tr("Flete extendido")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
             {landed.bills.map((b) => (
               <tr key={b.id}>
-                <td className="px-3 py-2 font-mono"><Link href={`/erp/purchases/gastos/${b.id}`} className="hover:underline">{b.invoice_number || `Transacción ${b.folio}`}</Link></td>
+                <td className="px-3 py-2 font-mono"><Link href={`/erp/purchases/gastos/${b.id}`} className="hover:underline">{b.invoice_number || tr("Transacción {folio}", { folio: b.folio })}</Link></td>
                 <td className="px-3 py-2">{fmtDate(b.invoice_date)}</td>
                 <td className="px-3 py-2">{b.vendor}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(b.by_qty)}</td>
@@ -479,19 +491,19 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
               <tr>
                 <td className="px-3 py-2 font-mono">{sipl.invoice_number ?? sipl.folio}</td>
                 <td className="px-3 py-2">{fmtDate(sipl.invoice_date)}</td>
-                <td className="px-3 py-2">{supplierName(sipl.accounts)} <span className="text-(--ink-muted)">(otros cargos de esta SIPL)</span></td>
+                <td className="px-3 py-2">{supplierName(sipl.accounts)} <span className="text-(--ink-muted)">{tr("(otros cargos de esta SIPL)")}</span></td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(landed.other_charges)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(0)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(landed.other_charges)}</td>
               </tr>
             )}
             {!landed.bills.length && !Number(landed.other_charges) && (
-              <tr><td colSpan={6} className="px-3 py-4 text-center text-(--ink-muted)">Sin gastos todavía. Agrega las facturas del agente, maniobras, fletes y seguro.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-4 text-center text-(--ink-muted)">{tr("Sin gastos todavía. Agrega las facturas del agente, maniobras, fletes y seguro.")}</td></tr>
             )}
           </tbody>
           <tfoot>
             <tr className="border-t border-(--border-card) font-semibold">
-              <td className="px-3 py-2" colSpan={3}>Totales</td>
+              <td className="px-3 py-2" colSpan={3}>{tr("Totales")}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(totQty)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(totTariff)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(totQty + totTariff)}</td>
@@ -501,23 +513,23 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
       </div>
 
       <h3 className="text-xs font-semibold text-(--ink)">
-        Reparto por renglón (según cantidades {landed.status === "recibida" ? "recibidas" : "del packing list, hasta recibir"}) <span className="font-normal text-(--ink-muted)">· Estado: {SIPL_STATUS_LABEL[sipl.status]}</span>
+        Reparto por renglón (según cantidades {landed.status === "recibida" ? "recibidas" : tr("del packing list, hasta recibir")}) <span className="font-normal text-(--ink-muted)">· Estado: {tl(SIPL_STATUS_LABEL[sipl.status])}</span>
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] text-xs">
           <thead className="text-(--ink-muted)">
             <tr>
-              <th className={`${th} text-left`}>Producto</th>
-              <th className={`${th} text-right`}>Cant. recibida<br />(A)</th>
-              <th className={`${th} text-right`}>Costo FOB unitario</th>
-              <th className={`${th} text-right`}>FOB extendido<br />(B)</th>
-              <th className={`${th} text-right`}>Costo neto unitario<br />(C = B/A)</th>
-              <th className={`${th} text-right`}>Por cantidad/peso</th>
-              <th className={`${th} text-right`}>Por arancel</th>
-              <th className={`${th} text-right`}>Flete total<br />(D)</th>
-              <th className={`${th} text-right`}>Flete unitario<br />(E = D/A)</th>
-              <th className={`${th} text-right`}>Costo aterrizado unitario<br />(F = C+E)</th>
-              <th className={`${th} text-right`}>Aterrizado extendido<br />(G = F×A)</th>
+              <th className={`${th} text-left`}>{tr("Producto")}</th>
+              <th className={`${th} text-right`}>{tr("Cant. recibida")}<br />(A)</th>
+              <th className={`${th} text-right`}>{tr("Costo FOB unitario")}</th>
+              <th className={`${th} text-right`}>{tr("FOB extendido")}<br />(B)</th>
+              <th className={`${th} text-right`}>{tr("Costo neto unitario")}<br />(C = B/A)</th>
+              <th className={`${th} text-right`}>{tr("Por cantidad/peso")}</th>
+              <th className={`${th} text-right`}>{tr("Por arancel")}</th>
+              <th className={`${th} text-right`}>{tr("Flete total")}<br />(D)</th>
+              <th className={`${th} text-right`}>{tr("Flete unitario")}<br />(E = D/A)</th>
+              <th className={`${th} text-right`}>{tr("Costo aterrizado unitario")}<br />(F = C+E)</th>
+              <th className={`${th} text-right`}>{tr("Aterrizado extendido")}<br />(G = F×A)</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
@@ -539,7 +551,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
           </tbody>
           <tfoot>
             <tr className="border-t border-(--border-card) font-semibold">
-              <td className="px-3 py-2" colSpan={3}>Total</td>
+              <td className="px-3 py-2" colSpan={3}>{tr("Total")}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(tot.fob)}</td>
               <td />
               <td className="px-3 py-2 text-right tabular-nums">{m(tot.qty)}</td>
@@ -551,7 +563,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
           </tfoot>
         </table>
       </div>
-      {sipl.currency_code !== "MXN" && !sipl.exchange_rate && <Alert tone="warning">Falta el tipo de cambio de la SIPL: sin él no se puede calcular en pesos ni recibir.</Alert>}
+      {sipl.currency_code !== "MXN" && !sipl.exchange_rate && <Alert tone="warning">{tr("Falta el tipo de cambio de la SIPL: sin él no se puede calcular en pesos ni recibir.")}</Alert>}
     </section>
   );
 }

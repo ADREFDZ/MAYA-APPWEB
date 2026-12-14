@@ -3,8 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { QUOTE_SELECT, type QuoteLine, type QuoteRow } from "../../shared";
 import { QuoteEditor, type ProductOpt } from "./quote-editor";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Cotización" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Cotización") };
+}
 
 /** Cotización (Fase 2, ADR-038): encabezado, líneas, totales y su flujo (revisión, aprobación, envío). */
 export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ placas?: string }> }) {

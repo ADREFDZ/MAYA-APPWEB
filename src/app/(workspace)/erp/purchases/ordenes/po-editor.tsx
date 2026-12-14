@@ -9,6 +9,8 @@ import { money } from "../../sales/shared";
 import { issuePo, savePo } from "../actions";
 import type { PoLine, PoRow } from "../shared";
 import type { EditorData } from "./editor-data";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 type Line = { key: string; line_kind: "producto" | "cargo"; product_id: string | null; description: string; unit_code: string; qty: string; unit_cost: string; eta: string; notes: string };
 let seq = 0;
@@ -17,6 +19,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Nueva OC / OC en borrador (New Purchase Order de SPS). Al guardar queda en borrador; se emite desde la OC. */
 export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; lines: PoLine[]; data: EditorData }) {
+  const tr = useTr(ERP_PURCHASES);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -92,7 +95,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
     start(async () => {
       const r = await savePo(po?.id ?? null, payload());
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(po ? "OC guardada" : "OC creada en borrador");
+      toast.ok(po ? "OC guardada" : tr("OC creada en borrador"));
       router.replace(`/erp/purchases/ordenes/${r.data!.id}`);
       router.refresh();
     });
@@ -100,31 +103,31 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
   return (
     <div className="space-y-5">
       <BackLink fallback={po ? `/erp/purchases/ordenes/${po.id}` : "/erp/purchases/ordenes"} fallbackLabel={po ? `OC ${po.folio}` : "Órdenes de compra"} />
-      <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{po ? <>Orden de compra <span className="font-mono">{po.folio}</span> (borrador)</> : "Nueva orden de compra"}</h1>
-      {!data.suppliers.length && <Alert tone="warning">No hay proveedores activos. Da de alta uno en Compras → Proveedores.</Alert>}
+      <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{po ? <>{tr("Orden de compra")} <span className="font-mono">{po.folio}</span> {tr("(borrador)")}</> : "Nueva orden de compra"}</h1>
+      {!data.suppliers.length && <Alert tone="warning">{tr("No hay proveedores activos. Da de alta uno en Compras → Proveedores.")}</Alert>}
 
       <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2">
-          <Combobox label="Proveedor *" searchable value={h.supplier_id || null} onChange={pickSupplier} placeholder="Elige el proveedor…" options={data.suppliers.map((s) => ({ value: s.id, label: s.name, hint: s.kind === "servicios" ? "Servicios" : undefined }))} />
+          <Combobox label={tr("Proveedor *")} searchable value={h.supplier_id || null} onChange={pickSupplier} placeholder={tr("Elige el proveedor…")} options={data.suppliers.map((s) => ({ value: s.id, label: s.name, hint: s.kind === "servicios" ? "Servicios" : undefined }))} />
         </div>
-        <Field label="SO del proveedor" htmlFor="po-sso" hint="Su número de pedido o proforma."><Input id="po-sso" maxLength={80} {...setHead("supplier_so")} /></Field>
-        <Field label="Embarque solicitado" htmlFor="po-ship"><Input id="po-ship" type="date" {...setHead("requested_ship_date")} /></Field>
-        <Field label="Moneda" htmlFor="po-cur">
-          <Select id="po-cur" {...setHead("currency_code")}><option>USD</option><option>EUR</option><option>MXN</option></Select>
+        <Field label={tr("SO del proveedor")} htmlFor="po-sso" hint={tr("Su número de pedido o proforma.")}><Input id="po-sso" maxLength={80} {...setHead("supplier_so")} /></Field>
+        <Field label={tr("Embarque solicitado")} htmlFor="po-ship"><Input id="po-ship" type="date" {...setHead("requested_ship_date")} /></Field>
+        <Field label={tr("Moneda")} htmlFor="po-cur">
+          <Select id="po-cur" {...setHead("currency_code")}><option>{tr("USD")}</option><option>{tr("EUR")}</option><option>{tr("MXN")}</option></Select>
         </Field>
         {h.currency_code !== "MXN" && (
-          <Field label={`Tipo de cambio (MXN por ${h.currency_code})`} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>
+          <Field label={tr("Tipo de cambio (MXN por {currency_code})", { currency_code: h.currency_code })} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>
         )}
-        <Field label="Impuesto" htmlFor="po-tax" hint="Proveedor extranjero: empieza Exenta (el IVA de importación va en el pedimento).">
+        <Field label={tr("Impuesto")} htmlFor="po-tax" hint={tr("Proveedor extranjero: empieza Exenta (el IVA de importación va en el pedimento).")}>
           <Select id="po-tax" {...setHead("tax_code")}>{data.taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Select>
         </Field>
-        <Field label="Ubicación de compra" htmlFor="po-pwh">
+        <Field label={tr("Ubicación de compra")} htmlFor="po-pwh">
           <Select id="po-pwh" {...setHead("purchase_warehouse_id")}>{data.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</Select>
         </Field>
-        <Field label="Enviar a" htmlFor="po-swh">
+        <Field label={tr("Enviar a")} htmlFor="po-swh">
           <Select id="po-swh" {...setHead("ship_to_warehouse_id")}>{data.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</Select>
         </Field>
-        <Field label="Condiciones de pago" htmlFor="po-terms" className="sm:col-span-2 lg:col-span-3" hint="Tal como las acordó el proveedor."><Input id="po-terms" maxLength={200} {...setHead("payment_terms_text")} /></Field>
+        <Field label={tr("Condiciones de pago")} htmlFor="po-terms" className="sm:col-span-2 lg:col-span-3" hint={tr("Tal como las acordó el proveedor.")}><Input id="po-terms" maxLength={200} {...setHead("payment_terms_text")} /></Field>
       </section>
 
       <section className="space-y-3">
@@ -132,12 +135,12 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
           <table className="w-full min-w-[880px] text-xs">
             <thead className="bg-(--surface-subtle) text-(--ink-muted)">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Producto / concepto</th>
-                <th className="w-24 px-3 py-2 text-left font-medium">Unidad</th>
-                <th className="w-28 px-3 py-2 text-right font-medium">Cantidad</th>
-                <th className="w-32 px-3 py-2 text-right font-medium">Costo unitario</th>
-                <th className="w-36 px-3 py-2 text-left font-medium">ETA</th>
-                <th className="w-32 px-3 py-2 text-right font-medium">Importe</th>
+                <th className="px-3 py-2 text-left font-medium">{tr("Producto / concepto")}</th>
+                <th className="w-24 px-3 py-2 text-left font-medium">{tr("Unidad")}</th>
+                <th className="w-28 px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
+                <th className="w-32 px-3 py-2 text-right font-medium">{tr("Costo unitario")}</th>
+                <th className="w-36 px-3 py-2 text-left font-medium">{tr("ETA")}</th>
+                <th className="w-32 px-3 py-2 text-right font-medium">{tr("Importe")}</th>
                 <th className="w-10" />
               </tr>
             </thead>
@@ -147,52 +150,52 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
                 return (
                   <tr key={l.key} className="align-top">
                     <td className="px-3 py-2">
-                      <Input aria-label="Descripción" maxLength={300} value={l.description} placeholder={l.line_kind === "cargo" ? "Cargo: racks, muestras, flete…" : ""} onChange={(e) => setLine(l.key, { description: e.target.value })} />
+                      <Input aria-label={tr("Descripción")} maxLength={300} value={l.description} placeholder={l.line_kind === "cargo" ? "Cargo: racks, muestras, flete…" : ""} onChange={(e) => setLine(l.key, { description: e.target.value })} />
                       {p && <span className="mt-1 block font-mono text-(--ink-muted)">{p.sku}</span>}
-                      {l.line_kind === "cargo" && <span className="mt-1 block text-(--ink-muted)">Cargo (no entra al inventario)</span>}
+                      {l.line_kind === "cargo" && <span className="mt-1 block text-(--ink-muted)">{tr("Cargo (no entra al inventario)")}</span>}
                     </td>
                     <td className="px-3 py-2">
                       {l.line_kind === "producto" ? (
                         <span className="inline-block pt-3">{UNIT_SHORT[l.unit_code] ?? l.unit_code}</span>
                       ) : (
-                        <Select aria-label="Unidad" value={l.unit_code} onChange={(e) => setLine(l.key, { unit_code: e.target.value })}>{data.units.map((u) => <option key={u} value={u}>{UNIT_SHORT[u] ?? u}</option>)}</Select>
+                        <Select aria-label={tr("Unidad")} value={l.unit_code} onChange={(e) => setLine(l.key, { unit_code: e.target.value })}>{data.units.map((u) => <option key={u} value={u}>{UNIT_SHORT[u] ?? u}</option>)}</Select>
                       )}
                     </td>
-                    <td className="px-3 py-2"><Input aria-label="Cantidad" inputMode="decimal" className="text-right" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} /></td>
-                    <td className="px-3 py-2"><Input aria-label="Costo unitario" inputMode="decimal" className="text-right" value={l.unit_cost} onChange={(e) => setLine(l.key, { unit_cost: e.target.value })} /></td>
-                    <td className="px-3 py-2"><Input aria-label="ETA" type="date" value={l.eta} onChange={(e) => setLine(l.key, { eta: e.target.value })} /></td>
+                    <td className="px-3 py-2"><Input aria-label={tr("Cantidad")} inputMode="decimal" className="text-right" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} /></td>
+                    <td className="px-3 py-2"><Input aria-label={tr("Costo unitario")} inputMode="decimal" className="text-right" value={l.unit_cost} onChange={(e) => setLine(l.key, { unit_cost: e.target.value })} /></td>
+                    <td className="px-3 py-2"><Input aria-label={tr("ETA")} type="date" value={l.eta} onChange={(e) => setLine(l.key, { eta: e.target.value })} /></td>
                     <td className="px-3 py-2 pt-5 text-right tabular-nums">{money(round2(Number(l.qty || 0) * Number(l.unit_cost || 0)), h.currency_code)}</td>
-                    <td className="px-1 py-2 pt-4"><Button size="sm" variant="ghost" aria-label="Quitar renglón" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>×</Button></td>
+                    <td className="px-1 py-2 pt-4"><Button size="sm" variant="ghost" aria-label={tr("Quitar renglón")} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>×</Button></td>
                   </tr>
                 );
               })}
-              {!lines.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-(--ink-muted)">Agrega productos del catálogo o cargos.</td></tr>}
+              {!lines.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-(--ink-muted)">{tr("Agrega productos del catálogo o cargos.")}</td></tr>}
             </tbody>
             <tfoot className="text-(--ink)">
-              <tr className="border-t border-(--border-card)"><td colSpan={5} className="px-3 py-1.5 text-right text-(--ink-muted)">Subtotal</td><td className="px-3 py-1.5 text-right tabular-nums">{money(subtotal, h.currency_code)}</td><td /></tr>
-              <tr><td colSpan={5} className="px-3 py-1.5 text-right text-(--ink-muted)">Impuesto</td><td className="px-3 py-1.5 text-right tabular-nums">{money(tax, h.currency_code)}</td><td /></tr>
-              <tr className="font-semibold"><td colSpan={5} className="px-3 py-1.5 text-right">Total</td><td className="px-3 py-1.5 text-right tabular-nums">{money(subtotal + tax, h.currency_code)}</td><td /></tr>
+              <tr className="border-t border-(--border-card)"><td colSpan={5} className="px-3 py-1.5 text-right text-(--ink-muted)">{tr("Subtotal")}</td><td className="px-3 py-1.5 text-right tabular-nums">{money(subtotal, h.currency_code)}</td><td /></tr>
+              <tr><td colSpan={5} className="px-3 py-1.5 text-right text-(--ink-muted)">{tr("Impuesto")}</td><td className="px-3 py-1.5 text-right tabular-nums">{money(tax, h.currency_code)}</td><td /></tr>
+              <tr className="font-semibold"><td colSpan={5} className="px-3 py-1.5 text-right">{tr("Total")}</td><td className="px-3 py-1.5 text-right tabular-nums">{money(subtotal + tax, h.currency_code)}</td><td /></tr>
             </tfoot>
           </table>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-full max-w-md">
-            <Combobox label="Agregar producto" placeholder="+ Agregar producto del catálogo…" searchable value={adding} onChange={addProduct} options={data.products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))} />
+            <Combobox label={tr("Agregar producto")} placeholder={tr("+ Agregar producto del catálogo…")} searchable value={adding} onChange={addProduct} options={data.products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))} />
           </div>
-          <Button size="sm" variant="ghost" onClick={addCharge}>+ Cargo (racks, muestras…)</Button>
+          <Button size="sm" variant="ghost" onClick={addCharge}>{tr("+ Cargo (racks, muestras…)")}</Button>
         </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <Field label="Notas para el proveedor" htmlFor="po-notes"><Textarea id="po-notes" rows={3} maxLength={2000} {...setHead("notes")} /></Field>
-        <Field label="Notas internas" htmlFor="po-inotes"><Textarea id="po-inotes" rows={3} maxLength={2000} {...setHead("internal_notes")} /></Field>
+        <Field label={tr("Notas para el proveedor")} htmlFor="po-notes"><Textarea id="po-notes" rows={3} maxLength={2000} {...setHead("notes")} /></Field>
+        <Field label={tr("Notas internas")} htmlFor="po-inotes"><Textarea id="po-inotes" rows={3} maxLength={2000} {...setHead("internal_notes")} /></Field>
       </section>
 
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <p className="text-xs text-(--ink-muted)">{po ? "Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL." : "Se guarda en borrador; después la emites desde aquí."}</p>
+        <p className="text-xs text-(--ink-muted)">{po ? tr("Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL.") : tr("Se guarda en borrador; después la emites desde aquí.")}</p>
         <div className="flex gap-2">
-          <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? "Guardar cambios" : "Crear OC"}</Button>
-          {po && <Button disabled={pending || !h.supplier_id || !lines.length} onClick={issue}>Emitir OC</Button>}
+          <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? tr("Guardar cambios") : "Crear OC"}</Button>
+          {po && <Button disabled={pending || !h.supplier_id || !lines.length} onClick={issue}>{tr("Emitir OC")}</Button>}
         </div>
       </div>
     </div>

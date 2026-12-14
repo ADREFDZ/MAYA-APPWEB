@@ -28,6 +28,11 @@ import {
   type OrderRow,
   type Payment,
 } from "../../orders-shared";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type AllocatedSlab = {
   id: string;
@@ -55,9 +60,9 @@ export type OrderDelivery = {
 };
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
-const noteFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const timeFmt = dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const noteFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 /** Días de `from` a `to` (fechas AAAA-MM-DD); negativo si `to` ya pasó. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
@@ -157,6 +162,8 @@ export function OrderView({
   /** Canal de actividades (Agenda) que puede escuchar quien ve. */
   taskTopic: string;
 }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -183,7 +190,7 @@ export function OrderView({
   const balance = orderBalance(order);
   const customer = order.accounts?.trade_name || order.accounts?.legal_name || "—";
   const wh = warehouses.find((w) => w.id === order.warehouse_id);
-  const name = (id: string | null) => (!id ? "—" : id === userId ? "Tú" : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
 
   // Datos nuevos del servidor: el encabezado toma la versión más reciente sin pisar lo que se está escribiendo.
   useEffect(() => {
@@ -249,7 +256,7 @@ export function OrderView({
     start(async () => {
       lastOwnAction.current = Date.now();
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "No se pudo.");
+      if (!r.ok) return void toast.error(r.error ?? tr("No se pudo."));
       toast.ok(okMsg);
       after?.();
       router.refresh();
@@ -288,7 +295,7 @@ export function OrderView({
   });
 
   const selectedIds = [...selected];
-  const soon = (label: string) => <Button size="sm" variant="secondary" disabled title="Próximamente">{label}</Button>;
+  const soon = (label: string) => <Button size="sm" variant="secondary" disabled title={tr("Próximamente")}>{label}</Button>;
 
   return (
     <div className="space-y-5">
@@ -298,7 +305,7 @@ export function OrderView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            <span className="text-(--ink-muted)">{TYPE_TITLE[order.fulfillment_type]} ·</span> Pedido <span className="font-mono">{order.folio}</span>
+            <span className="text-(--ink-muted)">{TYPE_TITLE[order.fulfillment_type]} ·</span> {tr("Pedido")} <span className="font-mono">{order.folio}</span>
             {order.project_name && <> {order.project_name}</>}
             {wh && <span className="text-(--ink-muted)"> @ {wh.code}</span>}
           </h1>
@@ -308,7 +315,7 @@ export function OrderView({
               <>
                 {" · Creado desde "}
                 <Link href={`/erp/sales/cotizaciones/${order.quote_id}`} className="font-medium text-(--ink) hover:underline">Cotización {order.quotes.folio}</Link>
-                {` del ${fmtDate(order.quotes.created_at)}`}
+                {tr(" del {date}", { date: fmtDate(order.quotes.created_at) })}
               </>
             )}
             {order.deals && (
@@ -320,28 +327,28 @@ export function OrderView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={ORDER_STATUS_TONE[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
-          {editable && <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((x) => !x)}>{editing ? "Listo" : "Editar"}</Button>}
-          <a href={`/imprimir/pedido/${order.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">Imprimir</a>
-          {editable && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setClosing(true)}>Cerrar pedido</Button>}
-          {editable && !liveDeliveries.some((d) => d.status === "entregada") && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setCancelling(true)}>Cancelar pedido</Button>}
+          <Badge tone={ORDER_STATUS_TONE[order.status]}>{tl(ORDER_STATUS_LABEL[order.status])}</Badge>
+          {editable && <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((x) => !x)}>{editing ? "Listo" : tr("Editar")}</Button>}
+          <a href={`/imprimir/pedido/${order.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
+          {editable && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setClosing(true)}>{tr("Cerrar pedido")}</Button>}
+          {editable && !liveDeliveries.some((d) => d.status === "entregada") && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setCancelling(true)}>{tr("Cancelar pedido")}</Button>}
         </div>
       </div>
 
       <NoticeStack>
         {order.status === "cancelado" && (
-          <Notice tone="danger" title="Pedido cancelado">
-            {order.cancel_reason ? `Motivo: ${order.cancel_reason}` : "Ya no se puede surtir ni cobrar."}
+          <Notice tone="danger" title={tr("Pedido cancelado")}>
+            {order.cancel_reason ? `Motivo: ${order.cancel_reason}` : tr("Ya no se puede surtir ni cobrar.")}
           </Notice>
         )}
         {order.accounts?.sales_lock_note && (
-          <Notice tone="danger" title="Ventas bloqueadas para este cliente">
+          <Notice tone="danger" title={tr("Ventas bloqueadas para este cliente")}>
             {order.accounts.sales_lock_note}
           </Notice>
         )}
         {order.accounts?.credit_blocked && (
-          <Notice tone="danger" title="Crédito retenido">
-            El cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.
+          <Notice tone="danger" title={tr("Crédito retenido")}>
+            {tr("El cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.")}
           </Notice>
         )}
         {order.status === "por_confirmar" && heldSlabs > 0 && order.hold_until && holdDays !== null && (
@@ -349,19 +356,19 @@ export function OrderView({
             tone={holdDays < 0 ? "danger" : holdDays <= 2 ? "warning" : "info"}
             title={
               holdDays < 0
-                ? `Venció el apartado de las placas (${fmtDate(order.hold_until)})`
+                ? tr("Venció el apartado de las placas ({date})", { date: fmtDate(order.hold_until) })
                 : holdDays === 0
                   ? "Las placas vencen hoy"
                   : holdDays === 1
-                    ? "Las placas vencen mañana"
-                    : `Placas apartadas hasta el ${fmtDate(order.hold_until)}`
+                    ? tr("Las placas vencen mañana")
+                    : tr("Placas apartadas hasta el {date}", { date: fmtDate(order.hold_until) })
             }
             progress={holdDays >= 0 ? { value: holdDays, max: Math.max(holdDays, 15), label: `${holdDays} ${holdDays === 1 ? "día restante" : "días restantes"}` } : undefined}
-            action={canExtendHold && open ? <Button size="sm" variant={holdDays <= 2 ? "primary" : "secondary"} onClick={() => setExtending(true)}>Alargar fecha</Button> : undefined}
+            action={canExtendHold && open ? <Button size="sm" variant={holdDays <= 2 ? "primary" : "secondary"} onClick={() => setExtending(true)}>{tr("Alargar fecha")}</Button> : undefined}
           >
             {holdDays < 0
-              ? `${heldSlabs} ${heldSlabs === 1 ? "placa sigue asignada" : "placas siguen asignadas"} a este cliente. No se liberan solas: Gerencia decide si se liberan o se alarga la fecha.`
-              : `${heldSlabs} ${heldSlabs === 1 ? "placa queda reservada" : "placas quedan reservadas"} para este cliente mientras se cobra el anticipo. Al confirmarse el pedido ya no vencen.`}
+              ? tr("{heldSlabs} {asignadas} a este cliente. No se liberan solas: Gerencia decide si se liberan o se alarga la fecha.", { heldSlabs: heldSlabs, asignadas: heldSlabs === 1 ? "placa sigue asignada" : "placas siguen asignadas" })
+              : tr("{heldSlabs} {reservadas} para este cliente mientras se cobra el anticipo. Al confirmarse el pedido ya no vencen.", { heldSlabs: heldSlabs, reservadas: heldSlabs === 1 ? "placa queda reservada" : "placas quedan reservadas" })}
           </Notice>
         )}
         {order.status === "por_confirmar" && (() => {
@@ -370,27 +377,27 @@ export function OrderView({
           return (
             <Notice
               tone="warning"
-              title={paid > 0 ? "Falta completar el anticipo para confirmar" : "Falta el anticipo para confirmar"}
-              progress={{ value: paid, max: min, label: `${money(paid, cur)} de ${money(min, cur)}` }}
-              action={canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>Registrar anticipo</Button> : undefined}
+              title={paid > 0 ? tr("Falta completar el anticipo para confirmar") : tr("Falta el anticipo para confirmar")}
+              progress={{ value: paid, max: min, label: tr("{amount} de {amount2}", { amount: money(paid, cur), amount2: money(min, cur) }) }}
+              action={canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Registrar anticipo")}</Button> : undefined}
             >
-              Al cobrar el {minDepositPct}%{minDepositFromDeal ? " (del deal)" : ""} el pedido se confirma y el deal pasa a Ganada.
+              Al cobrar el {minDepositPct}%{minDepositFromDeal ? tr(" (del deal)") : ""} el pedido se confirma y el deal pasa a Ganada.
             </Notice>
           );
         })()}
         {order.accounts?.po_required && !order.customer_po && (
-          <Notice tone="warning" title="Este cliente pide OC">
-            Captura la OC del cliente en la cabecera antes de surtir.
+          <Notice tone="warning" title={tr("Este cliente pide OC")}>
+            {tr("Captura la OC del cliente en la cabecera antes de surtir.")}
           </Notice>
         )}
         {order.accounts?.sales_alert_note && (
-          <Notice tone="warning" title="Nota del cliente">
+          <Notice tone="warning" title={tr("Nota del cliente")}>
             {order.accounts.sales_alert_note}
           </Notice>
         )}
         {stale && (
-          <Notice tone="info" title="Otra persona actualizó este pedido" onDismiss={() => setStale(false)}>
-            Ya ves la versión más reciente.
+          <Notice tone="info" title={tr("Otra persona actualizó este pedido")} onDismiss={() => setStale(false)}>
+            {tr("Ya ves la versión más reciente.")}
           </Notice>
         )}
       </NoticeStack>
@@ -404,12 +411,12 @@ export function OrderView({
             <Link href={`/erp/lists/clientes/${order.account_id}`} className="font-semibold text-(--ink) hover:underline">{customer}</Link>
           </div>
           <dl className="space-y-1 text-xs">
-            <div className="flex gap-2"><dt className="w-24 shrink-0 text-(--ink-muted)">Vendedor 1</dt><dd className="text-(--ink)">{name(order.owner_id)}</dd></div>
+            <div className="flex gap-2"><dt className="w-24 shrink-0 text-(--ink-muted)">{tr("Vendedor 1")}</dt><dd className="text-(--ink)">{name(order.owner_id)}</dd></div>
             <div className="flex items-center gap-2">
-              <dt className="w-24 shrink-0 text-(--ink-muted)">Vendedor 2</dt>
+              <dt className="w-24 shrink-0 text-(--ink-muted)">{tr("Vendedor 2")}</dt>
               <dd className="min-w-0 flex-1">
                 {editing ? (
-                  <Select aria-label="Vendedor 2" className="h-8 text-xs" {...bindSelect("secondary_owner_id")}>
+                  <Select aria-label={tr("Vendedor 2")} className="h-8 text-xs" {...bindSelect("secondary_owner_id")}>
                     <option value="">—</option>
                     {sellers.filter((s) => s.id !== order.owner_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select>
@@ -419,10 +426,10 @@ export function OrderView({
               </dd>
             </div>
             <div className="flex items-center gap-2">
-              <dt className="w-24 shrink-0 text-(--ink-muted)">Contacto</dt>
+              <dt className="w-24 shrink-0 text-(--ink-muted)">{tr("Contacto")}</dt>
               <dd className="min-w-0 flex-1">
                 {editing ? (
-                  <Select aria-label="Contacto" className="h-8 text-xs" {...bindSelect("contact_id")}>
+                  <Select aria-label={tr("Contacto")} className="h-8 text-xs" {...bindSelect("contact_id")}>
                     <option value="">—</option>
                     {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Select>
@@ -438,59 +445,59 @@ export function OrderView({
         <div className="space-y-2 text-sm">
           {editing ? (
             <>
-              <Field label="Tipo de pedido" htmlFor="o-type">
+              <Field label={tr("Tipo de pedido")} htmlFor="o-type">
                 <Select id="o-type" className="h-9" {...bindSelect("fulfillment_type")}>
-                  {(Object.keys(FULFILLMENT_LABEL) as FulfillmentType[]).map((k) => <option key={k} value={k}>{FULFILLMENT_LABEL[k]}</option>)}
+                  {(Object.keys(FULFILLMENT_LABEL) as FulfillmentType[]).map((k) => <option key={k} value={k}>{tl(FULFILLMENT_LABEL[k])}</option>)}
                 </Select>
               </Field>
-              <Field label="Obra / proyecto (Job Name)" htmlFor="o-job"><Input id="o-job" maxLength={200} className="h-9" {...bind("project_name")} /></Field>
+              <Field label={tr("Obra / proyecto (Job Name)")} htmlFor="o-job"><Input id="o-job" maxLength={200} className="h-9" {...bind("project_name")} /></Field>
               {head.fulfillment_type !== "recoge" && (
-                <Field label="Enviar a (dirección)" htmlFor="o-ship"><Textarea id="o-ship" rows={2} maxLength={500} {...bind("ship_to")} /></Field>
+                <Field label={tr("Enviar a (dirección)")} htmlFor="o-ship"><Textarea id="o-ship" rows={2} maxLength={500} {...bind("ship_to")} /></Field>
               )}
             </>
           ) : (
             <div className="rounded-xl border border-(--border-card) px-3 py-2">
-              <p className="text-[11px] text-(--ink-muted)">{order.fulfillment_type === "recoge" ? "Recoge el cliente" : "Enviar a"}</p>
-              <p className="font-medium text-(--ink)">{FULFILLMENT_LABEL[order.fulfillment_type]}</p>
-              {order.fulfillment_type !== "recoge" && <p className="mt-1 whitespace-pre-line text-xs text-(--ink)">{order.ship_to ?? "Sin dirección de entrega"}</p>}
+              <p className="text-[11px] text-(--ink-muted)">{order.fulfillment_type === "recoge" ? tr("Recoge el cliente") : "Enviar a"}</p>
+              <p className="font-medium text-(--ink)">{tl(FULFILLMENT_LABEL[order.fulfillment_type])}</p>
+              {order.fulfillment_type !== "recoge" && <p className="mt-1 whitespace-pre-line text-xs text-(--ink)">{order.ship_to ?? tr("Sin dirección de entrega")}</p>}
             </div>
           )}
         </div>
 
         {/* Condiciones y clasificación */}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-          <Info label="Condiciones de pago" edit={editing && (
-            <Select aria-label="Condiciones de pago" className="h-8 text-xs" {...bindSelect("payment_terms_code")}>
+          <Info label={tr("Condiciones de pago")} edit={editing && (
+            <Select aria-label={tr("Condiciones de pago")} className="h-8 text-xs" {...bindSelect("payment_terms_code")}>
               <option value="">—</option>
               {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
             </Select>
           )}>{terms.find((t) => t.code === order.payment_terms_code)?.name ?? "—"}</Info>
           {cur !== "MXN" ? (
-            <Info label="Tipo de cambio" edit={editing && <Input aria-label="Tipo de cambio" type="number" inputMode="decimal" min="0" step="0.0001" className="h-8 text-xs" {...bind("exchange_rate")} />}>
-              {order.exchange_rate ? `1 ${cur} = ${money(order.exchange_rate, "MXN")}` : "Sin tipo de cambio"}
+            <Info label={tr("Tipo de cambio")} edit={editing && <Input aria-label={tr("Tipo de cambio")} type="number" inputMode="decimal" min="0" step="0.0001" className="h-8 text-xs" {...bind("exchange_rate")} />}>
+              {order.exchange_rate ? `1 ${cur} = ${money(order.exchange_rate, "MXN")}` : tr("Sin tipo de cambio")}
             </Info>
           ) : (
-            <Info label="Moneda">MXN</Info>
+            <Info label={tr("Moneda")}>{tr("MXN")}</Info>
           )}
-          <Info label="Ubicación" edit={editing && (
-            <Select aria-label="Ubicación" className="h-8 text-xs" {...bindSelect("warehouse_id")}>
+          <Info label={tr("Ubicación")} edit={editing && (
+            <Select aria-label={tr("Ubicación")} className="h-8 text-xs" {...bindSelect("warehouse_id")}>
               <option value="">—</option>
               {warehouses.filter((w) => w.is_active || w.id === head.warehouse_id).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
             </Select>
           )}>{wh ? wh.code : "—"}</Info>
-          <Info label="Segmento" edit={editing && (
-            <Select aria-label="Segmento" className="h-8 text-xs" {...bindSelect("end_use_segment")}>
+          <Info label={tr("Segmento")} edit={editing && (
+            <Select aria-label={tr("Segmento")} className="h-8 text-xs" {...bindSelect("end_use_segment")}>
               <option value="">—</option>
               {Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
-          )}>{order.end_use_segment ? SEGMENT_LABEL[order.end_use_segment] : "—"}</Info>
-          <Info label="Tipo de proyecto" edit={editing && (
-            <Select aria-label="Tipo de proyecto" className="h-8 text-xs" {...bindSelect("project_type")}>
+          )}>{order.end_use_segment ? tl(SEGMENT_LABEL[order.end_use_segment]) : "—"}</Info>
+          <Info label={tr("Tipo de proyecto")} edit={editing && (
+            <Select aria-label={tr("Tipo de proyecto")} className="h-8 text-xs" {...bindSelect("project_type")}>
               {Object.entries(PROJECT_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
-          )}>{PROJECT_TYPE_LABEL[order.project_type]}</Info>
-          <Info label="OC del cliente" edit={editing && <Input aria-label="OC del cliente" maxLength={80} className="h-8 text-xs" {...bind("customer_po")} />}>{order.customer_po ?? "—"}</Info>
-          <Info label="Fecha solicitada" edit={editing && <Input aria-label="Fecha solicitada" type="date" className="h-8 text-xs" {...bind("requested_date")} />}>{order.requested_date ? fmtDate(order.requested_date) : "—"}</Info>
+          )}>{tl(PROJECT_TYPE_LABEL[order.project_type])}</Info>
+          <Info label={tr("OC del cliente")} edit={editing && <Input aria-label={tr("OC del cliente")} maxLength={80} className="h-8 text-xs" {...bind("customer_po")} />}>{order.customer_po ?? "—"}</Info>
+          <Info label={tr("Fecha solicitada")} edit={editing && <Input aria-label={tr("Fecha solicitada")} type="date" className="h-8 text-xs" {...bind("requested_date")} />}>{order.requested_date ? fmtDate(order.requested_date) : "—"}</Info>
         </dl>
       </section>
 
@@ -499,7 +506,7 @@ export function OrderView({
         <DocNextStep
           dealId={order.deal_id}
           dealCode={order.deals?.code}
-          doc={{ type: "pedido", id: order.id, label: `Pedido ${order.folio}` }}
+          doc={{ type: "pedido", id: order.id, label: tr("Pedido {folio}", { folio: order.folio }) }}
           status={order.status}
           today={new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })}
           canEdit={canEdit}
@@ -510,7 +517,7 @@ export function OrderView({
       {/* Notas internas (bitácora) y notas impresas */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2 rounded-2xl border border-(--border-card) p-4">
-          <p className="text-xs font-medium text-(--ink-muted)">Notas internas</p>
+          <p className="text-xs font-medium text-(--ink-muted)">{tr("Notas internas")}</p>
           {notes.length > 0 && (
             <ul className="space-y-1 rounded-xl bg-warning/5 px-3 py-2 text-xs">
               {notes.map((n) => (
@@ -520,15 +527,15 @@ export function OrderView({
           )}
           {canNote && (
             <div className="flex gap-2">
-              <Input aria-label="Agregar nota interna" placeholder="Agregar nota interna…" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-sm" />
-              <Button size="sm" variant="secondary" disabled={pending || !note.trim()} onClick={() => run(() => addOrderNote(order.id, note), "Nota agregada", () => setNote(""))}>Guardar</Button>
+              <Input aria-label={tr("Agregar nota interna")} placeholder={tr("Agregar nota interna…")} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-sm" />
+              <Button size="sm" variant="secondary" disabled={pending || !note.trim()} onClick={() => run(() => addOrderNote(order.id, note), "Nota agregada", () => setNote(""))}>{tr("Guardar")}</Button>
             </div>
           )}
         </div>
         <div className="space-y-2 rounded-2xl border border-(--border-card) p-4">
-          <p className="text-xs font-medium text-(--ink-muted)">Notas impresas (salen en el documento)</p>
+          <p className="text-xs font-medium text-(--ink-muted)">{tr("Notas impresas (salen en el documento)")}</p>
           {editing ? (
-            <Textarea aria-label="Notas impresas" rows={4} maxLength={2000} {...bind("notes")} />
+            <Textarea aria-label={tr("Notas impresas")} rows={4} maxLength={2000} {...bind("notes")} />
           ) : (
             <p className="whitespace-pre-line rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs text-(--ink)">{order.notes || "—"}</p>
           )}
@@ -538,21 +545,21 @@ export function OrderView({
       {/* Documentos y transacciones */}
       <section className="space-y-2">
         <div className="flex flex-wrap justify-end gap-2">
-          {canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>Recibir anticipo</Button> : soon("Recibir anticipo")}
-          {canPick ? <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>Hoja de surtido</Button> : soon("Hoja de surtido")}
-          {soon("Factura")}
-          {soon("Orden de compra")}
+          {canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Recibir anticipo")}</Button> : soon("Recibir anticipo")}
+          {canPick ? <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{tr("Hoja de surtido")}</Button> : soon(tr("Hoja de surtido"))}
+          {soon(tr("Factura"))}
+          {soon(tr("Orden de compra"))}
         </div>
         <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-(--surface-subtle) text-xs text-(--ink-muted)">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Fecha</th>
-                <th className="px-3 py-2 text-right font-medium">Días</th>
-                <th className="px-3 py-2 text-left font-medium">Transacción</th>
-                <th className="px-3 py-2 text-left font-medium">Estado</th>
-                <th className="px-3 py-2 text-right font-medium">Total</th>
-                <th className="px-3 py-2 text-right font-medium">% Asignado</th>
+                <th className="px-3 py-2 text-left font-medium">{tr("Fecha")}</th>
+                <th className="px-3 py-2 text-right font-medium">{tr("Días")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tr("Transacción")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tr("Estado")}</th>
+                <th className="px-3 py-2 text-right font-medium">{tr("Total")}</th>
+                <th className="px-3 py-2 text-right font-medium">{tr("% Asignado")}</th>
                 <th className="w-24 px-3 py-2" />
               </tr>
             </thead>
@@ -560,8 +567,8 @@ export function OrderView({
               <tr>
                 <td className="px-3 py-2">{fmtDate(order.created_at)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{daysSince(order.created_at)}</td>
-                <td className="px-3 py-2 font-medium text-(--ink)">Pedido de venta</td>
-                <td className="px-3 py-2">{ORDER_STATUS_LABEL[order.status]}</td>
+                <td className="px-3 py-2 font-medium text-(--ink)">{tr("Pedido de venta")}</td>
+                <td className="px-3 py-2">{tl(ORDER_STATUS_LABEL[order.status])}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{money(order.total, cur)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{pct === null ? "—" : `${pct}%`}{liveDeliveries.length > 0 && <span className="block text-xs text-(--ink-muted)">{deliveredPct}% entregado</span>}</td>
                 <td />
@@ -571,10 +578,10 @@ export function OrderView({
                   <td className="px-3 py-2">{fmtDate(d.delivered_on ?? d.created_at)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{daysSince(d.created_at)}</td>
                   <td className="px-3 py-2">
-                    <Link href={`/erp/sales/remisiones/${d.id}`} className="font-medium text-(--ink) hover:underline">{d.status === "entregada" ? "Remisión" : "Hoja de surtido"} <span className="font-mono text-xs">{d.folio}</span></Link>
-                    <span className="block text-xs text-(--ink-muted)">{d.sales_delivery_lines.filter((l) => l.stock_unit_id).length} placas{d.authorized_at ? " · salida con saldo autorizada" : ""}</span>
+                    <Link href={`/erp/sales/remisiones/${d.id}`} className="font-medium text-(--ink) hover:underline">{d.status === "entregada" ? tr("Remisión") : tr("Hoja de surtido")} <span className="font-mono text-xs">{d.folio}</span></Link>
+                    <span className="block text-xs text-(--ink-muted)">{d.sales_delivery_lines.filter((l) => l.stock_unit_id).length} placas{d.authorized_at ? tr(" · salida con saldo autorizada") : ""}</span>
                   </td>
-                  <td className="px-3 py-2">{DELIVERY_STATUS_LABEL[d.status]}</td>
+                  <td className="px-3 py-2">{tl(DELIVERY_STATUS_LABEL[d.status])}</td>
                   <td />
                   <td />
                   <td />
@@ -586,12 +593,12 @@ export function OrderView({
                   <td className="px-3 py-2 text-right tabular-nums">{daysSince(x.received_on)}</td>
                   <td className="px-3 py-2">
                     Anticipo <span className="font-mono text-xs">{x.folio}</span>
-                    <span className="block text-xs text-(--ink-muted)">{[PAYMENT_METHOD_LABEL[x.method] ?? x.method, x.reference, x.deposit_to].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-xs text-(--ink-muted)">{[tl(PAYMENT_METHOD_LABEL[x.method]) ?? x.method, x.reference, x.deposit_to].filter(Boolean).join(" · ")}</span>
                   </td>
-                  <td className="px-3 py-2">{x.status === "anulado" ? <span title={x.void_reason ?? ""}>Anulado {x.voided_on ? fmtDate(x.voided_on) : ""}{x.void_reason ? ` · ${x.void_reason}` : ""}</span> : `Registrado por ${name(x.created_by)}`}</td>
+                  <td className="px-3 py-2">{x.status === "anulado" ? <span title={x.void_reason ?? ""}>Anulado {x.voided_on ? fmtDate(x.voided_on) : ""}{x.void_reason ? ` · ${x.void_reason}` : ""}</span> : tr("Registrado por {created_by}", { created_by: name(x.created_by) })}</td>
                   <td className={cn("px-3 py-2 text-right tabular-nums", x.status === "anulado" && "line-through")}>{money(x.amount, x.currency_code)}</td>
                   <td />
-                  <td className="px-3 py-2 text-right">{canCollect && x.status === "registrado" && <Button size="sm" variant="ghost" onClick={() => setVoiding(x)}>Anular</Button>}</td>
+                  <td className="px-3 py-2 text-right">{canCollect && x.status === "registrado" && <Button size="sm" variant="ghost" onClick={() => setVoiding(x)}>{tr("Anular")}</Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -603,12 +610,12 @@ export function OrderView({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-card)">
           <div className="flex gap-1" role="tablist">
-            {([["lineas", "Líneas"], ["inventario", `Inventario (${activeUnits.size})`]] as const).map(([k, label]) => (
+            {([["lineas", tr("Líneas")], ["inventario", `Inventario (${activeUnits.size})`]] as const).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("-mb-px rounded-t-lg border border-b-0 px-3 py-1.5 text-sm", tab === k ? "border-(--border-card) bg-white font-medium text-(--ink)" : "border-transparent text-(--ink-muted) hover:text-(--ink)")}>
                 {label}
               </button>
             ))}
-            {["Archivos", "CRM", "Contactos"].map((l) => <span key={l} className="px-3 py-1.5 text-sm text-(--ink-muted)/60" title="Próximamente">{l}</span>)}
+            {["Archivos", "CRM", "Contactos"].map((l) => <span key={l} className="px-3 py-1.5 text-sm text-(--ink-muted)/60" title={tr("Próximamente")}>{l}</span>)}
           </div>
           {editable && selectedIds.length > 0 && (
             <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => deallocateUnits(selectedIds), `${selectedIds.length} placas liberadas`, () => setSelected(new Set()))}>
@@ -631,7 +638,7 @@ export function OrderView({
             pending={pending}
             onAllocate={setAllocFor}
             onEdit={setEditLine}
-            onMatch={(l, q) => run(() => updateOrderLine(l.id, { qty: Math.round(q * 10000) / 10000 }), "Cantidad igualada a las placas")}
+            onMatch={(l, q) => run(() => updateOrderLine(l.id, { qty: Math.round(q * 10000) / 10000 }), tr("Cantidad igualada a las placas"))}
             delivered={deliveredByLine}
           />
         ) : (
@@ -639,27 +646,27 @@ export function OrderView({
         )}
 
         <dl className="ml-auto max-w-sm space-y-1 text-sm tabular-nums">
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">Subtotal</dt><dd>{money(order.subtotal - order.discount_total, cur)}</dd></div>
-          {Number(order.discount_total) > 0 && <div className="flex justify-between text-xs"><dt className="text-(--ink-muted)">Incluye descuento</dt><dd>−{money(order.discount_total, cur)}</dd></div>}
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">IVA</dt><dd>{money(order.tax_total, cur)}</dd></div>
+          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Subtotal")}</dt><dd>{money(order.subtotal - order.discount_total, cur)}</dd></div>
+          {Number(order.discount_total) > 0 && <div className="flex justify-between text-xs"><dt className="text-(--ink-muted)">{tr("Incluye descuento")}</dt><dd>−{money(order.discount_total, cur)}</dd></div>}
+          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("IVA")}</dt><dd>{money(order.tax_total, cur)}</dd></div>
           <div className="flex justify-between border-t border-(--border-card) pt-1.5 text-base font-semibold">
-            <dt>Total</dt>
+            <dt>{tr("Total")}</dt>
             <dd>{money(order.total, cur)}{cur !== "MXN" && order.exchange_rate ? <span className="ml-1 text-xs font-normal text-(--ink-muted)">({money(Number(order.total) * Number(order.exchange_rate), "MXN")})</span> : null}</dd>
           </div>
           {activePayments.map((x) => (
             <div key={x.id} className="flex justify-between text-xs">
-              <dt className="text-(--ink-muted)">Anticipo · {PAYMENT_METHOD_LABEL[x.method] ?? x.method}{x.reference ? ` ${x.reference}` : ""} ({fmtDate(x.received_on)})</dt>
+              <dt className="text-(--ink-muted)">Anticipo · {tl(PAYMENT_METHOD_LABEL[x.method]) ?? x.method}{x.reference ? ` ${x.reference}` : ""} ({fmtDate(x.received_on)})</dt>
               <dd>{money(x.amount, x.currency_code)}</dd>
             </div>
           ))}
-          <div className="flex justify-between font-semibold text-(--ink)"><dt>Saldo</dt><dd>{order.status === "cancelado" ? "—" : money(balance, cur)}</dd></div>
+          <div className="flex justify-between font-semibold text-(--ink)"><dt>{tr("Saldo")}</dt><dd>{order.status === "cancelado" ? "—" : money(balance, cur)}</dd></div>
         </dl>
       </section>
 
       {allocFor && <AllocateDialog line={allocFor} already={activeUnits} pending={pending} onClose={() => setAllocFor(null)} onSave={(ids) => run(() => allocateUnits(allocFor.id, ids), `${ids.length} placas asignadas`, () => setAllocFor(null))} />}
-      {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), "Línea actualizada", () => setEditLine(null))} />}
-      {paying && <PaymentDialog cur={cur} balance={balance} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? "Anticipo registrado (se confirma al llegar al mínimo)" : "Anticipo registrado", () => setPaying(false))} />}
-      {voiding && <ReasonDialog title={`Anular anticipo ${voiding.folio}`} description="Queda en el historial con la fecha y el motivo; el saldo vuelve a quedar pendiente." withDate pending={pending} onClose={() => setVoiding(null)} onSave={(reason, date) => run(() => voidPayment(voiding.id, reason, date), "Anticipo anulado", () => setVoiding(null))} />}
+      {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), tr("Línea actualizada"), () => setEditLine(null))} />}
+      {paying && <PaymentDialog cur={cur} balance={balance} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? tr("Anticipo registrado (se confirma al llegar al mínimo)") : "Anticipo registrado", () => setPaying(false))} />}
+      {voiding && <ReasonDialog title={`Anular anticipo ${voiding.folio}`} description={tr("Queda en el historial con la fecha y el motivo; el saldo vuelve a quedar pendiente.")} withDate pending={pending} onClose={() => setVoiding(null)} onSave={(reason, date) => run(() => voidPayment(voiding.id, reason, date), "Anticipo anulado", () => setVoiding(null))} />}
       {picking && (
         <PickDialog
           lines={lines}
@@ -675,22 +682,22 @@ export function OrderView({
               lastOwnAction.current = Date.now();
               const r = await createDelivery(order.id, v);
               if (!r.ok) return void toast.error(r.error);
-              toast.ok("Hoja de surtido creada: Almacén ya la ve");
+              toast.ok(tr("Hoja de surtido creada: Almacén ya la ve"));
               router.push(`/erp/sales/remisiones/${r.data!.id}`);
             })
           }
         />
       )}
-      {closing && <ReasonDialog title={`Cerrar pedido ${order.folio}`} description="Las placas asignadas que no han salido quedan disponibles. No debe haber hojas de surtido abiertas." pending={pending} onClose={() => setClosing(false)} onSave={(reason) => run(() => closeOrder(order.id, reason), "Pedido cerrado", () => setClosing(false))} />}
+      {closing && <ReasonDialog title={tr("Cerrar pedido {folio}", { folio: order.folio })} description={tr("Las placas asignadas que no han salido quedan disponibles. No debe haber hojas de surtido abiertas.")} pending={pending} onClose={() => setClosing(false)} onSave={(reason) => run(() => closeOrder(order.id, reason), tr("Pedido cerrado"), () => setClosing(false))} />}
       {extending && order.hold_until && (
         <ExtendHoldDialog
           current={order.hold_until}
           pending={pending}
           onClose={() => setExtending(false)}
-          onSave={(until) => run(() => extendOrderHold(order.id, until), `Placas apartadas hasta el ${fmtDate(until)}`, () => setExtending(false))}
+          onSave={(until) => run(() => extendOrderHold(order.id, until), tr("Placas apartadas hasta el {date}", { date: fmtDate(until) }), () => setExtending(false))}
         />
       )}
-      {cancelling && <ReasonDialog title={`Cancelar pedido ${order.folio}`} description="Las placas regresan al apartado que tenían antes del pedido o quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero." pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), "Pedido cancelado", () => setCancelling(false))} />}
+      {cancelling && <ReasonDialog title={tr("Cancelar pedido {folio}", { folio: order.folio })} description={tr("Las placas regresan al apartado que tenían antes del pedido o quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero.")} pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), tr("Pedido cancelado"), () => setCancelling(false))} />}
     </div>
   );
 }
@@ -736,18 +743,19 @@ function LinesTab({
   onMatch: (l: OrderLine, qty: number) => void;
   delivered: Map<string, number>;
 }) {
+  const tr = useTr(ERP_SALES);
   return (
     <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
       <table className="w-full min-w-[960px] text-sm">
         <thead className="bg-(--surface-subtle) text-xs text-(--ink-muted)">
           <tr>
             <th className="w-12 px-3 py-2 text-left font-medium">#</th>
-            <th className="px-3 py-2 text-left font-medium">Producto</th>
-            <th className="px-3 py-2 text-left font-medium">SKU</th>
-            <th className="px-3 py-2 text-left font-medium">Descripción</th>
-            <th className="w-28 px-3 py-2 text-right font-medium">Cantidad</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Producto")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("SKU")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Descripción")}</th>
+            <th className="w-28 px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
             <th className="w-32 px-3 py-2 text-right font-medium">Precio ({cur})</th>
-            <th className="w-32 px-3 py-2 text-right font-medium">Importe</th>
+            <th className="w-32 px-3 py-2 text-right font-medium">{tr("Importe")}</th>
             <th className="w-40 px-3 py-2" />
           </tr>
         </thead>
@@ -764,7 +772,7 @@ function LinesTab({
                   <td className="px-3 py-2">
                     <span className="font-medium text-(--ink)">{l.description}</span>
                     {l.line_kind === "piedra" && <span className="text-(--ink-muted)"> ({act.length})</span>}
-                    {l.line_kind === "sobre_pedido" && <Badge tone="warning" className="ml-2 px-2 py-0 text-[10px]">Por comprar</Badge>}
+                    {l.line_kind === "sobre_pedido" && <Badge tone="warning" className="ml-2 px-2 py-0 text-[10px]">{tr("Por comprar")}</Badge>}
                     {Number(l.discount_pct) > 0 && <span className="block text-xs text-(--ink-muted)">Descuento {Number(l.discount_pct)}%</span>}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs">{l.products?.sku ?? ""}</td>
@@ -780,8 +788,8 @@ function LinesTab({
                   <td className="px-3 py-2 text-right">
                     {editable && (
                       <div className="flex flex-wrap justify-end gap-1">
-                        {l.line_kind === "piedra" && l.product_id && canSeeStock && <Button size="sm" variant="secondary" onClick={() => onAllocate(l)}>Asignar</Button>}
-                        <Button size="sm" variant="ghost" onClick={() => onEdit(l)}>Ajustar</Button>
+                        {l.line_kind === "piedra" && l.product_id && canSeeStock && <Button size="sm" variant="secondary" onClick={() => onAllocate(l)}>{tr("Asignar")}</Button>}
+                        <Button size="sm" variant="ghost" onClick={() => onEdit(l)}>{tr("Ajustar")}</Button>
                       </div>
                     )}
                   </td>
@@ -794,7 +802,7 @@ function LinesTab({
                         <p className="mb-1 text-xs text-warning">
                           Las placas suman {formatQty(aq, l.unit_code)} y la línea dice {formatQty(l.qty, l.unit_code)}.
                           {editable && (
-                            <button type="button" className="ml-2 font-medium underline" disabled={pending} onClick={() => onMatch(l, aq)}>Igualar a lo asignado</button>
+                            <button type="button" className="ml-2 font-medium underline" disabled={pending} onClick={() => onMatch(l, aq)}>{tr("Igualar a lo asignado")}</button>
                           )}
                         </p>
                       )}
@@ -813,22 +821,23 @@ function LinesTab({
 
 /** Pestaña Inventario: todas las placas asignadas al pedido. */
 function InventoryTab({ lines, activeByLine, slabs }: { lines: OrderLine[]; activeByLine: Map<string, Allocation[]>; slabs: Record<string, AllocatedSlab> }) {
+  const tr = useTr(ERP_SALES);
   const rows = lines.flatMap((l) => (activeByLine.get(l.id) ?? []).map((a) => ({ a, l })));
-  if (!rows.length) return <p className="rounded-2xl border border-(--border-card) px-3 py-6 text-center text-sm text-(--ink-muted)">Aún no hay placas asignadas.</p>;
+  if (!rows.length) return <p className="rounded-2xl border border-(--border-card) px-3 py-6 text-center text-sm text-(--ink-muted)">{tr("Aún no hay placas asignadas.")}</p>;
   return (
     <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
       <table className="w-full min-w-[860px] text-xs">
         <thead className="bg-(--surface-subtle) text-(--ink-muted)">
           <tr>
-            <th className="px-3 py-2 text-left font-medium">Producto</th>
-            <th className="px-3 py-2 text-left font-medium">Serie</th>
-            <th className="px-3 py-2 text-left font-medium">Código</th>
-            <th className="px-3 py-2 text-left font-medium">Bloque</th>
-            <th className="px-3 py-2 text-left font-medium">Bundle</th>
-            <th className="px-3 py-2 text-left font-medium">Núm. proveedor</th>
-            <th className="px-3 py-2 text-left font-medium">Ubicación</th>
-            <th className="px-3 py-2 text-left font-medium">Rack</th>
-            <th className="px-3 py-2 text-right font-medium">Medidas · cantidad</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Producto")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Serie")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Código")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Bloque")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Bundle")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Núm. proveedor")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Ubicación")}</th>
+            <th className="px-3 py-2 text-left font-medium">{tr("Rack")}</th>
+            <th className="px-3 py-2 text-right font-medium">{tr("Medidas · cantidad")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-(--border-card)">
@@ -855,18 +864,19 @@ function InventoryTab({ lines, activeByLine, slabs }: { lines: OrderLine[]; acti
 }
 
 function SlabTable({ allocations, slabs, unit, selectable, selected, setSelected }: { allocations: Allocation[]; slabs: Record<string, AllocatedSlab>; unit: string; selectable: boolean; selected: Set<string>; setSelected: (fn: (s: Set<string>) => Set<string>) => void }) {
+  const tr = useTr(ERP_SALES);
   return (
     <table className="w-full rounded-xl border border-(--border-card) text-xs">
       <thead className="text-(--ink-muted)">
         <tr className="border-b border-(--border-card)">
           {selectable && <th className="w-8" />}
-          <th className="px-2 py-1 text-left font-medium">Serie</th>
-          <th className="px-2 py-1 text-left font-medium">Código</th>
-          <th className="px-2 py-1 text-left font-medium">Bloque</th>
-          <th className="px-2 py-1 text-left font-medium">Bundle</th>
-          <th className="px-2 py-1 text-left font-medium">Ubicación</th>
-          <th className="px-2 py-1 text-left font-medium">Rack</th>
-          <th className="px-2 py-1 text-right font-medium">Cantidad</th>
+          <th className="px-2 py-1 text-left font-medium">{tr("Serie")}</th>
+          <th className="px-2 py-1 text-left font-medium">{tr("Código")}</th>
+          <th className="px-2 py-1 text-left font-medium">{tr("Bloque")}</th>
+          <th className="px-2 py-1 text-left font-medium">{tr("Bundle")}</th>
+          <th className="px-2 py-1 text-left font-medium">{tr("Ubicación")}</th>
+          <th className="px-2 py-1 text-left font-medium">{tr("Rack")}</th>
+          <th className="px-2 py-1 text-right font-medium">{tr("Cantidad")}</th>
         </tr>
       </thead>
       <tbody>
@@ -916,6 +926,7 @@ function PickDialog({
   onClose: () => void;
   onSave: (v: { stock_unit_ids: string[]; lines: { order_line_id: string; qty: number }[]; requested_date: string | null; notes: string | null }) => void;
 }) {
+  const tr = useTr(ERP_SALES);
   const candidates = lines.flatMap((l) => (activeByLine.get(l.id) ?? []).filter((a) => a.status === "activa" && !inOpenDelivery.has(a.stock_unit_id)).map((a) => ({ a, l })));
   const others = lines.filter((l) => l.line_kind !== "piedra").map((l) => ({ l, pending: Math.max(0, Number(l.qty) - (requested.get(l.id) ?? 0)) })).filter((x) => x.pending > 0);
   const [sel, setSel] = useState<Set<string>>(() => new Set(candidates.map((c) => c.a.stock_unit_id)));
@@ -928,14 +939,14 @@ function PickDialog({
       open
       onClose={onClose}
       size="lg"
-      title="Hoja de surtido"
-      description="Elige lo que debe preparar Almacén. Las placas siguen asignadas al pedido hasta que salgan."
+      title={tr("Hoja de surtido")}
+      description={tr("Elige lo que debe preparar Almacén. Las placas siguen asignadas al pedido hasta que salgan.")}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <span className="text-sm">{sel.size} placas{chosenLines.length ? ` · ${chosenLines.length} conceptos` : ""}</span>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={onClose}>Cerrar</Button>
-            <Button disabled={pending || (!sel.size && !chosenLines.length)} onClick={() => onSave({ stock_unit_ids: [...sel], lines: chosenLines, requested_date: date || null, notes: notes.trim() || null })}>Pedir surtir</Button>
+            <Button variant="ghost" onClick={onClose}>{tr("Cerrar")}</Button>
+            <Button disabled={pending || (!sel.size && !chosenLines.length)} onClick={() => onSave({ stock_unit_ids: [...sel], lines: chosenLines, requested_date: date || null, notes: notes.trim() || null })}>{tr("Pedir surtir")}</Button>
           </div>
         </div>
       }
@@ -958,22 +969,22 @@ function PickDialog({
             })}
           </ul>
         ) : (
-          <p className="text-sm text-(--ink-muted)">No hay placas asignadas pendientes de surtir. Primero asigna placas en las líneas de piedra.</p>
+          <p className="text-sm text-(--ink-muted)">{tr("No hay placas asignadas pendientes de surtir. Primero asigna placas en las líneas de piedra.")}</p>
         )}
         {others.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-medium text-(--ink-muted)">Otros conceptos (por cantidad)</p>
+            <p className="text-xs font-medium text-(--ink-muted)">{tr("Otros conceptos (por cantidad)")}</p>
             {others.map(({ l, pending: p }) => (
               <div key={l.id} className="flex items-center gap-3 text-sm">
                 <span className="flex-1">{l.description} <span className="text-xs text-(--ink-muted)">(pendiente {formatQty(p, l.unit_code)})</span></span>
-                <Input aria-label={`Cantidad de ${l.description}`} type="number" min="0" max={p} step="0.01" className="h-8 w-28 text-right" value={qty[l.id] ?? ""} onChange={(e) => setQty((x) => ({ ...x, [l.id]: e.target.value }))} />
+                <Input aria-label={tr("Cantidad de {description}", { description: l.description })} type="number" min="0" max={p} step="0.01" className="h-8 w-28 text-right" value={qty[l.id] ?? ""} onChange={(e) => setQty((x) => ({ ...x, [l.id]: e.target.value }))} />
               </div>
             ))}
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Fecha solicitada" htmlFor="pk-date"><Input id="pk-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-          <Field label="Notas para Almacén" htmlFor="pk-notes"><Input id="pk-notes" maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+          <Field label={tr("Fecha solicitada")} htmlFor="pk-date"><Input id="pk-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label={tr("Notas para Almacén")} htmlFor="pk-notes"><Input id="pk-notes" maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         </div>
       </div>
     </Dialog>
@@ -986,6 +997,7 @@ function FragmentRows({ children }: { children: React.ReactNode }) {
 
 /** Allocate Inventory: placas recibidas del material, disponibles o apartadas (el apartado pasa al pedido). */
 function AllocateDialog({ line, already, pending, onClose, onSave }: { line: OrderLine; already: Set<string>; pending: boolean; onClose: () => void; onSave: (ids: string[]) => void }) {
+  const tr = useTr(ERP_SALES);
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -1006,22 +1018,22 @@ function AllocateDialog({ line, already, pending, onClose, onSave }: { line: Ord
       open
       onClose={onClose}
       size="lg"
-      title="Asignar placas"
+      title={tr("Asignar placas")}
       description={`${line.description} · pedido ${formatQty(line.qty, line.unit_code)}`}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <span className="text-sm tabular-nums">{sel.size} placas · {formatQty(qty, line.unit_code)}</span>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={onClose}>Cerrar</Button>
-            <Button disabled={pending || !sel.size} onClick={() => onSave([...sel])}>Asignar</Button>
+            <Button variant="ghost" onClick={onClose}>{tr("Cerrar")}</Button>
+            <Button disabled={pending || !sel.size} onClick={() => onSave([...sel])}>{tr("Asignar")}</Button>
           </div>
         </div>
       }
     >
       {rows === null ? (
-        <p className="text-sm text-(--ink-muted)">Cargando placas…</p>
+        <p className="text-sm text-(--ink-muted)">{tr("Cargando placas…")}</p>
       ) : !rows.length ? (
-        <p className="text-sm text-(--ink-muted)">No hay placas disponibles de este material.</p>
+        <p className="text-sm text-(--ink-muted)">{tr("No hay placas disponibles de este material.")}</p>
       ) : (
         <ul className="divide-y divide-(--border-card) rounded-2xl border border-(--border-card)">
           {rows.map((s) => (
@@ -1037,25 +1049,26 @@ function AllocateDialog({ line, already, pending, onClose, onSave }: { line: Ord
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-(--ink-muted)">Una placa apartada solo pasa al pedido si el apartado es de este cliente, tuyo, o si puedes liberar apartados de otros.</p>
+      <p className="mt-2 text-xs text-(--ink-muted)">{tr("Una placa apartada solo pasa al pedido si el apartado es de este cliente, tuyo, o si puedes liberar apartados de otros.")}</p>
     </Dialog>
   );
 }
 
 /** Update Item de SPS: cantidad, precio y descuento. No mueve inventario. */
 function LineDialog({ line, cur, discountMax, canApprove, pending, onClose, onSave }: { line: OrderLine; cur: string; discountMax: number; canApprove: boolean; pending: boolean; onClose: () => void; onSave: (v: { qty: number; unit_price: number; discount_pct: number }) => void }) {
+  const tr = useTr(ERP_SALES);
   const [v, setV] = useState({ qty: String(line.qty), unit_price: String(line.unit_price), discount_pct: String(line.discount_pct) });
   const over = Number(v.discount_pct) > Math.max(discountMax, Number(line.discount_pct)) && !canApprove;
   return (
     <Dialog
       open
       onClose={onClose}
-      title="Ajustar línea"
+      title={tr("Ajustar línea")}
       description={line.description}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button disabled={pending || over} onClick={() => onSave({ qty: Number(v.qty), unit_price: Number(v.unit_price), discount_pct: Number(v.discount_pct) })}>Guardar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
+          <Button disabled={pending || over} onClick={() => onSave({ qty: Number(v.qty), unit_price: Number(v.unit_price), discount_pct: Number(v.discount_pct) })}>{tr("Guardar")}</Button>
         </div>
       }
     >
@@ -1066,7 +1079,7 @@ function LineDialog({ line, cur, discountMax, canApprove, pending, onClose, onSa
         <Field label={`Precio (${cur})`} htmlFor="l-price">
           <Input id="l-price" type="number" inputMode="decimal" min="0" step="0.01" value={v.unit_price} onChange={(e) => setV({ ...v, unit_price: e.target.value })} />
         </Field>
-        <Field label="Descuento %" htmlFor="l-disc">
+        <Field label={tr("Descuento %")} htmlFor="l-disc">
           <Input id="l-disc" type="number" inputMode="decimal" min="0" max="100" step="0.5" value={v.discount_pct} onChange={(e) => setV({ ...v, discount_pct: e.target.value })} />
         </Field>
       </div>
@@ -1076,6 +1089,7 @@ function LineDialog({ line, cur, discountMax, canApprove, pending, onClose, onSa
 }
 
 function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string; balance: number; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+  const tr = useTr(ERP_SALES);
   const [v, setV] = useState({ received_on: today(), amount: balance > 0 ? String(balance) : "", method: "transferencia", reference: "", deposit_to: "", exchange_rate: "", notes: "" });
   // Una llave por diálogo abierto: si se envía dos veces (doble clic, red lenta), la base regresa el mismo anticipo.
   const [requestKey] = useState(() => crypto.randomUUID());
@@ -1084,41 +1098,42 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
     <Dialog
       open
       onClose={onClose}
-      title="Registrar anticipo"
-      description={`Saldo por cobrar: ${money(balance, cur)}`}
+      title={tr("Registrar anticipo")}
+      description={tr("Saldo por cobrar: {amount}", { amount: money(balance, cur) })}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button
             disabled={pending || !(Number(v.amount) > 0) || Number(v.amount) > balance + 0.005}
             onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, deposit_to: v.deposit_to || null, notes: v.notes || null })}
           >
-            Registrar
+            {tr("Registrar")}
           </Button>
         </div>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Fecha en que se recibió" htmlFor="p-date"><Input id="p-date" type="date" max={today()} value={v.received_on} onChange={set("received_on")} /></Field>
-        <Field label={`Importe (${cur})`} htmlFor="p-amount" error={Number(v.amount) > balance + 0.005 ? "Es mayor que el saldo pendiente." : undefined}>
+        <Field label={tr("Fecha en que se recibió")} htmlFor="p-date"><Input id="p-date" type="date" max={today()} value={v.received_on} onChange={set("received_on")} /></Field>
+        <Field label={`Importe (${cur})`} htmlFor="p-amount" error={Number(v.amount) > balance + 0.005 ? tr("Es mayor que el saldo pendiente.") : undefined}>
           {/* Al entrar al campo se selecciona el importe sugerido: lo que se escribe lo reemplaza (no se suma al final). */}
           <Input id="p-amount" type="number" inputMode="decimal" min="0" max={balance} step="0.01" value={v.amount} onChange={set("amount")} onFocus={(e) => e.currentTarget.select()} />
         </Field>
-        <Field label="Forma de pago" htmlFor="p-method">
+        <Field label={tr("Forma de pago")} htmlFor="p-method">
           <Select id="p-method" value={v.method} onChange={set("method")}>
             {Object.entries(PAYMENT_METHOD_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </Select>
         </Field>
-        <Field label="Referencia" htmlFor="p-ref" hint="Folio SPEI, número de cheque…"><Input id="p-ref" maxLength={120} value={v.reference} onChange={set("reference")} /></Field>
-        <Field label="Depositado en" htmlFor="p-dep" hint="Cuenta bancaria."><Input id="p-dep" maxLength={120} value={v.deposit_to} onChange={set("deposit_to")} /></Field>
-        <Field label="Tipo de cambio usado" htmlFor="p-xr" hint="Solo si pagó en otra moneda."><Input id="p-xr" type="number" inputMode="decimal" min="0" step="0.0001" value={v.exchange_rate} onChange={set("exchange_rate")} /></Field>
-        <Field label="Notas" htmlFor="p-notes" className="sm:col-span-2"><Textarea id="p-notes" rows={2} maxLength={1000} value={v.notes} onChange={set("notes")} /></Field>
+        <Field label={tr("Referencia")} htmlFor="p-ref" hint={tr("Folio SPEI, número de cheque…")}><Input id="p-ref" maxLength={120} value={v.reference} onChange={set("reference")} /></Field>
+        <Field label={tr("Depositado en")} htmlFor="p-dep" hint={tr("Cuenta bancaria.")}><Input id="p-dep" maxLength={120} value={v.deposit_to} onChange={set("deposit_to")} /></Field>
+        <Field label={tr("Tipo de cambio usado")} htmlFor="p-xr" hint={tr("Solo si pagó en otra moneda.")}><Input id="p-xr" type="number" inputMode="decimal" min="0" step="0.0001" value={v.exchange_rate} onChange={set("exchange_rate")} /></Field>
+        <Field label={tr("Notas")} htmlFor="p-notes" className="sm:col-span-2"><Textarea id="p-notes" rows={2} maxLength={1000} value={v.notes} onChange={set("notes")} /></Field>
       </div>
     </Dialog>
   );
 }
 
 function ReasonDialog({ title, description, withDate, pending, onClose, onSave }: { title: string; description: string; withDate?: boolean; pending: boolean; onClose: () => void; onSave: (reason: string, date: string | null) => void }) {
+  const tr = useTr(ERP_SALES);
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(today());
   return (
@@ -1129,14 +1144,14 @@ function ReasonDialog({ title, description, withDate, pending, onClose, onSave }
       description={description}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button variant="danger" disabled={pending || !reason.trim()} onClick={() => onSave(reason, withDate ? date : null)}>Confirmar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button variant="danger" disabled={pending || !reason.trim()} onClick={() => onSave(reason, withDate ? date : null)}>{tr("Confirmar")}</Button>
         </div>
       }
     >
       <div className="grid gap-3">
-        <Field label="Motivo" htmlFor="r-reason"><Textarea id="r-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        {withDate && <Field label="Fecha" htmlFor="r-date"><Input id="r-date" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} /></Field>}
+        <Field label={tr("Motivo")} htmlFor="r-reason"><Textarea id="r-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        {withDate && <Field label={tr("Fecha")} htmlFor="r-date"><Input id="r-date" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} /></Field>}
       </div>
     </Dialog>
   );
@@ -1144,6 +1159,7 @@ function ReasonDialog({ title, description, withDate, pending, onClose, onSave }
 
 /** Alargar la fecha límite de las placas: atajos +7 / +15 / +30 días o una fecha (máximo 90 días desde hoy). */
 function ExtendHoldDialog({ current, pending, onClose, onSave }: { current: string; pending: boolean; onClose: () => void; onSave: (until: string) => void }) {
+  const tr = useTr(ERP_SALES);
   const t = today();
   const base = current > t ? current : t;
   const min = addDays(t, 1);
@@ -1154,17 +1170,17 @@ function ExtendHoldDialog({ current, pending, onClose, onSave }: { current: stri
     <Dialog
       open
       onClose={onClose}
-      title="Alargar fecha de las placas"
-      description={`Hoy vencen el ${fmtDate(current)}. Queda en el historial del deal.`}
+      title={tr("Alargar fecha de las placas")}
+      description={tr("Hoy vencen el {date}. Queda en el historial del deal.", { date: fmtDate(current) })}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button disabled={pending || !valid} onClick={() => onSave(until)}>Guardar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button disabled={pending || !valid} onClick={() => onSave(until)}>{tr("Guardar")}</Button>
         </div>
       }
     >
       <div className="grid gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Atajos">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={tr("Atajos")}>
           {[7, 15, 30].map((n) => {
             const d = addDays(base, n);
             const off = d > max;
@@ -1185,7 +1201,7 @@ function ExtendHoldDialog({ current, pending, onClose, onSave }: { current: stri
             );
           })}
         </div>
-        <Field label="Nueva fecha" htmlFor="h-until" hint="Hasta 90 días a partir de hoy.">
+        <Field label={tr("Nueva fecha")} htmlFor="h-until" hint={tr("Hasta 90 días a partir de hoy.")}>
           <Input id="h-until" type="date" min={min} max={max} value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>
       </div>

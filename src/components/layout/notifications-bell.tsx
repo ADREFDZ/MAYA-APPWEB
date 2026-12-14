@@ -10,11 +10,16 @@ import { initials } from "@/lib/initials";
 import { useRealtime } from "@/lib/realtime";
 import { useToast } from "@/components/ui/toast";
 import { listNotifications, setNotifications, type NotificationItem } from "@/app/(workspace)/notificaciones/actions";
+import { useLocale, useTr } from "@/lib/i18n/client";
+import { INTL_LOCALE, type Locale, type Tr } from "@/lib/i18n";
+import { SHELL } from "@/lib/i18n/phrases/shell";
+
+type T = Tr<typeof SHELL>;
 
 export type { NotificationItem };
 
 type Tab = "todas" | "sin_leer" | "asignaciones" | "archivadas";
-const TABS: { key: Tab; label: string }[] = [
+const TABS: { key: Tab; label: keyof typeof SHELL }[] = [
   { key: "todas", label: "Todas" },
   { key: "sin_leer", label: "Sin leer" },
   { key: "asignaciones", label: "Asignadas a mí" },
@@ -23,23 +28,23 @@ const TABS: { key: Tab; label: string }[] = [
 
 const isAssignment = (n: NotificationItem) => n.kind === "lead_asignado" || n.kind === "solicitud_area" || /asign/i.test(n.title);
 
-function bucket(iso: string): string {
+function bucket(iso: string, tr: T): string {
   const d = new Date(iso);
   const today = new Date();
   const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((start(today) - start(d)) / 86_400_000);
-  if (days <= 0) return "Hoy";
-  if (days === 1) return "Ayer";
-  if (days < 7) return "Esta semana";
-  return "Anteriores";
+  if (days <= 0) return tr("Hoy");
+  if (days === 1) return tr("Ayer");
+  if (days < 7) return tr("Esta semana");
+  return tr("Anteriores");
 }
 
-function ago(iso: string): string {
+function ago(iso: string, tr: T, locale: Locale): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "ahora";
-  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
-  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+  if (s < 60) return tr("ahora");
+  if (s < 3600) return tr("hace {n} min", { n: Math.floor(s / 60) });
+  if (s < 86400) return tr("hace {n} h", { n: Math.floor(s / 3600) });
+  return new Date(iso).toLocaleDateString(INTL_LOCALE[locale], { day: "numeric", month: "short" });
 }
 
 /**
@@ -47,6 +52,7 @@ function ago(iso: string): string {
  * marcar leído / no leído, archivar y abrir el registro. Se actualiza solo cada minuto.
  */
 export function NotificationsBell({ items: initial, names, userId }: { items: NotificationItem[]; names: Record<string, string>; userId?: string }) {
+  const tr = useTr(SHELL);
   const [items, setItems] = useState(initial);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("todas");
@@ -98,13 +104,13 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
   const groups = useMemo(() => {
     const g: [string, NotificationItem[]][] = [];
     for (const n of visible) {
-      const b = bucket(n.created_at);
+      const b = bucket(n.created_at, tr);
       const last = g[g.length - 1];
       if (last && last[0] === b) last[1].push(n);
       else g.push([b, [n]]);
     }
     return g;
-  }, [visible]);
+  }, [visible, tr]);
 
   function patch(ids: string[] | null, p: { read?: boolean; archived?: boolean }) {
     const now = new Date().toISOString();
@@ -127,7 +133,7 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={unread ? `Avisos: ${unread} sin leer` : "Avisos"}
+        aria-label={unread ? tr("Avisos: {n} sin leer", { n: unread }) : tr("Avisos")}
         className="relative flex size-9 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)"
       >
         <svg className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden>
@@ -144,18 +150,18 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
         open={open}
         onClose={() => setOpen(false)}
         width="max-w-md"
-        label="Avisos"
+        label={tr("Avisos")}
         header={
           <header className="border-b border-(--border-card) px-5 pb-3 pt-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-medium text-(--ink)">Avisos</h2>
+              <h2 className="text-lg font-medium text-(--ink)">{tr("Avisos")}</h2>
               <div className="flex items-center gap-1">
                 {unread > 0 && (
                   <button type="button" onClick={() => patch(null, { read: true })} className="rounded-full px-3 py-1.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
-                    Marcar todo como leído
+                    {tr("Marcar todo como leído")}
                   </button>
                 )}
-                <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-8 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle)">
+                <button type="button" onClick={() => setOpen(false)} aria-label={tr("Cerrar")} className="flex size-8 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle)">
                   ✕
                 </button>
               </div>
@@ -163,10 +169,10 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
             <SegmentedControl
               className="mt-3"
               size="sm"
-              label="Filtrar avisos"
+              label={tr("Filtrar avisos")}
               value={tab}
               onChange={setTab}
-              options={TABS.map((t) => ({ value: t.key, label: t.label, count: t.key === "sin_leer" ? unread : undefined }))}
+              options={TABS.map((t) => ({ value: t.key, label: tr(t.label), count: t.key === "sin_leer" ? unread : undefined }))}
             />
           </header>
         }
@@ -180,8 +186,8 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
                         <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     }
-                    title={tab === "sin_leer" ? "Estás al día" : "Sin avisos aquí"}
-                    description="Aquí aparecen asignaciones y avisos de las automatizaciones."
+                    title={tab === "sin_leer" ? tr("Estás al día") : tr("Sin avisos aquí")}
+                    description={tr("Aquí aparecen asignaciones y avisos de las automatizaciones.")}
                   />
                 )}
                 {groups.map(([label, list]) => (
@@ -223,6 +229,8 @@ function NotificationRow({
   onRead: (read: boolean) => void;
   onArchive: (archived: boolean) => void;
 }) {
+  const tr = useTr(SHELL);
+  const locale = useLocale();
   const automated = n.kind === "crm_alerta" && !actor;
   const avatar = (
     <span
@@ -247,11 +255,11 @@ function NotificationRow({
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className={cn("truncate text-sm text-(--ink)", !n.read_at && "font-medium")}>{n.title}</span>
-          <span className="shrink-0 text-[11px] text-(--ink-muted)">{ago(n.created_at)}</span>
+          <span className="shrink-0 text-[11px] text-(--ink-muted)">{ago(n.created_at, tr, locale)}</span>
         </span>
         <span className="mt-0.5 line-clamp-2 block whitespace-pre-line text-xs leading-relaxed text-(--ink-muted)">{n.body}</span>
         <span className="mt-1 block text-[11px] text-(--ink-muted)">
-          {automated ? "Automatización" : actor ? `Por ${actor}` : "MAYA Systems"}
+          {automated ? tr("Automatización") : actor ? tr("Por {name}", { name: actor }) : "MAYA Systems"}
           {n.entity ? ` · ${n.entity === "lead" ? "Lead" : "Deal"}` : ""}
         </span>
       </span>
@@ -259,7 +267,7 @@ function NotificationRow({
   );
   return (
     <li className={cn("group relative border-b border-(--border-card) last:border-0", !n.read_at && "bg-(--surface-canvas)/60")}>
-      {!n.read_at && <span className="absolute left-2 top-6 size-1.5 rounded-full bg-info" aria-label="Sin leer" />}
+      {!n.read_at && <span className="absolute left-2 top-6 size-1.5 rounded-full bg-info" aria-label={tr("Sin leer")} />}
       {n.link ? (
         <Link href={n.link} onClick={onOpen} className="flex gap-3 px-5 py-3.5 hover:bg-(--surface-subtle)/60">
           {body}
@@ -275,14 +283,14 @@ function NotificationRow({
           onClick={() => onRead(!n.read_at)}
           className="rounded-full border border-(--border-card) bg-white px-2.5 py-1 text-[11px] text-(--ink-muted) shadow-xs hover:text-(--ink)"
         >
-          {n.read_at ? "Marcar no leído" : "Marcar leído"}
+          {n.read_at ? tr("Marcar no leído") : tr("Marcar leído")}
         </button>
         <button
           type="button"
           onClick={() => onArchive(!n.archived_at)}
           className="rounded-full border border-(--border-card) bg-white px-2.5 py-1 text-[11px] text-(--ink-muted) shadow-xs hover:text-(--ink)"
         >
-          {n.archived_at ? "Desarchivar" : "Archivar"}
+          {n.archived_at ? tr("Desarchivar") : tr("Archivar")}
         </button>
       </div>
     </li>

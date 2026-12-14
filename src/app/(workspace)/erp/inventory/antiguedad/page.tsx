@@ -4,11 +4,18 @@ import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { AgingView, type AgingUnit } from "./aging-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Antigüedad de inventario" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Antigüedad de inventario") };
+}
 
 /** Antigüedad del inventario (Inventory Aging de SPS): días desde que se recibió cada placa, por producto. */
 export default async function AntiguedadPage() {
+  const tr = await getTr(ERP_INVENTORY);
   const user = await getCurrentUser();
   const p = user.permissions;
   if (!(p.has("erp.inventory.read") || p.has("erp.inventory.manage"))) redirect("/");
@@ -31,8 +38,8 @@ export default async function AntiguedadPage() {
     <div className="space-y-6">
       <LiveRefresh topics={["erp:inventory"]} />
       <PageHeader
-        title="Antigüedad de inventario"
-        description="Cuánto tiempo lleva cada material en bodega, contado desde que se recibió la placa. Sirve para decidir qué empujar en ventas y qué no volver a comprar."
+        title={tr("Antigüedad de inventario")}
+        description={tr("Cuánto tiempo lleva cada material en bodega, contado desde que se recibió la placa. Sirve para decidir qué empujar en ventas y qué no volver a comprar.")}
       />
       <AgingView units={units} costs={canSeeCosts ? costs : null} />
     </div>

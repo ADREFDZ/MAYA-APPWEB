@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { cn } from "./cn";
 import { Floating, type Anchor } from "./menu";
 import { SPRING, useAutoHeight } from "@/lib/motion";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 export type SelectOption = { value: string; label: string; hint?: string; keywords?: string };
 
@@ -54,6 +56,7 @@ function OptionList({
   searchable: boolean;
   emptyText: string;
 }) {
+  const tr = useTr(UI);
   const box = useAutoHeight<HTMLDivElement>("smooth");
   const filtered = useMemo(() => {
     const q = norm(query.trim());
@@ -77,8 +80,8 @@ function OptionList({
               onPick(filtered[0].value);
             }
           }}
-          placeholder="Buscar…"
-          aria-label="Buscar opción"
+          placeholder={tr("Buscar…")}
+          aria-label={tr("Buscar opción")}
           className="mb-1 h-8 w-full rounded-lg border border-(--border-card) bg-white px-2.5 text-xs text-(--ink) outline-none focus:border-(--maya-neutral-black)/30"
         />
       )}
@@ -124,12 +127,12 @@ export function Combobox({
   value,
   onChange,
   options,
-  placeholder = "Elige…",
+  placeholder,
   label,
   allowClear,
   searchable,
   className,
-  emptyText = "Sin resultados",
+  emptyText,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
@@ -141,6 +144,7 @@ export function Combobox({
   className?: string;
   emptyText?: string;
 }) {
+  const tr = useTr(UI);
   const { btn, anchor, open, close } = useAnchor();
   const [query, setQuery] = useState("");
   const current = options.find((o) => o.value === value);
@@ -148,14 +152,14 @@ export function Combobox({
     <div className={cn("relative", className)}>
       <button ref={btn} type="button" aria-haspopup="listbox" aria-expanded={!!anchor} aria-label={label} onClick={() => (anchor ? close() : open())} className={triggerClass}>
         <span key={current?.value ?? "none"} className={cn("truncate", !current && "text-(--ink-muted)")} style={{ animation: "maya-rise 180ms ease-out" }}>
-          {current?.label ?? placeholder}
+          {current?.label ?? placeholder ?? tr("Elige…")}
         </span>
         {chevron(!!anchor)}
       </button>
       {allowClear && current && (
         <button
           type="button"
-          aria-label="Quitar selección"
+          aria-label={tr("Quitar selección")}
           onClick={() => onChange(null)}
           className="absolute right-8 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)"
         >
@@ -179,7 +183,7 @@ export function Combobox({
             setQuery={setQuery}
             isSelected={(v) => v === value}
             searchable={searchable ?? options.length > 7}
-            emptyText={emptyText}
+            emptyText={emptyText ?? tr("Sin resultados")}
             onPick={(v) => {
               onChange(v);
               close();
@@ -199,7 +203,7 @@ export function MultiSelect({
   values,
   onChange,
   options,
-  placeholder = "Elige…",
+  placeholder,
   label,
   maxVisible = 2,
   className,
@@ -212,6 +216,7 @@ export function MultiSelect({
   maxVisible?: number;
   className?: string;
 }) {
+  const tr = useTr(UI);
   const { btn, anchor, open, close } = useAnchor();
   const [query, setQuery] = useState("");
   const selected = options.filter((o) => values.includes(o.value));
@@ -251,12 +256,12 @@ export function MultiSelect({
             multiple
             isSelected={(v) => values.includes(v)}
             searchable={options.length > 7}
-            emptyText="Sin resultados"
+            emptyText={tr("Sin resultados")}
             onPick={(v) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v])}
           />
           {values.length > 0 && (
             <button type="button" onClick={() => onChange([])} className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] text-(--ink-muted) hover:text-(--ink)">
-              Quitar todo
+              {tr("Quitar todo")}
             </button>
           )}
         </div>

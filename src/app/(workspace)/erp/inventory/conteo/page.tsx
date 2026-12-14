@@ -4,12 +4,19 @@ import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { CountsView, type CountRow } from "./counts-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Conteo físico" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Conteo físico") };
+}
 const READERS = ["erp.inventory.read", "erp.inventory.manage", "erp.inventory.adjust", "erp.inventory.approve"];
 
 /** Conteo físico (Physical Count de SPS): mensual, con el lector de códigos de barras. */
 export default async function ConteoPage() {
+  const tr = await getTr(ERP_INVENTORY);
   const user = await getCurrentUser();
   const p = user.permissions;
   if (!READERS.some((x) => p.has(x))) redirect("/");
@@ -28,8 +35,8 @@ export default async function ConteoPage() {
     <div className="space-y-6">
       <LiveRefresh topics={["erp:inventory"]} />
       <PageHeader
-        title="Conteo físico"
-        description="Abre un conteo, escanea cada placa con el lector y ciérralo: lo que no aparezca se propone como ajuste para que Gerencia lo apruebe. Nada se descuenta solo."
+        title={tr("Conteo físico")}
+        description={tr("Abre un conteo, escanea cada placa con el lector y ciérralo: lo que no aparezca se propone como ajuste para que Gerencia lo apruebe. Nada se descuenta solo.")}
       />
       <CountsView
         counts={(counts.data ?? []) as unknown as CountRow[]}

@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { Dialog } from "./overlay";
 import { cn } from "./cn";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 /**
  * Confirmaciones propias de MAYA (en lugar del aviso gris del navegador).
@@ -35,6 +37,7 @@ const ICONS = {
 };
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const tr = useTr(UI);
   const [pending, setPending] = useState<Pending | null>(null);
   const last = useRef<Pending | null>(null);
   if (pending) last.current = pending;
@@ -51,7 +54,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={confirm}>
       {children}
-      <Dialog open={pending !== null} onClose={() => close(false)} title={shown?.title ?? "Confirmar"} size="sm" bare>
+      <Dialog open={pending !== null} onClose={() => close(false)} title={shown?.title ?? tr("Confirmar")} size="sm" bare>
         {shown && (
           <div className="flex flex-col items-center text-center" style={{ animation: "maya-fade-up 200ms ease-out" }}>
             <span
@@ -72,7 +75,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 onClick={() => close(false)}
                 className="h-10 rounded-full border border-(--border-card) bg-white text-sm font-medium text-(--ink) transition-colors hover:bg-(--surface-subtle)"
               >
-                {shown.cancelLabel ?? "Cancelar"}
+                {shown.cancelLabel ?? tr("Cancelar")}
               </button>
               <button
                 type="button"
@@ -83,7 +86,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                   tone === "danger" ? "bg-danger" : "bg-(--maya-neutral-black)",
                 )}
               >
-                {shown.confirmLabel ?? "Aceptar"}
+                {shown.confirmLabel ?? tr("Aceptar")}
               </button>
             </div>
           </div>

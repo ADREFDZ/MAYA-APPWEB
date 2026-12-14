@@ -33,6 +33,10 @@ import {
   updateStage,
   type BoardLayout,
 } from "@/lib/crm/layout";
+import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
+import { INTL_LOCALE } from "@/lib/i18n";
+import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 import type { BoardAlert, CrmOption, Seller } from "@/lib/crm/data";
 import Link from "next/link";
 import { changeStage, createRecord, createView, deleteRecord, deleteView, saveLayout, updateView, type SavedView } from "@/app/(workspace)/crm/actions";
@@ -70,6 +74,8 @@ const COLLAPSE_KEY = (kind: CrmKind) => `maya.crm.${kind}.collapsed.v3`;
 
 export function CrmBoard({ kind, title, description, initialRows, options, sellers, names, alertsById, layout: initialLayout, views: initialViews = [], currentUserId, canSeeAll, canManage, canQuote }: Props) {
   const router = useRouter();
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const params = useSearchParams();
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [layout, setLayout] = useState<BoardLayout>(initialLayout);
@@ -142,7 +148,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         markChanged(rec.id);
         if (change.op === "UPDATE" && openIdRef.current === rec.id) {
           const who = rec.updated_by ? names[String(rec.updated_by)] : null;
-          toast.info(`${who ?? "Una automatización"} actualizó este ${kind === "lead" ? "lead" : "deal"}.`, { detail: "Ya ves la versión más reciente." });
+          toast.info(tr("{who} actualizó este {noun}.", { who: who ?? tr("Una automatización"), noun: kind === "lead" ? "lead" : "deal" }), { detail: tr("Ya ves la versión más reciente.") });
         }
       }
     },
@@ -188,13 +194,13 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   function saveNewView(name: string) {
     start(async () => {
       const res = await createView(kind, name, { filters, view });
-      if (!res.ok || !res.data) return flash("danger", res.ok ? "No se pudo guardar." : res.error);
+      if (!res.ok || !res.data) return flash("danger", res.ok ? tr("No se pudo guardar.") : res.error);
       setViews((prev) => [...prev, res.data!]);
       if (!activeView) setMainFilters(EMPTY_FILTERS);
       setViewDraft(null);
       setTab(`v:${res.data.id}`);
       setNaming(null);
-      flash("ok", `Vista «${res.data.name}» guardada. Solo tú la ves.`);
+      flash("ok", tr("Vista «{name}» guardada. Solo tú la ves.", { name: res.data.name }));
     });
   }
   function saveViewChanges() {
@@ -205,7 +211,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       if (!res.ok) return flash("danger", res.error);
       setViews((prev) => prev.map((v) => (v.id === activeView.id ? { ...v, config } : v)));
       setViewDraft(null);
-      flash("ok", "Vista actualizada.");
+      flash("ok", tr("Vista actualizada."));
     });
   }
   function renameView(name: string) {
@@ -227,7 +233,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       if (!res.ok) {
         setViews((prev) => [...prev, gone]);
         flash("danger", res.error);
-      } else flash("ok", `Se borró la vista «${gone.name}».`);
+      } else flash("ok", tr("Se borró la vista «{name}».", { name: gone.name }));
     });
   }
 
@@ -289,7 +295,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
     () =>
       applyFilters(rows, filters, {
         query,
-        fields: [{ key: "stage", label: "Grupo", type: "option" }, ...filterFields],
+        fields: [{ key: "stage", label: tr("Grupo"), type: "option" }, ...filterFields],
         hasAlert: (id) => Boolean(alertsById[id]?.length),
         searchKeys: ["name", "code", "location", "whatsapp_e164", "email", "quote_sps", "so_sps"],
       }),
@@ -336,7 +342,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       setRows((prev) => [res.data as Row, ...prev.filter((r) => r.id !== (res.data as Row).id)]);
       setCollapsed((prev) => saveCollapsed({ ...prev, [stage]: false }));
       setCreating(null);
-      flash("ok", `Se agregó «${name}».`);
+      flash("ok", tr("Se agregó «{name}».", { name }));
       setOpenId(String(res.data?.id));
     });
   }
@@ -379,7 +385,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   async function remove(row: Row, confirmed = false) {
     if (
       !confirmed &&
-      !(await confirm({ title: `¿Eliminar «${String(row.name)}»?`, body: "Se borra con su historial y no se puede deshacer.", confirmLabel: "Eliminar", tone: "danger" }))
+      !(await confirm({ title: tr("¿Eliminar «{name}»?", { name: String(row.name) }), body: tr("Se borra con su historial y no se puede deshacer."), confirmLabel: tr("Eliminar"), tone: "danger" }))
     )
       return;
     const snapshot = rows;
@@ -390,7 +396,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       if (!res.ok) {
         setRows(snapshot);
         flash("danger", res.error);
-      } else flash("ok", `Se eliminó «${String(row.name)}».`);
+      } else flash("ok", tr("Se eliminó «{name}».", { name: String(row.name) }));
     });
   }
   const canDelete = (row: Row) => canSeeAll || row.owner_id === currentUserId;
@@ -440,13 +446,13 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         </div>
         <div className="border-b border-(--border-card)">
           <SegmentedControl
-            label="Vista"
+            label={tr("Vista")}
             variant="underline"
             value={tab}
             onChange={chooseTab}
             options={[
-              { value: "table", label: "Tabla principal" },
-              { value: "kanban", label: "Kanban" },
+              { value: "table", label: tr("Tabla principal") },
+              { value: "kanban", label: tr("Kanban") },
               ...views.map((v) => ({ value: `v:${v.id}`, label: v.name })),
             ]}
           />
@@ -454,7 +460,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         <div className="flex flex-wrap items-center gap-1">
           <AddSplitButton noun={noun} stages={stages.filter((st) => !(kind === "lead" && st.code === "deal") && missingForStage(kind, st.code, {}).length === 0)} onAdd={setCreating} />
           <span className="mx-1 h-5 w-px bg-(--border-card)" aria-hidden />
-          <SearchToggle value={query} onChange={setQuery} placeholder={kind === "lead" ? "Lead, ciudad o WhatsApp…" : "Deal, cotización o SO…"} />
+          <SearchToggle value={query} onChange={setQuery} placeholder={kind === "lead" ? tr("Lead, ciudad o WhatsApp…") : tr("Deal, cotización o SO…")} />
           {canSeeAll ? (
             <PersonFilter
               sellers={sellers}
@@ -489,32 +495,32 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
           <span className="ml-auto flex items-center gap-2">
             {viewDirty && (
               <Button size="sm" onClick={saveViewChanges} disabled={pending}>
-                Guardar cambios de la vista
+                {tr("Guardar cambios de la vista")}
               </Button>
             )}
             {activeView && (
-              <Popover label={`Opciones de la vista ${activeView.name}`} align="right" trigger={() => <ToolLabel icon="dots">Vista</ToolLabel>}>
+              <Popover label={tr("Opciones de la vista {name}", { name: activeView.name })} align="right" trigger={() => <ToolLabel icon="dots">{tr("Vista")}</ToolLabel>}>
                 {() => (
                   <>
-                    <MenuItem onClick={() => setNaming({ mode: "rename" })}>Cambiar nombre</MenuItem>
-                    {viewDirty && <MenuItem onClick={() => setViewDraft(null)}>Descartar cambios</MenuItem>}
+                    <MenuItem onClick={() => setNaming({ mode: "rename" })}>{tr("Cambiar nombre")}</MenuItem>
+                    {viewDirty && <MenuItem onClick={() => setViewDraft(null)}>{tr("Descartar cambios")}</MenuItem>}
                     <MenuSeparator />
                     <MenuItem tone="danger" onClick={removeView}>
-                      Eliminar vista
+                      {tr("Eliminar vista")}
                     </MenuItem>
                   </>
                 )}
               </Popover>
             )}
             <span className="text-[11px] tabular-nums text-(--ink-muted)">
-              {filtered.length === rows.length ? `${rows.length} ${noun}s` : `${filtered.length} de ${rows.length} ${noun}s`}
+              {filtered.length === rows.length ? tr("{n} {noun}s", { n: rows.length, noun }) : tr("{n} de {total} {noun}s", { n: filtered.length, total: rows.length, noun })}
             </span>
           </span>
         </div>
       </div>
 
       {filtering && filtered.length === 0 && (
-        <EmptyState title={`Ningún ${noun} coincide`} description="Cambia o borra los filtros para ver más resultados." />
+        <EmptyState title={tr("Ningún {noun} coincide", { noun })} description={tr("Cambia o borra los filtros para ver más resultados.")} />
       )}
 
       {view === "table" ? (
@@ -544,7 +550,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                             type="button"
                             onClick={() => toggle(stage.code)}
                             aria-expanded={!groupCollapsed}
-                            aria-label={groupCollapsed ? `Abrir ${stage.label}` : `Plegar ${stage.label}`}
+                            aria-label={groupCollapsed ? tr("Abrir {name}", { name: L(stage.label) }) : tr("Plegar {name}", { name: L(stage.label) })}
                             className="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-(--surface-subtle)"
                             style={{ color: stage.color }}
                           >
@@ -562,7 +568,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                             onColor={(color) => changeLayout(updateStage(kind, layout, stage.code, { color }))}
                             onMove={(dir) => moveGroup(stage.code, dir)}
                           />
-                          {stage.guide && <InfoHint>{stage.guide}</InfoHint>}
+                          {stage.guide && <InfoHint>{L(stage.guide)}</InfoHint>}
                           {groupCollapsed && (
                             <GroupSummary kind={kind} rows={group} names={names} alertsById={alertsById} onOpen={() => toggle(stage.code)} />
                           )}
@@ -574,7 +580,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                               <thead className="border-b border-(--border-card) text-[11px] font-medium text-(--ink-muted)">
                                 <tr>
                                   <th className="sticky left-0 z-[2] min-w-[260px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
-                                  <th className="w-44 px-3 py-2">Etapa</th>
+                                  <th className="w-44 px-3 py-2">{tr("Etapa")}</th>
                                   {cols.map((c) => (
                                     <ColumnHeader
                                       key={c.key}
@@ -594,7 +600,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       onOptions={(opts, multiple) => changeLayout(setColumnOptions(layout, c.key, opts, multiple))}
                                     />
                                   ))}
-                                  <th className="w-16 px-3 py-2 text-right">Días</th>
+                                  <th className="w-16 px-3 py-2 text-right">{tr("Días")}</th>
                                   <th className="w-12 px-2 py-1.5 text-center">
                                     {canManage && <AddColumn stage={stage} onAdd={(label, type, s, extra) => changeLayout(addCustomColumn(kind, layout, label, type, s, extra).layout)} />}
                                   </th>
@@ -613,8 +619,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                         <div className="flex items-center gap-1">
                                         <span
                                           {...rowDrag(row.id)}
-                                          title="Arrastra a otro grupo para cambiar de etapa"
-                                          aria-label="Mover a otro grupo"
+                                          title={tr("Arrastra a otro grupo para cambiar de etapa")}
+                                          aria-label={tr("Mover a otro grupo")}
                                           className="-ml-2 flex h-8 w-4 shrink-0 cursor-grab items-center justify-center text-(--ink-muted) opacity-0 transition-opacity group-hover/row:opacity-60 hover:!opacity-100 active:cursor-grabbing"
                                         >
                                           <svg className="size-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -660,13 +666,13 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                         <input
                                           value={quick[stage.code] ?? ""}
                                           onChange={(e) => setQuick((q) => ({ ...q, [stage.code]: e.target.value }))}
-                                          placeholder={`+ Agregar ${noun}`}
-                                          aria-label={`Agregar ${noun} en ${stage.label}`}
+                                          placeholder={tr("+ Agregar {noun}", { noun })}
+                                          aria-label={tr("Agregar {noun} en {name}", { noun, name: L(stage.label) })}
                                           className="h-8 w-80 rounded-lg border border-transparent bg-transparent px-2 text-xs text-(--ink) placeholder:text-(--ink-muted) hover:bg-(--surface-canvas) focus:border-(--border-card) focus:bg-white focus:outline-none"
                                         />
                                         {quick[stage.code] && (
                                           <Button type="submit" size="sm" disabled={pending}>
-                                            Agregar
+                                            {tr("Agregar")}
                                           </Button>
                                         )}
                                       </form>
@@ -676,7 +682,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                   group.length === 0 && (
                                     <tr>
                                       <td colSpan={span} className="px-4 py-5 text-center text-xs text-(--ink-muted)">
-                                        {kind === "lead" && stage.code === "deal" ? "Los leads llegan aquí con «Convertir en Deal»." : "Sin registros. Mueve un registro a esta etapa desde su etiqueta."}
+                                        {kind === "lead" && stage.code === "deal" ? tr("Los leads llegan aquí con «Convertir en Deal».") : tr("Sin registros. Mueve un registro a esta etapa desde su etiqueta.")}
                                       </td>
                                     </tr>
                                   )
@@ -709,7 +715,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
               >
                 <div className="mb-2.5 flex items-center justify-between rounded-xl bg-white px-3 py-2.5 shadow-xs" style={{ borderTop: `3px solid ${stage.color}` }}>
                   <span className="truncate text-xs font-medium text-(--ink)">
-                    <span className="text-(--ink-muted)">{stage.number}</span> {stage.label}
+                    <span className="text-(--ink-muted)">{stage.number}</span> {L(stage.label)}
                   </span>
                   <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium tabular-nums text-(--ink-muted)">{group.length}</span>
                 </div>
@@ -744,8 +750,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
 
       <NameDialog
         open={naming !== null}
-        title={naming?.mode === "rename" ? "Cambiar nombre de la vista" : "Guardar como vista nueva"}
-        description={naming?.mode === "rename" ? undefined : "Guarda estos filtros como una pestaña tuya. Nadie más la ve."}
+        title={naming?.mode === "rename" ? tr("Cambiar nombre de la vista") : tr("Guardar como vista nueva")}
+        description={naming?.mode === "rename" ? undefined : tr("Guarda estos filtros como una pestaña tuya. Nadie más la ve.")}
         initial={naming?.mode === "rename" ? (activeView?.name ?? "") : ""}
         pending={pending}
         onClose={() => setNaming(null)}
@@ -770,7 +776,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
             if (!row.deal_id) onSaved({ ...row, deal_id: dealId, next_follow_up: null });
             setDialog(null);
             setDealsVersion((v) => v + 1);
-            flash("ok", "Deal creado en «Cot. Solicitada».");
+            flash("ok", tr("Deal creado en «Cot. Solicitada»."));
           }}
         />
       )}
@@ -795,13 +801,14 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
 
 /** Grupo que se puede arrastrar desde su manija (solo administración y gerencia). */
 function SortableGroup({ id, canDrag, children }: { id: string; canDrag: boolean; children: (handle: React.ReactNode) => React.ReactNode }) {
+  const tr = useTr(CRM_BOARD);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !canDrag });
   const handle = canDrag ? (
     <span
       {...attributes}
       {...listeners}
-      title="Arrastra para mover el grupo"
-      aria-label="Mover grupo"
+      title={tr("Arrastra para mover el grupo")}
+      aria-label={tr("Mover grupo")}
       className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-full text-(--ink-muted) opacity-40 transition-opacity hover:bg-(--surface-subtle) hover:opacity-100 active:cursor-grabbing"
     >
       <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -889,9 +896,10 @@ function RowMenu({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const tr = useTr(CRM_BOARD);
   return (
     <Popover
-      label={`Opciones de ${String(row.name)}`}
+      label={tr("Opciones de {name}", { name: String(row.name) })}
       align="right"
       trigger={() => (
         <span className="flex size-7 items-center justify-center rounded-full text-(--ink-muted) opacity-0 transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) group-hover/row:opacity-100">
@@ -905,11 +913,11 @@ function RowMenu({
     >
       {(close) => (
         <>
-          <MenuItem onClick={() => (close(), onOpen())}>Abrir detalle</MenuItem>
-          {canConvert && <MenuItem onClick={() => (close(), onConvert())}>+ Nuevo deal</MenuItem>}
+          <MenuItem onClick={() => (close(), onOpen())}>{tr("Abrir detalle")}</MenuItem>
+          {canConvert && <MenuItem onClick={() => (close(), onConvert())}>{tr("+ Nuevo deal")}</MenuItem>}
           {canDelete && (
             <MenuItem tone="danger" onClick={() => (close(), onDelete())}>
-              Eliminar
+              {tr("Eliminar")}
             </MenuItem>
           )}
         </>
@@ -920,10 +928,11 @@ function RowMenu({
 
 /** Marca de un lead que ya generó deals (abre el primero; la lista completa está en el detalle del lead). */
 function DealBadge({ row }: { row: Row }) {
+  const tr = useTr(CRM_BOARD);
   return (
     <Link
       href={`/crm/deals?deal=${String(row.deal_id)}`}
-      title="Ver el Deal"
+      title={tr("Ver el Deal")}
       className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium !text-white hover:opacity-90"
     >
       Deal
@@ -950,15 +959,17 @@ function GroupSummary({ kind, rows, names, alertsById, onOpen }: { kind: CrmKind
   const ok = rows.length - overdue - due;
   const value = kind === "deal" ? rows.reduce((sum, r) => sum + Number(r.value_mxn ?? 0), 0) : 0;
   const pct = (n: number) => `${rows.length ? (n / rows.length) * 100 : 0}%`;
+  const tr = useTr(CRM_BOARD);
+  const locale = useLocale();
   return (
     <button type="button" onClick={onOpen} className="ml-auto hidden items-center gap-6 rounded-xl px-2 py-1 text-left md:flex" style={{ animation: "maya-fade-up 260ms ease-out" }}>
       <span className="w-36">
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Vendedores</span>
+        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Vendedores")}</span>
         <span className="mt-1 flex h-6 items-center">{owners.length ? <AvatarGroup names={owners} max={3} size={22} /> : <span className="text-[11px] text-(--ink-muted)">—</span>}</span>
       </span>
       <span className="w-44">
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Seguimiento</span>
-        <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-(--surface-subtle)" title={`${overdue} vencidos · ${due} para hoy · ${ok} al día`}>
+        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Seguimiento")}</span>
+        <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-(--surface-subtle)" title={tr("{overdue} vencidos · {due} para hoy · {ok} al día", { overdue, due, ok })}>
           {rows.length > 0 && (
             <>
               <span className="bg-danger" style={{ width: pct(overdue), transition: "width 400ms ease" }} />
@@ -970,8 +981,8 @@ function GroupSummary({ kind, rows, names, alertsById, onOpen }: { kind: CrmKind
       </span>
       {kind === "deal" && (
         <span className="w-32 text-right">
-          <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Valor sin IVA</span>
-          <span className="mt-0.5 block text-xs font-medium tabular-nums text-(--ink)">{new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(value)}</span>
+          <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Valor sin IVA")}</span>
+          <span className="mt-0.5 block text-xs font-medium tabular-nums text-(--ink)">{new Intl.NumberFormat(INTL_LOCALE[locale], { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(value)}</span>
         </span>
       )}
     </button>
@@ -981,11 +992,13 @@ function GroupSummary({ kind, rows, names, alertsById, onOpen }: { kind: CrmKind
 /** Alta rápida desde «Agregar lead/deal»: nombre y grupo; luego se abre el detalle para completar. */
 function CreateDialog({ noun, stage, pending, onClose, onCreate }: { noun: string; stage: StageDef | null; pending: boolean; onClose: () => void; onCreate: (name: string) => void }) {
   const [name, setName] = useState("");
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   useEffect(() => {
     if (stage) setName("");
   }, [stage]);
   return (
-    <Dialog open={Boolean(stage)} onClose={onClose} title={`Agregar ${noun}`} description={stage ? `Se crea en «${stage.number} · ${stage.label}». Después completas los datos en el detalle.` : undefined}>
+    <Dialog open={Boolean(stage)} onClose={onClose} title={tr("Agregar {noun}", { noun })} description={stage ? tr("Se crea en «{stage}». Después completas los datos en el detalle.", { stage: `${stage.number} · ${L(stage.label)}` }) : undefined}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -997,17 +1010,17 @@ function CreateDialog({ noun, stage, pending, onClose, onCreate }: { noun: strin
           data-autofocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={noun === "lead" ? "Empresa / Nombre / Proyecto" : "Nombre del deal"}
-          aria-label="Nombre"
+          placeholder={noun === "lead" ? tr("Empresa / Nombre / Proyecto") : tr("Nombre del deal")}
+          aria-label={tr("Nombre")}
           maxLength={200}
           className="h-11 w-full rounded-xl border border-(--border-card) bg-white px-4 text-sm text-(--ink) outline-none focus:border-(--maya-neutral-black)/30 focus:ring-2 focus:ring-(--maya-neutral-black)/10"
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar")}
           </Button>
           <Button type="submit" size="sm" disabled={pending || !name.trim()}>
-            {pending ? "Agregando…" : "Agregar"}
+            {pending ? tr("Agregando…") : tr("Agregar")}
           </Button>
         </div>
       </form>
@@ -1017,6 +1030,7 @@ function CreateDialog({ noun, stage, pending, onClose, onCreate }: { noun: strin
 
 function NameDialog({ open, title, description, initial, pending, onClose, onSave }: { open: boolean; title: string; description?: string; initial: string; pending: boolean; onClose: () => void; onSave: (name: string) => void }) {
   const [name, setName] = useState(initial);
+  const tr = useTr(CRM_BOARD);
   useEffect(() => {
     if (open) setName(initial);
   }, [open, initial]);
@@ -1033,17 +1047,17 @@ function NameDialog({ open, title, description, initial, pending, onClose, onSav
           data-autofocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Ej. Mis leads de MAYA ADS"
-          aria-label="Nombre de la vista"
+          placeholder={tr("Ej. Mis leads de MAYA ADS")}
+          aria-label={tr("Nombre de la vista")}
           maxLength={60}
           className="h-11 w-full rounded-xl border border-(--border-card) bg-white px-4 text-sm text-(--ink) outline-none focus:border-(--maya-neutral-black)/30 focus:ring-2 focus:ring-(--maya-neutral-black)/10"
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar")}
           </Button>
           <Button type="submit" size="sm" disabled={pending || !name.trim()}>
-            Guardar
+            {tr("Guardar")}
           </Button>
         </div>
       </form>

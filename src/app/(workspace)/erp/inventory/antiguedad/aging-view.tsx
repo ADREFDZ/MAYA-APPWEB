@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyRow, SearchInput, SegmentBar, StatFilter, Table, TD, TH, THead, TR, type StatTone } from "@/components/ui";
 import { formatMoney, formatQty } from "@/lib/erp/inventory";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 export type AgingUnit = { id: string; product_id: string; product_name: string; sku: string; unit_code: string; received_on: string | null; created_at: string; qty_on_hand: number; status: string; warehouse_code: string | null };
 
@@ -23,6 +25,7 @@ const DAY = 86_400_000;
 type Row = { product_id: string; name: string; sku: string; unit: string; slabs: number; qty: number; value: number; currency: string | null; oldest: number; byBucket: Record<BucketKey, number>; avgDays: number };
 
 export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<string, { landed: number; currency: string }> | null }) {
+  const tr = useTr(ERP_INVENTORY);
   const [query, setQuery] = useState("");
   const [bucket, setBucket] = useState<BucketKey | null>(null);
   const [sort, setSort] = useState<"oldest" | "qty" | "value" | "name">("oldest");
@@ -75,41 +78,41 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
             tone={BUCKET_TONE[b.key]}
             label={b.label}
             value={formatQty(totals.qty[b.key], "M2")}
-            hint={`${totalQty ? Math.round((totals.qty[b.key] / totalQty) * 100) : 0}% del inventario`}
+            hint={tr("{totalQty}% del inventario", { totalQty: totalQty ? Math.round((totals.qty[b.key] / totalQty) * 100) : 0 })}
             active={bucket === b.key}
             onClick={() => setBucket((cur) => (cur === b.key ? null : b.key))}
           />
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar material o SKU…" aria-label="Buscar" className="max-w-sm" />
+        <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar material o SKU…")} aria-label={tr("Buscar")} className="max-w-sm" />
         <div className="flex items-center gap-2 text-sm text-(--ink-muted)">
-          Ordenar por
-          <select aria-label="Ordenar" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-full border border-(--border-card) bg-white px-3 py-1.5 text-sm text-(--ink)">
-            <option value="oldest">Más días en bodega</option>
-            <option value="qty">Más cantidad</option>
-            {costs && <option value="value">Más valor</option>}
-            <option value="name">Nombre</option>
+          {tr("Ordenar por")}
+          <select aria-label={tr("Ordenar")} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-full border border-(--border-card) bg-white px-3 py-1.5 text-sm text-(--ink)">
+            <option value="oldest">{tr("Más días en bodega")}</option>
+            <option value="qty">{tr("Más cantidad")}</option>
+            {costs && <option value="value">{tr("Más valor")}</option>}
+            <option value="name">{tr("Nombre")}</option>
           </select>
         </div>
       </div>
       <Table>
         <THead>
           <tr>
-            <TH>Producto</TH>
-            <TH className="text-right">Placas</TH>
+            <TH>{tr("Producto")}</TH>
+            <TH className="text-right">{tr("Placas")}</TH>
             {BUCKETS.map((b) => <TH key={b.key} className="text-right">{b.label}</TH>)}
-            <TH className="text-right">Total</TH>
-            <TH className="text-right">Días promedio</TH>
-            <TH className="text-right">Más antigua</TH>
-            {costs && <TH className="text-right">Valor (costo aterrizado)</TH>}
+            <TH className="text-right">{tr("Total")}</TH>
+            <TH className="text-right">{tr("Días promedio")}</TH>
+            <TH className="text-right">{tr("Más antigua")}</TH>
+            {costs && <TH className="text-right">{tr("Valor (costo aterrizado)")}</TH>}
           </tr>
         </THead>
         <tbody>
           {visible.map((r) => (
             <TR key={r.product_id}>
               <TD>
-                <Link href={`/erp/inventory/busqueda?q=${encodeURIComponent(r.sku)}`} className="font-medium text-(--ink) hover:underline" title="Ver sus placas en Búsqueda de inventario">{r.name}</Link>
+                <Link href={`/erp/inventory/busqueda?q=${encodeURIComponent(r.sku)}`} className="font-medium text-(--ink) hover:underline" title={tr("Ver sus placas en Búsqueda de inventario")}>{r.name}</Link>
                 <span className="block font-mono text-xs text-(--ink-muted)">{r.sku}</span>
                 <SegmentBar className="mt-1.5 w-40" segments={BUCKETS.map((b) => ({ value: r.byBucket[b.key], tone: BUCKET_TONE[b.key], label: b.label }))} />
               </TD>
@@ -123,10 +126,10 @@ export function AgingView({ units, costs }: { units: AgingUnit[]; costs: Record<
               {costs && <TD className="text-right tabular-nums">{r.currency ? formatMoney(r.value, r.currency) : "—"}</TD>}
             </TR>
           ))}
-          {!visible.length && <EmptyRow colSpan={costs ? 11 : 10}>{rows.length ? (bucket ? "Ningún material tiene placas en ese rango." : "Ningún material coincide.") : "No hay inventario en bodega."}</EmptyRow>}
+          {!visible.length && <EmptyRow colSpan={costs ? 11 : 10}>{rows.length ? (bucket ? tr("Ningún material tiene placas en ese rango.") : tr("Ningún material coincide.")) : tr("No hay inventario en bodega.")}</EmptyRow>}
         </tbody>
       </Table>
-      {costs && totals.value > 0 && <p className="text-right text-sm text-(--ink-muted)">Valor total a costo aterrizado: <span className="font-semibold text-(--ink)">{formatMoney(totals.value, currency)}</span></p>}
+      {costs && totals.value > 0 && <p className="text-right text-sm text-(--ink-muted)">{tr("Valor total a costo aterrizado:")} <span className="font-semibold text-(--ink)">{formatMoney(totals.value, currency)}</span></p>}
     </div>
   );
 }

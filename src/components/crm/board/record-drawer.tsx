@@ -28,8 +28,12 @@ import { DealSalesPanel } from "../deal-sales-panel";
 import { DealContactsPanel, LeadDealsPanel } from "../projects";
 import { NextStepPanel } from "../agenda/next-step-panel";
 import { ERP_ENABLED } from "@/config/features";
+import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
+import { INTL_LOCALE } from "@/lib/i18n";
+import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 
-const KIND_LABEL: Record<string, string> = {
+const KIND_LABEL: Record<string, keyof typeof CRM_BOARD> = {
   intento: "Intento",
   respuesta: "Respondió",
   nota: "Nota",
@@ -38,7 +42,7 @@ const KIND_LABEL: Record<string, string> = {
   documento: "ERP",
 };
 
-const HISTORY_FILTERS: { code: HistoryFilter; label: string }[] = [
+const HISTORY_FILTERS: { code: HistoryFilter; label: keyof typeof CRM_BOARD }[] = [
   { code: "todo", label: "Todo" },
   { code: "seguimiento", label: "Seguimiento" },
   { code: "documentos", label: "Documentos" },
@@ -74,6 +78,9 @@ export function RecordDrawer({
   /** Solo deals: cliente y cotizaciones (Fase 2). */
   sales?: { userId: string; canSeeAll: boolean; canQuote: boolean };
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const kind: CrmKind = ctx.kind;
   const [activities, setActivities] = useState<Activity[] | null>(null);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("todo");
@@ -134,16 +141,16 @@ export function RecordDrawer({
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="[&_button]:h-auto [&_button]:py-1 [&_button]:text-lg [&_button]:font-medium [&_input]:h-10 [&_input]:text-base">
-                <EditableCell row={row} field={{ key: "name", label: "Nombre", type: "text" }} ctx={ctx} />
+                <EditableCell row={row} field={{ key: "name", label: tr("Nombre"), type: "text" }} ctx={ctx} />
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {onDelete && (
-                <HoldButton onConfirm={onDelete} doneLabel="Eliminado">
-                  Eliminar
+                <HoldButton onConfirm={onDelete} doneLabel={tr("Eliminado")}>
+                  {tr("Eliminar")}
                 </HoldButton>
               )}
-              <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar">
+              <Button variant="ghost" size="icon" onClick={onClose} aria-label={tr("Cerrar")}>
                 ✕
               </Button>
             </div>
@@ -151,11 +158,11 @@ export function RecordDrawer({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StagePill stages={stages} current={row.stage} onChange={(to) => onStage(row, to)} />
             <span className="text-xs text-(--ink-muted)">
-              {daysSince(String(row.stage_changed_at))} días en la etapa
+              {tr("{n} días en la etapa", { n: daysSince(String(row.stage_changed_at)) })}
             </span>
             {!isLead && Boolean(row.lead_id) && (
               <Link href={`/crm/leads?lead=${String(row.lead_id)}`} className="ml-auto text-xs font-medium text-(--ink) underline">
-                Ver lead de origen
+                {tr("Ver lead de origen")}
               </Link>
             )}
           </div>
@@ -173,13 +180,13 @@ export function RecordDrawer({
           )}
 
           <section>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Datos</h3>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Datos")}</h3>
             <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
               {detailFields.map((f) => (
                 <div key={f.key} className="min-w-0">
                   <dt className="px-2 pt-2 text-[11px] font-medium text-(--ink-muted)">
-                    {f.label}
-                    {f.key === "value_mxn" || f.key === "amount_paid" ? " (MXN sin IVA)" : ""}
+                    {L(f.label)}
+                    {f.key === "value_mxn" || f.key === "amount_paid" ? tr(" (MXN sin IVA)") : ""}
                   </dt>
                   <dd>
                     <EditableCell row={row} field={f} ctx={ctx} />
@@ -215,19 +222,19 @@ export function RecordDrawer({
           </section>
 
           <section>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Registrar seguimiento</h3>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Registrar seguimiento")}</h3>
             <form onSubmit={register} className="space-y-2 rounded-(--radius-nested) border border-(--border-card) p-3">
               <div className="flex flex-wrap gap-2">
                 {ACTIVITY_KINDS.map((k) => (
                   <Button key={k.code} size="sm" variant={type === k.code ? "activePill" : "pill"} onClick={() => setType(k.code)}>
-                    {k.label}
+                    {L(k.label)}
                   </Button>
                 ))}
                 {type !== "nota" && (
-                  <Select aria-label="Canal" value={channel} onChange={(e) => setChannel(e.target.value)} className="h-8 w-36 text-xs">
+                  <Select aria-label={tr("Canal")} value={channel} onChange={(e) => setChannel(e.target.value)} className="h-8 w-36 text-xs">
                     {ACTIVITY_CHANNELS.map((c) => (
                       <option key={c.code} value={c.code}>
-                        {c.label}
+                        {L(c.label)}
                       </option>
                     ))}
                   </Select>
@@ -237,16 +244,16 @@ export function RecordDrawer({
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 rows={2}
-                placeholder={type === "nota" ? "Escribe la nota…" : "¿Qué pasó? (opcional)"}
+                placeholder={type === "nota" ? tr("Escribe la nota…") : tr("¿Qué pasó? (opcional)")}
                 className="min-h-[64px]"
               />
               {error && <Alert tone="danger" className="p-2 text-xs">{error}</Alert>}
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] text-(--ink-muted)">
-                  {type === "intento" ? "Mueve el próximo seguimiento según la etapa." : type === "respuesta" ? "Si estaba sin respuesta, avanza la etapa." : ""}
+                  {type === "intento" ? tr("Mueve el próximo seguimiento según la etapa.") : type === "respuesta" ? tr("Si estaba sin respuesta, avanza la etapa.") : ""}
                 </p>
                 <Button type="submit" size="sm" disabled={pending}>
-                  {pending ? "Guardando…" : "Registrar"}
+                  {pending ? tr("Guardando…") : tr("Registrar")}
                 </Button>
               </div>
             </form>
@@ -254,21 +261,21 @@ export function RecordDrawer({
 
           <section>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Historial</h3>
+              <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Historial")}</h3>
               {!isLead && ERP_ENABLED && (
                 <div className="flex gap-1">
                   {HISTORY_FILTERS.map((f) => (
                     <Button key={f.code} size="sm" variant={historyFilter === f.code ? "activePill" : "pill"} onClick={() => setHistoryFilter(f.code)}>
-                      {f.label}
+                      {tr(f.label)}
                     </Button>
                   ))}
                 </div>
               )}
             </div>
             {activities === null ? (
-              <p className="text-xs text-(--ink-muted)">Cargando…</p>
+              <p className="text-xs text-(--ink-muted)">{tr("Cargando…")}</p>
             ) : activities.filter((a) => matchesHistoryFilter(a.kind, historyFilter)).length === 0 ? (
-              <p className="text-xs text-(--ink-muted)">{historyFilter === "documentos" ? "Sin movimientos del ERP todavía." : "Sin movimientos todavía."}</p>
+              <p className="text-xs text-(--ink-muted)">{historyFilter === "documentos" ? tr("Sin movimientos del ERP todavía.") : tr("Sin movimientos todavía.")}</p>
             ) : (
               <ol className="space-y-3">
                 {activities.filter((a) => matchesHistoryFilter(a.kind, historyFilter)).map((a) => (
@@ -281,18 +288,18 @@ export function RecordDrawer({
                     />
                     <div className="min-w-0 text-xs">
                       <p className="text-(--ink)">
-                        <Badge className="mr-1.5 px-2 py-0 text-[10px]">{KIND_LABEL[a.kind] ?? a.kind}</Badge>
-                        {a.channel && <span className="mr-1 text-(--ink-muted)">{ACTIVITY_CHANNELS.find((c) => c.code === a.channel)?.label}</span>}
-                        {a.kind === "etapa" ? stageText(stages, a.content) : a.content}
+                        <Badge className="mr-1.5 px-2 py-0 text-[10px]">{KIND_LABEL[a.kind] ? tr(KIND_LABEL[a.kind]) : a.kind}</Badge>
+                        {a.channel && <span className="mr-1 text-(--ink-muted)">{L(ACTIVITY_CHANNELS.find((c) => c.code === a.channel)?.label ?? "")}</span>}
+                        {a.kind === "etapa" ? stageText(stages, a.content, L) : a.content}
                         {a.kind === "documento" && ERP_ENABLED && docHref(a.ref_type, a.ref_id) && (
                           <Link href={docHref(a.ref_type, a.ref_id) as string} className="ml-1.5 font-medium text-(--ink) underline">
-                            Ver
+                            {tr("Ver")}
                           </Link>
                         )}
                       </p>
                       <p className="mt-0.5 text-[11px] text-(--ink-muted)">
-                        {new Date(a.created_at).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
-                        {a.author ? ` · ${a.author}` : a.kind === "sistema" || a.kind === "documento" ? " · Automático" : ""}
+                        {new Date(a.created_at).toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "short" })}
+                        {a.author ? ` · ${a.author}` : a.kind === "sistema" || a.kind === "documento" ? ` · ${tr("Automático")}` : ""}
                       </p>
                     </div>
                   </li>
@@ -305,17 +312,20 @@ export function RecordDrawer({
   );
 }
 
-function stageText(stages: StageDef[], content: string): string {
+function stageText(stages: StageDef[], content: string, L: (s: string) => string): string {
   const [from, to] = content.split(" → ");
-  const label = (c: string) => stages.find((s) => s.code === c)?.label ?? c;
+  const label = (c: string) => L(stages.find((s) => s.code === c)?.label ?? c);
   return `${label(from)} → ${label(to)}`;
 }
 
 /** De dónde sale el valor del deal (ADR-061): estimación, cotización o pedido; en USD, también en pesos. */
 function DealValueNote({ row }: { row: Row }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const source = String(row.value_source ?? "manual");
   if (source === "manual") {
-    return <p className="mt-2 px-2 text-[11px] text-(--ink-muted)">Valor estimado por la vendedora. Se llena solo al enviar una cotización.</p>;
+    return <p className="mt-2 px-2 text-[11px] text-(--ink-muted)">{tr("Valor estimado por la vendedora. Se llena solo al enviar una cotización.")}</p>;
   }
   const ref = String(row.value_ref ?? "");
   const href = row.value_order_id
@@ -327,7 +337,7 @@ function DealValueNote({ row }: { row: Row }) {
   return (
     <div className="mt-2 space-y-0.5 rounded-(--radius-nested) bg-(--surface-subtle) px-3 py-2 text-[11px] text-(--ink-muted)">
       <p>
-        Bloqueado · viene de{" "}
+        {tr("Bloqueado · viene de")}{" "}
         {ERP_ENABLED && href ? (
           <Link href={href} className="font-medium text-(--ink) underline">
             {ref}
@@ -335,14 +345,14 @@ function DealValueNote({ row }: { row: Row }) {
         ) : (
           <span className="font-medium text-(--ink)">{ref}</span>
         )}
-        . Para cambiarlo, modifica ese documento.
+        {tr(". Para cambiarlo, modifica ese documento.")}
       </p>
       {usd && (
         <p className="tabular-nums">
           {formatMoney(row.value_usd, "USD")}
           {row.value_mxn !== null && row.value_mxn !== undefined
-            ? ` ≈ ${formatMoney(row.value_mxn)} MXN · TC ${Number(row.value_fx_rate).toFixed(4)} del ${formatDate(row.value_fx_date as string | null)}${row.stage === "ganada" ? " (fijo desde la confirmación)" : ""}`
-            : " · sin tipo de cambio: captúralo en Administración → Catálogos generales"}
+            ? tr(" ≈ {mxn} MXN · TC {rate} del {date}", { mxn: formatMoney(row.value_mxn), rate: Number(row.value_fx_rate).toFixed(4), date: formatDate(row.value_fx_date as string | null) }) + (row.stage === "ganada" ? tr(" (fijo desde la confirmación)") : "")
+            : tr(" · sin tipo de cambio: captúralo en Administración → Catálogos generales")}
         </p>
       )}
     </div>

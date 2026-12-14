@@ -15,13 +15,16 @@ import { daysUntil } from "@/lib/erp/inventory-search";
 import { extendOrderHold } from "../../sales/orders-actions";
 import { releaseHold, transferHolds } from "../actions";
 import { HOLD_SELECT, ORDER_SLAB_SELECT, type HoldRow, type OrderSlab } from "../shared";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { dateFormat } from "@/lib/i18n/format";
 
 type Tab = "apartadas" | "pedido" | "historico";
 
 type OrderInfo = { id: string; owner_id: string; secondary_owner_id: string | null; project_name: string | null; accounts: { trade_name: string | null; legal_name: string } | null };
 
 const todayMx = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const dayFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayFmt = dateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
 const fmtDay = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 const tsDay = (ts: string) => new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 
@@ -50,6 +53,7 @@ export function HoldsView({
   orderTopic: string | null;
   initialTab?: Tab;
 }) {
+  const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [rows, setRows] = useState(initialRows);
   const [slabs, setSlabs] = useState(initialSlabs);
@@ -66,7 +70,7 @@ export function HoldsView({
   const [extending, setExtending] = useState<{ orderId: string; folio: string; until: string } | null>(null);
   const [pending, start] = useTransition();
   const today = todayMx();
-  const name = (id: string | null | undefined) => (!id ? "—" : id === userId ? "Tú" : (people[id] ?? "—"));
+  const name = (id: string | null | undefined) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
 
   const reloadSlabs = async () => {
     const sb = realtimeClient();
@@ -180,35 +184,35 @@ export function HoldsView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
-          label="Apartados"
+          label={tr("Apartados")}
           size="sm"
           value={tab}
           onChange={changeTab}
           options={[
             { value: "apartadas" as Tab, label: `Apartadas ${holdsActive.length}` },
             { value: "pedido" as Tab, label: `En pedido ${slabs.length}` },
-            { value: "historico" as Tab, label: "Histórico" },
+            { value: "historico" as Tab, label: tr("Histórico") },
           ]}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canHold && <Button size="sm" variant={mine ? "activePill" : "pill"} aria-pressed={mine} onClick={() => setMine((v) => !v)}>Mías</Button>}
+          {canHold && <Button size="sm" variant={mine ? "activePill" : "pill"} aria-pressed={mine} onClick={() => setMine((v) => !v)}>{tr("Mías")}</Button>}
           {tab === "pedido" && (
             <Button size="sm" variant={soon ? "activePill" : "pill"} aria-pressed={soon} onClick={() => setSoon((v) => !v)} className={cn(!soon && soonCount > 0 && "text-warning")}>
               Vencen pronto {soonCount}
             </Button>
           )}
-          <Select aria-label="Vendedora" value={seller} onChange={(e) => setSeller(e.target.value)} className={cn("h-8 w-auto min-w-[9rem] rounded-full text-xs", seller && "border-(--ink)/40 font-medium")}>
-            <option value="">Vendedora</option>
+          <Select aria-label={tr("Vendedora")} value={seller} onChange={(e) => setSeller(e.target.value)} className={cn("h-8 w-auto min-w-[9rem] rounded-full text-xs", seller && "border-(--ink)/40 font-medium")}>
+            <option value="">{tr("Vendedora")}</option>
             {Object.entries(people).sort((a, b) => a[1].localeCompare(b[1], "es")).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
           </Select>
         </div>
       </div>
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "pedido" ? "Placa, material, pedido, cliente u obra…" : "Placa, material, cliente u obra…"} aria-label="Buscar apartados" />
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "pedido" ? tr("Placa, material, pedido, cliente u obra…") : tr("Placa, material, cliente u obra…")} aria-label={tr("Buscar apartados")} />
 
       {tab !== "pedido" ? (
         <div className="overflow-x-auto rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
           <table className="w-full min-w-[760px] text-sm">
-            {header(tab === "apartadas" ? ["", "Placa", "Cliente · obra", "Vendedora", "Desde", ""] : ["Placa", "Cliente · obra", "Vendedora", "Desde", "Liberado"])}
+            {header(tab === "apartadas" ? ["", tr("Placa"), tr("Cliente · obra"), "Vendedora", "Desde", ""] : [tr("Placa"), tr("Cliente · obra"), "Vendedora", "Desde", "Liberado"])}
             <tbody className="divide-y divide-(--border-card)">
               {holdsVisible.map((r) => {
                 const u = r.stock_units;
@@ -229,14 +233,14 @@ export function HoldsView({
                       {r.notes && <span className="block max-w-xs truncate text-[11px] text-(--ink-muted)" title={r.notes}>{r.notes.split("\n").pop()}</span>}
                     </td>
                     <td className="px-4 py-3">{name(r.held_by)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{fmtDay(tsDay(r.created_at))}<span className="block text-[11px] text-(--ink-muted)">sin fecha límite</span></td>
+                    <td className="whitespace-nowrap px-4 py-3">{fmtDay(tsDay(r.created_at))}<span className="block text-[11px] text-(--ink-muted)">{tr("sin fecha límite")}</span></td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       {r.status === "liberado" ? (
                         <span className="text-xs text-(--ink-muted)">{r.released_at ? fmtDay(tsDay(r.released_at)) : ""}{r.released_by ? ` · ${name(r.released_by)}` : ""}{r.release_reason ? <span className="block max-w-[16rem] truncate" title={r.release_reason}>{r.release_reason}</span> : null}</span>
                       ) : canRelease(r) ? (
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => { setSelected(new Set([r.id])); setReleasing(true); }}>Liberar</Button>
+                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => { setSelected(new Set([r.id])); setReleasing(true); }}>{tr("Liberar")}</Button>
                       ) : (
-                        <Badge tone="warning" className="px-2 py-0 text-[10px]">Apartada</Badge>
+                        <Badge tone="warning" className="px-2 py-0 text-[10px]">{tr("Apartada")}</Badge>
                       )}
                     </td>
                   </tr>
@@ -244,7 +248,7 @@ export function HoldsView({
               })}
               {!holdsVisible.length && (
                 <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-(--ink-muted)">
-                  {tab === "historico" ? "Aún no hay apartados liberados." : rows.length && (mine || seller || q) ? "Nada coincide con el filtro." : "No hay placas apartadas. Aparta desde Búsqueda de inventario: marca las placas y toca «Apartar»."}
+                  {tab === "historico" ? tr("Aún no hay apartados liberados.") : rows.length && (mine || seller || q) ? tr("Nada coincide con el filtro.") : tr("No hay placas apartadas. Aparta desde Búsqueda de inventario: marca las placas y toca «Apartar».")}
                 </td></tr>
               )}
             </tbody>
@@ -253,7 +257,7 @@ export function HoldsView({
       ) : (
         <div className="overflow-x-auto rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
           <table className="w-full min-w-[760px] text-sm">
-            {header(["Placa", "Pedido · cliente", "Vendedora", "Hasta", ""])}
+            {header([tr("Placa"), tr("Pedido · cliente"), "Vendedora", "Hasta", ""])}
             <tbody className="divide-y divide-(--border-card)">
               {slabsVisible.map((s) => {
                 const o = s.alloc_order_id ? orders.get(s.alloc_order_id) : undefined;
@@ -276,16 +280,16 @@ export function HoldsView({
                         <>
                           <span className={cn(d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink)")}>{fmtDay(s.alloc_hold_until)}</span>
                           <span className={cn("block text-[11px]", d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink-muted)")}>
-                            {d === null ? "" : d < 0 ? `venció hace ${-d} ${-d === 1 ? "día" : "días"}` : d === 0 ? "vence hoy" : d === 1 ? "vence mañana" : `${d} días`}
+                            {d === null ? "" : d < 0 ? tr("venció hace {d} {días}", { d: -d, días: -d === 1 ? tr("día") : tr("días") }) : d === 0 ? "vence hoy" : d === 1 ? tr("vence mañana") : tr("{d} días", { d: d })}
                           </span>
                         </>
                       ) : (
-                        <span className="text-(--ink-muted)">{pend ? "—" : "Confirmado: no vence"}</span>
+                        <span className="text-(--ink-muted)">{pend ? "—" : tr("Confirmado: no vence")}</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       {pend && s.alloc_order_id && s.alloc_hold_until && canExtend && (mineOrder || releaseAny) && (
-                        <Button size="sm" variant={d !== null && d <= 2 ? "primary" : "secondary"} onClick={() => setExtending({ orderId: s.alloc_order_id!, folio: s.alloc_order_folio ?? "", until: s.alloc_hold_until! })}>Alargar</Button>
+                        <Button size="sm" variant={d !== null && d <= 2 ? "primary" : "secondary"} onClick={() => setExtending({ orderId: s.alloc_order_id!, folio: s.alloc_order_folio ?? "", until: s.alloc_hold_until! })}>{tr("Alargar")}</Button>
                       )}
                     </td>
                   </tr>
@@ -293,19 +297,19 @@ export function HoldsView({
               })}
               {!slabsVisible.length && (
                 <tr><td colSpan={5} className="px-4 py-12 text-center text-sm text-(--ink-muted)">
-                  {slabs.length ? "Nada coincide con el filtro." : "No hay placas en pedidos. Se asignan al aceptar una cotización o desde el pedido."}
+                  {slabs.length ? tr("Nada coincide con el filtro.") : tr("No hay placas en pedidos. Se asignan al aceptar una cotización o desde el pedido.")}
                 </td></tr>
               )}
             </tbody>
           </table>
-          {!orderTopic && slabs.length > 0 && <p className="border-t border-(--border-card) px-4 py-2 text-xs text-(--ink-muted)">El cliente y la vendedora de cada pedido solo los ve quien puede consultar pedidos.</p>}
+          {!orderTopic && slabs.length > 0 && <p className="border-t border-(--border-card) px-4 py-2 text-xs text-(--ink-muted)">{tr("El cliente y la vendedora de cada pedido solo los ve quien puede consultar pedidos.")}</p>}
         </div>
       )}
 
       {tab === "apartadas" && sel.length > 0 && (
         <SelectionBar summary={`${sel.length} ${sel.length === 1 ? "apartado" : "apartados"}`} onClear={() => setSelected(new Set())}>
           {releaseAny && (
-            <button type="button" onClick={() => setMoving(true)} className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10">Pasar a otra vendedora</button>
+            <button type="button" onClick={() => setMoving(true)} className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10">{tr("Pasar a otra vendedora")}</button>
           )}
           <button type="button" disabled={!selReleasable.length} onClick={() => setReleasing(true)} className="h-8 rounded-full bg-white px-4 text-xs font-medium text-(--maya-neutral-black) hover:opacity-90 disabled:opacity-40">
             Liberar{selReleasable.length && selReleasable.length < sel.length ? ` ${selReleasable.length}` : ""}
@@ -329,7 +333,7 @@ export function HoldsView({
             start(async () => {
               const r = await extendOrderHold(extending.orderId, until);
               if (!r.ok) return void toast.error(r.error);
-              toast.ok(`Placas del Pedido ${extending.folio} apartadas hasta el ${fmtDay(until)}`);
+              toast.ok(tr("Placas del Pedido {folio} apartadas hasta el {until}", { folio: extending.folio, until: fmtDay(until) }));
               setExtending(null);
               void reloadSlabs();
             })
@@ -341,26 +345,28 @@ export function HoldsView({
 }
 
 function ReleaseDialog({ count, serials, pending, onClose, onSave }: { count: number; serials: string[]; pending: boolean; onClose: () => void; onSave: (reason: string) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const [reason, setReason] = useState("");
   return (
     <Dialog
       open
       onClose={onClose}
-      title={count === 1 ? `Liberar la placa ${serials[0]}` : `Liberar ${count} apartados`}
+      title={count === 1 ? tr("Liberar la placa {serials}", { serials: serials[0] }) : `Liberar ${count} apartados`}
       description={`${count > 1 ? `${serials.slice(0, 8).join(", ")}${serials.length > 8 ? "…" : ""}. ` : ""}Quedan disponibles para cualquier vendedora. Queda en el histórico con el motivo.`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button disabled={pending} onClick={() => onSave(reason)}>{pending ? "Liberando…" : "Liberar"}</Button>
         </div>
       }
     >
-      <Field label="Motivo (opcional)" htmlFor="rel-reason"><Textarea id="rel-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      <Field label={tr("Motivo (opcional)")} htmlFor="rel-reason"><Textarea id="rel-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
     </Dialog>
   );
 }
 
 function MoveDialog({ count, sellers, pending, onClose, onSave }: { count: number; sellers: { id: string; name: string }[]; pending: boolean; onClose: () => void; onSave: (to: string, reason: string) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const [to, setTo] = useState("");
   const [reason, setReason] = useState("");
   return (
@@ -368,28 +374,29 @@ function MoveDialog({ count, sellers, pending, onClose, onSave }: { count: numbe
       open
       onClose={onClose}
       title={`Pasar ${count} ${count === 1 ? "apartado" : "apartados"} a otra vendedora`}
-      description="El apartado no se libera: solo cambia de dueña. Queda anotado en el apartado y les avisa a las dos en la campana."
+      description={tr("El apartado no se libera: solo cambia de dueña. Queda anotado en el apartado y les avisa a las dos en la campana.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button disabled={pending || !to} onClick={() => onSave(to, reason)}>{pending ? "Pasando…" : "Pasar"}</Button>
         </div>
       }
     >
       <div className="grid gap-3">
-        <Field label="Nueva vendedora" htmlFor="mv-to">
+        <Field label={tr("Nueva vendedora")} htmlFor="mv-to">
           <Select id="mv-to" value={to} onChange={(e) => setTo(e.target.value)}>
-            <option value="">Elige…</option>
+            <option value="">{tr("Elige…")}</option>
             {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
-        <Field label="Motivo (opcional)" htmlFor="mv-reason"><Input id="mv-reason" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Vacaciones, cambio de cartera…" /></Field>
+        <Field label={tr("Motivo (opcional)")} htmlFor="mv-reason"><Input id="mv-reason" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("Vacaciones, cambio de cartera…")} /></Field>
       </div>
     </Dialog>
   );
 }
 
 function ExtendDialog({ folio, current, pending, onClose, onSave }: { folio: string; current: string; pending: boolean; onClose: () => void; onSave: (until: string) => void }) {
+  const tr = useTr(ERP_INVENTORY);
   const t = todayMx();
   const add = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
   const base = current > t ? current : t;
@@ -401,17 +408,17 @@ function ExtendDialog({ folio, current, pending, onClose, onSave }: { folio: str
     <Dialog
       open
       onClose={onClose}
-      title={`Alargar fecha · Pedido ${folio}`}
-      description={`Hoy vencen el ${fmtDay(current)}. Aplica a todas las placas del pedido y queda en el historial del deal.`}
+      title={tr("Alargar fecha · Pedido {folio}", { folio: folio })}
+      description={tr("Hoy vencen el {current}. Aplica a todas las placas del pedido y queda en el historial del deal.", { current: fmtDay(current) })}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Regresar</Button>
-          <Button disabled={pending || !valid} onClick={() => onSave(until)}>Guardar</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button disabled={pending || !valid} onClick={() => onSave(until)}>{tr("Guardar")}</Button>
         </div>
       }
     >
       <div className="grid gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Atajos">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={tr("Atajos")}>
           {[7, 15, 30].map((n) => {
             const d = add(base, n);
             return (
@@ -421,7 +428,7 @@ function ExtendDialog({ folio, current, pending, onClose, onSave }: { folio: str
             );
           })}
         </div>
-        <Field label="Nueva fecha" htmlFor="ex-until" hint="Hasta 90 días a partir de hoy.">
+        <Field label={tr("Nueva fecha")} htmlFor="ex-until" hint={tr("Hasta 90 días a partir de hoy.")}>
           <Input id="ex-until" type="date" min={min} max={max} value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>
       </div>

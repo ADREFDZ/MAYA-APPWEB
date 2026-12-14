@@ -7,8 +7,16 @@ import { PRODUCT_TYPE_LABEL, type ProductType } from "@/lib/erp/inventory";
 import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
+import { getTrLoose } from "@/lib/i18n/server";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Resumen de productos" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Resumen de productos") };
+}
 
 const READERS = ["erp.catalog.read", "erp.catalog.manage", "erp.inventory.read", "erp.inventory.manage"];
 type P = { product_type: string; stock_kind: string; category: string | null; material: string | null; collection: string | null; sps_supplier_name: string | null };
@@ -19,6 +27,8 @@ type P = { product_type: string; stock_kind: string; category: string | null; ma
  * Productos = qué vendemos (una ficha por material/SKU). Inventario = las placas y piezas físicas de esos productos.
  */
 export default async function ProductHome() {
+  const tr = await getTr(ERP_LISTS);
+  const tl = await getTrLoose(ERP_LABELS);
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   if (!READERS.some((p) => user.permissions.has(p))) redirect("/");
   const en = locale === "en";
@@ -54,7 +64,7 @@ export default async function ProductHome() {
         <Tile icon="orders" title={en ? "Services" : "Servicios"} soon />
         <div className="space-y-3">
           <Link href="/erp/lists/productos" className="mx-auto block w-56 rounded-2xl border border-(--border-card) bg-(--surface-subtle) px-4 py-3 text-center text-sm font-medium text-(--ink) hover:bg-(--surface-canvas)">
-            {en ? "All Products" : "Todos los productos"} <span className="tabular-nums text-(--ink-muted)">· {rows.length}</span>
+            {en ? "All Products" : tr("Todos los productos")} <span className="tabular-nums text-(--ink-muted)">· {rows.length}</span>
           </Link>
           <div className="grid grid-cols-2 gap-4">
             <Tile icon="stock" title={en ? "Stock Products" : "Stock"} n={kinds.existencia ?? 0} href="/erp/lists/productos?kind=existencia" />
@@ -70,10 +80,10 @@ export default async function ProductHome() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Breakdown title={en ? "Type" : "Tipo"}>
           {count((r) => r.product_type).map(([t, n]) => (
-            <Row key={t} label={PRODUCT_TYPE_LABEL[t as ProductType] ?? t} n={n} href={`/erp/lists/productos?tipo=${t}`} />
+            <Row key={t} label={tl(PRODUCT_TYPE_LABEL[t as ProductType]) ?? t} n={n} href={`/erp/lists/productos?tipo=${t}`} />
           ))}
         </Breakdown>
-        <Breakdown title={en ? "Category & material" : "Categoría y material"}>
+        <Breakdown title={en ? "Category & material" : tr("Categoría y material")}>
           {cats.map((c) => (
             <div key={c.cat || "none"}>
               <Row label={c.cat || unclassified} n={c.n} strong href={c.cat ? `/erp/lists/productos?q=${encodeURIComponent(c.cat)}` : undefined} />
@@ -81,7 +91,7 @@ export default async function ProductHome() {
             </div>
           ))}
         </Breakdown>
-        <Breakdown title={en ? "Group / collection" : "Grupo o colección"}>
+        <Breakdown title={en ? "Group / collection" : tr("Grupo o colección")}>
           {count((r) => r.collection).map(([g, n]) => <Row key={g || "none"} label={g || unclassified} n={n} href={g ? `/erp/lists/productos?q=${encodeURIComponent(g)}` : undefined} />)}
         </Breakdown>
         <Breakdown title={en ? "Supplier" : "Proveedor"}>
@@ -92,7 +102,8 @@ export default async function ProductHome() {
   );
 }
 
-function Tile({ icon, title, n, href, soon }: { icon: Parameters<typeof Icon>[0]["name"]; title: string; n?: number; href?: string; soon?: boolean }) {
+async function Tile({ icon, title, n, href, soon }: { icon: Parameters<typeof Icon>[0]["name"]; title: string; n?: number; href?: string; soon?: boolean }) {
+  const tr = await getTr(ERP_LISTS);
   const body = (
     <div className={cn("flex flex-col items-center gap-2 rounded-2xl border border-(--border-card) bg-white p-4 text-center shadow-(--shadow-card) transition-colors", href && "hover:bg-(--surface-subtle)", soon && "opacity-50")}>
       <span className="flex size-10 items-center justify-center rounded-xl bg-(--surface-subtle) text-(--ink)"><Icon name={icon} className="size-5" /></span>
@@ -100,7 +111,7 @@ function Tile({ icon, title, n, href, soon }: { icon: Parameters<typeof Icon>[0]
       <span className="text-lg font-semibold tabular-nums text-(--ink)">{soon ? "—" : n}</span>
     </div>
   );
-  return href ? <Link href={href}>{body}</Link> : <div title="Fase 2">{body}</div>;
+  return href ? <Link href={href}>{body}</Link> : <div title={tr("Fase 2")}>{body}</div>;
 }
 
 function Breakdown({ title, children }: { title: string; children: React.ReactNode }) {

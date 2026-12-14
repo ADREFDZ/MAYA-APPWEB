@@ -8,6 +8,9 @@ import { stageOf } from "@/lib/crm/config";
 import { relativeDue, type AgendaItem } from "@/lib/crm/agenda";
 import { completeTask, deleteTask, rescheduleTask } from "@/app/(workspace)/crm/agenda-actions";
 import { DocChip, TaskIcon, quickDates } from "./task-parts";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_AGENDA } from "@/lib/i18n/phrases/crm-agenda";
+import { useTrLoose } from "@/lib/i18n/client";
 
 /** Una actividad de la agenda: completar, reprogramar o borrar. */
 export function AgendaRow({
@@ -29,6 +32,8 @@ export function AgendaRow({
   /** Solo para «Seguimiento» sin actividad: abrir el agendador. */
   onSchedule?: (item: AgendaItem) => void;
 }) {
+  const tl = useTrLoose(CRM_AGENDA);
+  const tr = useTr(CRM_AGENDA);
   const toast = useToast();
   const [pending, start] = useTransition();
   const overdue = !item.done_at && item.due_date < today;
@@ -63,8 +68,8 @@ export function AgendaRow({
           type="button"
           onClick={done}
           disabled={pending || Boolean(item.done_at)}
-          aria-label={item.done_at ? "Hecha" : `Marcar «${item.title}» como hecha`}
-          title={item.done_at ? "Hecha" : "Marcar como hecha"}
+          aria-label={item.done_at ? tr("Hecha") : tr("Marcar «{name}» como hecha", { name: item.title })}
+          title={item.done_at ? tr("Hecha") : tr("Marcar como hecha")}
           className={cn(
             "flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-all",
             item.done_at ? "border-ok bg-ok text-white" : overdue ? "border-danger/60 hover:bg-danger/10" : "border-(--border-card) hover:border-ok hover:bg-ok/10",
@@ -81,7 +86,7 @@ export function AgendaRow({
       )}
       <TaskIcon kind={item.kind} />
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-[13px] font-medium text-(--ink)", item.done_at && "line-through")}>{item.source === "followup" ? "Sin actividad agendada" : item.title}</p>
+        <p className={cn("truncate text-[13px] font-medium text-(--ink)", item.done_at && "line-through")}>{item.source === "followup" ? tr("Sin actividad agendada") : item.title}</p>
         {showRecord ? (
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={href} className="flex min-w-0 items-center gap-1.5 text-[11px] text-(--ink-muted) hover:text-(--ink)">
@@ -101,7 +106,7 @@ export function AgendaRow({
         )}
       </div>
       {ownerName !== undefined && (
-        <span title={ownerName ?? "Sin asignar"} className="hidden shrink-0 sm:block">
+        <span title={ownerName ?? tr("Sin asignar")} className="hidden shrink-0 sm:block">
           <Avatar name={ownerName ?? "?"} size={22} />
         </span>
       )}
@@ -116,12 +121,12 @@ export function AgendaRow({
       </span>
       {item.source === "followup" ? (
         <button type="button" onClick={() => onSchedule?.(item)} className="shrink-0 rounded-full bg-(--maya-neutral-black) px-3 py-1 text-xs font-medium !text-white hover:opacity-90">
-          Agendar
+          {tr("Agendar")}
         </button>
       ) : !item.done_at ? (
         <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
           <Popover
-            label="Más opciones"
+            label={tr("Más opciones")}
             align="right"
             trigger={(open) => (
               <span
@@ -136,14 +141,14 @@ export function AgendaRow({
           >
             {(close) => (
               <div className="w-52">
-                <MenuLabel>Reprogramar</MenuLabel>
+                <MenuLabel>{tr("Reprogramar")}</MenuLabel>
                 {quickDates(today).map((q) => (
                   <MenuItem key={q.label} onClick={() => move(q.value)} hint={q.value === item.due_date ? "actual" : undefined}>
-                    {q.label}
+                    {tl(q.label)}
                   </MenuItem>
                 ))}
                 <label className="flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">
-                  Otra fecha
+                  {tr("Otra fecha")}
                   <input
                     type="date"
                     min={today}
@@ -157,7 +162,7 @@ export function AgendaRow({
                 </label>
                 <MenuSeparator />
                 <MenuItem tone="danger" onClick={remove}>
-                  Borrar actividad
+                  {tr("Borrar actividad")}
                 </MenuItem>
               </div>
             )}

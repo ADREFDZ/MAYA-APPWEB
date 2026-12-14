@@ -5,6 +5,8 @@
  * ni paquetes nuevos); necesita internet. El país se reconoce por nombre en español o en inglés (como viene de SPS).
  */
 import { cn } from "@/components/ui";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 
 type Point = { label: string; lat: number; lon: number; aliases?: string[] };
 
@@ -58,6 +60,7 @@ export function originPoint(origin: string | null | undefined): Point | null {
 }
 
 export function OriginMap({ origin, className }: { origin: string | null | undefined; className?: string }) {
+  const tr = useTr(ERP_INVENTORY);
   const point = originPoint(origin);
   if (!origin?.trim()) return null;
   if (!point) {
@@ -69,7 +72,7 @@ export function OriginMap({ origin, className }: { origin: string | null | undef
   const src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${point.lat},${point.lon}`;
   return (
     <figure className={cn("overflow-hidden rounded-2xl border border-(--border-card)", className)}>
-      <iframe key={point.label} title={`Origen del material: ${point.label}`} src={src} loading="lazy" className="block h-52 w-full border-0" referrerPolicy="no-referrer" />
+      <iframe key={point.label} title={tr("Origen del material: {label}", { label: point.label })} src={src} loading="lazy" className="block h-52 w-full border-0" referrerPolicy="no-referrer" />
       <figcaption className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-(--ink-muted)">
         <span>Origen: <span className="font-medium text-(--ink)">{point.label}</span></span>
         <span>© OpenStreetMap</span>

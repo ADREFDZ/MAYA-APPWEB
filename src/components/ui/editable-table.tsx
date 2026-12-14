@@ -4,6 +4,9 @@ import { useState, useTransition } from "react";
 import { cn } from "./cn";
 import { Switch } from "./controls";
 import { EmptyState } from "./display";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
+import { intlLocale } from "@/lib/i18n/format";
 
 export type EditableColumn = {
   key: string;
@@ -59,6 +62,7 @@ export function EditableTable({
   emptyText?: string;
   addLabel?: string;
 }) {
+  const tr = useTr(UI);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Row>({});
   const [adding, setAdding] = useState(false);
@@ -71,7 +75,7 @@ export function EditableTable({
     if (v === null || v === undefined || v === "") return <span className="text-(--ink-muted)">—</span>;
     if (c.type === "select") return optionsFor(c).find((o) => o.value === v)?.label ?? String(v);
     if (c.type === "number") return <span className="tabular-nums">{Number(v).toLocaleString("es-MX", { maximumFractionDigits: 4 })}</span>;
-    if (c.type === "date") return new Date(`${String(v)}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+    if (c.type === "date") return new Date(`${String(v)}T12:00:00`).toLocaleDateString(intlLocale(), { day: "numeric", month: "short", year: "numeric" });
     return String(v);
   };
 
@@ -162,7 +166,7 @@ export function EditableTable({
       ))}
       <td className="whitespace-nowrap px-3 py-2 text-right">
         <button type="button" onClick={() => (setEditing(null), setAdding(false), setError(null))} className="mr-1 rounded-full px-3 py-1.5 text-xs text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
-          Cancelar
+          {tr("Cancelar")}
         </button>
         <button type="button" disabled={pending} onClick={() => save(row ?? undefined)} className="rounded-full bg-(--maya-neutral-black) px-3.5 py-1.5 text-xs font-medium !text-white transition-opacity hover:opacity-90 disabled:opacity-40">
           {pending ? "Guardando…" : "Guardar"}
@@ -182,7 +186,7 @@ export function EditableTable({
                   {c.label}
                 </th>
               ))}
-              <th className="w-40 px-3 py-2.5" aria-label="Acciones" />
+              <th className="w-40 px-3 py-2.5" aria-label={tr("Acciones")} />
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
@@ -207,7 +211,7 @@ export function EditableTable({
                   <td className="px-3 py-2.5 text-right">
                     {canEdit && columns.some((c) => !c.readOnly && !c.createOnly && c.type !== "bool") && (
                       <button type="button" onClick={() => begin(row)} className="rounded-full px-3 py-1.5 text-xs font-medium text-(--ink-muted) opacity-0 transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) focus:opacity-100 group-hover:opacity-100">
-                        Editar
+                        {tr("Editar")}
                       </button>
                     )}
                   </td>

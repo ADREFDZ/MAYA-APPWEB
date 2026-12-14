@@ -8,6 +8,8 @@ import { docSuggestions, type AgendaItem, type DocType, type TaskKind, type Task
 import { listDocTasks } from "@/app/(workspace)/crm/agenda-actions";
 import { AgendaRow } from "./agenda-row";
 import { TaskComposer, TaskIcon } from "./task-parts";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_AGENDA } from "@/lib/i18n/phrases/crm-agenda";
 
 type Composing = { mode: "new" | "next"; kind?: TaskKind; title?: string } | null;
 
@@ -34,6 +36,7 @@ export function DocNextStep({
   /** Canal de actividades que puede escuchar quien ve (todas o solo las suyas). */
   realtimeTopic: string;
 }) {
+  const tr = useTr(CRM_AGENDA);
   const [items, setItems] = useState<AgendaItem[] | null>(null);
   const [otherOpen, setOtherOpen] = useState(0);
   const [composing, setComposing] = useState<Composing>(null);
@@ -72,14 +75,14 @@ export function DocNextStep({
           </svg>
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-(--ink)">Próximo paso</h2>
+          <h2 className="text-sm font-semibold text-(--ink)">{tr("Próximo paso")}</h2>
           <p className="text-[11px] text-(--ink-muted)">
             Se agenda en el deal{dealCode ? ` ${dealCode}` : ""} y aparece en la Agenda, ligado a este documento.
           </p>
         </div>
         {canEdit && !composing && open.length > 0 && (
           <Button size="sm" variant="secondary" onClick={() => startWith()}>
-            + Agendar
+            {tr("+ Agendar")}
           </Button>
         )}
       </header>
@@ -111,7 +114,7 @@ export function DocNextStep({
               <div className="rounded-xl border border-dashed border-(--border-card) bg-(--surface-canvas) p-4">
                 <p className="text-[13px] font-medium text-(--ink)">¿Qué sigue con {doc.label.toLowerCase().startsWith("cotiz") ? "esta" : "este"} {doc.label}?</p>
                 <p className="mt-0.5 text-[11px] text-(--ink-muted)">
-                  {canEdit ? "Elige un atajo o agenda otra actividad. Un clic y solo eliges la fecha." : "Sin actividades agendadas para este documento."}
+                  {canEdit ? tr("Elige un atajo o agenda otra actividad. Un clic y solo eliges la fecha.") : tr("Sin actividades agendadas para este documento.")}
                 </p>
                 {canEdit && <SuggestionChips suggestions={suggestions} onPick={(s) => startWith(s)} onOther={() => startWith()} />}
               </div>
@@ -130,7 +133,7 @@ export function DocNextStep({
                   doc={doc}
                   initialKind={composing.kind}
                   initialTitle={composing.title}
-                  title={composing.mode === "next" ? "¡Hecho! ¿Cuál es el siguiente paso?" : "Agendar actividad"}
+                  title={composing.mode === "next" ? tr("¡Hecho! ¿Cuál es el siguiente paso?") : tr("Agendar actividad")}
                   onCancel={() => setComposing(null)}
                   onCreated={() => {
                     setComposing(null);
@@ -143,14 +146,14 @@ export function DocNextStep({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-(--ink-muted)">
               {done.length > 0 ? (
                 <button type="button" onClick={() => setShowDone((s) => !s)} className="font-medium hover:text-(--ink)">
-                  {showDone ? "Ocultar" : "Ver"} hechas ({done.length})
+                  {showDone ? tr("Ocultar hechas ({n})", { n: done.length }) : tr("Ver hechas ({n})", { n: done.length })}
                 </button>
               ) : (
                 <span />
               )}
               {otherOpen > 0 && (
                 <Link href={`/crm/deals?deal=${dealId}`} className="font-medium hover:text-(--ink)">
-                  El deal tiene {otherOpen} {otherOpen === 1 ? "actividad más" : "actividades más"} →
+                  {tr(otherOpen === 1 ? "El deal tiene {n} actividad más →" : "El deal tiene {n} actividades más →", { n: otherOpen })}
                 </Link>
               )}
             </div>
@@ -179,9 +182,10 @@ function SuggestionChips({
   onOther?: () => void;
   compact?: boolean;
 }) {
+  const tr = useTr(CRM_AGENDA);
   return (
     <div className={cn("flex flex-wrap gap-2", compact ? "" : "mt-3")}>
-      {compact && <span className="self-center text-[11px] font-medium text-(--ink-muted)">Atajos:</span>}
+      {compact && <span className="self-center text-[11px] font-medium text-(--ink-muted)">{tr("Atajos:")}</span>}
       {suggestions.map((s) => (
         <button
           key={s.title}
@@ -199,7 +203,7 @@ function SuggestionChips({
           onClick={onOther}
           className="rounded-full border border-dashed border-(--border-card) px-3 py-1 text-xs font-medium text-(--ink-muted) transition-colors hover:border-(--ink)/30 hover:text-(--ink)"
         >
-          + Otra actividad
+          {tr("+ Otra actividad")}
         </button>
       )}
     </div>

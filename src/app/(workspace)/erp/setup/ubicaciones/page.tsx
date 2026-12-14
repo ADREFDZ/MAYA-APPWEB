@@ -5,11 +5,18 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { LocationsView, type Location, type Rack, type Warehouse } from "./locations-view";
+import { getTr } from "@/lib/i18n/server";
+import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
+import type { Metadata } from "next";
+import { TITLES } from "@/lib/i18n/phrases/titles";
 
-export const metadata = { title: "Ubicaciones" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTr(TITLES))("Ubicaciones") };
+}
 
 /** Ubicaciones (Setup → Locations de SPS): las sucursales de MAYA en tarjetas, con su almacén y sus racks. */
 export default async function UbicacionesPage({ searchParams }: { searchParams: Promise<{ nueva?: string }> }) {
+  const tr = await getTr(ERP_SALES);
   const [{ nueva }, user, locale] = await Promise.all([searchParams, getCurrentUser(), getLocale()]);
   const p = user.permissions;
   const canEdit = p.has("erp.config.manage") || p.has("admin.config.manage");
@@ -29,7 +36,7 @@ export default async function UbicacionesPage({ searchParams }: { searchParams: 
     <div className="space-y-6">
       <LiveRefresh topics={["erp:config"]} />
       <PageHeader title={locale === "en" ? "Locations" : "Ubicaciones"} />
-      {branches.error && <Alert tone="danger">No se pudieron cargar las ubicaciones. Revisa que se haya corrido la migración 20261120120000.</Alert>}
+      {branches.error && <Alert tone="danger">{tr("No se pudieron cargar las ubicaciones. Revisa que se haya corrido la migración 20261120120000.")}</Alert>}
       <LocationsView
         key={nueva ?? ""}
         locations={(branches.data ?? []) as Location[]}

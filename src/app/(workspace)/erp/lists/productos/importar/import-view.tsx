@@ -7,6 +7,11 @@ import { Alert, Badge, Button, EmptyRow, SegmentedControl, Table, TD, TH, THead,
 import { PRODUCT_TYPE_LABEL, STOCK_KIND_LABEL, type ProductType, type StockKind } from "@/lib/erp/inventory";
 import { catalogQuality, parseSpsCatalog, previewImport, type ExistingProduct, type SpsParseResult, type SpsProduct } from "@/lib/erp/sps-catalog";
 import { importSpsCatalog } from "../actions";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type ImportLog = { id: string; report: string | null; file_name: string | null; rows_total: number; inserted: number; updated: number; unchanged: number; created_at: string };
 
@@ -17,9 +22,11 @@ const FIELD_LABEL: Record<string, string> = {
 };
 type Tab = "nuevos" | "actualizados" | "duplicados" | "errores";
 const SHOW = 200;
-const dateFmt = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
 
 export function ImportView({ existing, imports }: { existing: ExistingProduct[]; imports: ImportLog[] }) {
+  const tr = useTr(ERP_LISTS);
+  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -33,17 +40,17 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 20 * 1024 * 1024) return void toast.error("El archivo pesa más de 20 MB.");
+    if (file.size > 20 * 1024 * 1024) return void toast.error(tr("El archivo pesa más de 20 MB."));
     setReading(true);
     try {
       const text = await file.text();
       const result = parseSpsCatalog(text);
       setFileName(file.name);
       setParsed(result);
-      if (!result.report) toast.error("No se encontró la tabla de productos. Sube el archivo tal como lo exporta SPS (no lo vuelvas a guardar en Excel).");
+      if (!result.report) toast.error(tr("No se encontró la tabla de productos. Sube el archivo tal como lo exporta SPS (no lo vuelvas a guardar en Excel)."));
       else setTab(result.products.length ? "nuevos" : "errores");
     } catch {
-      toast.error("No se pudo leer el archivo.");
+      toast.error(tr("No se pudo leer el archivo."));
     } finally {
       setReading(false);
       if (input.current) input.current.value = "";
@@ -58,7 +65,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
       if (!parsed?.report || !fileName) return;
       const r = await importSpsCatalog({ fileName, report: parsed.report, rows: parsed.products });
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(`Listo: ${r.data!.inserted} nuevos, ${r.data!.updated} actualizados, ${r.data!.unchanged} sin cambios.`);
+      toast.ok(tr("Listo: {inserted} nuevos, {updated} actualizados, {unchanged} sin cambios.", { inserted: r.data!.inserted, updated: r.data!.updated, unchanged: r.data!.unchanged }));
       router.push("/erp/lists/productos");
       router.refresh();
     });
@@ -67,14 +74,14 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
     <div className="space-y-5">
       <section className="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(37,37,37,0.04),0_8px_24px_rgba(37,37,37,0.05)]">
         <div className="min-w-[260px] flex-1 space-y-1">
-          <h2 className="text-base font-medium text-(--ink)">Archivo de SPS</h2>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Archivo de SPS")}</h2>
           <p className="text-sm text-(--ink-muted)">
-            En SPS: <strong className="font-medium text-(--ink)">Inventory → Product Catalogue → All Products → Export to Excel</strong>. También sirve el reporte
-            completo <em>Export Products</em>, que además trae acabado, espesor, color, medidas y stock de seguridad.
+            En SPS: <strong className="font-medium text-(--ink)">{tr("Inventory → Product Catalogue → All Products → Export to Excel")}</strong>. También sirve el reporte
+            completo <em>{tr("Export Products")}</em>, que además trae acabado, espesor, color, medidas y stock de seguridad.
           </p>
           {fileName && <p className="text-xs text-(--ink-muted)">Archivo: {fileName}</p>}
         </div>
-        <input ref={input} type="file" accept=".xls,.html,.htm" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="Elegir archivo de SPS" />
+        <input ref={input} type="file" accept=".xls,.html,.htm" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} aria-label={tr("Elegir archivo de SPS")} />
         <Button variant={parsed ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={reading || pending}>
           {reading ? "Leyendo…" : parsed ? "Elegir otro archivo" : "Elegir archivo"}
         </Button>
@@ -83,10 +90,10 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
       {parsed?.report && preview && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Nuevos" value={preview.nuevos.length} hint="Se agregan al catálogo" />
-            <Stat label="Se actualizan" value={preview.actualizados.length} hint="Mismo SKU, algún dato cambió" />
-            <Stat label="Sin cambios" value={preview.sinCambios} hint="Ya estaban igual" />
-            <Stat label="Para revisar" value={preview.posiblesDuplicados.length + parsed.errors.length} hint="Posibles repetidos y filas con error" tone={preview.posiblesDuplicados.length + parsed.errors.length ? "warning" : undefined} />
+            <Stat label={tr("Nuevos")} value={preview.nuevos.length} hint={tr("Se agregan al catálogo")} />
+            <Stat label={tr("Se actualizan")} value={preview.actualizados.length} hint={tr("Mismo SKU, algún dato cambió")} />
+            <Stat label={tr("Sin cambios")} value={preview.sinCambios} hint={tr("Ya estaban igual")} />
+            <Stat label={tr("Para revisar")} value={preview.posiblesDuplicados.length + parsed.errors.length} hint={tr("Posibles repetidos y filas con error")} tone={preview.posiblesDuplicados.length + parsed.errors.length ? "warning" : undefined} />
           </div>
 
           {quality.length > 0 && (
@@ -105,7 +112,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
 
           <div className="overflow-x-auto">
             <SegmentedControl
-              label="Detalle"
+              label={tr("Detalle")}
               size="sm"
               value={tab}
               onChange={setTab}
@@ -113,7 +120,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
                 { value: "nuevos", label: `Nuevos · ${preview.nuevos.length}` },
                 { value: "actualizados", label: `Se actualizan · ${preview.actualizados.length}` },
                 { value: "duplicados", label: `Posibles repetidos · ${preview.posiblesDuplicados.length}` },
-                { value: "errores", label: `No se importan · ${parsed.errors.length}` },
+                { value: "errores", label: tr("No se importan · {errors}", { errors: parsed.errors.length }) },
               ]}
             />
           </div>
@@ -122,48 +129,48 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
           {tab === "actualizados" && (
             <ProductsTable
               rows={preview.actualizados.map((a) => a.product)}
-              extra={(p) => preview.actualizados.find((a) => a.product.sku === p.sku)?.changes.map((c) => FIELD_LABEL[c] ?? c).join(", ")}
-              extraLabel="Qué cambia"
-              empty="Ningún producto existente cambia."
+              extra={(p) => preview.actualizados.find((a) => a.product.sku === p.sku)?.changes.map((c) => tl(FIELD_LABEL[c]) ?? c).join(", ")}
+              extraLabel={tr("Qué cambia")}
+              empty={tr("Ningún producto existente cambia.")}
             />
           )}
           {tab === "duplicados" && (
             <Table>
-              <THead><tr><TH>SKU</TH><TH>Producto</TH><TH>Mismo nombre que el SKU</TH></tr></THead>
+              <THead><tr><TH>{tr("SKU")}</TH><TH>{tr("Producto")}</TH><TH>{tr("Mismo nombre que el SKU")}</TH></tr></THead>
               <tbody>
                 {preview.posiblesDuplicados.map((d) => (
                   <TR key={d.sku}><TD className="font-mono text-xs">{d.sku}</TD><TD>{d.name}</TD><TD className="font-mono text-xs">{d.with}</TD></TR>
                 ))}
-                {!preview.posiblesDuplicados.length && <EmptyRow colSpan={3}>No se encontraron nombres repetidos.</EmptyRow>}
+                {!preview.posiblesDuplicados.length && <EmptyRow colSpan={3}>{tr("No se encontraron nombres repetidos.")}</EmptyRow>}
               </tbody>
             </Table>
           )}
           {tab === "errores" && (
             <Table>
-              <THead><tr><TH>Renglón</TH><TH>SKU</TH><TH>Motivo</TH></tr></THead>
+              <THead><tr><TH>{tr("Renglón")}</TH><TH>{tr("SKU")}</TH><TH>{tr("Motivo")}</TH></tr></THead>
               <tbody>
                 {[...parsed.errors, ...parsed.warnings].map((e, i) => (
                   <TR key={i}><TD className="tabular-nums">{e.row}</TD><TD className="font-mono text-xs">{e.sku ?? "—"}</TD><TD>{e.message}</TD></TR>
                 ))}
-                {!parsed.errors.length && !parsed.warnings.length && <EmptyRow colSpan={3}>Todas las filas se pueden importar.</EmptyRow>}
+                {!parsed.errors.length && !parsed.warnings.length && <EmptyRow colSpan={3}>{tr("Todas las filas se pueden importar.")}</EmptyRow>}
               </tbody>
             </Table>
           )}
 
           <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-full bg-white/90 p-2 pl-5 shadow-[0_8px_24px_rgba(37,37,37,0.08)] backdrop-blur">
             <span className="mr-auto text-sm text-(--ink-muted)">
-              {toWrite ? `Se guardarán ${toWrite} productos. Precios, notas y mínimos capturados en MAYA no se tocan.` : "No hay nada nuevo que guardar."}
+              {toWrite ? tr("Se guardarán {toWrite} productos. Precios, notas y mínimos capturados en MAYA no se tocan.", { toWrite: toWrite }) : tr("No hay nada nuevo que guardar.")}
             </span>
-            <BackButton fallback="/erp/lists/productos">Cancelar</BackButton>
+            <BackButton fallback="/erp/lists/productos">{tr("Cancelar")}</BackButton>
             <Button onClick={confirm} disabled={pending || !toWrite}>{pending ? "Importando…" : `Importar ${toWrite || ""}`.trim()}</Button>
           </div>
         </>
       )}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-(--ink)">Importaciones anteriores</h2>
+        <h2 className="text-sm font-medium text-(--ink)">{tr("Importaciones anteriores")}</h2>
         <Table>
-          <THead><tr><TH>Fecha</TH><TH>Archivo</TH><TH className="text-right">Filas</TH><TH className="text-right">Nuevos</TH><TH className="text-right">Actualizados</TH><TH className="text-right">Sin cambios</TH></tr></THead>
+          <THead><tr><TH>{tr("Fecha")}</TH><TH>{tr("Archivo")}</TH><TH className="text-right">{tr("Filas")}</TH><TH className="text-right">{tr("Nuevos")}</TH><TH className="text-right">{tr("Actualizados")}</TH><TH className="text-right">{tr("Sin cambios")}</TH></tr></THead>
           <tbody>
             {imports.map((i) => (
               <TR key={i.id}>
@@ -175,7 +182,7 @@ export function ImportView({ existing, imports }: { existing: ExistingProduct[];
                 <TD className="text-right tabular-nums">{i.unchanged}</TD>
               </TR>
             ))}
-            {!imports.length && <EmptyRow colSpan={6}>Todavía no se ha importado nada.</EmptyRow>}
+            {!imports.length && <EmptyRow colSpan={6}>{tr("Todavía no se ha importado nada.")}</EmptyRow>}
           </tbody>
         </Table>
       </section>
@@ -194,18 +201,20 @@ function Stat({ label, value, hint, tone }: { label: string; value: number; hint
 }
 
 function ProductsTable({ rows, empty, extra, extraLabel }: { rows: SpsProduct[]; empty: string; extra?: (p: SpsProduct) => string | undefined; extraLabel?: string }) {
+  const tr = useTr(ERP_LISTS);
+  const tl = useTrLoose(ERP_LABELS);
   return (
     <>
       <Table>
         <THead>
           <tr>
-            <TH>SKU</TH>
-            <TH>Producto</TH>
-            <TH>Tipo</TH>
-            <TH>Cómo se maneja</TH>
-            <TH>Material</TH>
-            <TH>Acabado</TH>
-            <TH>Origen</TH>
+            <TH>{tr("SKU")}</TH>
+            <TH>{tr("Producto")}</TH>
+            <TH>{tr("Tipo")}</TH>
+            <TH>{tr("Cómo se maneja")}</TH>
+            <TH>{tr("Material")}</TH>
+            <TH>{tr("Acabado")}</TH>
+            <TH>{tr("Origen")}</TH>
             {extra && <TH>{extraLabel}</TH>}
           </tr>
         </THead>
@@ -217,8 +226,8 @@ function ProductsTable({ rows, empty, extra, extraLabel }: { rows: SpsProduct[];
                 <span className="text-(--ink)">{p.name}</span>
                 {p.collection && <span className="block text-xs text-(--ink-muted)">{p.collection}</span>}
               </TD>
-              <TD><Badge>{PRODUCT_TYPE_LABEL[p.product_type as ProductType]}</Badge></TD>
-              <TD>{STOCK_KIND_LABEL[p.stock_kind as StockKind]}</TD>
+              <TD><Badge>{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType])}</Badge></TD>
+              <TD>{tl(STOCK_KIND_LABEL[p.stock_kind as StockKind])}</TD>
               <TD>{p.material ?? "—"}</TD>
               <TD>{p.finish ?? "—"}</TD>
               <TD>{p.origin ?? "—"}</TD>

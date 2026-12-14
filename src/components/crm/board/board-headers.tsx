@@ -4,6 +4,9 @@ import { useState } from "react";
 import { ToolLabel } from "./board-toolbar";
 import { Button, cn, useConfirm } from "@/components/ui";
 import type { StageDef } from "@/lib/crm/config";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
+import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 import { CUSTOM_TYPES, STAGE_COLORS, TRASH_DAYS, trashDaysLeft, type BoardColumn, type CustomType, type TrashEntry } from "@/lib/crm/layout";
 import { MenuDivider, MenuItem, MenuLabel, Popover } from "./popover";
 
@@ -19,6 +22,8 @@ const smallInput =
   "h-8 w-full rounded-lg border border-(--maya-border-soft) bg-white px-2.5 text-xs text-(--ink) outline-none focus:border-(--maya-neutral-black)/40 focus:ring-2 focus:ring-(--maya-neutral-black)/10";
 
 function InlineRename({ value, onSave, onCancel }: { value: string; onSave: (v: string) => void; onCancel: () => void }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const [draft, setDraft] = useState(value);
   return (
     <form
@@ -37,7 +42,7 @@ function InlineRename({ value, onSave, onCancel }: { value: string; onSave: (v: 
         onKeyDown={(e) => e.key === "Escape" && onCancel()}
         onBlur={() => (draft.trim() && draft.trim() !== value ? onSave(draft.trim()) : onCancel())}
         className={cn(smallInput, "h-7 w-40 normal-case tracking-normal")}
-        aria-label="Nuevo nombre"
+        aria-label={tr("Nuevo nombre")}
       />
     </form>
   );
@@ -63,6 +68,8 @@ export function GroupTitle({
   isFirst: boolean;
   isLast: boolean;
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const [editing, setEditing] = useState(false);
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -86,14 +93,14 @@ export function GroupTitle({
             setEditing(true);
           }}
         >
-          {stage.label}
+          {L(stage.label)}
         </h3>
       )}
       <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium tabular-nums text-(--ink-muted)">{count}</span>
       {canManage && !editing && (
         <span onClick={(e) => e.stopPropagation()} className="opacity-0 transition-opacity group-hover/section:opacity-100 focus-within:opacity-100">
           <Popover
-            label={`Opciones del grupo ${stage.label}`}
+            label={tr("Opciones del grupo {name}", { name: L(stage.label) })}
             trigger={() => <span className="flex size-7 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}
           >
             {(close) => (
@@ -119,14 +126,14 @@ export function GroupTitle({
                     <button
                       key={c}
                       type="button"
-                      aria-label={`Color ${c}`}
+                      aria-label={tr("Color {c}", { c })}
                       onClick={() => (close(), onColor(c))}
                       style={{ backgroundColor: c }}
                       className={cn("size-6 rounded-full transition-transform hover:scale-110", c.toLowerCase() === stage.color.toLowerCase() && "ring-2 ring-(--ink) ring-offset-2")}
                     />
                   ))}
                 </div>
-                <p className="px-2.5 pb-1 text-[10px] leading-snug text-(--ink-muted)">Las etapas no se borran: las usan las reglas automáticas.</p>
+                <p className="px-2.5 pb-1 text-[10px] leading-snug text-(--ink-muted)">{tr("Las etapas no se borran: las usan las reglas automáticas.")}</p>
               </>
             )}
           </Popover>
@@ -162,6 +169,8 @@ export function ColumnHeader({
   onRemove: () => void;
   onOptions: (options: string[], multiple?: boolean) => void;
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [editingOptions, setEditingOptions] = useState(false);
@@ -197,7 +206,7 @@ export function ColumnHeader({
         dragKey === column.key && "opacity-40",
         over && "shadow-[inset_3px_0_0_var(--maya-neutral-black)]",
       )}
-      title={canManage ? "Arrastra para mover la columna" : undefined}
+      title={canManage ? tr("Arrastra para mover la columna") : undefined}
     >
       {editingOptions && (
         <OptionsDialog
@@ -222,42 +231,42 @@ export function ColumnHeader({
         />
       ) : (
         <div className={cn("flex items-center gap-1", column.type === "money" && "justify-end")}>
-          <span className="truncate">{column.label}</span>
-          {column.custom && <span className="rounded bg-(--surface-subtle) px-1 text-[9px] text-(--ink-muted)">propia</span>}
+          <span className="truncate">{L(column.label)}</span>
+          {column.custom && <span className="rounded bg-(--surface-subtle) px-1 text-[9px] text-(--ink-muted)">{tr("propia")}</span>}
           {canManage && (
             <span className="opacity-40 transition-opacity group-hover/col:opacity-100 focus-within:opacity-100">
-              <Popover label={`Opciones de la columna ${column.label}`} trigger={() => <span className="flex size-6 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}>
+              <Popover label={tr("Opciones de la columna {name}", { name: L(column.label) })} trigger={() => <span className="flex size-6 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}>
                 {(close) => (
                   <>
-                    <MenuItem onClick={() => (close(), setEditing(true))}>Cambiar nombre</MenuItem>
-                    {column.custom === "dropdown" && <MenuItem onClick={() => (close(), setEditingOptions(true))}>Editar opciones de la lista</MenuItem>}
+                    <MenuItem onClick={() => (close(), setEditing(true))}>{tr("Cambiar nombre")}</MenuItem>
+                    {column.custom === "dropdown" && <MenuItem onClick={() => (close(), setEditingOptions(true))}>{tr("Editar opciones de la lista")}</MenuItem>}
                     <MenuDivider />
-                    <MenuLabel>Mostrar en</MenuLabel>
+                    <MenuLabel>{tr("Mostrar en")}</MenuLabel>
                     <MenuItem onClick={() => (close(), onScope(null))}>
-                      <Check on={!column.stages} /> Todos los grupos
+                      <Check on={!column.stages} /> {tr("Todos los grupos")}
                     </MenuItem>
                     <MenuItem onClick={() => (close(), onScope([stage.code]))}>
-                      <Check on={onlyHere} /> Solo «{stage.label}»
+                      <Check on={onlyHere} /> {tr("Solo «{name}»", { name: L(stage.label) })}
                     </MenuItem>
                     {column.stages && !onlyHere && (
-                      <MenuItem onClick={() => (close(), onScope(column.stages!.filter((s) => s !== stage.code)))}>Quitar de «{stage.label}»</MenuItem>
+                      <MenuItem onClick={() => (close(), onScope(column.stages!.filter((s) => s !== stage.code)))}>{tr("Quitar de «{name}»", { name: L(stage.label) })}</MenuItem>
                     )}
                     <MenuDivider />
-                    <MenuItem onClick={() => (close(), onHide())}>Ocultar en todo el tablero</MenuItem>
+                    <MenuItem onClick={() => (close(), onHide())}>{tr("Ocultar en todo el tablero")}</MenuItem>
                     <MenuDivider />
                     <MenuItem
                       tone="danger"
                       onClick={() => {
                         close();
                         void confirm({
-                          title: `¿Eliminar «${column.label}»?`,
-                          body: "La columna se va a la papelera por 30 días. Ahí puedes restaurarla con todos sus datos.",
-                          confirmLabel: "Eliminar",
+                          title: tr("¿Eliminar «{name}»?", { name: L(column.label) }),
+                          body: tr("La columna se va a la papelera por 30 días. Ahí puedes restaurarla con todos sus datos."),
+                          confirmLabel: tr("Eliminar"),
                           tone: "danger",
                         }).then((ok) => ok && onRemove());
                       }}
                     >
-                      Eliminar columna
+                      {tr("Eliminar columna")}
                     </MenuItem>
                   </>
                 )}
@@ -282,6 +291,8 @@ export function AddColumn({
   stage: StageDef;
   onAdd: (label: string, type: CustomType, stages: string[] | null, extra: { options?: string[]; multiple?: boolean }) => void;
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const [label, setLabel] = useState("");
   const [type, setType] = useState<CustomType>("text");
   const [scope, setScope] = useState<"all" | "here">("all");
@@ -290,7 +301,7 @@ export function AddColumn({
   const options = optionsText.split(/[\n,]/).map((o) => o.trim()).filter(Boolean);
   return (
     <Popover
-      label="Agregar columna"
+      label={tr("Agregar columna")}
       align="right"
       className="w-64 p-3"
       trigger={() => <span className="flex size-7 items-center justify-center rounded-full text-base leading-none text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">+</span>}
@@ -308,29 +319,29 @@ export function AddColumn({
             close();
           }}
         >
-          <p className="text-xs font-medium text-(--ink)">Nueva columna</p>
-          <input autoFocus value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder="Ej. Metros m², Obra, Arquitecto…" className={smallInput} aria-label="Nombre de la columna" />
-          <select value={type} onChange={(e) => setType(e.target.value as CustomType)} className={smallInput} aria-label="Tipo de dato">
+          <p className="text-xs font-medium text-(--ink)">{tr("Nueva columna")}</p>
+          <input autoFocus value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder={tr("Ej. Metros m², Obra, Arquitecto…")} className={smallInput} aria-label={tr("Nombre de la columna")} />
+          <select value={type} onChange={(e) => setType(e.target.value as CustomType)} className={smallInput} aria-label={tr("Tipo de dato")}>
             {CUSTOM_TYPES.map((t) => (
               <option key={t.code} value={t.code}>
-                {t.label}
+                {L(t.label)}
               </option>
             ))}
           </select>
-          <p className="-mt-1 text-[11px] text-(--ink-muted)">{CUSTOM_TYPES.find((t) => t.code === type)?.hint}</p>
+          <p className="-mt-1 text-[11px] text-(--ink-muted)">{L(CUSTOM_TYPES.find((t) => t.code === type)?.hint ?? "")}</p>
           {type === "dropdown" && (
             <div className="space-y-1.5">
               <textarea
                 value={optionsText}
                 onChange={(e) => setOptionsText(e.target.value)}
                 rows={3}
-                placeholder={"Una opción por línea\nMármol\nCuarzo\nGranito"}
+                placeholder={tr("Una opción por línea\nMármol\nCuarzo\nGranito")}
                 className={cn(smallInput, "h-auto py-1.5")}
-                aria-label="Opciones de la lista"
+                aria-label={tr("Opciones de la lista")}
               />
               <label className="flex items-center gap-2 text-[11px] text-(--ink-muted)">
                 <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} className="accent-(--maya-neutral-black)" />
-                Permitir elegir varias
+                {tr("Permitir elegir varias")}
               </label>
             </div>
           )}
@@ -342,12 +353,12 @@ export function AddColumn({
                 onClick={() => setScope(s)}
                 className={cn("flex-1 truncate rounded-full px-2 py-1 font-medium", scope === s ? "bg-white text-(--ink) shadow-sm" : "text-(--ink-muted)")}
               >
-                {s === "all" ? "Todos los grupos" : `Solo ${stage.label}`}
+                {s === "all" ? tr("Todos los grupos") : tr("Solo {name}", { name: L(stage.label) })}
               </button>
             ))}
           </div>
           <Button type="submit" size="sm" className="w-full" disabled={!label.trim() || (type === "dropdown" && options.length === 0)}>
-            Agregar columna
+            {tr("Agregar columna")}
           </Button>
         </form>
       )}
@@ -371,57 +382,59 @@ export function ColumnsPanel({
   onRestore: (key: string) => void;
   onPurge: (key: string) => void;
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const confirm = useConfirm();
   const hidden = columns.filter((c) => c.hidden).length;
   const bin = trash.filter((t) => trashDaysLeft(t) > 0);
   return (
     <Popover
-      label="Columnas del tablero"
+      label={tr("Columnas del tablero")}
       align="right"
       className="w-64"
       trigger={() => (
         <ToolLabel icon="eye" active={hidden > 0} count={hidden}>
-          Columnas
+          {tr("Columnas")}
         </ToolLabel>
       )}
     >
       {(close) => (
         <>
-          <MenuLabel>Mostrar columnas</MenuLabel>
+          <MenuLabel>{tr("Mostrar columnas")}</MenuLabel>
           {columns.map((c) => (
             <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-(--ink) hover:bg-(--surface-subtle)">
               <input type="checkbox" checked={!c.hidden} onChange={(e) => onToggle(c.key, !e.target.checked)} className="size-3.5 accent-(--maya-neutral-black)" />
-              <span className="truncate">{c.label}</span>
-              {c.stages && <span className="ml-auto shrink-0 text-[10px] text-(--ink-muted)">algunos grupos</span>}
+              <span className="truncate">{L(c.label)}</span>
+              {c.stages && <span className="ml-auto shrink-0 text-[10px] text-(--ink-muted)">{tr("algunos grupos")}</span>}
             </label>
           ))}
           <MenuDivider />
-          <MenuLabel>Papelera{bin.length ? ` (${bin.length})` : ""}</MenuLabel>
+          <MenuLabel>{tr("Papelera")}{bin.length ? ` (${bin.length})` : ""}</MenuLabel>
           {bin.length === 0 ? (
-            <p className="px-2.5 py-1.5 text-xs text-(--ink-muted)">Vacía. Las columnas eliminadas se quedan aquí {TRASH_DAYS} días.</p>
+            <p className="px-2.5 py-1.5 text-xs text-(--ink-muted)">{tr("Vacía. Las columnas eliminadas se quedan aquí {n} días.", { n: TRASH_DAYS })}</p>
           ) : (
             bin.map((t) => {
               const left = trashDaysLeft(t);
               return (
                 <div key={t.key} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-(--surface-subtle)">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-(--ink)">{t.label}</span>
+                    <span className="block truncate text-(--ink)">{L(t.label)}</span>
                     <span className="block text-[10px] text-(--ink-muted)">
-                      {left === 1 ? "Queda 1 día" : `Quedan ${left} días`}
+                      {left === 1 ? tr("Queda 1 día") : tr("Quedan {n} días", { n: left })}
                     </span>
                   </span>
                   <button type="button" onClick={() => onRestore(t.key)} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-(--ink) hover:bg-white">
-                    Restaurar
+                    {tr("Restaurar")}
                   </button>
                   <button
                     type="button"
-                    aria-label={`Eliminar definitivamente ${t.label}`}
-                    title="Eliminar definitivamente"
+                    aria-label={tr("Eliminar definitivamente {name}", { name: L(t.label) })}
+                    title={tr("Eliminar definitivamente")}
                     onClick={() => {
                       void confirm({
-                        title: `¿Eliminar «${t.label}» definitivamente?`,
-                        body: "Ya no se podrá restaurar desde la papelera.",
-                        confirmLabel: "Eliminar definitivamente",
+                        title: tr("¿Eliminar «{name}» definitivamente?", { name: L(t.label) }),
+                        body: tr("Ya no se podrá restaurar desde la papelera."),
+                        confirmLabel: tr("Eliminar definitivamente"),
                         tone: "danger",
                       }).then((ok) => ok && onPurge(t.key));
                     }}
@@ -439,14 +452,14 @@ export function ColumnsPanel({
             onClick={() => {
               close();
               void confirm({
-                title: "¿Volver al diseño original?",
-                body: "Se pierden nombres, colores y orden personalizados. Las columnas propias también se quitan.",
-                confirmLabel: "Restablecer",
+                title: tr("¿Volver al diseño original?"),
+                body: tr("Se pierden nombres, colores y orden personalizados. Las columnas propias también se quitan."),
+                confirmLabel: tr("Restablecer"),
                 tone: "warning",
               }).then((ok) => ok && onReset());
             }}
           >
-            Restablecer diseño original
+            {tr("Restablecer diseño original")}
           </MenuItem>
         </>
       )}
@@ -468,24 +481,26 @@ function OptionsDialog({
   onCancel: () => void;
   onSave: (options: string[], multiple: boolean) => void;
 }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
   const [text, setText] = useState(options.join("\n"));
   const [multi, setMulti] = useState(multiple);
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-(--maya-neutral-black)/20 p-4 normal-case tracking-normal" onMouseDown={onCancel}>
       <div onMouseDown={(e) => e.stopPropagation()} className="w-full max-w-sm cursor-default space-y-3 rounded-(--radius-card) bg-white p-5 text-left shadow-(--shadow-floating)">
-        <p className="text-sm font-medium text-(--ink)">Opciones de «{title}»</p>
-        <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={7} className={cn(smallInput, "h-auto py-2 text-sm")} aria-label="Opciones, una por línea" />
-        <p className="text-[11px] text-(--ink-muted)">Una opción por línea. Si quitas una, los registros que ya la tienen la conservan.</p>
+        <p className="text-sm font-medium text-(--ink)">{tr("Opciones de «{name}»", { name: L(title) })}</p>
+        <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={7} className={cn(smallInput, "h-auto py-2 text-sm")} aria-label={tr("Opciones, una por línea")} />
+        <p className="text-[11px] text-(--ink-muted)">{tr("Una opción por línea. Si quitas una, los registros que ya la tienen la conservan.")}</p>
         <label className="flex items-center gap-2 text-xs text-(--ink)">
           <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} className="accent-(--maya-neutral-black)" />
-          Permitir elegir varias
+          {tr("Permitir elegir varias")}
         </label>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onCancel}>
-            Cancelar
+            {tr("Cancelar")}
           </Button>
           <Button size="sm" onClick={() => onSave(text.split("\n").map((o) => o.trim()).filter(Boolean), multi)}>
-            Guardar
+            {tr("Guardar")}
           </Button>
         </div>
       </div>

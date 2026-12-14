@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "./cn";
 import { SPRING, prefersReducedMotion } from "@/lib/motion";
+import { useTr } from "@/lib/i18n/client";
+import { UI } from "@/lib/i18n/phrases/ui";
 
 type Tone = "ok" | "danger" | "info" | "warning" | "loading";
 type ToastAction = { label: string; onClick: () => void };
@@ -35,6 +37,7 @@ const DEFAULT_MS: Record<Tone, number> = { ok: 4500, info: 4500, warning: 6000, 
  * con el mouse encima, con foco o con la pestaña oculta. No son las notificaciones de la campana.
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const tr = useTr(UI);
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const [hover, setHover] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -104,7 +107,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <section
-        aria-label="Avisos (Alt+T)"
+        aria-label={tr("Avisos (Alt+T)")}
         aria-live="polite"
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
@@ -194,6 +197,7 @@ function ToastItem({
   onHeight: (h: number) => void;
   onDismiss: () => void;
 }) {
+  const tr = useTr(UI);
   const ref = useRef<HTMLDivElement>(null);
   const [entered, setEntered] = useState(false);
   const [drag, setDrag] = useState(0);
@@ -281,7 +285,7 @@ function ToastItem({
             {toast.action.label}
           </button>
         )}
-        <button type="button" onClick={onDismiss} aria-label="Cerrar aviso" className="-mr-1 shrink-0 text-(--ink-muted) hover:text-(--ink)">
+        <button type="button" onClick={onDismiss} aria-label={tr("Cerrar aviso")} className="-mr-1 shrink-0 text-(--ink-muted) hover:text-(--ink)">
           <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
             <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round" />
           </svg>

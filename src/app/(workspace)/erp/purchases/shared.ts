@@ -1,3 +1,4 @@
+import { dateFormat } from "@/lib/i18n/format";
 /** Compras (Fase 3, ADR-046): órdenes de compra y Supplier Invoice / Packing List (SIPL) como en SPS. */
 
 /** Quién ve importes de compra (igual que private.can_read_purchase_costs): Almacén no (decisión 30 nov). */
@@ -204,7 +205,7 @@ export type SupplierRow = {
 
 export const supplierName = (a: { legal_name: string; trade_name: string | null } | null | undefined) => (a ? a.trade_name || a.legal_name : "—");
 
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 export const fmtDate = (d: string | null | undefined) => (d ? dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d)) : "—");
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 export const ageDays = (d: string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000));

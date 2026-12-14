@@ -11,6 +11,8 @@ import { accountLabel, createQuote, listDealQuotes, searchAccounts, setDealCusto
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "@/app/(workspace)/erp/sales/shared";
 import { listDealOrders } from "@/app/(workspace)/erp/sales/orders-actions";
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, orderBalance, type OrderRow } from "@/app/(workspace)/erp/sales/orders-shared";
+import { useTr } from "@/lib/i18n/client";
+import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
 
 /**
  * Cliente y cotizaciones del deal (Fase 2, ADR-038). El deal es la oportunidad: se liga a la cuenta y al contacto,
@@ -36,6 +38,7 @@ export function DealSalesPanel({
   /** Nombre sugerido para buscar o crear la cuenta (la empresa que trae el deal). */
   suggestedName?: string;
 }) {
+  const tr = useTr(CRM_ACCOUNTS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -96,7 +99,7 @@ export function DealSalesPanel({
     start(async () => {
       const r = await createAccountForDeal(dealId, q, kind);
       if (!r.ok) return void toast.error(r.error);
-      toast.ok("Cuenta creada y ligada al deal.");
+      toast.ok(tr("Cuenta creada y ligada al deal."));
       setName(r.data!.name);
       setPicking(false);
       setQ("");
@@ -112,7 +115,7 @@ export function DealSalesPanel({
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{ERP_ENABLED ? "Cliente y cotizaciones" : "Empresa / cuenta"}</h3>
+        <h3 className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{ERP_ENABLED ? tr("Cliente y cotizaciones") : tr("Empresa / cuenta")}</h3>
         {ERP_ENABLED && quotes !== null && (
           <span className="text-xs text-(--ink-muted)">
             Cotizaciones ({quotes.length}) · Pedidos ({orders.length})
@@ -124,16 +127,16 @@ export function DealSalesPanel({
         {!picking ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             {accountId ? (
-              <Link href={`/crm/cuentas/${accountId}`} className="font-medium text-(--ink) hover:underline">{name ?? "Cuenta ligada"}</Link>
+              <Link href={`/crm/cuentas/${accountId}`} className="font-medium text-(--ink) hover:underline">{name ?? tr("Cuenta ligada")}</Link>
             ) : (
-              <span className="text-(--ink-muted)">{ERP_ENABLED ? "Sin cuenta ligada. Para cotizar, liga el deal a la cuenta del cliente." : "Sin cuenta ligada."}</span>
+              <span className="text-(--ink-muted)">{ERP_ENABLED ? tr("Sin cuenta ligada. Para cotizar, liga el deal a la cuenta del cliente.") : tr("Sin cuenta ligada.")}</span>
             )}
-            {canQuote && <Button size="sm" variant="secondary" onClick={openPicker}>{accountId ? "Cambiar" : "Ligar cuenta"}</Button>}
+            {canQuote && <Button size="sm" variant="secondary" onClick={openPicker}>{accountId ? tr("Cambiar") : tr("Ligar cuenta")}</Button>}
           </div>
         ) : (
           <div className="space-y-2">
-            <Input autoFocus placeholder="Buscar cuenta por nombre o código…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cuenta" />
-            {q.trim().length >= 2 && results.length > 0 && <p className="text-xs text-(--ink-muted)">¿Es alguna de estas? Elige una para no duplicar al cliente.</p>}
+            <Input autoFocus placeholder={tr("Buscar cuenta por nombre o código…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Buscar cuenta")} />
+            {q.trim().length >= 2 && results.length > 0 && <p className="text-xs text-(--ink-muted)">{tr("¿Es alguna de estas? Elige una para no duplicar al cliente.")}</p>}
             <ul className="max-h-48 overflow-y-auto">
               {results.map((a) => (
                 <li key={a.id}>
@@ -143,20 +146,20 @@ export function DealSalesPanel({
                   </button>
                 </li>
               ))}
-              {!results.length && <li className="px-2 py-1.5 text-xs text-(--ink-muted)">Sin resultados.</li>}
+              {!results.length && <li className="px-2 py-1.5 text-xs text-(--ink-muted)">{tr("Sin resultados.")}</li>}
             </ul>
             {q.trim().length >= 2 && (
               <div className="flex flex-wrap items-center gap-2 border-t border-(--border-card) pt-2">
                 <span className="min-w-0 flex-1 truncate text-xs text-(--ink-muted)">Crear cuenta «{q.trim()}»</span>
-                <Select aria-label="Tipo de cuenta" value={kind} onChange={(e) => setKind(e.target.value as "empresa" | "persona")} className="h-8 w-28 text-xs">
-                  <option value="empresa">Empresa</option>
-                  <option value="persona">Persona</option>
+                <Select aria-label={tr("Tipo de cuenta")} value={kind} onChange={(e) => setKind(e.target.value as "empresa" | "persona")} className="h-8 w-28 text-xs">
+                  <option value="empresa">{tr("Empresa")}</option>
+                  <option value="persona">{tr("Persona")}</option>
                 </Select>
-                <Button size="sm" disabled={pending} onClick={createAndLink}>Crear y ligar</Button>
+                <Button size="sm" disabled={pending} onClick={createAndLink}>{tr("Crear y ligar")}</Button>
               </div>
             )}
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => setPicking(false)}>Cancelar</Button>
+              <Button size="sm" variant="ghost" onClick={() => setPicking(false)}>{tr("Cancelar")}</Button>
             </div>
           </div>
         )}
@@ -165,7 +168,7 @@ export function DealSalesPanel({
       {ERP_ENABLED && (
         <>
       {quotes === null ? (
-        <p className="text-xs text-(--ink-muted)">Cargando cotizaciones…</p>
+        <p className="text-xs text-(--ink-muted)">{tr("Cargando cotizaciones…")}</p>
       ) : (
         <ol className="divide-y divide-(--border-card) rounded-(--radius-nested) border border-(--border-card)">
           {quotes.map((x) => (
@@ -179,13 +182,13 @@ export function DealSalesPanel({
                 return o ? <Link href={`/erp/sales/pedidos/${o.id}`} className="text-xs text-(--ink-muted) hover:underline">Pedido {o.folio}</Link> : null;
               })()}
               {canQuote && accountId && (
-                <button type="button" disabled={pending} onClick={() => newQuote(x.id)} className={cn("text-xs text-(--ink-muted) hover:text-(--ink)")} title={`Duplicar en ${currency}`}>
-                  Duplicar
+                <button type="button" disabled={pending} onClick={() => newQuote(x.id)} className={cn("text-xs text-(--ink-muted) hover:text-(--ink)")} title={tr("Duplicar en {currency}", { currency })}>
+                  {tr("Duplicar")}
                 </button>
               )}
             </li>
           ))}
-          {!quotes.length && <li className="px-3 py-2 text-xs text-(--ink-muted)">Sin cotizaciones.</li>}
+          {!quotes.length && <li className="px-3 py-2 text-xs text-(--ink-muted)">{tr("Sin cotizaciones.")}</li>}
         </ol>
       )}
 
@@ -205,11 +208,11 @@ export function DealSalesPanel({
 
       {canQuote && accountId && (
         <div className="flex items-center justify-end gap-2">
-          <Select aria-label="Moneda" value={currency} onChange={(e) => setCurrency(e.target.value)} className="h-8 w-24 text-xs">
-            <option value="MXN">MXN</option>
-            <option value="USD">USD</option>
+          <Select aria-label={tr("Moneda")} value={currency} onChange={(e) => setCurrency(e.target.value)} className="h-8 w-24 text-xs">
+            <option value="MXN">{tr("MXN")}</option>
+            <option value="USD">{tr("USD")}</option>
           </Select>
-          <Button size="sm" disabled={pending} onClick={() => newQuote()}>Nueva cotización</Button>
+          <Button size="sm" disabled={pending} onClick={() => newQuote()}>{tr("Nueva cotización")}</Button>
         </div>
       )}
         </>

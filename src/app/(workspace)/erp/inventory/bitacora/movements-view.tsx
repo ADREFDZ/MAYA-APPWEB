@@ -11,6 +11,11 @@ import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { MOVEMENT_KIND_LABEL, type MovementKind } from "@/lib/erp/inventory";
 import { KindBadge, QtyCell, whereText } from "../movement-ui";
 import { MOVEMENT_SELECT, type MovementRow } from "../shared";
+import { useTr } from "@/lib/i18n/client";
+import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
+import { useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
 
 type Period = "todo" | "hoy" | "7d" | "mes";
 const PERIODS: { value: Period; label: string }[] = [
@@ -20,11 +25,13 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "todo", label: "Todo" },
 ];
 const mxDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const timeFmt = dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const firstUpper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dayFmt = dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export function MovementsView({ initialRows, people, deliveries = {}, orders = {} }: { initialRows: MovementRow[]; people: Record<string, string>; deliveries?: Record<string, string>; orders?: Record<string, string> }) {
+  const tl = useTrLoose(ERP_LABELS);
+  const tr = useTr(ERP_INVENTORY);
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState("");
   const [kinds, setKinds] = useState<Set<MovementKind>>(new Set());
@@ -93,20 +100,20 @@ export function MovementsView({ initialRows, people, deliveries = {}, orders = {
   let lastDay = "";
   return (
     <div className="space-y-4">
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Serie, producto, referencia o nota…" aria-label="Buscar movimientos" />
+      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Serie, producto, referencia o nota…")} aria-label={tr("Buscar movimientos")} />
       <div className="flex flex-wrap items-center gap-2">
         {([...kindCounts.keys()].sort((a, b) => (kindCounts.get(b) ?? 0) - (kindCounts.get(a) ?? 0))).map((k) => (
           <Button key={k} size="sm" variant={kinds.has(k) ? "activePill" : "pill"} aria-pressed={kinds.has(k)} onClick={() => toggleKind(k)}>
-            {MOVEMENT_KIND_LABEL[k] ?? k} <span className="tabular-nums opacity-70">{kindCounts.get(k)}</span>
+            {tl(MOVEMENT_KIND_LABEL[k]) ?? k} <span className="tabular-nums opacity-70">{kindCounts.get(k)}</span>
           </Button>
         ))}
         <span className="mx-1 h-5 w-px bg-(--border-card)" aria-hidden />
-        <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1">
+        <div role="group" aria-label={tr("Periodo")} className="flex flex-wrap gap-1">
           {PERIODS.map((p) => (
             <Button key={p.value} size="sm" variant={period === p.value ? "activePill" : "ghost"} aria-pressed={period === p.value} onClick={() => setPeriod(p.value)}>{p.label}</Button>
           ))}
         </div>
-        {filtering && <Button size="sm" variant="ghost" onClick={() => { setKinds(new Set()); setPeriod("todo"); setQuery(""); }}>Limpiar</Button>}
+        {filtering && <Button size="sm" variant="ghost" onClick={() => { setKinds(new Set()); setPeriod("todo"); setQuery(""); }}>{tr("Limpiar")}</Button>}
         <span className="ml-auto text-xs tabular-nums text-(--ink-muted)">{visible.length} {visible.length === 1 ? "movimiento" : "movimientos"}</span>
       </div>
 
@@ -115,12 +122,12 @@ export function MovementsView({ initialRows, people, deliveries = {}, orders = {
           <table className="w-full min-w-[860px] text-sm">
             <thead className="border-b border-(--border-card) text-left text-xs text-(--ink-muted)">
               <tr>
-                <th className="w-20 px-4 py-2.5 font-medium">Hora</th>
-                <th className="px-4 py-2.5 font-medium">Movimiento</th>
-                <th className="px-4 py-2.5 font-medium">Placa</th>
-                <th className="px-4 py-2.5 text-right font-medium">Cantidad</th>
-                <th className="px-4 py-2.5 font-medium">Quién</th>
-                <th className="px-4 py-2.5 font-medium">Referencia</th>
+                <th className="w-20 px-4 py-2.5 font-medium">{tr("Hora")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Movimiento")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Placa")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{tr("Cantidad")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Quién")}</th>
+                <th className="px-4 py-2.5 font-medium">{tr("Referencia")}</th>
               </tr>
             </thead>
             <tbody>
@@ -161,10 +168,10 @@ export function MovementsView({ initialRows, people, deliveries = {}, orders = {
         </div>
       ) : (
         <div className="rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
-          <EmptyState title={rows.length ? "Ningún movimiento coincide" : "Aún no hay movimientos"} description={rows.length ? "Prueba con otro periodo o quita filtros." : "Cada entrada, salida, ajuste y remedición de una placa aparece aquí."} />
+          <EmptyState title={rows.length ? tr("Ningún movimiento coincide") : tr("Aún no hay movimientos")} description={rows.length ? tr("Prueba con otro periodo o quita filtros.") : tr("Cada entrada, salida, ajuste y remedición de una placa aparece aquí.")} />
         </div>
       )}
-      {rows.length >= 500 && <p className="text-xs text-(--ink-muted)">Se muestran los 500 movimientos más recientes.</p>}
+      {rows.length >= 500 && <p className="text-xs text-(--ink-muted)">{tr("Se muestran los 500 movimientos más recientes.")}</p>}
     </div>
   );
 }
