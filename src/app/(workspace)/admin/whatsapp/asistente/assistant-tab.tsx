@@ -5,7 +5,7 @@ import { getTr } from "@/lib/i18n/server";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 const SETTINGS_COLS =
-  "enabled, model, assistant_name, persona, goal, required_fields, handoff_rules, forbidden, closing_instruction, max_turns, updated_at, test_only, daily_budget_usd, price_input_per_mtok, price_output_per_mtok, max_msgs_per_minute, burst_wait_seconds, max_msgs_per_day, max_catalogs, max_strikes, allowed_domains, allowed_phones";
+  "enabled, model, assistant_name, persona, goal, required_fields, supplier_fields, handoff_rules, forbidden, closing_instruction, max_turns, updated_at, test_only, daily_budget_usd, price_input_per_mtok, price_output_per_mtok, max_msgs_per_minute, burst_wait_seconds, max_msgs_per_day, max_catalogs, max_strikes, allowed_domains, allowed_phones";
 
 type Run = { conversation_id: string | null; mode: string; outcome: string | null; flags: string[] | null; blocked: boolean | null; cost_usd: number | null; latency_ms: number | null; error: string | null; input_tokens: number | null; output_tokens: number | null; created_at: string };
 

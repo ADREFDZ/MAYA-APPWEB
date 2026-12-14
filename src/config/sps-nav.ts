@@ -139,6 +139,7 @@ export const SPS_SECTIONS: SpsSection[] = [
           { es: "Solicitud de compra", en: "Pre-Purchase Request", phase: 3 },
           { es: "Por comprar", en: "To be Purchased", phase: 3 },
           { es: "Por asignar", en: "To be Allocated", phase: 3 },
+          { es: "Proveedores por WhatsApp", en: "WhatsApp Supplier Leads", href: "/erp/purchases/solicitudes-proveedores", permission: "erp.purchasing.manage" },
         ],
       },
       {

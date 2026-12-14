@@ -7,13 +7,24 @@ import type { AiSettingsRow, FieldDef } from "./types";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
-type Form = Omit<AiSettingsRow, "model" | "updated_at" | "price_input_per_mtok" | "price_output_per_mtok" | "allowed_domains" | "allowed_phones"> & { allowed_domains: string; allowed_phones: string };
+/** Igual que en el asistente (whatsapp-agent/agent.ts) si la base aún no los trae. */
+const DEFAULT_SUPPLIER_FIELDS: FieldDef[] = [
+  { key: "nombre", label: "Nombre", required: true },
+  { key: "empresa", label: "Empresa", required: true },
+  { key: "ofrece", label: "Qué ofrece", required: true, hint: "Material, producto o servicio que quiere vender a MAYA" },
+  { key: "origen", label: "De dónde son", required: true, hint: "País y ciudad" },
+  { key: "correo", label: "Correo", required: false },
+  { key: "sitio_web", label: "Sitio web o catálogo", required: false, hint: "Se guarda como texto; no se abre" },
+];
+
+type Form = Omit<AiSettingsRow, "model" | "updated_at" | "price_input_per_mtok" | "price_output_per_mtok" | "allowed_domains" | "allowed_phones"> & { allowed_domains: string; allowed_phones: string; supplier_fields: FieldDef[] };
 const pick = (s: AiSettingsRow): Form => ({
   enabled: s.enabled,
   assistant_name: s.assistant_name,
   persona: s.persona,
   goal: s.goal,
   required_fields: s.required_fields,
+  supplier_fields: s.supplier_fields?.length ? s.supplier_fields : DEFAULT_SUPPLIER_FIELDS,
   handoff_rules: s.handoff_rules,
   forbidden: s.forbidden,
   closing_instruction: s.closing_instruction,
@@ -64,7 +75,6 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
     setForm((f) => ({ ...f, [k]: v }));
     setDirty(true);
   };
-  const setField = (i: number, patch: Partial<FieldDef>) => set("required_fields", form.required_fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
 
   const save = () =>
     start(async () => {
@@ -134,28 +144,19 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
         ))}
       </Card>
 
-      <Card className="space-y-3 p-6">
-        <div>
-          <p className="text-sm font-medium text-(--ink)">{tr("Datos que debe reunir")}</p>
-          <p className="text-xs text-(--ink-muted)">{tr("Los obligatorios se piden antes de registrar. Llegan a Solicitudes junto con el resumen de la conversación.")}</p>
-        </div>
-        <div className="space-y-2">
-          {form.required_fields.map((f, i) => (
-            <div key={i} className="grid items-center gap-2 rounded-xl border border-(--border-card) p-3 sm:grid-cols-[130px_1fr_1.4fr_auto_auto]">
-              <Input aria-label={tr("Clave")} value={f.key} onChange={(e) => setField(i, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })} className="h-9 font-mono text-xs" />
-              <Input aria-label={tr("Nombre")} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} className="h-9 text-sm" />
-              <Input aria-label={tr("Indicación")} placeholder={tr("Indicación (opcional)")} value={f.hint ?? ""} onChange={(e) => setField(i, { hint: e.target.value })} className="h-9 text-xs" />
-              <Checkbox checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} label={tr("Obligatorio")} />
-              <Button variant="ghost" size="sm" onClick={() => set("required_fields", form.required_fields.filter((_, j) => j !== i))} aria-label={`Quitar ${f.label}`}>
-                {tr("Quitar")}
-              </Button>
-            </div>
-          ))}
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => set("required_fields", [...form.required_fields, { key: `dato_${form.required_fields.length + 1}`, label: "Nuevo dato", required: false }])} disabled={form.required_fields.length >= 12}>
-          {tr("Agregar dato")}
-        </Button>
-      </Card>
+      <FieldsCard
+        title={tr("Datos que debe reunir")}
+        description={tr("Los obligatorios se piden antes de registrar. Llegan a Solicitudes junto con el resumen de la conversación.")}
+        fields={form.required_fields}
+        onChange={(v) => set("required_fields", v)}
+      />
+
+      <FieldsCard
+        title={tr("Datos de proveedor")}
+        description={tr("Si la persona quiere vender u ofrecer algo a MAYA, el asistente reúne estos datos y la registra para Compras. Las ligas y correos que mande se guardan como texto: el asistente nunca los abre.")}
+        fields={form.supplier_fields}
+        onChange={(v) => set("supplier_fields", v)}
+      />
 
       <div className="sticky bottom-4 z-10 flex items-center justify-end gap-3 rounded-full border border-(--border-card) bg-white/90 p-2 pl-5 shadow-lg backdrop-blur">
         <p className="mr-auto text-xs text-(--ink-muted)">{error ? <span className="text-danger">{error}</span> : dirty ? tr("Cambios sin guardar") : "Todo guardado"}</p>
@@ -167,5 +168,35 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Lista editable de datos que reúne el asistente (clave, nombre, indicación y si es obligatorio). */
+function FieldsCard({ title, description, fields, onChange }: { title: string; description: string; fields: FieldDef[]; onChange: (v: FieldDef[]) => void }) {
+  const tr = useTr(WHATSAPP);
+  const setField = (i: number, patch: Partial<FieldDef>) => onChange(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  return (
+    <Card className="space-y-3 p-6">
+      <div>
+        <p className="text-sm font-medium text-(--ink)">{title}</p>
+        <p className="text-xs text-(--ink-muted)">{description}</p>
+      </div>
+      <div className="space-y-2">
+        {fields.map((f, i) => (
+          <div key={i} className="grid items-center gap-2 rounded-xl border border-(--border-card) p-3 sm:grid-cols-[130px_1fr_1.4fr_auto_auto]">
+            <Input aria-label={tr("Clave")} value={f.key} onChange={(e) => setField(i, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })} className="h-9 font-mono text-xs" />
+            <Input aria-label={tr("Nombre")} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} className="h-9 text-sm" />
+            <Input aria-label={tr("Indicación")} placeholder={tr("Indicación (opcional)")} value={f.hint ?? ""} onChange={(e) => setField(i, { hint: e.target.value })} className="h-9 text-xs" />
+            <Checkbox checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} label={tr("Obligatorio")} />
+            <Button variant="ghost" size="sm" onClick={() => onChange(fields.filter((_, j) => j !== i))} aria-label={`${tr("Quitar")} ${f.label}`}>
+              {tr("Quitar")}
+            </Button>
+          </div>
+        ))}
+      </div>
+      <Button variant="secondary" size="sm" onClick={() => onChange([...fields, { key: `dato_${fields.length + 1}`, label: "Nuevo dato", required: false }])} disabled={fields.length >= 12}>
+        {tr("Agregar dato")}
+      </Button>
+    </Card>
   );
 }

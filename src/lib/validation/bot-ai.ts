@@ -29,6 +29,8 @@ export const aiSettingsSchema = z
     closing_instruction: longText("el cierre"),
     max_turns: z.coerce.number().int().min(4, "Mínimo 4").max(80, "Máximo 80"),
     required_fields: z.array(fieldDefSchema).min(1, "Agrega al menos un dato").max(12, "Máximo 12 datos"),
+    // Datos de proveedor para Compras (ADR-080).
+    supplier_fields: z.array(fieldDefSchema).min(1, "Agrega al menos un dato de proveedor").max(12, "Máximo 12 datos").optional(),
     // Seguridad y límites (ADR-047).
     test_only: z.boolean(),
     daily_budget_usd: z.coerce.number().min(0, "Mínimo 0").max(200, "Máximo 200 USD"),
@@ -44,6 +46,11 @@ export const aiSettingsSchema = z
     const keys = v.required_fields.map((f) => f.key);
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", path: ["required_fields"], message: "Hay claves repetidas" });
     if (!v.required_fields.some((f) => f.required)) ctx.addIssue({ code: "custom", path: ["required_fields"], message: "Marca al menos un dato como obligatorio" });
+    if (v.supplier_fields) {
+      const sk = v.supplier_fields.map((f) => f.key);
+      if (new Set(sk).size !== sk.length) ctx.addIssue({ code: "custom", path: ["supplier_fields"], message: "Hay claves repetidas en los datos de proveedor" });
+      if (!v.supplier_fields.some((f) => f.required)) ctx.addIssue({ code: "custom", path: ["supplier_fields"], message: "Marca al menos un dato de proveedor como obligatorio" });
+    }
   });
 export type AiSettingsInput = z.input<typeof aiSettingsSchema>;
 

@@ -8,6 +8,8 @@ export type AiSettingsRow = {
   persona: string;
   goal: string;
   required_fields: FieldDef[];
+  /** Datos de proveedor para Compras (ADR-080). */
+  supplier_fields?: FieldDef[] | null;
   handoff_rules: string;
   forbidden: string;
   closing_instruction: string;

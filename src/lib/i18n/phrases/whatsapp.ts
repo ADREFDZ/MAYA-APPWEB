@@ -381,4 +381,6 @@ export const WHATSAPP = definePhrases({
   "{n} de {max} activas": "{n} of {max} active",
   "{n}/{max} caracteres": "{n}/{max} characters",
   "Botones (máx. {max} caracteres)": "Buttons (max. {max} characters)",
+  "Datos de proveedor": "Supplier details",
+  "Si la persona quiere vender u ofrecer algo a MAYA, el asistente reúne estos datos y la registra para Compras. Las ligas y correos que mande se guardan como texto: el asistente nunca los abre.": "If the person wants to sell or offer something to MAYA, the assistant collects these details and registers them for Purchasing. Links and emails they send are saved as text: the assistant never opens them.",
 });

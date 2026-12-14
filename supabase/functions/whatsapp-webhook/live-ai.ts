@@ -178,9 +178,9 @@ async function applyOutcome(item: LiveItem, conv: LiveConversation, events: Agen
       await upsertRequest(db, conv.id, {
         kind: supplier ? "area" : "prospecto",
         phone_e164: phone,
-        display_name: state.data.nombre || item.name,
-        profile: state.data.perfil ?? (supplier ? "Proveedor" : null),
-        location_text: state.data.ubicacion ?? null,
+        display_name: supplier && state.data.empresa ? `${state.data.nombre || item.name || ""} · ${state.data.empresa}`.replace(/^ · /, "") : state.data.nombre || item.name,
+        profile: supplier ? "Proveedor" : state.data.perfil ?? null,
+        location_text: (supplier ? state.data.origen : state.data.ubicacion) ?? null,
         region_id: hit?.regionId ?? null,
         suggested_contact_id: contact,
         summary: ev.summary,
