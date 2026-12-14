@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Badge, Button, Drawer, EmptyRow, SearchInput, SegmentedControl, Table, TD, TH, THead, TR, buttonClasses, cn, useToast } from "@/components/ui";
+import { Badge, Button, Drawer, EmptyRow, Field, Input, SearchInput, SegmentedControl, Table, TD, TH, THead, TR, Textarea, buttonClasses, cn, useConfirm, useToast } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { dateFormat } from "@/lib/i18n/format";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
-import { setSupplierRequestStatus } from "./actions";
+import { deleteSupplierRequest, setSupplierRequestStatus, updateSupplierRequest } from "./actions";
 import { AREA_STATUS, AREA_STATUS_LABEL, DATA_LABEL, SUPPLIER_REQUEST_SELECT, UNVERIFIED_KEYS, waDigits, type AreaStatus, type SupplierRequestRow } from "./shared";
 
 const whenFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
@@ -136,18 +136,30 @@ export function SupplierRequestsView({ initialRows, contactIds, openId }: { init
       </Table>
 
       <Drawer open={!!current} onClose={() => setOpen(null)} title={current ? name(current) : ""} width="max-w-lg">
-        {current && <RequestDetail row={current} onChanged={upsert} />}
+        {current && (
+          <RequestDetail
+            key={current.id}
+            row={current}
+            onChanged={upsert}
+            onDeleted={(id) => {
+              setOpen(null);
+              setRows((l) => l.filter((r) => r.id !== id));
+            }}
+          />
+        )}
       </Drawer>
     </div>
   );
 }
 
-function RequestDetail({ row, onChanged }: { row: SupplierRequestRow; onChanged: (r: SupplierRequestRow) => void }) {
+function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow; onChanged: (r: SupplierRequestRow) => void; onDeleted: (id: string) => void }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_PURCHASES);
   const toast = useToast();
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   const [files, setFiles] = useState<FileRow[] | null>(null);
+  const [editing, setEditing] = useState(false);
   const data = row.details?.data ?? {};
   const digits = waDigits(row.phone_e164);
 
@@ -172,6 +184,34 @@ function RequestDetail({ row, onChanged }: { row: SupplierRequestRow; onChanged:
         toast.error(r.error);
       }
     });
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: tr("¿Borrar a «{name}»?", { name: name(row) }),
+      body: tr("Se borra de esta lista para siempre. La conversación de WhatsApp y sus archivos se conservan en la Bandeja."),
+      confirmLabel: tr("Borrar"),
+      tone: "danger",
+    });
+    if (!ok) return;
+    start(async () => {
+      const r = await deleteSupplierRequest(row.id);
+      if (!r.ok) return void toast.error(r.error);
+      onDeleted(row.id);
+      toast.ok(tr("Proveedor borrado."));
+    });
+  };
+
+  if (editing)
+    return (
+      <EditForm
+        row={row}
+        onCancel={() => setEditing(false)}
+        onSaved={(next) => {
+          onChanged(next);
+          setEditing(false);
+        }}
+      />
+    );
 
   const openFile = async (f: FileRow) => {
     const { data: url, error } = await realtimeClient().storage.from("whatsapp-media").createSignedUrl(f.media_path, 120);
@@ -209,7 +249,10 @@ function RequestDetail({ row, onChanged }: { row: SupplierRequestRow; onChanged:
         <p className="text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Datos que reunió el asistente")}</p>
         {Object.keys(data).length === 0 && <p className="text-(--ink-muted)">—</p>}
         <dl className="space-y-1.5">
-          {Object.entries(data).filter(([, v]) => v).map(([k, v]) => (
+          {Object.entries(data)
+            .filter(([, v]) => v)
+            .sort(([a], [b]) => (DATA_LABEL[a] ? Object.keys(DATA_LABEL).indexOf(a) : 99) - (DATA_LABEL[b] ? Object.keys(DATA_LABEL).indexOf(b) : 99))
+            .map(([k, v]) => (
             <div key={k} className="grid grid-cols-[140px_1fr] gap-3">
               <dt className="text-(--ink-muted)">{tl(DATA_LABEL[k] ?? k)}</dt>
               <dd className="min-w-0 break-words text-(--ink)">
@@ -263,6 +306,83 @@ function RequestDetail({ row, onChanged }: { row: SupplierRequestRow; onChanged:
         </div>
         {row.area_status_at && <p className="text-xs text-(--ink-muted)">{tr("Último cambio: {date}", { date: whenFmt.format(new Date(row.area_status_at)) })}</p>}
       </section>
+
+      <section className="flex items-center justify-between gap-2 border-t border-(--card-border) pt-4">
+        <Button size="sm" variant="secondary" disabled={pending} onClick={() => setEditing(true)}>
+          {tr("Editar datos")}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => void remove()} className="text-(--maya-status-danger)">
+          {tr("Borrar")}
+        </Button>
+      </section>
     </div>
+  );
+}
+
+/** Datos de proveedor que siempre se pueden capturar, aunque el bot no los haya reunido. */
+const EDIT_KEYS = ["nombre", "empresa", "ofrece", "origen", "correo", "sitio_web"] as const;
+
+function EditForm({ row, onCancel, onSaved }: { row: SupplierRequestRow; onCancel: () => void; onSaved: (r: SupplierRequestRow) => void }) {
+  const tr = useTr(ERP_PURCHASES);
+  const tl = useTrLoose(ERP_PURCHASES);
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  const initial = row.details?.data ?? {};
+  const keys = [...EDIT_KEYS, ...Object.keys(initial).filter((k) => !(EDIT_KEYS as readonly string[]).includes(k))];
+  const [data, setData] = useState<Record<string, string>>(() => Object.fromEntries(keys.map((k) => [k, initial[k] ?? ""])));
+  const [displayName, setDisplayName] = useState(row.display_name ?? "");
+  const [location, setLocation] = useState(row.location_text ?? "");
+  const [summary, setSummary] = useState(row.summary ?? "");
+
+  const save = () =>
+    start(async () => {
+      const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+      const r = await updateSupplierRequest(row.id, { display_name: displayName.trim(), location: location.trim(), summary: summary.trim(), data: clean });
+      if (!r.ok) return void toast.error(r.error);
+      onSaved({
+        ...row,
+        display_name: displayName.trim() || null,
+        location_text: location.trim() || null,
+        summary: summary.trim() || null,
+        details: { ...(row.details ?? {}), data: clean },
+      });
+      toast.ok(tr("Datos guardados."));
+    });
+
+  return (
+    <form
+      className="space-y-4 px-6 py-5 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <Field label={tr("Nombre en la lista")} htmlFor="sr-display">
+        <Input id="sr-display" value={displayName} maxLength={200} onChange={(e) => setDisplayName(e.target.value)} />
+      </Field>
+      <Field label={tr("Ubicación")} htmlFor="sr-location">
+        <Input id="sr-location" value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} />
+      </Field>
+      {keys.map((k) => (
+        <Field key={k} label={tl(DATA_LABEL[k] ?? k)} htmlFor={`sr-${k}`}>
+          {k === "ofrece" ? (
+            <Textarea id={`sr-${k}`} rows={3} value={data[k]} maxLength={300} onChange={(e) => setData((d) => ({ ...d, [k]: e.target.value }))} />
+          ) : (
+            <Input id={`sr-${k}`} value={data[k]} maxLength={300} onChange={(e) => setData((d) => ({ ...d, [k]: e.target.value }))} />
+          )}
+        </Field>
+      ))}
+      <Field label={tr("Resumen")} htmlFor="sr-summary">
+        <Textarea id="sr-summary" rows={4} value={summary} maxLength={2000} onChange={(e) => setSummary(e.target.value)} />
+      </Field>
+      <div className="flex justify-end gap-2 border-t border-(--card-border) pt-4">
+        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+          {tr("Cancelar")}
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "…" : tr("Guardar")}
+        </Button>
+      </div>
+    </form>
   );
 }

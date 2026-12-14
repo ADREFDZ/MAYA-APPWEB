@@ -324,4 +324,11 @@ export const ERP_PURCHASES = definePhrases({
   "Sitio web o catálogo": "Website or catalog",
   "Perfil": "Profile",
   "Eligió en el menú del bot:": "Picked in the bot menu:",
+  "¿Borrar a «{name}»?": "Delete “{name}”?",
+  "Se borra de esta lista para siempre. La conversación de WhatsApp y sus archivos se conservan en la Bandeja.": "It is removed from this list for good. The WhatsApp conversation and its files stay in the Inbox.",
+  "Borrar": "Delete",
+  "Proveedor borrado.": "Supplier deleted.",
+  "Editar datos": "Edit details",
+  "Datos guardados.": "Details saved.",
+  "Nombre en la lista": "Name in the list",
 });

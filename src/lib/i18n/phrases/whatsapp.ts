@@ -3,7 +3,7 @@ import { definePhrases } from "../index";
 /** WhatsApp: Bandeja, solicitudes y configuración del bot (ADR-077, ADR-078). */
 export const WHATSAPP = definePhrases({
   "La Bandeja de WhatsApp solo está disponible para Administración y Marketing.": "The WhatsApp Inbox is only available to Administration and Marketing.",
-  "Al asignar, en la siguiente fase se creará el lead y se avisará al vendedor.": "When assigned, a later phase will create the lead and notify the sales rep.",
+  "Al asignar a un vendedor se crea el lead con todos los datos y se le avisa. Las áreas (como Compras) reciben un aviso.": "Assigning to a sales rep creates the lead with all the details and notifies them. Areas (like Purchasing) get a notice.",
   "Filtrar solicitudes": "Filter requests",
   "Tu rol no tiene acceso a las solicitudes de WhatsApp.": "Your role doesn't have access to WhatsApp requests.",
   "Región {name}": "Region {name}",
@@ -383,4 +383,11 @@ export const WHATSAPP = definePhrases({
   "Botones (máx. {max} caracteres)": "Buttons (max. {max} characters)",
   "Datos de proveedor": "Supplier details",
   "Si la persona quiere vender u ofrecer algo a MAYA, el asistente reúne estos datos y la registra para Compras. Las ligas y correos que mande se guardan como texto: el asistente nunca los abre.": "If the person wants to sell or offer something to MAYA, the assistant collects these details and registers them for Purchasing. Links and emails they send are saved as text: the assistant never opens them.",
+  "Necesidad": "Need",
+  "Material": "Material",
+  "Correo": "Email",
+  "Qué ofrece": "What they offer",
+  "De dónde son": "Where they are from",
+  "Sitio web o catálogo": "Website or catalog",
+  "Ver datos": "See details",
 });

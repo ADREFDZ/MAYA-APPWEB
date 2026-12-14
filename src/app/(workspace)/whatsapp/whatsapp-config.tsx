@@ -70,7 +70,7 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
         (user.permissions.has("crm.whatsapp.manage") ? (
           <RequestsTab
             estado={params.estado}
-            contacts={contacts.filter((c) => c.is_active).map((c) => ({ id: c.id, label: `${areaOf(c)} · ${c.contact_name}` }))}
+            contacts={contacts.filter((c) => c.is_active).map((c) => ({ id: c.id, label: areaOf(c) === c.contact_name ? c.contact_name : `${areaOf(c)} · ${c.contact_name}` }))}
           />
         ) : (
           <p className="text-sm text-ink-muted">{tr("Tu rol no tiene acceso a las solicitudes de WhatsApp.")}</p>
@@ -170,6 +170,8 @@ type RawRequest = {
   display_name: string | null;
   profile: string | null;
   location_text: string | null;
+  summary: string | null;
+  details: { data?: Record<string, unknown> } | null;
   suggested_contact_id: string | null;
   region: { name: string } | null;
   assigned: { contact_name: string; label: string; kind: string } | null;
@@ -183,7 +185,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
     supabase
       .from("whatsapp_requests")
       .select(
-        "id, created_at, kind, status, phone_e164, display_name, profile, location_text, suggested_contact_id, region:sales_regions (name), assigned:routing_contacts!whatsapp_requests_assigned_contact_id_fkey (contact_name, label, kind)",
+        "id, created_at, kind, status, phone_e164, display_name, profile, location_text, summary, details, suggested_contact_id, region:sales_regions (name), assigned:routing_contacts!whatsapp_requests_assigned_contact_id_fkey (contact_name, label, kind)",
       )
       .eq("status", status)
       .order("created_at", { ascending: false })
@@ -200,8 +202,16 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
     display_name: r.display_name,
     profile: r.profile,
     location: [r.location_text, r.region ? tr("Región {name}", { name: r.region.name }) : null].filter(Boolean).join(" · "),
+    summary: r.summary,
+    data: Object.fromEntries(
+      Object.entries(r.details?.data ?? {}).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim() !== ""),
+    ),
     suggested_contact_id: r.suggested_contact_id,
-    assigned_label: r.assigned ? `${r.assigned.kind === "region" ? "" : `${r.assigned.label} · `}${r.assigned.contact_name}` : null,
+    assigned_label: r.assigned
+      ? r.assigned.kind === "region" || r.assigned.label === r.assigned.contact_name
+        ? r.assigned.contact_name
+        : `${r.assigned.label} · ${r.assigned.contact_name}`
+      : null,
   }));
 
   return (
@@ -222,7 +232,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
             </Link>
           ))}
         </nav>
-        <p className="text-xs text-ink-muted">{tr("Al asignar, en la siguiente fase se creará el lead y se avisará al vendedor.")}</p>
+        <p className="text-xs text-ink-muted">{tr("Al asignar a un vendedor se crea el lead con todos los datos y se le avisa. Las áreas (como Compras) reciben un aviso.")}</p>
       </div>
       <RequestsInbox rows={rows} contacts={contacts} />
     </div>
