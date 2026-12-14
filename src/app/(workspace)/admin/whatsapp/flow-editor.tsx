@@ -260,7 +260,7 @@ function OptionCard({
                 <option value="">{tr("Elige…")}</option>
                 {contacts.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.area} · {c.contact_name}
+                    {c.area === c.contact_name ? c.area : `${c.area} · ${c.contact_name}`}
                   </option>
                 ))}
               </Select>
