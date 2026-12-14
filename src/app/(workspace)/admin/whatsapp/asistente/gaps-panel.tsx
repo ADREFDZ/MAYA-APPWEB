@@ -7,9 +7,10 @@ import { saveKnowledge, setGapStatus } from "./actions";
 import type { GapRow, KnowledgeRow } from "./types";
 import { useTr } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
+import { dateFormat } from "@/lib/i18n/format";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
+const dateFmt = dateFormat({ day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
 
 type Group = { key: string; question: string; ids: string[]; count: number; last: string; reasons: string[] };
 

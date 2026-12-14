@@ -60,7 +60,7 @@ export function FlowEditor({
           <div>
             <h2 className="text-base font-medium text-ink">{tr("Opciones del menú")}</h2>
             <p className="text-xs text-ink-muted">
-              {active.length} de {MAX_MENU_OPTIONS} activas · {active.length <= MAX_BUTTONS ? tr("se muestran como botones") : tr("se muestran como lista")}
+              {tr("{n} de {max} activas", { n: active.length, max: MAX_MENU_OPTIONS })} · {active.length <= MAX_BUTTONS ? tr("se muestran como botones") : tr("se muestran como lista")}
             </p>
           </div>
           <form action={addOption}>
@@ -201,7 +201,7 @@ function OptionCard({
             {option.action === "registro" && contact ? ` · ${contact.area}` : ""}
           </div>
         </button>
-        <Badge tone={option.is_active ? "ok" : "neutral"}>{option.is_active ? "Activa" : "Inactiva"}</Badge>
+        <Badge tone={option.is_active ? "ok" : "neutral"}>{option.is_active ? tr("Activa") : tr("Inactiva")}</Badge>
         <div className="flex items-center">
           <form action={moveOption.bind(null, option.id, "up")}>
             <Button type="submit" size="icon" variant="ghost" disabled={index === 0} aria-label={tr("Subir")} className="size-8">
@@ -215,7 +215,7 @@ function OptionCard({
           </form>
         </div>
         <Button type="button" size="sm" variant={expanded ? "activePill" : "pill"} onClick={onToggle}>
-          {expanded ? "Cerrar" : "Editar"}
+          {expanded ? tr("Cerrar") : tr("Editar")}
         </Button>
       </div>
 

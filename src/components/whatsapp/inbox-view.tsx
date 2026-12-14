@@ -7,8 +7,10 @@ import { useRealtime, realtimeClient } from "@/lib/realtime";
 import { loadInbox, type InboxData } from "@/lib/whatsapp/data";
 import {
   AUTHOR_LABEL,
+  AUTHOR_LABEL_EN,
   MESSAGE_FIELDS,
   STATUS_LABEL,
+  STATUS_LABEL_EN,
   checkFile,
   contactName,
   conversationState,
@@ -27,7 +29,7 @@ import {
   type InboxIdentity,
   type InboxMessage,
 } from "@/lib/whatsapp/inbox";
-import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 /**
@@ -64,6 +66,7 @@ async function callSend(body: Record<string, unknown>): Promise<{ ok: true; data
 
 export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
   const tr = useTr(WHATSAPP);
+  const locale = useLocale();
   const tl = useTrLoose(WHATSAPP);
   const toast = useToast();
   const [data, setData] = useState<InboxData>(initial);
@@ -176,7 +179,7 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
           <div className="flex items-baseline justify-between gap-2">
             <h1 className="text-lg font-semibold text-ink">{tr("Bandeja")}</h1>
             <p className="text-xs text-ink-muted tabular-nums">
-              {counts.esperan > 0 ? <span className="font-medium text-(--maya-status-warning)">{counts.esperan} esperan</span> : "Nadie espera"}
+              {counts.esperan > 0 ? <span className="font-medium text-(--maya-status-warning)">{tr("{n} esperan", { n: counts.esperan })}</span> : tr("Nadie espera")}
               {counts.sin_leer > 0 ? tr(" · {sin_leer} sin leer", { sin_leer: counts.sin_leer }) : ""}
             </p>
           </div>
@@ -208,7 +211,7 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
           )}
           {visible.map((c) => {
             const who = data.identities[c.identity_id];
-            const st = conversationState(c, me.id, names);
+            const st = conversationState(c, me.id, names, locale);
             const active = c.id === selected;
             return (
               <li key={c.id}>
@@ -221,11 +224,11 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
                     active && "bg-(--surface-subtle)/70 shadow-[inset_3px_0_0_var(--maya-neutral-black)]",
                   )}
                 >
-                  <Avatar name={contactName(who)} size={38} />
+                  <Avatar name={contactName(who, locale)} size={38} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className={cn("truncate text-sm text-ink", c.unread_count > 0 ? "font-semibold" : "font-medium")}>{contactName(who)}</span>
-                      <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">{shortTime(c.last_message_at)}</span>
+                      <span className={cn("truncate text-sm text-ink", c.unread_count > 0 ? "font-semibold" : "font-medium")}>{contactName(who, locale)}</span>
+                      <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">{shortTime(c.last_message_at, undefined, locale)}</span>
                     </span>
                     <span className="block truncate text-xs text-ink-muted">
                       {c.last_message_direction === "out" ? `${c.last_message_author === "user" ? "Tú" : c.last_message_author === "agent_ai" ? "IA" : "Bot"}: ` : ""}
@@ -306,6 +309,7 @@ function Chat({
   details: ReactNode;
 }) {
   const tr = useTr(WHATSAPP);
+  const locale = useLocale();
   const [text, setText] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -359,13 +363,13 @@ function Chat({
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const win = windowInfo(conv.window_expires_at, now);
-  const st = conversationState(conv, me.id, names);
+  const win = windowInfo(conv.window_expires_at, now, locale);
+  const st = conversationState(conv, me.id, names, locale);
   const taken = !!conv.taken_by;
 
   const pickFile = (f: File | null) => {
     if (!f) return;
-    const problem = checkFile(f.type, f.size);
+    const problem = checkFile(f.type, f.size, locale);
     if (problem) {
       toast.error(problem);
       return;
@@ -431,9 +435,9 @@ function Chat({
     <>
       <header className="flex flex-wrap items-center gap-3 border-b border-(--border-card) px-4 py-3">
         <button type="button" onClick={onBack} className="rounded-full px-2 py-1 text-sm text-ink-muted hover:text-ink lg:hidden" aria-label={tr("Volver a la lista")}>←</button>
-        <Avatar name={contactName(identity)} size={40} />
+        <Avatar name={contactName(identity, locale)} size={40} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-ink">{contactName(identity)}</p>
+          <p className="truncate font-semibold text-ink">{contactName(identity, locale)}</p>
           <p className="truncate text-xs text-ink-muted">{identity ? formatPhone(identity.external_id) : ""} · <span>{st.label}</span></p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -464,7 +468,7 @@ function Chat({
               {day !== prevDay && (
                 <p className="my-2 text-center">
                   <span className="rounded-full bg-(--surface-subtle) px-3 py-0.5 text-[11px] text-ink-muted">
-                    {new Date(m.created_at).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}
+                    {new Date(m.created_at).toLocaleDateString(locale === "en" ? "en-US" : "es-MX", { weekday: "long", day: "numeric", month: "long" })}
                   </span>
                 </p>
               )}
@@ -531,7 +535,7 @@ function Chat({
             placeholder={win.open ? (file ? tr("Agrega un comentario (opcional)…") : tr("Escribe una respuesta…")) : tr("Ventana cerrada: se necesita una plantilla (próximamente)")}
             className="max-h-40 min-h-10 flex-1 resize-none rounded-2xl border border-(--border-card) bg-(--surface-subtle)/40 px-4 py-2.5 text-sm text-ink outline-none focus:border-(--maya-neutral-black) disabled:opacity-60"
           />
-          <Button type="submit" disabled={!win.open || (!text.trim() && !file) || busy === "send"}>{busy === "send" ? "Enviando…" : "Enviar"}</Button>
+          <Button type="submit" disabled={!win.open || (!text.trim() && !file) || busy === "send"}>{busy === "send" ? tr("Enviando…") : tr("Enviar")}</Button>
         </form>
         {win.open && <p className="mt-1.5 text-[11px] text-ink-muted">{tr("Enter envía · Shift + Enter hace salto de línea · Arrastra o pega fotos y PDF")}</p>}
       </footer>
@@ -566,8 +570,9 @@ function useSignedUrl(path: string | null) {
 
 function Bubble({ m, me, names, grouped }: { m: InboxMessage; me: Me; names: Record<string, string>; grouped?: boolean }) {
   const tr = useTr(WHATSAPP);
+  const locale = useLocale();
   const out = m.direction === "out";
-  const who = m.author === "user" ? (m.sent_by && m.sent_by !== me.id ? names[m.sent_by] || "Equipo" : tr("Tú")) : AUTHOR_LABEL[m.author] ?? m.author;
+  const who = m.author === "user" ? (m.sent_by && m.sent_by !== me.id ? names[m.sent_by] || tr("Equipo") : tr("Tú")) : (locale === "en" ? AUTHOR_LABEL_EN : AUTHOR_LABEL)[m.author] ?? m.author;
   const text = messageText(m);
   return (
     <div className={cn("flex", out ? "justify-end" : "justify-start", !grouped && "pt-1.5")}>
@@ -584,8 +589,8 @@ function Bubble({ m, me, names, grouped }: { m: InboxMessage; me: Me; names: Rec
         <Media m={m} />
         {text && <p className="whitespace-pre-wrap break-words text-ink">{text}</p>}
         <p className="mt-1 flex justify-end gap-1 text-[10px] text-ink-muted tabular-nums">
-          {new Date(m.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
-          {out && m.status && <span className={cn(m.status === "failed" && "text-(--maya-status-danger)")}>· {STATUS_LABEL[m.status] ?? m.status}</span>}
+          {new Date(m.created_at).toLocaleTimeString(locale === "en" ? "en-US" : "es-MX", { hour: "2-digit", minute: "2-digit" })}
+          {out && m.status && <span className={cn(m.status === "failed" && "text-(--maya-status-danger)")}>· {(locale === "en" ? STATUS_LABEL_EN : STATUS_LABEL)[m.status] ?? m.status}</span>}
         </p>
         {m.status === "failed" && m.error && <p className="mt-1 text-[11px] text-(--maya-status-danger)">{m.error}</p>}
       </div>
@@ -637,15 +642,16 @@ function Details({
   messages: InboxMessage[];
 }) {
   const tr = useTr(WHATSAPP);
+  const locale = useLocale();
   const ai = (conv.ai_state && typeof conv.ai_state === "object" ? (conv.ai_state as { data?: Record<string, unknown> }).data : null) ?? null;
   const ad = conv.ad_referral && typeof conv.ad_referral === "object" ? (conv.ad_referral as Record<string, unknown>) : null;
   const files = messages.filter((m) => m.media_path && m.media_status === "stored");
-  const LABELS: Record<string, string> = { nombre: "Nombre", perfil: "Perfil", ubicacion: tr("Ubicación"), necesidad: "Necesita", proyecto: "Proyecto", empresa: "Empresa" };
+  const LABELS: Record<string, string> = { nombre: tr("Nombre"), perfil: tr("Perfil"), ubicacion: tr("Ubicación"), necesidad: tr("Necesita"), proyecto: tr("Proyecto"), empresa: tr("Empresa") };
   return (
     <div className="divide-y divide-(--border-card) text-sm">
       <section className="p-5">
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Contacto")}</p>
-        <p className="font-semibold text-ink">{contactName(identity)}</p>
+        <p className="font-semibold text-ink">{contactName(identity, locale)}</p>
         <p className="text-ink-muted">{identity ? formatPhone(identity.external_id) : "—"}</p>
         {identity?.display_name && identity.address_book_name && <p className="text-xs text-ink-muted">En WhatsApp: {identity.display_name}</p>}
         {conv.location_text && <p className="text-ink-muted">{conv.location_text}</p>}
@@ -677,11 +683,11 @@ function Details({
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Solicitud")}</p>
         {request ? (
           <div className="space-y-1">
-            <div className="flex justify-between gap-3"><span className="text-ink-muted">{tr("Estado")}</span><Badge tone={request.assigned_contact_id ? "ok" : "warning"}>{request.assigned_contact_id ? "Asignada" : "Por asignar"}</Badge></div>
+            <div className="flex justify-between gap-3"><span className="text-ink-muted">{tr("Estado")}</span><Badge tone={request.assigned_contact_id ? "ok" : "warning"}>{request.assigned_contact_id ? tr("Asignada") : tr("Por asignar")}</Badge></div>
             {request.profile && <div className="flex justify-between gap-3"><span className="text-ink-muted">{tr("Perfil")}</span><span className="text-right">{request.profile}</span></div>}
             {(request.assigned_contact_id || request.suggested_contact_id) && (
               <div className="flex justify-between gap-3">
-                <span className="text-ink-muted">{request.assigned_contact_id ? "Asignada a" : "Sugerido"}</span>
+                <span className="text-ink-muted">{request.assigned_contact_id ? tr("Asignada a") : tr("Sugerido")}</span>
                 <span className="text-right">{contacts[(request.assigned_contact_id || request.suggested_contact_id)!] ?? "—"}</span>
               </div>
             )}

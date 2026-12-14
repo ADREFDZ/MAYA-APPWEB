@@ -6,6 +6,7 @@ import { useRealtime } from "@/lib/realtime";
 import { checkChannel, connectNumber, retrySync } from "./actions";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
+import { intlLocale } from "@/lib/i18n/format";
 
 /**
  * Administración → WhatsApp → Conexión.
@@ -306,7 +307,7 @@ function ChannelCard({ row, onCheck, onRetry }: { row: ChannelRow; onCheck: () =
   const tr = useTr(WHATSAPP);
   const deadline = row.connected_at ? new Date(new Date(row.connected_at).getTime() + 24 * 3600_000) : null;
   const inWindow = deadline ? deadline > new Date() : false;
-  const fmt = (d: Date) => d.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  const fmt = (d: Date) => d.toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" });
   return (
     <Panel>
       <PanelHeader

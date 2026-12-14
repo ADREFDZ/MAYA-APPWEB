@@ -7,7 +7,9 @@ import { InboxView } from "@/components/whatsapp/inbox-view";
 import { getTr } from "@/lib/i18n/server";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
-export const metadata = { title: "Bandeja" };
+export async function generateMetadata() {
+  return { title: (await getTr(WHATSAPP))("Bandeja") };
+}
 
 /** WhatsApp → Bandeja (ADR-077/078). Solo crm.inbox.manage: Administrador de sistema y Marketing. */
 export default async function BandejaPage() {

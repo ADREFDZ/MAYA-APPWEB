@@ -70,8 +70,8 @@ export const MESSAGE_FIELDS =
 // ---------------------------------------------------------------------------
 
 /** Nombre a mostrar: el de la agenda del celular, el del perfil de WhatsApp o el teléfono. */
-export function contactName(i: InboxIdentity | undefined | null): string {
-  if (!i) return "Contacto";
+export function contactName(i: InboxIdentity | undefined | null, locale: Locale = "es"): string {
+  if (!i) return locale === "en" ? "Contact" : "Contacto";
   return (i.address_book_name || i.display_name || formatPhone(i.external_id)).trim();
 }
 
@@ -85,13 +85,17 @@ export function formatPhone(waId: string): string {
 
 export type ConvState = { label: string; tone: "ok" | "warning" | "info" | "neutral" };
 
-export function conversationState(c: InboxConversation, me: string, names: Record<string, string>): ConvState {
-  if (c.status === "closed") return { label: "Cerrada", tone: "neutral" };
-  if (c.taken_by) return { label: c.taken_by === me ? "Tomada por ti" : `Tomada por ${names[c.taken_by] ?? "otra persona"}`, tone: "ok" };
-  if (c.needs_human) return { label: "Espera a una persona", tone: "warning" };
-  if (c.status === "human") return { label: "Atiende una persona", tone: "ok" };
-  if (c.status === "routed") return { label: "Solicitud registrada", tone: "neutral" };
-  return { label: "Bot activo", tone: "info" };
+export function conversationState(c: InboxConversation, me: string, names: Record<string, string>, locale: Locale = "es"): ConvState {
+  const en = locale === "en";
+  if (c.status === "closed") return { label: en ? "Closed" : "Cerrada", tone: "neutral" };
+  if (c.taken_by) {
+    const other = names[c.taken_by] ?? (en ? "someone else" : "otra persona");
+    return { label: c.taken_by === me ? (en ? "Taken by you" : "Tomada por ti") : en ? `Taken by ${other}` : `Tomada por ${other}`, tone: "ok" };
+  }
+  if (c.needs_human) return { label: en ? "Waiting for a person" : "Espera a una persona", tone: "warning" };
+  if (c.status === "human") return { label: en ? "A person is handling it" : "Atiende una persona", tone: "ok" };
+  if (c.status === "routed") return { label: en ? "Request registered" : "Solicitud registrada", tone: "neutral" };
+  return { label: en ? "Bot active" : "Bot activo", tone: "info" };
 }
 
 export type InboxFilter = "todos" | "sin_leer" | "esperan" | "bot" | "mios";
@@ -122,24 +126,33 @@ export function sortConversations(list: InboxConversation[]): InboxConversation[
 }
 
 /** Hora corta para la lista: hoy «10:42», esta semana «lun», antes «12 nov». */
-export function shortTime(iso: string | null, now = new Date()): string {
+export function shortTime(iso: string | null, now = new Date(), locale: Locale = "es"): string {
   if (!iso) return "";
+  const intl = locale === "en" ? "en-US" : "es-MX";
   const d = new Date(iso);
   const sameDay = d.toDateString() === now.toDateString();
-  if (sameDay) return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return d.toLocaleTimeString(intl, { hour: "2-digit", minute: "2-digit" });
   const days = (now.getTime() - d.getTime()) / 86400_000;
-  if (days < 1.5 && new Date(now.getTime() - 86400_000).toDateString() === d.toDateString()) return "Ayer";
-  if (days < 7) return d.toLocaleDateString("es-MX", { weekday: "short" });
-  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+  if (days < 1.5 && new Date(now.getTime() - 86400_000).toDateString() === d.toDateString()) return locale === "en" ? "Yesterday" : "Ayer";
+  if (days < 7) return d.toLocaleDateString(intl, { weekday: "short" });
+  return d.toLocaleDateString(intl, { day: "numeric", month: "short" });
 }
 
 /** Ventana de 24 h: abierta con el tiempo que queda, o cerrada. */
-export function windowInfo(expiresAt: string | null, now = new Date()): { open: boolean; label: string } {
+export function windowInfo(expiresAt: string | null, now = new Date(), locale: Locale = "es"): { open: boolean; label: string } {
+  const en = locale === "en";
   const ms = expiresAt ? new Date(expiresAt).getTime() - now.getTime() : -1;
-  if (ms <= 0) return { open: false, label: "Pasaron más de 24 h desde el último mensaje del cliente: solo se le puede escribir con una plantilla aprobada." };
+  if (ms <= 0)
+    return {
+      open: false,
+      label: en
+        ? "More than 24 h since the customer's last message: you can only write with an approved template."
+        : "Pasaron más de 24 h desde el último mensaje del cliente: solo se le puede escribir con una plantilla aprobada.",
+    };
   const h = Math.floor(ms / 3600_000);
   const m = Math.floor((ms % 3600_000) / 60_000);
-  return { open: true, label: `Ventana abierta: puedes escribir libremente ${h > 0 ? `${h} h ` : ""}${m} min más` };
+  const left = `${h > 0 ? `${h} h ` : ""}${m} min`;
+  return { open: true, label: en ? `Window open: you can write freely for ${left} more` : `Ventana abierta: puedes escribir libremente ${left} más` };
 }
 
 export const AUTHOR_LABEL: Record<InboxMessage["author"], string> = {
@@ -148,6 +161,13 @@ export const AUTHOR_LABEL: Record<InboxMessage["author"], string> = {
   agent_ai: "Asistente IA",
   user: "Tú",
   business_app: "Desde el celular",
+};
+export const AUTHOR_LABEL_EN: Record<InboxMessage["author"], string> = {
+  customer: "Customer",
+  bot: "Bot (menu)",
+  agent_ai: "AI assistant",
+  user: "You",
+  business_app: "From the phone",
 };
 
 /** Texto del mensaje sin la etiqueta «[imagen]», «[documento]»… cuando el archivo ya se muestra. */
@@ -164,6 +184,7 @@ export const STATUS_LABEL: Record<string, string> = {
   read: "Leído",
   failed: "No se envió",
 };
+export const STATUS_LABEL_EN: Record<string, string> = { sending: "Sending…", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not sent" };
 
 /** Inserta o reemplaza por id; un mensaje real reemplaza al temporal con el mismo client_ref. */
 export function upsertMessage(list: InboxMessage[], m: InboxMessage): InboxMessage[] {
@@ -188,10 +209,12 @@ export function kindFor(mime: string): OutKind {
   return "document";
 }
 
-export function checkFile(mime: string, size: number): string | null {
+export function checkFile(mime: string, size: number, locale: Locale = "es"): string | null {
   const kind = kindFor(mime || "application/octet-stream");
-  if (size <= 0) return "El archivo está vacío.";
+  const en = locale === "en";
+  if (size <= 0) return en ? "The file is empty." : "El archivo está vacío.";
   if (size > MAX[kind] * 1024 * 1024) {
+    if (en) return `${{ image: "Photos", video: "Videos", audio: "Audio files", document: "Documents" }[kind]} can be at most ${MAX[kind]} MB on WhatsApp.`;
     const label = { image: "Las fotos", video: "Los videos", audio: "Los audios", document: "Los documentos" }[kind];
     return `${label} pueden pesar máximo ${MAX[kind]} MB en WhatsApp.`;
   }
@@ -208,4 +231,5 @@ export function formatBytes(n: number | null): string {
   if (!n) return "";
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
+}import type { Locale } from "@/lib/i18n";
+

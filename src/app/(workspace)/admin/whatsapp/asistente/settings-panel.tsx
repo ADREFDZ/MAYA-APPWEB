@@ -84,7 +84,7 @@ export function SettingsPanel({ settings }: { settings: AiSettingsRow }) {
             {tr("Encendido, el asistente contesta solo, en lugar del menú de opciones. Si no puede (tope de gasto o falla), contesta el menú y te avisa.")}
           </p>
         </div>
-        <Switch checked={form.enabled} onChange={(v) => set("enabled", v)} label={form.enabled ? "Encendido" : "Apagado"} />
+        <Switch checked={form.enabled} onChange={(v) => set("enabled", v)} label={form.enabled ? tr("Encendido") : tr("Apagado")} />
         <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-(--border-card) pt-4">
           <div className="min-w-0">
             <p className="text-sm font-medium text-(--ink)">{tr("Solo en el número de prueba")}</p>

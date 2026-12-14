@@ -7,6 +7,7 @@ import { deleteExample, runTest, saveExample } from "./actions";
 import type { ExampleRow, Expectations } from "./types";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
+import { intlLocale } from "@/lib/i18n/format";
 
 type Tri = "" | "si" | "no";
 const toTri = (v?: boolean): Tri => (v === true ? "si" : v === false ? "no" : "");
@@ -193,7 +194,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
         {detail?.last_result && (
           <div className="space-y-3 p-6">
             <p className="text-xs text-(--ink-muted)">
-              Última vez: {detail.last_run_at ? new Date(detail.last_run_at).toLocaleString("es-MX") : "—"} · Resultado:{" "}
+              {tr("Última vez:")} {detail.last_run_at ? new Date(detail.last_run_at).toLocaleString(intlLocale()) : "—"} · {tr("Resultado:")}{" "}
               {detail.last_result.outcome ?? tr("siguió conversando")}
             </p>
             <div className="space-y-2 rounded-2xl bg-(--surface-subtle) p-3">

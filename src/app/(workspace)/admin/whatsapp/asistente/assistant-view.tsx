@@ -94,7 +94,7 @@ export function AssistantView(props: {
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={tr("Estado")} value={settings.enabled ? "Encendido" : "Apagado"} dot={settings.enabled ? "bg-ok" : "bg-(--border-card)"} hint={!settings.enabled ? tr("Responde el menú actual") : settings.test_only ? tr("Solo en el número de prueba") : tr("Contesta solo en WhatsApp")} />
+        <Stat label={tr("Estado")} value={settings.enabled ? tr("Encendido") : tr("Apagado")} dot={settings.enabled ? "bg-ok" : "bg-(--border-card)"} hint={!settings.enabled ? tr("Responde el menú actual") : settings.test_only ? tr("Solo en el número de prueba") : tr("Contesta solo en WhatsApp")} />
         <Stat label={tr("Temas activos")} value={activeKb} hint={pendingKb ? tr("{pendingKb} pendientes de completar", { pendingKb: pendingKb }) : "Todo completo"} />
         <Stat label={tr("Pruebas bien")} value={ranTests ? `${okTests}/${ranTests}` : "—"} hint={ranTests ? tr("Última corrida de cada una") : tr("Aún no se corren")} />
         <Stat label={tr("Usos en 30 días")} value={props.usage.runs} hint={props.usage.errors ? tr("{errors} con error", { errors: props.usage.errors }) : `${Math.round((props.usage.input + props.usage.output) / 1000)}k tokens`} />
@@ -106,12 +106,12 @@ export function AssistantView(props: {
         value={section}
         onChange={setSection}
         options={[
-          { value: "resultados", label: "Resultados" },
-          { value: "simulador", label: "Simulador" },
-          { value: "conocimiento", label: `Conocimiento · ${knowledge.length}` },
-          { value: "preguntas", label: `Sin respuesta · ${new Set(gaps.map((g) => g.question.toLowerCase())).size}` },
+          { value: "resultados", label: tr("Resultados") },
+          { value: "simulador", label: tr("Simulador") },
+          { value: "conocimiento", label: tr("Conocimiento · {n}", { n: knowledge.length }) },
+          { value: "preguntas", label: tr("Sin respuesta · {n}", { n: new Set(gaps.map((g) => g.question.toLowerCase())).size }) },
           { value: "catalogos", label: tr("Catálogos · {catalogs}", { catalogs: catalogs.length }) },
-          { value: "pruebas", label: `Pruebas · ${examples.length}` },
+          { value: "pruebas", label: tr("Pruebas · {n}", { n: examples.length }) },
           { value: "configuracion", label: tr("Configuración") },
         ]}
       />

@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Select, Table, TD, TH, THead, TR } from "@/compon
 import { assignRequest, setRequestStatus, type FlowFormState } from "./actions";
 import { useTr } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
+import { dateFormat } from "@/lib/i18n/format";
 
 export type RequestRow = {
   id: string;
@@ -26,7 +27,7 @@ const STATUS_TONE = { nuevo: "info", asignado: "ok", descartado: "neutral" } as 
 const STATUS_LABEL = { nuevo: "Nuevo", asignado: "Asignado", descartado: "Descartado" } as const;
 
 function fmtDate(iso: string) {
-  return new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  return dateFormat({ timeZone: "America/Mexico_City", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 function fmtPhone(e164: string) {
   const m = e164.match(/^\+52(\d{2,3})(\d{3,4})(\d{4})$/);
@@ -70,7 +71,7 @@ export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts
               {r.location || "—"}
             </TD>
             <TD>
-              <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+              <Badge tone={STATUS_TONE[r.status]}>{tr(STATUS_LABEL[r.status])}</Badge>
             </TD>
             <TD>
               {r.status === "nuevo" ? (

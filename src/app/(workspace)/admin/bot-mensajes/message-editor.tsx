@@ -59,7 +59,7 @@ export function MessageEditor({ message }: { message: EditableMessage }) {
             label={tr("Mensaje")}
             htmlFor={id("body")}
             error={err("body")}
-            hint={`${body.length}/${BOT_LIMITS.body} caracteres`}
+            hint={tr("{n}/{max} caracteres", { n: body.length, max: BOT_LIMITS.body })}
           >
             <Textarea
               id={id("body")}
@@ -91,7 +91,7 @@ export function MessageEditor({ message }: { message: EditableMessage }) {
 
           {buttons.length > 0 && (
             <fieldset className="space-y-2">
-              <legend className="mb-1.5 text-xs font-medium text-(--ink-muted)">Botones (máx. {BOT_LIMITS.buttonTitle} caracteres)</legend>
+              <legend className="mb-1.5 text-xs font-medium text-(--ink-muted)">{tr("Botones (máx. {max} caracteres)", { max: BOT_LIMITS.buttonTitle })}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {buttons.map((b, i) => (
                   <Input
