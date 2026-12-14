@@ -13,6 +13,7 @@ import { SPRING } from "@/lib/motion";
 import { Icon } from "./icons";
 import { LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
 import { setLanguage } from "@/lib/i18n/actions";
+import { lowerLanguageCurtain, raiseLanguageCurtain } from "./language-curtain";
 import { useToast } from "@/components/ui/toast";
 import { ErpSidebar, ErpTopMenu, SpaceSidebar } from "./nav-links";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
@@ -181,12 +182,13 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
   const toast = useToast();
   const [saving, setSaving] = useState(false);
   // El idioma es de cada persona (ADR-079): se guarda en su perfil y en este navegador, y su página se vuelve
-  // a cargar ya traducida. A nadie más le cambia nada.
+  // a cargar ya traducida detrás de la cortina. A nadie más le cambia nada.
   const changeLanguage = async (next: Locale) => {
     if (next === locale || saving) return;
     setSaving(true);
-    const r = await setLanguage(next);
+    const [r] = await Promise.all([setLanguage(next), lowerLanguageCurtain(next)]);
     if (!r.ok) {
+      raiseLanguageCurtain();
       setSaving(false);
       return void toast.error(t(locale, "languageError"));
     }
