@@ -95,7 +95,7 @@ create policy whatsapp_media_read_compras on storage.objects for select to authe
          and private.purchasing_media_ok(name));
 
 -- 5) ------------------------------------------------------------------------
-create or replace function public.crm_assign_request(p_request_id uuid, p_contact_id uuid, p_notes text)
+create or replace function public.crm_assign_request(p_request_id uuid, p_contact_id uuid, p_notes text default '')
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_req public.whatsapp_requests%rowtype;
