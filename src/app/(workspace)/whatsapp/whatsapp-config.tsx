@@ -115,14 +115,14 @@ async function FlowTab({ contacts }: { contacts: FlowContact[] }) {
   const supabase = await createClient();
   const [{ data: welcome }, { data: options }, { data: closing }] = await Promise.all([
     supabase.from("bot_messages").select("body, list_button").eq("key", "bienvenida").maybeSingle(),
-    supabase.from("bot_menu_options").select("id, title, description, action, reply, routing_contact_id, keywords, is_active").order("position"),
+    supabase.from("bot_menu_options").select("id, title, description, action, reply, routing_contact_id, keywords, questions, is_active").order("position"),
     supabase.from("bot_messages").select("body").eq("key", "registro_prospecto").maybeSingle(),
   ]);
   return (
     <FlowEditor
       welcome={{ body: welcome?.body ?? "", list_button: welcome?.list_button ?? tr("Ver opciones") }}
       closing={closing?.body ?? ""}
-      options={(options ?? []) as FlowOption[]}
+      options={((options ?? []) as FlowOption[]).map((o) => ({ ...o, questions: Array.isArray(o.questions) ? o.questions : [] }))}
       contacts={contacts}
     />
   );

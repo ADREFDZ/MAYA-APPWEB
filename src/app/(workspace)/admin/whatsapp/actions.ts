@@ -31,7 +31,12 @@ export async function saveOption(_prev: FlowFormState, formData: FormData): Prom
 
   const { error } = await supabase
     .from("bot_menu_options")
-    .update({ ...data, routing_contact_id: data.action === "registro" ? data.routing_contact_id : null })
+    .update({
+      ...data,
+      routing_contact_id: data.action === "registro" ? data.routing_contact_id : null,
+      // Solo los prospectos y las solicitudes para un área hacen preguntas.
+      questions: data.action === "registro" || data.action === "ubicacion" ? data.questions : [],
+    })
     .eq("id", id);
   if (error) return { error: error.code === "42501" ? DENIED : "No se pudo guardar. Intenta de nuevo." };
   revalidatePath(PATH, "layout");

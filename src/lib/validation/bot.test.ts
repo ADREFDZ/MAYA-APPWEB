@@ -54,4 +54,18 @@ describe("botOptionFromFormData", () => {
     const r = botOptionFromFormData(fd({ id: ID, title: "Compras", action: "registro", reply: "Hola", keywords: "" }));
     expect(r.success).toBe(false);
   });
+  it("acepta hasta 3 preguntas con datos distintos", () => {
+    const base = { id: ID, title: "Prov", action: "registro", reply: "Gracias", keywords: "", routing_contact_id: ID };
+    const ok = botOptionFromFormData(fd({ ...base, questions: JSON.stringify([{ key: "empresa", text: " ¿Empresa? " }, { key: "ofrece", text: "¿Qué ofrece?" }]) }));
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.questions[0]).toEqual({ key: "empresa", text: "¿Empresa?" });
+    const dup = botOptionFromFormData(fd({ ...base, questions: JSON.stringify([{ key: "empresa", text: "a" }, { key: "empresa", text: "b" }]) }));
+    expect(dup.success).toBe(false);
+    const bad = botOptionFromFormData(fd({ ...base, questions: JSON.stringify([{ key: "password", text: "a" }]) }));
+    expect(bad.success).toBe(false);
+    const broken = botOptionFromFormData(fd({ ...base, questions: "{no json" }));
+    expect(broken.success).toBe(false);
+    const none = botOptionFromFormData(fd(base));
+    expect(none.success && none.data.questions).toEqual([]);
+  });
 });

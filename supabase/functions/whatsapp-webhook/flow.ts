@@ -4,7 +4,7 @@
  * Reglas: docs/12 §4 · Textos aprobados por Adrian Fernandez (5 nov 2026).
  */
 
-export type BotStep = "start" | "awaiting_intent" | "awaiting_location" | "awaiting_region" | "done";
+export type BotStep = "start" | "awaiting_intent" | "awaiting_location" | "awaiting_region" | "awaiting_answer" | "done";
 
 export type Inbound =
   | { kind: "text"; text: string }
@@ -21,6 +21,16 @@ export type ConversationState = {
 };
 
 export type MenuAction = "ubicacion" | "registro" | "mensaje" | "chat";
+
+/** Datos que el bot de menú puede preguntar (se guardan con la misma clave que usa el asistente). */
+export const QUESTION_KEYS = ["nombre", "empresa", "ofrece", "origen", "necesidad", "material", "correo"] as const;
+export type QuestionKey = (typeof QUESTION_KEYS)[number];
+/** Pregunta abierta que el bot hace antes de registrar la solicitud (máx. 3 por opción). */
+export type MenuQuestion = { key: QuestionKey; text: string };
+export const MAX_QUESTIONS = 3;
+/** Respuestas: texto corto; lo demás se recorta. */
+export const MAX_ANSWER = 300;
+
 export type MenuOption = {
   id: string;
   title: string;
@@ -29,6 +39,7 @@ export type MenuOption = {
   reply: string;
   routingContactId: string | null;
   keywords: string[];
+  questions: MenuQuestion[];
 };
 
 export type Decision =
@@ -37,7 +48,8 @@ export type Decision =
   | { type: "option"; option: MenuOption }
   | { type: "ask_region"; nextStep: "awaiting_region"; locationText: string }
   | { type: "register_prospect"; regionId?: string; locationText?: string; reason: string }
-  | { type: "handoff"; reason: string; locationText?: string };
+  | { type: "handoff"; reason: string; locationText?: string }
+  | { type: "answer"; text: string };
 
 export const BUTTON_IDS = {
   cotizar: "intent_cotizar",
@@ -181,6 +193,14 @@ export function decide(
     return { type: "ask_region", nextStep: "awaiting_region", locationText: text };
   }
 
+  if (step === "awaiting_answer") {
+    // Tocar otra opción del menú cambia de rumbo; cualquier otra cosa es la respuesta.
+    const option = tapped ? selectOption(input, options) : null;
+    if (option) return { type: "option", option };
+    const answer = input.kind === "other" ? `(${input.label})` : text;
+    return { type: "answer", text: answer };
+  }
+
   // awaiting_region
   if (input.kind === "list" && input.id.startsWith(REGION_ROW_PREFIX)) {
     const regionId = input.id.slice(REGION_ROW_PREFIX.length);
@@ -245,9 +265,9 @@ export const DEFAULT_MESSAGES: BotMessages = {
 
 /** Menú por omisión (si la tabla bot_menu_options no existe o está vacía). */
 export const DEFAULT_OPTIONS: MenuOption[] = [
-  { id: "default-cotizar", title: "Cotizar proyecto", description: null, action: "ubicacion", reply: "¿En qué estado o ciudad se ubica su proyecto?", routingContactId: null, keywords: ["cotizar", "cotizacion", "precio", "presupuesto", "proyecto"] },
-  { id: "default-proveedor", title: "Soy proveedor", description: null, action: "registro", reply: "Gracias por su interés en colaborar con MAYA. El área de Compras ya tiene sus datos, revisará su propuesta y se pondrá en contacto con usted.", routingContactId: null, keywords: ["proveedor", "distribuidor", "fabricante", "ofrecemos"] },
-  { id: "default-otro", title: "Otro tema", description: null, action: "chat", reply: "Gracias. Un asesor de MAYA le escribirá en este mismo chat a la brevedad.", routingContactId: null, keywords: [] },
+  { id: "default-cotizar", title: "Cotizar proyecto", description: null, action: "ubicacion", reply: "¿En qué estado o ciudad se ubica su proyecto?", routingContactId: null, keywords: ["cotizar", "cotizacion", "precio", "presupuesto", "proyecto"], questions: [] },
+  { id: "default-proveedor", title: "Soy proveedor", description: null, action: "registro", reply: "Gracias por su interés en colaborar con MAYA. El área de Compras ya tiene sus datos, revisará su propuesta y se pondrá en contacto con usted.", routingContactId: null, keywords: ["proveedor", "distribuidor", "fabricante", "ofrecemos"], questions: [] },
+  { id: "default-otro", title: "Otro tema", description: null, action: "chat", reply: "Gracias. Un asesor de MAYA le escribirá en este mismo chat a la brevedad.", routingContactId: null, keywords: [], questions: [] },
 ];
 
 export type MenuOptionRow = {
@@ -258,8 +278,58 @@ export type MenuOptionRow = {
   reply: string;
   routing_contact_id: string | null;
   keywords: string[] | null;
+  questions?: unknown;
   is_active: boolean;
 };
+
+/** Preguntas válidas de una opción (clave conocida, sin repetir, texto 1–1024), máx. 3. */
+export function resolveQuestions(raw: unknown): MenuQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MenuQuestion[] = [];
+  for (const q of raw) {
+    const key = (q as { key?: unknown })?.key;
+    const text = typeof (q as { text?: unknown })?.text === "string" ? ((q as { text: string }).text).trim() : "";
+    if (typeof key !== "string" || !(QUESTION_KEYS as readonly string[]).includes(key)) continue;
+    if (!text || text.length > LIMITS.body || out.some((x) => x.key === key)) continue;
+    out.push({ key: key as QuestionKey, text });
+    if (out.length === MAX_QUESTIONS) break;
+  }
+  return out;
+}
+
+/** Lo que el bot guarda mientras hace las preguntas: a dónde va la solicitud y lo ya contestado. */
+export type PendingRequest = {
+  kind: "prospecto" | "area";
+  text: string;
+  profile: string | null;
+  menuOptionId: string | null;
+  regionId: string | null;
+  locationText: string | null;
+  suggestedId: string | null;
+  reason: string;
+};
+export type BotFlow = { pending: PendingRequest; questions: MenuQuestion[]; answers: Partial<Record<QuestionKey, string>> };
+
+/** Guarda la respuesta a la pregunta en curso. Devuelve la siguiente pregunta o null si ya terminó. */
+export function recordAnswer(flow: BotFlow, text: string): { flow: BotFlow; next: MenuQuestion | null } {
+  const current = flow.questions.find((q) => !(q.key in flow.answers));
+  if (!current) return { flow, next: null };
+  const clean = text.replace(/\s+/g, " ").trim().slice(0, MAX_ANSWER);
+  const answers = { ...flow.answers, [current.key]: clean || "—" };
+  const updated = { ...flow, answers };
+  return { flow: updated, next: flow.questions.find((q) => !(q.key in answers)) ?? null };
+}
+
+const ANSWER_LABEL: Record<QuestionKey, string> = {
+  nombre: "Nombre", empresa: "Empresa", ofrece: "Ofrece", origen: "Origen", necesidad: "Necesidad", material: "Material", correo: "Correo",
+};
+/** Resumen de una línea con lo que contestó la persona (para Solicitudes y el aviso al área). */
+export function answersSummary(flow: BotFlow): string {
+  return flow.questions
+    .filter((q) => flow.answers[q.key] && flow.answers[q.key] !== "—")
+    .map((q) => `${ANSWER_LABEL[q.key]}: ${flow.answers[q.key]}`)
+    .join(" · ");
+}
 
 const ACTIONS: MenuAction[] = ["ubicacion", "registro", "mensaje", "chat"];
 
@@ -276,6 +346,7 @@ export function resolveOptions(rows: MenuOptionRow[] | null | undefined): MenuOp
       reply: r.reply.trim(),
       routingContactId: r.routing_contact_id,
       keywords: r.keywords ?? [],
+      questions: resolveQuestions(r.questions),
     }));
   return out.length ? out : DEFAULT_OPTIONS;
 }

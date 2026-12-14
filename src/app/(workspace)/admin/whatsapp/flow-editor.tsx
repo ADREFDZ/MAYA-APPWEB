@@ -2,10 +2,10 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Textarea, useConfirm } from "@/components/ui";
-import { BOT_LIMITS, MAX_MENU_OPTIONS, MENU_ACTIONS, type MenuActionValue } from "@/lib/validation/bot";
+import { BOT_LIMITS, MAX_MENU_OPTIONS, MAX_QUESTIONS, MENU_ACTIONS, QUESTION_FIELDS, type MenuActionValue, type MenuQuestion, type QuestionKey } from "@/lib/validation/bot";
 import { updateBotMessage, type BotFormState } from "../bot-mensajes/actions";
 import { addOption, deleteOption, moveOption, saveOption, type FlowFormState } from "./actions";
-import { useTr } from "@/lib/i18n/client";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
 export type FlowOption = {
@@ -16,8 +16,12 @@ export type FlowOption = {
   reply: string;
   routing_contact_id: string | null;
   keywords: string[];
+  /** Preguntas abiertas antes de registrar la solicitud (solo prospecto y área). */
+  questions: MenuQuestion[];
   is_active: boolean;
 };
+
+const asksQuestions = (a: MenuActionValue) => a === "ubicacion" || a === "registro";
 
 export type FlowContact = { id: string; area: string; contact_name: string; has_whatsapp: boolean };
 
@@ -287,6 +291,16 @@ function OptionCard({
             />
           </Field>
 
+          {asksQuestions(option.action) && (
+            <QuestionsField
+              questions={option.questions}
+              action={option.action}
+              error={err("questions")}
+              onChange={(questions) => set({ questions })}
+            />
+          )}
+          <input type="hidden" name="questions" value={JSON.stringify(asksQuestions(option.action) ? option.questions : [])} />
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Descripción en la lista (opcional)")} htmlFor={id("desc")} error={err("description")} hint={tr("Solo se ve cuando el menú es lista. Máx. 72.")}>
               <Input
@@ -341,6 +355,60 @@ function OptionCard({
         </form>
       )}
     </Card>
+  );
+}
+
+/** Hasta 3 preguntas: qué dato se guarda y cómo lo pregunta el bot. */
+function QuestionsField({
+  questions,
+  action,
+  error,
+  onChange,
+}: {
+  questions: MenuQuestion[];
+  action: MenuActionValue;
+  error?: string;
+  onChange: (q: MenuQuestion[]) => void;
+}) {
+  const tr = useTr(WHATSAPP);
+  const tl = useTrLoose(WHATSAPP);
+  const used = new Set(questions.map((q) => q.key));
+  const free = QUESTION_FIELDS.find((f) => !used.has(f.key));
+  const update = (i: number, patch: Partial<MenuQuestion>) => onChange(questions.map((q, j) => (j === i ? { ...q, ...patch } : q)));
+
+  return (
+    <div className="space-y-3 rounded-xl border border-card-border p-4">
+      <div>
+        <p className="text-sm font-medium text-ink">{tr("Preguntas antes de registrar")}</p>
+        <p className="text-xs text-ink-muted">
+          {action === "ubicacion"
+            ? tr("Se hacen después de la ciudad. Las respuestas quedan en la solicitud y pasan al lead.")
+            : tr("Se hacen después de elegir la opción; al final se envía la respuesta de cierre. Las respuestas quedan en la solicitud.")}
+        </p>
+      </div>
+      {questions.map((q, i) => (
+        <div key={i} className="grid gap-2 sm:grid-cols-[160px_1fr_auto] sm:items-start">
+          <Select aria-label={tr("Dato que se guarda")} value={q.key} onChange={(e) => update(i, { key: e.target.value as QuestionKey })} className="h-10">
+            {QUESTION_FIELDS.filter((f) => f.key === q.key || !used.has(f.key)).map((f) => (
+              <option key={f.key} value={f.key}>
+                {tl(f.label)}
+              </option>
+            ))}
+          </Select>
+          <Input aria-label={tr("Pregunta")} value={q.text} maxLength={BOT_LIMITS.body} onChange={(e) => update(i, { text: e.target.value })} className="h-10" />
+          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(questions.filter((_, j) => j !== i))}>
+            {tr("Quitar")}
+          </Button>
+        </div>
+      ))}
+      {questions.length === 0 && <p className="text-xs text-ink-muted">{tr("Sin preguntas: la solicitud se registra solo con nombre y teléfono.")}</p>}
+      {questions.length < MAX_QUESTIONS && free && (
+        <Button type="button" size="sm" variant="secondary" onClick={() => onChange([...questions, { key: free.key, text: "" }])}>
+          {tr("Agregar pregunta")}
+        </Button>
+      )}
+      {error && <p className="text-xs text-danger">{error}</p>}
+    </div>
   );
 }
 
@@ -413,10 +481,12 @@ function PhonePreview({
         {selected && (
           <>
             <Bubble from="client">{selected.title}</Bubble>
+            {selected.action === "registro" && <PreviewQuestions questions={selected.questions} />}
             <Bubble>{reply || "—"}</Bubble>
             {selected.action === "ubicacion" && (
               <>
                 <Bubble from="client">León, Guanajuato</Bubble>
+                <PreviewQuestions questions={selected.questions} />
                 <Bubble>{closing || "—"}</Bubble>
                 <p className="pt-1 text-center text-[11px] text-ink-muted">{tr("Queda en «Solicitudes» con el vendedor sugerido de esa región.")}</p>
               </>
@@ -432,6 +502,22 @@ function PhonePreview({
         {options.length === 0 && <p className="text-center text-xs text-ink-muted">{tr("No hay opciones activas.")}</p>}
       </div>
     </div>
+  );
+}
+
+function PreviewQuestions({ questions }: { questions: MenuQuestion[] }) {
+  const tr = useTr(WHATSAPP);
+  return (
+    <>
+      {questions.map((q, i) => (
+        <div key={i} className="space-y-2">
+          <Bubble>{q.text || "—"}</Bubble>
+          <Bubble from="client">
+            <span className="italic opacity-70">{tr("(respuesta)")}</span>
+          </Bubble>
+        </div>
+      ))}
+    </>
   );
 }
 

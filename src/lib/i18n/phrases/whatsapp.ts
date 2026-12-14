@@ -390,4 +390,12 @@ export const WHATSAPP = definePhrases({
   "De dónde son": "Where they are from",
   "Sitio web o catálogo": "Website or catalog",
   "Ver datos": "See details",
+  "Preguntas antes de registrar": "Questions before registering",
+  "Se hacen después de la ciudad. Las respuestas quedan en la solicitud y pasan al lead.": "Asked after the city. Answers are saved on the request and passed to the lead.",
+  "Se hacen después de elegir la opción; al final se envía la respuesta de cierre. Las respuestas quedan en la solicitud.": "Asked after the option is picked; the closing reply is sent at the end. Answers are saved on the request.",
+  "Dato que se guarda": "Field saved",
+  "Pregunta": "Question",
+  "Sin preguntas: la solicitud se registra solo con nombre y teléfono.": "No questions: the request is saved with name and phone only.",
+  "Agregar pregunta": "Add question",
+  "(respuesta)": "(answer)",
 });

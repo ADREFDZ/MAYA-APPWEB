@@ -20,14 +20,17 @@ import {
   PAUSE_DAYS,
   REGION_DESCRIPTIONS,
   REGION_ROW_PREFIX,
+  answersSummary,
   decide,
   isWithinHours,
   menuMode,
   normalizeText,
+  recordAnswer,
   resolveMessages,
   resolveOptions,
   waIdToE164,
   type BotMessageRow,
+  type BotFlow,
   type BotMessages,
   type BotStep,
   type BusinessHours,
@@ -35,6 +38,7 @@ import {
   type Inbound,
   type MenuOption,
   type MenuOptionRow,
+  type PendingRequest,
   type RegionAlias,
   type RegionOption,
 } from "./flow.ts";
@@ -504,7 +508,7 @@ function describeInbound(i: Inbound, m?: MetaMessage): string {
 // ---------------------------------------------------------------------------
 type BotSettings = { timezone: string; hours_enabled: boolean; hours: BusinessHours; pause_days: number };
 type Ctx = { messages: BotMessages; settings: BotSettings; regions: RegionOption[]; options: MenuOption[] };
-type ConversationRow = { id: string; status: string; location_text: string | null; menu_option_id: string | null };
+type ConversationRow = { id: string; status: string; location_text: string | null; menu_option_id: string | null; bot_flow?: unknown };
 
 async function processMessage(item: Stored) {
   const [{ data: conv, error }, { data: aliasRows }, { data: regionRows }, { data: msgRows }, { data: settingsRow }, { data: optionRows }] = await Promise.all([
@@ -513,7 +517,7 @@ async function processMessage(item: Stored) {
     db.from("sales_regions").select("id, name").order("name"),
     db.from("bot_messages").select("key, body, buttons, list_button, is_active"),
     db.from("bot_settings").select("timezone, hours_enabled, hours, pause_days").eq("id", 1).maybeSingle(),
-    db.from("bot_menu_options").select("id, title, description, action, reply, routing_contact_id, keywords, is_active").order("position"),
+    db.from("bot_menu_options").select("id, title, description, action, reply, routing_contact_id, keywords, questions, is_active").order("position"),
   ]);
   if (error) throw error;
 
@@ -533,7 +537,7 @@ async function processMessage(item: Stored) {
   // Solo en el número de prueba: "reiniciar" vuelve a empezar la conversación.
   const state = { step: conv.bot_step as BotStep, pausedUntil: conv.bot_paused_until ? new Date(conv.bot_paused_until) : null };
   if (item.isTest && item.inbound.kind === "text" && normalizeText(item.inbound.text) === "reiniciar") {
-    await updateConversation(conv.id, { status: "bot", bot_step: "start", intent: null, menu_option_id: null, bot_paused_until: null });
+    await updateConversation(conv.id, { status: "bot", bot_step: "start", intent: null, menu_option_id: null, bot_paused_until: null, bot_flow: null });
     state.step = "start";
     state.pausedUntil = null;
     conv.status = "bot";
@@ -619,12 +623,14 @@ async function execute(item: Stored, conv: ConversationRow, d: Decision, ctx: Ct
       }
       // registro: para un área o responsable fijo (p. ej. Compras). No se comparte ningún número.
       const rc = o.routingContactId ? await findContactById(o.routingContactId) : await findComprasContact();
-      await closeWithRequest(item, conv, ctx, {
+      await closeOrAsk(item, conv, ctx, o, {
         kind: "area",
         text: o.reply,
         profile: o.title,
         menuOptionId: optionId,
-        suggested: rc,
+        regionId: null,
+        locationText: null,
+        suggestedId: rc?.id ?? null,
         reason: `Opción «${o.title}»`,
       });
       return;
@@ -656,16 +662,34 @@ async function execute(item: Stored, conv: ConversationRow, d: Decision, ctx: Ct
       // Prospecto: se registra con el vendedor sugerido por región; el administrador lo asigna.
       const rc = d.regionId ? await findRegionContact(d.regionId) : null;
       const option = ctx.options.find((o) => o.id === conv.menu_option_id) ?? null;
-      await closeWithRequest(item, conv, ctx, {
+      await closeOrAsk(item, conv, ctx, option, {
         kind: "prospecto",
         text: m.registro_prospecto.body,
         profile: option?.title ?? null,
         menuOptionId: conv.menu_option_id,
         regionId: d.regionId ?? null,
         locationText: d.locationText ?? conv.location_text ?? null,
-        suggested: rc,
+        suggestedId: rc?.id ?? null,
         reason: d.reason,
       });
+      return;
+    }
+
+    case "answer": {
+      const flow = parseFlow(conv.bot_flow);
+      if (!flow) {
+        // Sin preguntas pendientes (p. ej. se editó el menú): se vuelve a ofrecer el menú.
+        await sendMenu(item, ctx, m.menu_repetir.body);
+        await updateConversation(conv.id, { status: "bot", bot_step: "awaiting_intent", bot_flow: null });
+        return;
+      }
+      const { flow: updated, next } = recordAnswer(flow, d.text);
+      if (next) {
+        await sendText(item, next.text);
+        await updateConversation(conv.id, { bot_flow: updated });
+        return;
+      }
+      await closePending(item, conv, ctx, updated);
       return;
     }
 
@@ -681,6 +705,48 @@ async function execute(item: Stored, conv: ConversationRow, d: Decision, ctx: Ct
       });
       return;
   }
+}
+
+/** Si la opción tiene preguntas, hace la primera y espera; si no, registra la solicitud de una vez. */
+async function closeOrAsk(item: Stored, conv: ConversationRow, ctx: Ctx, option: MenuOption | null, pending: PendingRequest) {
+  const questions = option?.questions ?? [];
+  if (questions.length === 0) return closePending(item, conv, ctx, { pending, questions: [], answers: {} });
+  const flow: BotFlow = { pending, questions, answers: {} };
+  await sendText(item, questions[0].text);
+  await updateConversation(conv.id, {
+    status: "bot",
+    bot_step: "awaiting_answer",
+    bot_flow: flow,
+    menu_option_id: pending.menuOptionId,
+    location_text: pending.locationText ?? conv.location_text ?? null,
+    bot_paused_until: null,
+  });
+}
+
+async function closePending(item: Stored, conv: ConversationRow, ctx: Ctx, flow: BotFlow) {
+  const p = flow.pending;
+  const suggested = p.suggestedId ? await findContactById(p.suggestedId) : null;
+  const data = Object.fromEntries(Object.entries(flow.answers).filter(([, v]) => v && v !== "—"));
+  await closeWithRequest(item, conv, ctx, {
+    kind: p.kind,
+    text: p.text,
+    profile: p.profile,
+    menuOptionId: p.menuOptionId,
+    regionId: p.regionId,
+    locationText: p.locationText,
+    suggested,
+    reason: p.reason,
+    data,
+    summary: answersSummary(flow) || null,
+  });
+}
+
+/** bot_flow guardado en la conversación → BotFlow, o null si no es válido. */
+function parseFlow(raw: unknown): BotFlow | null {
+  const f = raw as BotFlow | null;
+  if (!f || typeof f !== "object" || !f.pending || !Array.isArray(f.questions) || typeof f.answers !== "object" || !f.answers) return null;
+  if (f.pending.kind !== "prospecto" && f.pending.kind !== "area") return null;
+  return f;
 }
 
 /** Menú de bienvenida: hasta 3 opciones como botones; de 4 a 10, como lista. */
@@ -727,6 +793,9 @@ type RequestInput = {
   suggested?: RoutingContact | null;
   reason: string;
   human?: boolean;
+  /** Respuestas a las preguntas del menú (mismas claves que el asistente). */
+  data?: Record<string, string>;
+  summary?: string | null;
 };
 
 /**
@@ -747,12 +816,15 @@ async function closeWithRequest(item: Stored, conv: ConversationRow, ctx: Ctx, r
     location_text: r.locationText ?? null,
     region_id: r.regionId ?? null,
     suggested_contact_id: r.suggested?.id ?? null,
+    summary: r.summary ?? null,
+    details: r.data && Object.keys(r.data).length ? { data: r.data } : null,
   });
   if (error) console.error("whatsapp-webhook: no se pudo registrar la solicitud", error);
 
   await updateConversation(conv.id, {
     status: r.human ? "human" : "routed",
     bot_step: "done",
+    bot_flow: null,
     menu_option_id: r.menuOptionId,
     region_id: r.regionId ?? null,
     location_text: r.locationText ?? conv.location_text ?? null,

@@ -16,6 +16,10 @@ import {
   selectOption,
   waIdToE164,
   wantsHuman,
+  answersSummary,
+  recordAnswer,
+  resolveQuestions,
+  type BotFlow,
   type BusinessHours,
   type ConversationState,
   type MenuOption,
@@ -82,10 +86,10 @@ describe("matchRegion", () => {
 });
 
 const options: MenuOption[] = [
-  { id: "a1", title: "Cotizar proyecto", description: null, action: "ubicacion", reply: "¿Dónde?", routingContactId: null, keywords: ["cotizar", "precio", "marmol"] },
-  { id: "b2", title: "Soy proveedor", description: null, action: "registro", reply: "Compras", routingContactId: "rc-compras", keywords: ["proveedor", "fabricantes", "ofrecer"] },
-  { id: "c3", title: "Showroom", description: "Dirección y horario", action: "mensaje", reply: "Estamos en León", routingContactId: null, keywords: ["direccion", "ubicados"] },
-  { id: "d4", title: "Otro tema", description: null, action: "chat", reply: "Un asesor le escribe", routingContactId: null, keywords: [] },
+  { id: "a1", title: "Cotizar proyecto", description: null, action: "ubicacion", reply: "¿Dónde?", routingContactId: null, keywords: ["cotizar", "precio", "marmol"], questions: [] },
+  { id: "b2", title: "Soy proveedor", description: null, action: "registro", reply: "Compras", routingContactId: "rc-compras", keywords: ["proveedor", "fabricantes", "ofrecer"], questions: [] },
+  { id: "c3", title: "Showroom", description: "Dirección y horario", action: "mensaje", reply: "Estamos en León", routingContactId: null, keywords: ["direccion", "ubicados"], questions: [] },
+  { id: "d4", title: "Otro tema", description: null, action: "chat", reply: "Un asesor le escribe", routingContactId: null, keywords: [], questions: [] },
 ];
 
 describe("selectOption", () => {
@@ -208,5 +212,49 @@ describe("horario", () => {
     expect(isWithinHours({ ...hours }, tz, new Date("2026-11-10T01:00:00Z"))).toBe(false); // lunes 19:00
     expect(isWithinHours({ ...hours }, tz, new Date("2026-11-10T16:00:00Z"))).toBe(false); // martes cerrado
     expect(isWithinHours({ ...hours }, tz, new Date("2026-11-14T19:30:00Z"))).toBe(true); // sábado 13:30
+  });
+});
+
+describe("preguntas del menú", () => {
+  it("acepta solo claves conocidas, sin repetir y máximo 3", () => {
+    const q = resolveQuestions([
+      { key: "empresa", text: " ¿Empresa? " },
+      { key: "hack", text: "x" },
+      { key: "empresa", text: "otra" },
+      { key: "ofrece", text: "" },
+      { key: "ofrece", text: "¿Qué ofrece?" },
+      { key: "origen", text: "¿De dónde?" },
+      { key: "correo", text: "¿Correo?" },
+    ]);
+    expect(q).toEqual([
+      { key: "empresa", text: "¿Empresa?" },
+      { key: "ofrece", text: "¿Qué ofrece?" },
+      { key: "origen", text: "¿De dónde?" },
+    ]);
+    expect(resolveQuestions(null)).toEqual([]);
+    expect(resolveQuestions("x")).toEqual([]);
+  });
+
+  it("guarda cada respuesta en orden y avisa cuando terminó", () => {
+    const flow: BotFlow = {
+      pending: { kind: "area", text: "Gracias", profile: "Proveedor", menuOptionId: null, regionId: null, locationText: null, suggestedId: null, reason: "r" },
+      questions: [{ key: "empresa", text: "¿Empresa?" }, { key: "ofrece", text: "¿Qué ofrece?" }],
+      answers: {},
+    };
+    const a = recordAnswer(flow, "  Mármoles   del Norte ");
+    expect(a.flow.answers).toEqual({ empresa: "Mármoles del Norte" });
+    expect(a.next?.key).toBe("ofrece");
+    const b = recordAnswer(a.flow, "x".repeat(400));
+    expect(b.next).toBeNull();
+    expect(b.flow.answers.ofrece).toHaveLength(300);
+    expect(answersSummary({ ...b.flow, answers: { empresa: "MN", ofrece: "Ónix" } })).toBe("Empresa: MN · Ofrece: Ónix");
+  });
+
+  it("en espera de respuesta, el texto es la respuesta y otra opción cambia de rumbo", () => {
+    const st: ConversationState = { step: "awaiting_answer", pausedUntil: null };
+    expect(decide(st, { kind: "text", text: "Granitos SA" }, [], [], options)).toEqual({ type: "answer", text: "Granitos SA" });
+    expect(decide(st, { kind: "other", label: "documento" }, [], [], options)).toEqual({ type: "answer", text: "(documento)" });
+    const d = decide(st, { kind: "button", id: `${OPTION_ID_PREFIX}d4`, title: "Otro tema" }, [], [], options);
+    expect(d.type).toBe("option");
   });
 });
