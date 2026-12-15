@@ -6,6 +6,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
 import { AuthCard } from "@/components/security/auth-card";
 import { TotpVerify } from "@/components/security/totp-verify";
+import { ToastProvider } from "@/components/ui/toast";
 
 export async function generateMetadata() {
   return { title: (await getTr(PROFILE))("Verificación") };
@@ -17,20 +18,23 @@ export default async function VerificarPage() {
   if (!needsMfaCode(user.mfa)) redirect("/");
   return (
     <I18nProvider locale={locale}>
-      <AuthCard
-        eyebrow="MAYA"
-        title={tr("Verificación en dos pasos")}
-        description={tr("Escribe el código de tu app de verificación para terminar de entrar.")}
-        footer={
-          <form action="/auth/signout" method="post" className="text-center">
-            <button type="submit" className="text-xs text-ink-muted underline-offset-2 hover:underline">
-              {tr("Entrar con otra cuenta")}
-            </button>
-          </form>
-        }
-      >
-        <TotpVerify />
-      </AuthCard>
+      <ToastProvider>
+        <AuthCard
+          side={{ eyebrow: tr("Verificación"), title: tr("Un paso más para entrar.") }}
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
+              <span>{tr("¿Perdiste tu celular? Pide a administración que restablezca tu verificación.")}</span>
+              <form action="/auth/signout" method="post">
+                <button type="submit" className="underline-offset-2 hover:text-ink hover:underline">
+                  {tr("Entrar con otra cuenta")}
+                </button>
+              </form>
+            </div>
+          }
+        >
+          <TotpVerify firstName={user.fullName.split(" ")[0] ?? ""} />
+        </AuthCard>
+      </ToastProvider>
     </I18nProvider>
   );
 }
