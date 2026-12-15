@@ -66,3 +66,15 @@ describe("periodos", () => {
     expect(nextToClose("2026-11-01", "2026-12-01", new Set(["2026-11-01"]))).toBe("2026-12-01");
   });
 });
+
+describe("diferencia cambiaria", () => {
+  it("la utilidad va en abonos y la pérdida en cargos", () => {
+    const base = [
+      { side: "cargo" as const, account_code: "2107-000-000", amount_key: "base_aplicada" as const, aux_kind: "pedido" as const, fx_basis: "origen" as const },
+      { side: "abono" as const, account_code: "1103-000-000", amount_key: "total_aplicado" as const, aux_kind: "cliente" as const },
+    ];
+    expect(ruleProblems([...base, { side: "abono", account_code: "4004-000-000", amount_key: "utilidad_cambiaria", aux_kind: "ninguno" }])).toEqual([]);
+    expect(ruleProblems([...base, { side: "cargo", account_code: "4004-000-000", amount_key: "utilidad_cambiaria", aux_kind: "ninguno" }]))
+      .toContain("La utilidad cambiaria va en abonos y la pérdida cambiaria en cargos.");
+  });
+});

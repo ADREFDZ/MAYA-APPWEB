@@ -7,8 +7,8 @@ import { useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
 import {
-  AMOUNT_KEYS, AMOUNT_LABEL, AUX_KINDS, AUX_LABEL, DATE_BASIS_LABEL, GROUP_LABEL, RULE_GROUPS, STATUS_LABEL,
-  previewRule, ruleProblems, sampleFor, type AmountKey, type AuxKind, type RuleLine, type RuleStatus, type Side,
+  AMOUNT_KEYS, AMOUNT_LABEL, AUTO_KEYS, AUX_KINDS, AUX_LABEL, DATE_BASIS_LABEL, FX_BASES, FX_BASIS_LABEL, GROUP_LABEL, RULE_GROUPS, STATUS_LABEL,
+  previewRule, ruleProblems, sampleFor, type AmountKey, type AuxKind, type FxBasis, type RuleLine, type RuleStatus, type Side,
 } from "@/lib/erp/accounting";
 import { saveRule, setStrictMode, validateRule } from "../actions";
 import { money, type RuleLineRow, type RuleRow } from "../shared";
@@ -107,7 +107,7 @@ export function RulesView({ rules, lines, accounts, strict, canEdit, initialCode
 
 type Draft = RuleLine & { key: string };
 let seq = 0;
-const toDraft = (l: Partial<RuleLine>): Draft => ({ side: l.side ?? "cargo", account_code: l.account_code ?? "", account_code_usd: l.account_code_usd ?? null, amount_key: l.amount_key ?? "total", aux_kind: l.aux_kind ?? "ninguno", key: `l${++seq}` });
+const toDraft = (l: Partial<RuleLine>): Draft => ({ side: l.side ?? "cargo", account_code: l.account_code ?? "", account_code_usd: l.account_code_usd ?? null, amount_key: l.amount_key ?? "total", aux_kind: l.aux_kind ?? "ninguno", fx_basis: l.fx_basis ?? "documento", key: `l${++seq}` });
 
 function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleRow; initial: RuleLineRow[]; accounts: AccountOption[]; canEdit: boolean; onDirty: (d: boolean) => void }) {
   const tr = useTr(ERP_ACCOUNTING);
@@ -163,9 +163,12 @@ function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleR
                     {tl(AMOUNT_LABEL[r.amount_key])}
                     {r.aux_kind !== "ninguno" && <> · {tr("auxiliar:")} {tl(AUX_LABEL[r.aux_kind]).toLowerCase()}</>}
                     {r.account_code_usd && <> · {tr("en USD:")} {r.account_code_usd}</>}
+                    {r.fx_basis === "origen" && <> · {tr("al tipo de cambio de origen")}</>}
                   </span>
                 </span>
-                <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{money(amountOf(r.key))}</span>
+                {AUTO_KEYS.includes(r.amount_key)
+                  ? <span className="shrink-0 text-xs text-ink-muted">{tr("La calcula el sistema")}</span>
+                  : <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{money(amountOf(r.key))}</span>}
               </button>
               {editing === r.key && canEdit && (
                 <LineForm row={r} accounts={accounts} onChange={(p) => update(r.key, p)} onRemove={() => { touch(rows.filter((x) => x.key !== r.key)); setEditing(null); }} onDone={() => setEditing(null)} />
@@ -193,6 +196,8 @@ function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleR
       </p>
       <h2 className="mt-1 text-2xl font-medium text-ink">{tl(rule.name)}</h2>
       <p className="mt-1 text-sm text-ink-muted">{tl(rule.trigger_text)} {tr("Fecha contable:")} {tl(DATE_BASIS_LABEL[rule.date_basis] ?? rule.date_basis)}.</p>
+      {rule.cfdi_relation && <p className="mt-1 text-sm text-ink-muted">{tr("Pide el CFDI relacionado (relación {r}); sin él, el movimiento queda pendiente.", { r: rule.cfdi_relation })}</p>}
+      {rows.some((r) => AUTO_KEYS.includes(r.amount_key)) && <p className="mt-1 text-sm text-ink-muted">{tr("En dólares, la diferencia entre el tipo de cambio de origen y el del movimiento va sola a la utilidad o pérdida cambiaria.")}</p>}
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">{column("cargo")}{column("abono")}</div>
 
@@ -200,7 +205,7 @@ function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleR
         {rows.length === 0 ? tr("Sin renglones: este movimiento todavía no genera póliza.") : preview.balanced ? `✓ ${tr("Cuadra con el ejemplo del plan.")}` : tr("No cuadra con el ejemplo del plan; revisa los importes.")}
       </p>
       {problems.length > 0 && <p className="mt-1 text-xs text-danger">{problems.map((p) => tl(p)).join(" ")}</p>}
-      {canEdit && <p className="mt-1 text-xs text-ink-muted">{tr("Toca un renglón para cambiar su cuenta, qué importe toma, el auxiliar o la cuenta si es USD.")}</p>}
+      {canEdit && <p className="mt-1 text-xs text-ink-muted">{tr("Toca un renglón para cambiar su cuenta, qué importe toma, el auxiliar, la cuenta si es USD o su tipo de cambio.")}</p>}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => setShowNotes((v) => !v)} aria-expanded={showNotes} className="text-sm text-ink-muted hover:text-ink">
@@ -250,6 +255,11 @@ function LineForm({ row, accounts, onChange, onRemove, onDone }: { row: Draft; a
       </Field>
       <Field label={tr("Si es USD")} htmlFor={`${id}-usd`}>
         <Combobox label={tr("Si es USD")} value={row.account_code_usd ?? ""} options={usdOpts} onChange={(v) => onChange({ account_code_usd: v || null })} />
+      </Field>
+      <Field label={tr("Tipo de cambio")} htmlFor={`${id}-fx`} className="sm:col-span-2">
+        <Select id={`${id}-fx`} value={row.fx_basis ?? "documento"} disabled={AUTO_KEYS.includes(row.amount_key)} onChange={(e) => onChange({ fx_basis: e.target.value as FxBasis })}>
+          {FX_BASES.map((k) => <option key={k} value={k}>{tl(FX_BASIS_LABEL[k])}</option>)}
+        </Select>
       </Field>
       <div className="flex justify-between sm:col-span-2">
         <Button size="sm" variant="ghost" onClick={onRemove}>{tr("Quitar renglón")}</Button>

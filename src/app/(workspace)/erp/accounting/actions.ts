@@ -44,6 +44,7 @@ const ruleLine = z.object({
   account_code_usd: code.nullable().optional(),
   amount_key: z.enum(AMOUNT_KEYS as [string, ...string[]]),
   aux_kind: z.enum(AUX_KINDS as [string, ...string[]]),
+  fx_basis: z.enum(["documento", "origen"]).default("documento"),
 });
 
 export async function saveRule(ruleCode: string, lines: unknown, notes: string): Promise<AccResult> {

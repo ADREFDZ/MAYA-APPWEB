@@ -30,10 +30,12 @@ export default async function ErpCatalogsPage({ searchParams }: { searchParams: 
         .limit(c.table === "exchange_rates" ? 60 : 500),
     ),
   );
-  const [branches, warehouses, currencies] = await Promise.all([
+  const [branches, warehouses, currencies, accAccounts] = await Promise.all([
     supabase.from("branches").select("id, name").order("name"),
     supabase.from("warehouses").select("id, code, name").order("code"),
     supabase.from("currencies").select("code, name").neq("code", "MXN").order("code"),
+    // Cuentas contables para los motivos de ajuste (solo las que aceptan movimientos; sin permiso de contabilidad llega vacío).
+    supabase.from("acc_accounts").select("code, name").eq("accepts_entries", true).eq("is_active", true).order("code"),
   ]);
 
   const data = Object.fromEntries(CATALOGS.map((c, i) => [c.table, (results[i].data ?? []) as Record<string, unknown>[]]));
@@ -41,6 +43,7 @@ export default async function ErpCatalogsPage({ searchParams }: { searchParams: 
     branch_id: (branches.data ?? []).map((b) => ({ value: b.id as string, label: b.name as string })),
     warehouse_id: (warehouses.data ?? []).map((w) => ({ value: w.id as string, label: `${w.code} · ${w.name}` })),
     currency_code: (currencies.data ?? []).map((c) => ({ value: c.code as string, label: `${c.code} · ${c.name}` })),
+    account_code: (accAccounts.data ?? []).map((a) => ({ value: a.code as string, label: `${a.code} · ${a.name}` })),
   };
   const editable = Object.fromEntries(CATALOGS.map((c) => [c.table, c.editors.some((p) => user.permissions.has(p))]));
 

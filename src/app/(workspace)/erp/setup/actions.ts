@@ -83,6 +83,11 @@ export async function saveCatalogRow(
     selectOptions.currency_code = (data ?? []).map((c) => c.code as string);
   }
 
+  if (def.columns.some((c) => c.key === "account_code")) {
+    const { data } = await supabase.from("acc_accounts").select("code").eq("accepts_entries", true).eq("is_active", true);
+    selectOptions.account_code = (data ?? []).map((a) => a.code as string);
+  }
+
   const parsed = rowSchema(def, mode, selectOptions).safeParse(values);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
   const row: Record<string, unknown> = { ...parsed.data };

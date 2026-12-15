@@ -1,4 +1,4 @@
-import type { AccountClass, AmountKey, AuxKind, RuleGroup, RuleStatus, Side } from "@/lib/erp/accounting";
+import type { AccountClass, AmountKey, AuxKind, FxBasis, RuleGroup, RuleStatus, Side } from "@/lib/erp/accounting";
 
 export type AccountRow = {
   code: string; name: string; parent_code: string | null; class: AccountClass; nature: "deudora" | "acreedora";
@@ -8,12 +8,12 @@ export const ACCOUNT_FIELDS = "code, name, parent_code, class, nature, currency_
 
 export type RuleRow = {
   code: string; grp: RuleGroup; name: string; trigger_text: string; date_basis: string; status: RuleStatus; notes: string;
-  position: number; validated_at: string | null; updated_at: string;
+  position: number; validated_at: string | null; updated_at: string; cfdi_relation: string | null;
 };
-export const RULE_FIELDS = "code, grp, name, trigger_text, date_basis, status, notes, position, validated_at, updated_at";
+export const RULE_FIELDS = "code, grp, name, trigger_text, date_basis, status, notes, position, validated_at, updated_at, cfdi_relation";
 
-export type RuleLineRow = { id: string; rule_code: string; position: number; side: Side; account_code: string; account_code_usd: string | null; amount_key: AmountKey; aux_kind: AuxKind };
-export const RULE_LINE_FIELDS = "id, rule_code, position, side, account_code, account_code_usd, amount_key, aux_kind";
+export type RuleLineRow = { id: string; rule_code: string; position: number; side: Side; account_code: string; account_code_usd: string | null; amount_key: AmountKey; aux_kind: AuxKind; fx_basis: FxBasis };
+export const RULE_LINE_FIELDS = "id, rule_code, position, side, account_code, account_code_usd, amount_key, aux_kind, fx_basis";
 
 export type EntryRow = {
   id: string; folio: string; entry_date: string; period: string; origin: "regla" | "manual" | "reversa"; rule_code: string | null;

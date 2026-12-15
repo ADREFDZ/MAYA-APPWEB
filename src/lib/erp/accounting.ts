@@ -7,7 +7,9 @@ export type Side = "cargo" | "abono";
 export type AmountKey =
   | "total" | "base" | "iva" | "descuento" | "costo" | "gastos" | "base_aplicada" | "iva_aplicado" | "total_aplicado"
   | "utilidad_cambiaria" | "perdida_cambiaria";
-export type AuxKind = "ninguno" | "cliente" | "proveedor" | "pedido" | "placa" | "banco" | "sipl";
+export type AuxKind = "ninguno" | "cliente" | "proveedor" | "pedido" | "placa" | "banco" | "sipl" | "motivo";
+/** documento = tipo de cambio del movimiento; origen = el del documento que se aplica o cobra (anticipo, factura). */
+export type FxBasis = "documento" | "origen";
 export type RuleStatus = "sin_regla" | "por_validar" | "validada";
 export type RuleGroup = "ventas" | "compras" | "inventario" | "bancos";
 export type AccountClass = "activo" | "pasivo" | "capital" | "ingreso" | "costo" | "gasto" | "orden";
@@ -18,8 +20,12 @@ export const AMOUNT_LABEL: Record<AmountKey, string> = {
   base_aplicada: "Base aplicada del anticipo", iva_aplicado: "IVA aplicado del anticipo", total_aplicado: "Total aplicado del anticipo",
   utilidad_cambiaria: "Utilidad cambiaria", perdida_cambiaria: "Pérdida cambiaria",
 };
-export const AUX_KINDS: AuxKind[] = ["ninguno", "cliente", "proveedor", "pedido", "placa", "banco", "sipl"];
-export const AUX_LABEL: Record<AuxKind, string> = { ninguno: "—", cliente: "Cliente", proveedor: "Proveedor", pedido: "Pedido", placa: "Placa", banco: "Banco", sipl: "SIPL" };
+export const AUX_KINDS: AuxKind[] = ["ninguno", "cliente", "proveedor", "pedido", "placa", "banco", "sipl", "motivo"];
+export const AUX_LABEL: Record<AuxKind, string> = { ninguno: "—", cliente: "Cliente", proveedor: "Proveedor", pedido: "Pedido", placa: "Placa", banco: "Banco", sipl: "SIPL", motivo: "Motivo" };
+export const FX_BASES: FxBasis[] = ["documento", "origen"];
+export const FX_BASIS_LABEL: Record<FxBasis, string> = { documento: "Del movimiento", origen: "De origen (anticipo o factura)" };
+/** Importes que no se capturan: el motor pone ahí la diferencia cambiaria. */
+export const AUTO_KEYS: AmountKey[] = ["utilidad_cambiaria", "perdida_cambiaria"];
 export const RULE_GROUPS: RuleGroup[] = ["ventas", "compras", "inventario", "bancos"];
 export const GROUP_LABEL: Record<RuleGroup, string> = { ventas: "Ventas", compras: "Compras", inventario: "Inventario", bancos: "Bancos" };
 export const STATUS_LABEL: Record<RuleStatus, string> = { sin_regla: "Sin regla", por_validar: "Por validar", validada: "Validada" };
@@ -39,9 +45,10 @@ export const SAMPLE_BY_RULE: Partial<Record<string, Partial<Record<AmountKey, nu
   V7: { total: 11600, base: 10000, iva: 1600 },
   C5: { costo: 280000, base: 250000, gastos: 30000 },
   B2: { total: 116, base: 100, iva: 16 },
+  C8: { total: 30000, costo: 20000 },
 };
 
-export type RuleLine = { side: Side; account_code: string; account_code_usd?: string | null; amount_key: AmountKey; aux_kind: AuxKind };
+export type RuleLine = { side: Side; account_code: string; account_code_usd?: string | null; amount_key: AmountKey; aux_kind: AuxKind; fx_basis?: FxBasis };
 
 /** Prueba una regla con importes de ejemplo: cuánto suma cada lado y si cuadra. */
 export function previewRule(lines: RuleLine[], amounts: Partial<Record<AmountKey, number>>) {
@@ -64,6 +71,8 @@ export function ruleProblems(lines: RuleLine[]): string[] {
   if (lines.length > 20) out.push("Máximo 20 renglones.");
   if (lines.some((l) => !l.account_code)) out.push("Elige la cuenta de cada renglón.");
   if (lines.length && (!lines.some((l) => l.side === "cargo") || !lines.some((l) => l.side === "abono"))) out.push("La regla necesita al menos un cargo y un abono.");
+  if (lines.some((l) => (l.amount_key === "utilidad_cambiaria" && l.side !== "abono") || (l.amount_key === "perdida_cambiaria" && l.side !== "cargo")))
+    out.push("La utilidad cambiaria va en abonos y la pérdida cambiaria en cargos.");
   return out;
 }
 
