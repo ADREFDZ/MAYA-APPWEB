@@ -134,7 +134,7 @@ export default async function PerfilPage() {
 
         <div className="space-y-6">
           <Section id="informacion" title={tr("Información personal")} description={tr("Así te ve tu equipo en la app.")}>
-            <Row title={tr("Nombre y contacto")} hint={tr("Tu correo lo cambia administración.")}>
+            <Row title={tr("Nombre y contacto")}>
               <ProfileForm fullName={user.fullName} phone={user.phone} email={user.email} />
             </Row>
             {responsibleFor && (

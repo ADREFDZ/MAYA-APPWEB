@@ -15,16 +15,24 @@ import { setMySound } from "./actions";
 export function SectionNav({ sections }: { sections: { id: string; label: string }[] }) {
   const [active, setActive] = useState(sections[0]?.id);
   useEffect(() => {
-    const els = sections.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e);
-    const io = new IntersectionObserver(
-      (entries) => {
-        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (top) setActive(top.target.id);
-      },
-      { rootMargin: "-10% 0px -60% 0px" },
-    );
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    // La sección activa es la última cuyo inicio ya pasó el primer tercio de la pantalla (al llegar al final, la última).
+    const update = () => {
+      let current = sections[0]?.id;
+      for (const s of sections) {
+        const el = document.getElementById(s.id);
+        if (el && el.getBoundingClientRect().top < window.innerHeight * 0.33) current = s.id;
+      }
+      const last = document.getElementById(sections[sections.length - 1]?.id ?? "");
+      if (last && last.getBoundingClientRect().bottom <= window.innerHeight + 4) current = last.id;
+      setActive(current);
+    };
+    update();
+    document.addEventListener("scroll", update, { capture: true, passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("scroll", update, { capture: true });
+      window.removeEventListener("resize", update);
+    };
   }, [sections]);
   return (
     <nav className="-mx-1 flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:mx-0 lg:flex-col" aria-label="Secciones">
