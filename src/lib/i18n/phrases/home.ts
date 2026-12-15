@@ -88,4 +88,13 @@ export const HOME = definePhrases({
   "Ver el plan del ERP →": "View the ERP plan →",
   "Mantén presionado para mover": "Press and hold to move",
   "Más información": "More info",
+  "Mis metas del mes": "My goals this month",
+  "Quedan {n} días": "{n} days left",
+  "Último día del mes": "Last day of the month",
+  "Vendido": "Sold",
+  "Cotizaciones enviadas": "Quotes sent",
+  "Leads atendidos": "Leads handled",
+  "¡Meta cumplida!": "Goal met!",
+  "Faltan {v} · vas abajo del ritmo": "{v} to go · behind pace",
+  "Faltan {v} · vas en ritmo": "{v} to go · on pace",
 });

@@ -10,6 +10,8 @@ import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { ERP_ENABLED } from "@/config/features";
 import { periodRange } from "@/lib/crm/dashboard";
 import { computeErpSales, type DOrder, type DPayment, type DRate } from "@/lib/crm/dashboard-erp";
+import { GOAL_KEYS, monthBounds, monthElapsed, progressOf, type GoalKey, type GoalRow, type Progress } from "@/lib/crm/goals";
+import { formatMoney } from "@/lib/crm/config";
 import { INTL_LOCALE, makeTr, trLoose, type Locale, type Tr } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
 import { HOME } from "@/lib/i18n/phrases/home";
@@ -90,6 +92,22 @@ export default async function Home() {
           const rank: Record<string, number> = { documento: 0, manual: 1, banxico: 2, dof: 3 };
           const rates = ((fx.data ?? []) as (DRate & { source: string })[]).sort((a, b) => a.rate_date.localeCompare(b.rate_date) || (rank[a.source] ?? 0) - (rank[b.source] ?? 0));
           return computeErpSales({ orders: (o.data ?? []) as DOrder[], payments: (p.data ?? []) as DPayment[], rates, deals: [], today, range: periodRange("mes", today) });
+        })
+      : null;
+
+  // Metas del mes (la vendedora ve las suyas; si no tiene meta, no se muestra nada).
+  const myGoals =
+    crm && persona === "vendedor"
+      ? await Promise.all([
+          supabase.from("crm_sales_goals").select("owner_id, month, sold_mxn, quotes_sent, leads_attended").eq("owner_id", user.id).eq("month", monthBounds(month).first).maybeSingle(),
+          supabase.rpc("crm_goal_counts", { p_from: monthBounds(month).from, p_to: monthBounds(month).to }),
+        ]).then(([g, c]) => {
+          const goal = g.data as GoalRow | null;
+          if (!goal) return null;
+          const mine = ((c.data ?? []) as { owner_id: string; quotes_sent: number; leads_attended: number }[]).find((x) => x.owner_id === user.id);
+          const elapsed = monthElapsed(month, today);
+          const actual: Record<GoalKey, number> = { sold_mxn: sellerErp?.sold.mxn ?? 0, quotes_sent: mine?.quotes_sent ?? 0, leads_attended: mine?.leads_attended ?? 0 };
+          return GOAL_KEYS.map((k) => ({ key: k, p: progressOf(goal[k], actual[k], elapsed) })).filter((x) => x.p.goal !== null);
         })
       : null;
 
@@ -226,6 +244,8 @@ export default async function Home() {
             ))}
           </div>
 
+          {myGoals && myGoals.length > 0 && <GoalsCard tr={tr} items={myGoals} daysLeft={Number(monthBounds(month).to.slice(8)) - Number(today.slice(8))} />}
+
           <div className="grid gap-6 xl:grid-cols-5">
             <div className="space-y-6 xl:col-span-3">
               {persona === "marketing" ? (
@@ -248,6 +268,41 @@ export default async function Home() {
 
       {!crm && <OperationsHome tr={tr} persona={persona} />}
     </div>
+  );
+}
+
+const GOAL_LABEL: Record<GoalKey, string> = { sold_mxn: "Vendido", quotes_sent: "Cotizaciones enviadas", leads_attended: "Leads atendidos" };
+const GOAL_BAR: Record<Progress["status"], string> = { sin_meta: "bg-(--ink-muted)/30", cumplida: "bg-(--maya-status-ok)", en_ritmo: "bg-(--maya-status-info)", atrasada: "bg-(--maya-status-warning)" };
+
+/** Metas del mes de la vendedora: avance, lo que falta y si va en ritmo. */
+async function GoalsCard({ tr, items, daysLeft }: { tr: T; items: { key: GoalKey; p: Progress }[]; daysLeft: number }) {
+  const show = (k: GoalKey, v: number) => (k === "sold_mxn" ? formatMoney(v) : String(Math.round(v)));
+  return (
+    <Card tr={tr} title={tr("Mis metas del mes")} subtitle={daysLeft > 0 ? tr("Quedan {n} días", { n: daysLeft }) : tr("Último día del mes")}>
+      <div className="grid gap-5 px-5 py-4 sm:grid-cols-3">
+        {items.map(({ key, p }) => {
+          const left = Math.max(0, (p.goal ?? 0) - p.actual);
+          return (
+            <div key={key} className="space-y-2">
+              <p className="text-xs text-(--ink-muted)">{tr(GOAL_LABEL[key] as "Vendido")}</p>
+              <p className="text-lg font-medium tabular-nums text-(--ink)">
+                {show(key, p.actual)} <span className="text-sm text-(--ink-muted)">/ {show(key, p.goal ?? 0)}</span>
+              </p>
+              <div className="h-1.5 overflow-hidden rounded-full bg-(--surface-subtle)">
+                <div className={`h-full rounded-full ${GOAL_BAR[p.status]}`} style={{ width: `${Math.min(100, p.pct ?? 0)}%` }} />
+              </div>
+              <p className="text-xs text-(--ink-muted)">
+                {p.status === "cumplida"
+                  ? tr("¡Meta cumplida!")
+                  : p.status === "atrasada"
+                    ? tr("Faltan {v} · vas abajo del ritmo", { v: show(key, left) })
+                    : tr("Faltan {v} · vas en ritmo", { v: show(key, left) })}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 
