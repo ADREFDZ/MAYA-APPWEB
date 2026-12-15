@@ -55,9 +55,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
   const { userId, claims, profile } = session;
 
   const supabase = await createClient();
-  const [{ data: userRoles }, { data: aal }] = await Promise.all([
+  // Verificación en dos pasos: el nivel actual viene en el token ya validado; si aún no es aal2, la base dice
+  // si la persona tiene dispositivo (sin leer la sesión de la cookie, que Supabase marca como no confiable).
+  const current = typeof claims?.aal === "string" ? claims.aal : null;
+  const [{ data: userRoles }, { data: nextLevel }] = await Promise.all([
     supabase.from("user_roles").select("roles(code, name, role_permissions(permission_code))").eq("user_id", userId),
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    current === "aal2" ? Promise.resolve({ data: "aal2" as string | null }) : supabase.rpc("my_mfa_next_level"),
   ]);
 
   const roles = ((userRoles ?? []) as unknown as RoleRow[]).flatMap((r) => (r.roles ? [r.roles] : []));
@@ -70,6 +73,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     mustChangePassword: profile?.must_change_password ?? false,
     roles: roles.map((r) => ({ code: r.code, name: r.name })),
     permissions: new Set(roles.flatMap((r) => (r.role_permissions ?? []).map((p) => p.permission_code))),
-    mfa: { current: aal?.currentLevel ?? null, next: aal?.nextLevel ?? null },
+    mfa: { current, next: typeof nextLevel === "string" ? nextLevel : null },
   };
 });

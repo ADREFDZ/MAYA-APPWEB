@@ -131,3 +131,16 @@ export function treeOrder<T extends AccountNode>(accounts: T[]): (T & { depth: n
 
 /** Texto para buscar sin acentos ni mayúsculas. */
 export const normText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Meses de `from` a `to` (ambos YYYY-MM-01), en orden. */
+export function monthsBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  const [y, m] = from.split("-").map(Number);
+  for (let d = new Date(y, m - 1, 1); monthKey(d) <= to && out.length < 240; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) out.push(monthKey(d));
+  return out;
+}
+
+/** El siguiente mes por cerrar: el primero desde el arranque que no está cerrado (o el mes en curso). */
+export function nextToClose(start: string, current: string, closed: Set<string>): string {
+  return monthsBetween(start, current).find((m) => !closed.has(m)) ?? current;
+}

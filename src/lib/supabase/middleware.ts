@@ -43,8 +43,10 @@ export async function updateSession(request: NextRequest) {
   }
   // Verificación en dos pasos: con dispositivo activado, nada funciona hasta escribir el código (la base también lo exige).
   if (signedIn && !isPublic && !MFA_FREE_PATHS.some((p) => path.startsWith(p))) {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+    // El nivel actual viene en el token validado; solo si no es aal2 se pregunta a la base si hay dispositivo.
+    const current = (data?.claims as { aal?: string } | undefined)?.aal;
+    const next = current === "aal2" ? "aal2" : (await supabase.rpc("my_mfa_next_level")).data;
+    if (next === "aal2" && current !== "aal2") {
       const url = request.nextUrl.clone();
       url.pathname = "/verificar";
       url.search = "";

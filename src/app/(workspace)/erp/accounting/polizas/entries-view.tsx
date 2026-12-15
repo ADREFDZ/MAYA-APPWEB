@@ -3,26 +3,27 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Combobox, Dialog, Drawer, EmptyState, Field, Input, SegmentedControl, Select, Skeleton, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, Combobox, Dialog, Drawer, EmptyState, Field, Input, SearchField, SegmentedControl, Select, Skeleton, Textarea, useToast } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { INTL_LOCALE } from "@/lib/i18n";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
-import { manualProblems, monthRange, round2, totals, type ManualLine } from "@/lib/erp/accounting";
+import { manualProblems, monthKey, monthRange, normText, round2, totals, type ManualLine } from "@/lib/erp/accounting";
 import { createManualEntry, reverseEntry } from "../actions";
 import { ENTRY_FIELDS, ENTRY_LINE_FIELDS, money, sourceHref, type EntryLineRow, type EntryRow } from "../shared";
 
 export type AccountName = { code: string; name: string; accepts_entries: boolean; is_active: boolean };
 type Origin = "todas" | "regla" | "manual" | "reversa";
 
-export function EntriesView({ month, months, initial, accounts, pendingCount, canEdit }: {
-  month: string; months: string[]; initial: EntryRow[]; accounts: AccountName[]; pendingCount: number; canEdit: boolean;
+export function EntriesView({ month, months, initial, accounts, pendingCount, closed, canEdit }: {
+  month: string; months: string[]; initial: EntryRow[]; accounts: AccountName[]; pendingCount: number; closed: boolean; canEdit: boolean;
 }) {
   const tr = useTr(ERP_ACCOUNTING);
   const locale = useLocale();
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [origin, setOrigin] = useState<Origin>("todas");
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState<EntryRow | null>(null);
   const [manual, setManual] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
@@ -47,7 +48,10 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, ca
     },
   });
 
-  const shown = rows.filter((r) => origin === "todas" || r.origin === origin);
+  const nq = normText(q);
+  const shown = rows.filter((r) => (origin === "todas" || r.origin === origin) && (!nq || normText(`${r.folio} ${r.memo} ${r.source_label ?? ""}`).includes(nq)));
+  const monthTotal = round2(rows.reduce((s, r) => s + Number(r.total || 0), 0));
+  const isCurrent = month === monthKey(new Date());
   const monthLabel = (m: string) => {
     const [y, mm] = m.split("-").map(Number);
     const s = new Date(y, mm - 1, 1).toLocaleDateString(INTL_LOCALE[locale], { month: "long", year: "numeric" });
@@ -61,6 +65,12 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, ca
 
   return (
     <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={tr("Pólizas del mes")} value={String(rows.length)} />
+        <Stat label={tr("Total de cargos")} value={`$${money(monthTotal)}`} />
+        <Stat label={tr("Sin póliza")} value={String(pendingCount)} tone={pendingCount ? "warning" : undefined} />
+        <Stat label={tr("Estado del mes")} value={closed ? tr("Cerrado") : isCurrent ? tr("En curso") : tr("Abierto")} />
+      </div>
       {pendingCount > 0 && (
         <div className="rounded-xl border border-warning/25 bg-warning/15 px-4 py-3 text-sm text-warning">
           {pendingCount === 1 ? tr("1 movimiento de este mes no tiene póliza todavía.") : tr("{n} movimientos de este mes no tienen póliza todavía.", { n: pendingCount })}{" "}
@@ -73,8 +83,8 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, ca
         </Select>
         <SegmentedControl<Origin> size="sm" label={tr("Origen")} value={origin} onChange={setOrigin}
           options={[{ value: "todas", label: tr("Todas") }, { value: "regla", label: tr("Automáticas") }, { value: "manual", label: tr("Manuales") }, { value: "reversa", label: tr("Reversas") }]} />
-        <span className="text-xs text-ink-muted">{shown.length} {tr("pólizas")}</span>
-        {canEdit && <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setManual(true)}>{tr("Póliza manual")}</Button>}
+        <SearchField value={q} onChange={setQ} label={tr("Buscar póliza")} placeholder={tr("Folio, documento o concepto")} className="min-w-[220px] flex-1" />
+        {canEdit && !closed && <Button size="sm" variant="secondary" onClick={() => setManual(true)}>{tr("Póliza manual")}</Button>}
       </div>
 
       {shown.length ? (
@@ -108,7 +118,10 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, ca
           </table>
         </div>
       ) : (
-        <EmptyState title={tr("Sin pólizas en este mes")} description={tr("Aparecen aquí en cuanto un movimiento con regla validada se registra, o cuando alguien hace una póliza manual.")} />
+        rows.length && nq
+          ? <EmptyState compact title={tr("Ninguna póliza coincide.")} />
+          : <EmptyState title={tr("Sin pólizas en este mes")} description={tr("Aparecen aquí en cuanto un movimiento con regla validada se registra, o cuando alguien hace una póliza manual.")}
+              action={<Link href="/erp/accounting/reglas" className="text-sm font-medium text-ink underline">{tr("Ver reglas de póliza")}</Link>} />
       )}
 
       {open && <EntryDrawer entry={open} names={names} canEdit={canEdit} onClose={() => setOpen(null)} dateLabel={dateLabel} originLabel={originLabel} onOpenEntry={async (id) => {
@@ -116,6 +129,15 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, ca
         if (data) setOpen(data as EntryRow);
       }} />}
       {manual && <ManualDialog accounts={accounts.filter((a) => a.accepts_entries && a.is_active)} onClose={() => setManual(false)} />}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
+  return (
+    <div className="rounded-2xl border border-card-border bg-white px-4 py-3">
+      <p className="text-xs text-ink-muted">{label}</p>
+      <p className={`mt-1 text-xl font-medium tabular-nums ${tone === "warning" ? "text-warning" : "text-ink"}`}>{value}</p>
     </div>
   );
 }

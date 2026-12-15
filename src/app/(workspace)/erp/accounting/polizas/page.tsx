@@ -22,10 +22,11 @@ export default async function PolizasPage({ searchParams }: { searchParams: Prom
   const month = typeof mes === "string" && /^\d{4}-\d{2}-01$/.test(mes) ? mes : monthKey(new Date());
   const [from, to] = monthRange(month);
   const supabase = await createClient();
-  const [entries, accounts, pending] = await Promise.all([
+  const [entries, accounts, pending, period] = await Promise.all([
     supabase.from("acc_entries").select(ENTRY_FIELDS).gte("entry_date", from).lt("entry_date", to).order("entry_date", { ascending: false }).order("folio", { ascending: false }).limit(2000),
     supabase.from("acc_accounts").select("code, name, accepts_entries, is_active").order("code").limit(2000),
     supabase.from("acc_pending").select("id", { count: "exact", head: true }).is("resolved_at", null).gte("event_date", from).lt("event_date", to),
+    supabase.from("acc_periods").select("status").eq("period", month).maybeSingle(),
   ]);
   return (
     <div className="space-y-6">
@@ -38,6 +39,7 @@ export default async function PolizasPage({ searchParams }: { searchParams: Prom
         initial={(entries.data ?? []) as EntryRow[]}
         accounts={(accounts.data ?? []) as AccountName[]}
         pendingCount={pending.count ?? 0}
+        closed={(period.data as { status?: string } | null)?.status === "cerrado"}
         canEdit={user.permissions.has("finance.accounting.manage")}
       />
     </div>

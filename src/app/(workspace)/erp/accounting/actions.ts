@@ -106,3 +106,10 @@ export async function reopenPeriod(period: string, reason: string): Promise<AccR
   const { error } = await supabase.rpc("acc_period_reopen", { p_period: period, p_reason: String(reason ?? "").trim().slice(0, 300) });
   return error ? fail(error) : { ok: true };
 }
+
+export async function setStartPeriod(period: string): Promise<AccResult> {
+  if (!/^\d{4}-\d{2}-01$/.test(period)) return { ok: false, error: "Mes no válido." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("acc_set_start", { p_period: period });
+  return error ? fail(error) : { ok: true };
+}

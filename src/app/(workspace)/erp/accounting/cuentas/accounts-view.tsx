@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, Checkbox, Dialog, EmptyState, Field, Input, SearchField, SegmentedControl, Select, useToast } from "@/components/ui";
+import { Button, Checkbox, Dialog, Drawer, EmptyState, Field, Input, SearchField, Select, useToast } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
@@ -11,12 +11,14 @@ import { ACCOUNT_FIELDS, type AccountRow } from "../shared";
 
 type Filter = "todas" | AccountClass;
 
-export function AccountsView({ initial, canEdit }: { initial: AccountRow[]; canEdit: boolean }) {
+export function AccountsView({ initial, usedBy, monthCount, canEdit }: { initial: AccountRow[]; usedBy: Record<string, string[]>; monthCount: Record<string, number>; canEdit: boolean }) {
   const tr = useTr(ERP_ACCOUNTING);
   const tl = useTrLoose(ERP_ACCOUNTING);
   const [rows, setRows] = useState(initial);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("todas");
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<AccountRow | "new" | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -38,58 +40,129 @@ export function AccountsView({ initial, canEdit }: { initial: AccountRow[]; canE
   });
 
   const tree = useMemo(() => treeOrder(rows), [rows]);
+  const kids = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (r.parent_code) m.set(r.parent_code, (m.get(r.parent_code) ?? 0) + 1);
+    return m;
+  }, [rows]);
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { todas: rows.length };
+    for (const r of rows) c[r.class] = (c[r.class] ?? 0) + 1;
+    return c;
+  }, [rows]);
+  const missingSat = rows.filter((r) => r.accepts_entries && !r.sat_code).length;
+  const searching = normText(q).length > 0;
+  const parentOf = useMemo(() => new Map(rows.map((r) => [r.code, r.parent_code])), [rows]);
+  const ancestorsOpen = (code: string) => {
+    for (let p = parentOf.get(code); p; p = parentOf.get(p)) if (!openGroups.has(p)) return false;
+    return true;
+  };
   const shown = useMemo(() => {
     const n = normText(q);
     return tree.filter((a) => (filter === "todas" || a.class === filter) && (!n || normText(`${a.code} ${a.name}`).includes(n)));
   }, [tree, q, filter]);
-  const hasKids = useMemo(() => new Set(rows.map((r) => r.parent_code).filter(Boolean)), [rows]);
+  const visible = searching ? shown : shown.filter((a) => ancestorsOpen(a.code));
+  const toggle = (code: string) => setOpenGroups((s) => { const n = new Set(s); if (n.has(code)) n.delete(code); else n.add(code); return n; });
+  const current = rows.find((r) => r.code === selected) ?? null;
 
   if (!rows.length) {
     return <EmptyState title={tr("Todavía no hay cuentas")} description={tr("Corre en Supabase el SQL del catálogo de SPS que te pasó Claude; trae las cuentas y el borrador de reglas.")} />;
   }
 
+  const detail = current && (
+    <AccountDetail account={current} parent={rows.find((r) => r.code === current.parent_code) ?? null} childCount={kids.get(current.code) ?? 0}
+      usedBy={usedBy[current.code] ?? []} monthCount={monthCount[current.code] ?? 0} canEdit={canEdit} onEdit={() => setEditing(current)} />
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchField value={q} onChange={setQ} label={tr("Buscar cuenta")} placeholder={tr("Buscar por número o nombre")} className="w-full max-w-sm" />
-        <SegmentedControl<Filter> size="sm" label={tr("Tipo de cuenta")} value={filter} onChange={setFilter}
-          options={[{ value: "todas", label: tr("Todas") }, ...CLASSES.map((c) => ({ value: c, label: tl(CLASS_LABEL[c]) }))]} />
-        <span className="text-xs text-ink-muted">{shown.length} {tr("cuentas")}</span>
-        {canEdit && <Button size="sm" className="ml-auto" onClick={() => setEditing("new")}>{tr("+ Nueva cuenta")}</Button>}
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchField value={q} onChange={setQ} label={tr("Buscar cuenta")} placeholder={tr("Buscar por número o nombre")} className="min-w-[240px] flex-1" />
+          {canEdit && <Button size="sm" onClick={() => setEditing("new")}>{tr("+ Nueva cuenta")}</Button>}
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={tr("Tipo de cuenta")}>
+          {(["todas", ...CLASSES] as Filter[]).filter((c) => c === "todas" || counts[c]).map((c) => (
+            <button key={c} type="button" onClick={() => setFilter(c)} aria-pressed={filter === c}
+              className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${filter === c ? "border-transparent bg-(--maya-neutral-black) !text-white" : "border-card-border bg-white text-ink hover:bg-(--surface-subtle)"}`}>
+              {c === "todas" ? tr("Todas") : tl(CLASS_LABEL[c])} <span className={filter === c ? "opacity-70" : "text-ink-muted"}>{counts[c] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+        {missingSat > 0 && <p className="rounded-xl bg-warning/15 px-4 py-2.5 text-sm text-warning">{tr("{n} cuentas sin código agrupador del SAT: lo completa el contador.", { n: missingSat })}</p>}
+
+        <div className="overflow-hidden rounded-2xl border border-card-border bg-white">
+          {visible.map((a) => {
+            const group = (kids.get(a.code) ?? 0) > 0;
+            const open = searching || openGroups.has(a.code);
+            return (
+              <div key={a.code} className={`flex items-center border-b border-card-border text-sm last:border-0 ${group ? "bg-(--surface-subtle)/40" : ""} ${selected === a.code ? "!bg-(--surface-subtle)" : ""} ${a.is_active ? "" : "opacity-50"} ${flash === a.code ? "maya-row-flash" : ""}`}>
+                <span className="w-9 shrink-0 text-center">
+                  {group && !searching && (
+                    <button type="button" onClick={() => toggle(a.code)} aria-expanded={open} aria-label={open ? tr("Cerrar grupo") : tr("Abrir grupo")} className="size-7 rounded-full text-ink-muted hover:bg-white hover:text-ink">{open ? "▾" : "▸"}</button>
+                  )}
+                </span>
+                <button type="button" onClick={() => setSelected(a.code)} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left">
+                  <span className="w-24 shrink-0 tabular-nums text-ink" style={{ paddingLeft: a.depth * 16 }}>{a.code}</span>
+                  <span className={`min-w-0 flex-1 truncate ${group ? "font-semibold" : ""} text-ink`}>
+                    {a.name}{a.currency_code !== "MXN" && <span className="ml-2 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-normal text-ink-muted">{a.currency_code}</span>}
+                  </span>
+                  <span className="hidden w-28 shrink-0 text-xs text-ink-muted sm:block">{a.link_kind !== "ninguno" ? tl(AUX_LABEL[a.link_kind]) : tl(CLASS_LABEL[a.class])}</span>
+                  <span className="hidden w-20 shrink-0 text-right text-xs text-ink-muted sm:block">{group ? tr("{n} cuentas", { n: kids.get(a.code) ?? 0 }) : ""}</span>
+                </button>
+              </div>
+            );
+          })}
+          {!visible.length && <p className="px-5 py-6 text-sm text-ink-muted">{tr("Ninguna cuenta coincide.")}</p>}
+        </div>
+        {!searching && (
+          <p className="flex gap-3 text-xs text-ink-muted">
+            <button type="button" className="hover:text-ink" onClick={() => setOpenGroups(new Set(kids.keys()))}>{tr("Abrir todo")}</button>·
+            <button type="button" className="hover:text-ink" onClick={() => setOpenGroups(new Set())}>{tr("Cerrar todo")}</button>
+          </p>
+        )}
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-card-border bg-white">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead>
-            <tr className="border-b border-card-border text-left text-xs text-ink-muted">
-              <th className="px-5 py-3 font-medium">{tr("Cuenta")}</th>
-              <th className="px-4 py-3 font-medium">{tr("Nombre")}</th>
-              <th className="px-4 py-3 font-medium">{tr("Tipo")}</th>
-              <th className="px-4 py-3 font-medium">{tr("Agrupador SAT")}</th>
-              <th className="px-4 py-3 font-medium">{tr("Se liga a")}</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((a) => (
-              <tr key={a.code} className={`border-b border-card-border last:border-0 ${a.is_active ? "" : "opacity-50"} ${flash === a.code ? "maya-row-flash" : ""}`}>
-                <td className="whitespace-nowrap px-5 py-2.5 tabular-nums" style={{ paddingLeft: 20 + a.depth * 18 }}>
-                  <span className={hasKids.has(a.code) ? "font-semibold text-ink" : "text-ink"}>{a.code}</span>
-                </td>
-                <td className="px-4 py-2.5">
-                  <span className={hasKids.has(a.code) ? "font-semibold text-ink" : "text-ink"}>{a.name}</span>
-                  {a.currency_code !== "MXN" && <span className="ml-2 text-xs text-ink-muted">{a.currency_code}</span>}
-                  {!a.accepts_entries && <span className="ml-2 text-xs text-ink-muted">· {tr("agrupa")}</span>}
-                </td>
-                <td className="px-4 py-2.5 text-xs text-ink-muted">{tl(CLASS_LABEL[a.class])} · {a.nature === "deudora" ? tr("deudora") : tr("acreedora")}</td>
-                <td className="px-4 py-2.5 tabular-nums text-ink-muted">{a.sat_code ?? "—"}</td>
-                <td className="px-4 py-2.5">{a.link_kind !== "ninguno" ? <Badge>{tl(AUX_LABEL[a.link_kind])}</Badge> : <span className="text-ink-muted">—</span>}</td>
-                <td className="px-4 py-2.5 text-right">{canEdit && <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>{tr("Editar")}</Button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <aside className="hidden xl:block">
+        <div className="sticky top-4 rounded-2xl border border-card-border bg-white p-5">
+          {detail ?? <p className="text-sm text-ink-muted">{tr("Toca una cuenta para ver su ficha.")}</p>}
+        </div>
+      </aside>
+      <div className="xl:hidden">
+        {current && <Drawer open onClose={() => setSelected(null)} label={current.name} title={`${current.code} · ${current.name}`}><div className="p-5">{detail}</div></Drawer>}
       </div>
-      {editing && <AccountDialog row={editing === "new" ? null : editing} accounts={rows} onClose={() => setEditing(null)} onSaved={(c) => { setEditing(null); void refetch(c); }} />}
+
+      {editing && <AccountDialog row={editing === "new" ? null : editing} accounts={rows} onClose={() => setEditing(null)} onSaved={(c) => { setEditing(null); setSelected(c); void refetch(c); }} />}
+    </div>
+  );
+}
+
+function AccountDetail({ account: a, parent, childCount, usedBy, monthCount, canEdit, onEdit }: {
+  account: AccountRow; parent: AccountRow | null; childCount: number; usedBy: string[]; monthCount: number; canEdit: boolean; onEdit: () => void;
+}) {
+  const tr = useTr(ERP_ACCOUNTING);
+  const tl = useTrLoose(ERP_ACCOUNTING);
+  const Row = ({ k, v, muted }: { k: string; v: React.ReactNode; muted?: boolean }) => (
+    <div className="flex items-start justify-between gap-3 border-b border-card-border py-2.5 text-sm last:border-0">
+      <span className="text-ink-muted">{k}</span><span className={`text-right ${muted ? "text-ink-muted" : "text-ink"}`}>{v}</span>
+    </div>
+  );
+  return (
+    <div>
+      <p className="text-xs text-ink-muted">{tr("Cuenta")} {a.code}</p>
+      <h2 className="text-xl font-medium text-ink">{a.name}</h2>
+      <p className="mt-1 text-sm text-ink-muted">
+        {tl(CLASS_LABEL[a.class])} · {a.nature === "deudora" ? tr("deudora") : tr("acreedora")} · {a.currency_code}{parent ? ` · ${tr("dentro de")} ${parent.code} ${parent.name}` : ""}
+      </p>
+      <div className="mt-3">
+        <Row k={tr("Se liga a")} v={a.link_kind !== "ninguno" ? tl(AUX_LABEL[a.link_kind]) : "—"} />
+        <Row k={tr("Agrupador SAT")} v={a.sat_code ?? tr("Falta")} muted={!a.sat_code} />
+        <Row k={tr("Acepta movimientos")} v={a.accepts_entries ? tr("Sí") : tr("No, agrupa {n} cuentas", { n: childCount })} />
+        <Row k={tr("La usan las reglas")} v={usedBy.length ? usedBy.join(" · ") : "—"} />
+        <Row k={tr("Renglones este mes")} v={monthCount} />
+        {!a.is_active && <Row k={tr("Estado")} v={tr("Inactiva")} />}
+      </div>
+      {canEdit && <div className="mt-4 flex justify-end"><Button size="sm" onClick={onEdit}>{tr("Editar")}</Button></div>}
     </div>
   );
 }

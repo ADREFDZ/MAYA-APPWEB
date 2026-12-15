@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastMonths, manualProblems, monthRange, previewRule, ruleProblems, sampleFor, treeOrder, type RuleLine } from "./accounting";
+import { lastMonths, manualProblems, monthRange, monthsBetween, nextToClose, previewRule, ruleProblems, sampleFor, treeOrder, type RuleLine } from "./accounting";
 
 const V2: RuleLine[] = [
   { side: "cargo", account_code: "105.001", amount_key: "total", aux_kind: "cliente" },
@@ -54,5 +54,15 @@ describe("meses y catálogo", () => {
       { code: "105.001", parent_code: "105.00" },
     ]);
     expect(t.map((a) => `${a.depth}:${a.code}`)).toEqual(["0:102.000", "1:102.010", "0:105.00", "1:105.001", "1:105.002"]);
+  });
+});
+
+describe("periodos", () => {
+  it("lista los meses desde el arranque", () => {
+    expect(monthsBetween("2026-11-01", "2027-02-01")).toEqual(["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01"]);
+  });
+  it("el siguiente por cerrar es el primero abierto", () => {
+    expect(nextToClose("2026-11-01", "2027-02-01", new Set(["2026-11-01"]))).toBe("2026-12-01");
+    expect(nextToClose("2026-11-01", "2026-12-01", new Set(["2026-11-01"]))).toBe("2026-12-01");
   });
 });
