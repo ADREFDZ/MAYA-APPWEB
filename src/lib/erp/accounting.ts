@@ -10,7 +10,7 @@ export type AmountKey =
 export type AuxKind = "ninguno" | "cliente" | "proveedor" | "pedido" | "placa" | "banco" | "sipl";
 export type RuleStatus = "sin_regla" | "por_validar" | "validada";
 export type RuleGroup = "ventas" | "compras" | "inventario" | "bancos";
-export type AccountClass = "activo" | "pasivo" | "capital" | "ingreso" | "costo" | "gasto";
+export type AccountClass = "activo" | "pasivo" | "capital" | "ingreso" | "costo" | "gasto" | "orden";
 
 export const AMOUNT_KEYS: AmountKey[] = ["total", "base", "iva", "descuento", "costo", "gastos", "base_aplicada", "iva_aplicado", "total_aplicado", "utilidad_cambiaria", "perdida_cambiaria"];
 export const AMOUNT_LABEL: Record<AmountKey, string> = {
@@ -23,8 +23,8 @@ export const AUX_LABEL: Record<AuxKind, string> = { ninguno: "—", cliente: "Cl
 export const RULE_GROUPS: RuleGroup[] = ["ventas", "compras", "inventario", "bancos"];
 export const GROUP_LABEL: Record<RuleGroup, string> = { ventas: "Ventas", compras: "Compras", inventario: "Inventario", bancos: "Bancos" };
 export const STATUS_LABEL: Record<RuleStatus, string> = { sin_regla: "Sin regla", por_validar: "Por validar", validada: "Validada" };
-export const CLASSES: AccountClass[] = ["activo", "pasivo", "capital", "ingreso", "costo", "gasto"];
-export const CLASS_LABEL: Record<AccountClass, string> = { activo: "Activo", pasivo: "Pasivo", capital: "Capital", ingreso: "Ingreso", costo: "Costo", gasto: "Gasto" };
+export const CLASSES: AccountClass[] = ["activo", "pasivo", "capital", "ingreso", "costo", "gasto", "orden"];
+export const CLASS_LABEL: Record<AccountClass, string> = { activo: "Activo", pasivo: "Pasivo", capital: "Capital", ingreso: "Ingreso", costo: "Costo", gasto: "Gasto", orden: "Cuenta de orden" };
 export const DATE_BASIS_LABEL: Record<string, string> = { evento: "la del movimiento", cfdi: "la del CFDI", deposito: "la del depósito o pago" };
 
 /** Ejemplo del plan de Marco (entrega 1 de un pedido de $1,160,000 con anticipo del 70 %) para probar cada regla. */

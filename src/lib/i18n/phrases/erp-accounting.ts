@@ -174,6 +174,7 @@ export const ERP_ACCOUNTING = definePhrases({
   "Ingreso": "Income",
   "Costo": "Cost",
   "Gasto": "Expense",
+  "Cuenta de orden": "Memorandum account",
   "la del movimiento": "the transaction's",
   "la del CFDI": "the CFDI's",
   "la del depósito o pago": "the deposit or payment's",
