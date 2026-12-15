@@ -11,6 +11,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { LanguageCurtain } from "@/components/layout/language-curtain";
 import { createClient } from "@/lib/supabase/server";
 import { FirstLoginPassword } from "./perfil/first-login";
+import type { NotificationSettings } from "@/lib/notifications/events";
 import { redirect } from "next/navigation";
 import { mustEnrollMfa, needsMfaCode } from "@/lib/mfa";
 
@@ -21,14 +22,21 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (mustEnrollMfa(user)) redirect("/seguridad/activar");
 
   const supabase = await createClient();
-  const [{ data: notifications }, { data: people }] = await Promise.all([
+  const [{ data: notifications }, { data: people }, { data: soundSettings }, { data: mySound }] = await Promise.all([
     supabase
       .from("notifications")
       .select("id, kind, title, body, link, read_at, archived_at, created_at, actor_id, entity")
       .order("created_at", { ascending: false })
       .limit(100),
     supabase.rpc("crm_people"),
+    supabase.from("notification_settings").select("event, email_enabled, sound"),
+    supabase.from("profiles").select("notification_sound").eq("id", user.id).maybeSingle(),
   ]);
+  // Sin la migración de avisos (columnas aún no creadas) simplemente no suena.
+  const sound = {
+    on: (mySound as { notification_sound?: boolean } | null)?.notification_sound ?? true,
+    settings: Object.fromEntries(((soundSettings ?? []) as { event: string; email_enabled: boolean; sound: NotificationSettings[string]["sound"] }[]).map((r) => [r.event, { email_enabled: r.email_enabled, sound: r.sound }])) as NotificationSettings,
+  };
   const peopleNames: Record<string, string> = Object.fromEntries(
     ((people ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]),
   );
@@ -44,6 +52,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
           permissions={Array.from(user.permissions)}
           notifications={(notifications ?? []) as NotificationItem[]}
           names={peopleNames}
+          sound={sound}
         >
           {/* Contraseña temporal: se recomienda cambiarla, pero se puede dejar para después. */}
           {user.mustChangePassword && <FirstLoginPassword name={user.fullName} />}

@@ -13,6 +13,8 @@ import { listNotifications, setNotifications, type NotificationItem } from "@/ap
 import { useLocale, useTr } from "@/lib/i18n/client";
 import { INTL_LOCALE, type Locale, type Tr } from "@/lib/i18n";
 import { SHELL } from "@/lib/i18n/phrases/shell";
+import { eventOf, type NotificationSettings } from "@/lib/notifications/events";
+import { playSound } from "@/lib/notifications/sounds";
 
 type T = Tr<typeof SHELL>;
 
@@ -51,11 +53,23 @@ function ago(iso: string, tr: T, locale: Locale): string {
  * Centro de avisos (estilo Monday): panel lateral con pestañas, agrupado por fecha,
  * marcar leído / no leído, archivar y abrir el registro. Se actualiza solo cada minuto.
  */
-export function NotificationsBell({ items: initial, names, userId }: { items: NotificationItem[]; names: Record<string, string>; userId?: string }) {
+export function NotificationsBell({
+  items: initial,
+  names,
+  userId,
+  sound,
+}: {
+  items: NotificationItem[];
+  names: Record<string, string>;
+  userId?: string;
+  /** Sonido al llegar un aviso: si la persona lo tiene prendido y el tono de cada tipo (lo define administración). */
+  sound?: { on: boolean; settings: NotificationSettings };
+}) {
   const tr = useTr(SHELL);
   const [items, setItems] = useState(initial);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("todas");
+  const [ring, setRing] = useState(false);
   const [, start] = useTransition();
   useEffect(() => setItems(initial), [initial]);
 
@@ -88,7 +102,13 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
         next[i] = { ...prev[i], ...n };
         return next;
       });
-      if (change.op === "INSERT") toast.info(n.title, { detail: n.body ?? undefined });
+      if (change.op === "INSERT") {
+        toast.info(n.title, { detail: n.body ?? undefined });
+        // La campanita se mueve un instante y suena el tono de ese tipo de aviso.
+        setRing(true);
+        window.setTimeout(() => setRing(false), 800);
+        if (sound?.on) playSound(sound.settings[eventOf(n)]?.sound ?? "suave");
+      }
     },
     { onResync: () => void listNotifications().then(setItems).catch(() => {}) },
   );
@@ -136,7 +156,7 @@ export function NotificationsBell({ items: initial, names, userId }: { items: No
         aria-label={unread ? tr("Avisos: {n} sin leer", { n: unread }) : tr("Avisos")}
         className="relative flex size-9 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)"
       >
-        <svg className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden>
+        <svg className={cn("size-5 origin-top", ring && "animate-[maya-bell_700ms_ease-in-out]")} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden>
           <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {unread > 0 && (

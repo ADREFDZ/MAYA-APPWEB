@@ -17,6 +17,7 @@ import { hideLanguageCurtain, showLanguageCurtain } from "./language-curtain";
 import { useToast } from "@/components/ui/toast";
 import { ErpSidebar, ErpTopMenu, SpaceSidebar } from "./nav-links";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
+import type { NotificationSettings } from "@/lib/notifications/events";
 
 export type ShellUser = { id?: string; name: string; email: string; roles: string[] };
 
@@ -33,6 +34,7 @@ export function AppShell({
   permissions,
   notifications,
   names,
+  sound,
   children,
 }: {
   user: ShellUser;
@@ -40,6 +42,8 @@ export function AppShell({
   permissions: string[];
   notifications: NotificationItem[];
   names: Record<string, string>;
+  /** Sonido de avisos (ver NotificationsBell). */
+  sound?: { on: boolean; settings: NotificationSettings };
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -80,7 +84,7 @@ export function AppShell({
         </Link>
         {current === "erp" && <ErpTopMenu locale={locale} />}
         <div className="ml-auto flex items-center gap-1">
-          <NotificationsBell items={notifications} names={names} userId={user.id} />
+          <NotificationsBell items={notifications} names={names} userId={user.id} sound={sound} />
           {access.admin && (
             <Tooltip content={t(locale, "admin")} side="bottom">
               <Link
@@ -221,7 +225,7 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
           <MenuItem icon={<Icon name="user" className="size-4" />} onClick={() => router.push("/perfil")}>
             {t(locale, "myProfile")}
           </MenuItem>
-          <MenuItem icon={<Icon name="key" className="size-4" />} onClick={() => router.push("/perfil#contrasena")}>
+          <MenuItem icon={<Icon name="key" className="size-4" />} onClick={() => router.push("/perfil#seguridad")}>
             {t(locale, "changePassword")}
           </MenuItem>
           <MenuSeparator />

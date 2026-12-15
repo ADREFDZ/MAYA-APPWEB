@@ -10,7 +10,7 @@ import { useTr } from "@/lib/i18n/client";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
 
 /** `needsCode`: tiene verificación en dos pasos; además de la contraseña actual se pide el código de su app. */
-export function PasswordForm({ submitLabel, needsCode = false }: { submitLabel?: string; needsCode?: boolean }) {
+export function PasswordForm({ submitLabel, needsCode = false, onDone }: { submitLabel?: string; needsCode?: boolean; onDone?: () => void }) {
   const tr = useTr(PROFILE);
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(changePassword, {});
   const [next, setNext] = useState("");
@@ -26,6 +26,7 @@ export function PasswordForm({ submitLabel, needsCode = false }: { submitLabel?:
       setNext("");
       setCode("");
       router.refresh();
+      onDone?.();
     }
     // Un código ya usado no sirve de nuevo: si algo falló, se limpia.
     if (state.error) setCode("");

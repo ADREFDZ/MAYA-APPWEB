@@ -149,6 +149,16 @@ export const ADMIN_ITEMS: NavItem[] = [
     descriptionEn: "Currencies and exchange rates, units, payment terms, taxes, folios and adjustment reasons.",
   },
   {
+    href: "/admin/notificaciones",
+    label: "Avisos",
+    labelEn: "Notifications",
+    ready: true,
+    permission: "admin.users.manage",
+    icon: "follow",
+    description: "Qué avisos se mandan por correo y qué sonido tiene cada uno en la app.",
+    descriptionEn: "Which notifications are emailed and which sound each one plays in the app.",
+  },
+  {
     href: "/admin/equipos",
     label: "Equipos",
     labelEn: "Teams",

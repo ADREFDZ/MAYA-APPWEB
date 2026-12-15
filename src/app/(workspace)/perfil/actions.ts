@@ -65,3 +65,11 @@ export async function signOutOtherSessions(_prev: ProfileFormState): Promise<Pro
   const { error } = await supabase.auth.signOut({ scope: "others" });
   return error ? { error: "No se pudieron cerrar las otras sesiones. Intenta de nuevo." } : { ok: true };
 }
+
+/** Prender o apagar el sonido de mis avisos. */
+export async function setMySound(on: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_my_notification_sound", { p_on: Boolean(on) });
+  return error ? { ok: false, error: "No se pudo guardar. Intenta de nuevo." } : { ok: true };
+}
