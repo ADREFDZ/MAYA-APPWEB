@@ -75,4 +75,5 @@ export const CRM_PAGES = definePhrases({
   "Empresa": "Company",
   "Contacto": "Contact",
   "Ubicación": "Location",
+  "Unidos. Se movió 1 registro relacionado.": "Merged. 1 related record moved.",
 });

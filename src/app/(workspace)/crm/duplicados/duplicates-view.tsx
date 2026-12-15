@@ -87,7 +87,9 @@ function GroupCard({ kind, group, records, names, onDone }: { kind: DupKind; gro
       toast.ok(
         r.notMoved
           ? tr("Unidos. Se movieron {moved} registros relacionados; {left} no se pudieron mover (ya existían en el principal).", { moved: String(r.moved), left: String(r.notMoved) })
-          : tr("Unidos. Se movieron {moved} registros relacionados.", { moved: String(r.moved) }),
+          : r.moved === 1
+            ? tr("Unidos. Se movió 1 registro relacionado.")
+            : tr("Unidos. Se movieron {moved} registros relacionados.", { moved: String(r.moved) }),
       );
       onDone(dups.map((d) => d.id));
       router.refresh();
