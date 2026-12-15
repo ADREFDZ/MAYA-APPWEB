@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { Button, Checkbox, Dialog, Drawer, EmptyState, Field, Input, SearchField, Select, useToast } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
@@ -10,6 +10,11 @@ import { saveAccount } from "../actions";
 import { ACCOUNT_FIELDS, type AccountRow } from "../shared";
 
 type Filter = "todas" | AccountClass;
+
+/** ¿Pantalla ancha? La ficha va a un lado; en pantallas chicas se abre como panel. */
+const WIDE = "(min-width: 1280px)";
+const subscribeWide = (cb: () => void) => { const mq = window.matchMedia(WIDE); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); };
+const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
 
 export function AccountsView({ initial, usedBy, monthCount, canEdit }: { initial: AccountRow[]; usedBy: Record<string, string[]>; monthCount: Record<string, number>; canEdit: boolean }) {
   const tr = useTr(ERP_ACCOUNTING);
@@ -64,6 +69,7 @@ export function AccountsView({ initial, usedBy, monthCount, canEdit }: { initial
   const visible = searching ? shown : shown.filter((a) => ancestorsOpen(a.code));
   const toggle = (code: string) => setOpenGroups((s) => { const n = new Set(s); if (n.has(code)) n.delete(code); else n.add(code); return n; });
   const current = rows.find((r) => r.code === selected) ?? null;
+  const wide = useWide();
 
   if (!rows.length) {
     return <EmptyState title={tr("Todavía no hay cuentas")} description={tr("Corre en Supabase el SQL del catálogo de SPS que te pasó Claude; trae las cuentas y el borrador de reglas.")} />;
@@ -128,9 +134,7 @@ export function AccountsView({ initial, usedBy, monthCount, canEdit }: { initial
           {detail ?? <p className="text-sm text-ink-muted">{tr("Toca una cuenta para ver su ficha.")}</p>}
         </div>
       </aside>
-      <div className="xl:hidden">
-        {current && <Drawer open onClose={() => setSelected(null)} label={current.name} title={`${current.code} · ${current.name}`}><div className="p-5">{detail}</div></Drawer>}
-      </div>
+      {current && !wide && <Drawer open onClose={() => setSelected(null)} label={current.name} title={`${current.code} · ${current.name}`}><div className="p-5">{detail}</div></Drawer>}
 
       {editing && <AccountDialog row={editing === "new" ? null : editing} accounts={rows} onClose={() => setEditing(null)} onSaved={(c) => { setEditing(null); setSelected(c); void refetch(c); }} />}
     </div>
