@@ -13,3 +13,18 @@ export async function saveNotificationSetting(event: string, email: boolean, sou
   if (!error) return { ok: true };
   return { ok: false, error: error.code === "42501" ? "Solo administración configura los avisos." : "No se pudo guardar. Intenta de nuevo." };
 }
+
+/** Manda un correo de prueba a quien lo pide (solo administración), para comprobar la conexión con Gmail. */
+export async function sendTestEmail(): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke("enviar-avisos", { body: { action: "test" } });
+  if (!error) return { ok: true, to: String((data as { to?: string })?.to ?? "") };
+  const ctx = (error as { context?: Response }).context;
+  try {
+    const j = ctx ? await ctx.json() : null;
+    if (j?.error) return { ok: false, error: String(j.error) };
+  } catch {
+    // mensaje general
+  }
+  return { ok: false, error: "No se pudo contactar el servicio de correos. ¿Ya está publicada la función enviar-avisos?" };
+}

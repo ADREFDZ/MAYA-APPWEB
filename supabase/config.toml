@@ -24,6 +24,10 @@ verify_jwt = true
 [functions.whatsapp-plantillas]
 verify_jwt = true
 
+# Avisos por correo: la llama pg_cron con x-cron-key (Vault «avisos_key»); la prueba desde Administración usa la sesión.
+[functions.enviar-avisos]
+verify_jwt = false
+
 # Diagnóstico técnico: protegido con la clave ?clave=<WHATSAPP_VERIFY_TOKEN>, no con sesión.
 # Pendiente (ADR-051): pasarlo a verify_jwt = true con permiso de administrador.
 [functions.whatsapp-diagnostico]
