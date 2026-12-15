@@ -37,7 +37,7 @@ export function GoalsView({ month, today, rows }: { month: string; today: string
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link href={`/crm/metas?mes=${prev}`} className={buttonClasses({ variant: "secondary", size: "sm" })} aria-label={tr("Mes anterior")}>←</Link>
-          <span className="min-w-40 text-center text-sm font-medium capitalize text-ink">{title(month)}</span>
+          <span className="min-w-40 text-center text-sm font-medium text-ink">{title(month).replace(/^./, (c) => c.toUpperCase())}</span>
           <Link href={`/crm/metas?mes=${shiftMonth(month, 1)}`} className={buttonClasses({ variant: "secondary", size: "sm" })} aria-label={tr("Mes siguiente")}>→</Link>
           {month !== today.slice(0, 7) && (
             <Link href="/crm/metas" className={buttonClasses({ variant: "ghost", size: "sm" })}>{tr("Este mes")}</Link>
@@ -45,7 +45,7 @@ export function GoalsView({ month, today, rows }: { month: string; today: string
         </div>
         <div className="flex items-center gap-3">
           {elapsed > 0 && elapsed < 1 && (
-            <span className="text-xs text-ink-muted">{tr("Va {pct} % del mes", { pct: String(Math.round(elapsed * 100)) })}</span>
+            <span className="text-xs text-ink-muted">{tr("Va {pct}% del mes", { pct: String(Math.round(elapsed * 100)) })}</span>
           )}
           <Button size="sm" variant="secondary" disabled={copying} onClick={copy}>
             {copying ? "…" : tr("Copiar metas de {month}", { month: title(prev) })}

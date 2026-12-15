@@ -87,7 +87,7 @@ export const CRM_PAGES = definePhrases({
   "Mes anterior": "Previous month",
   "Mes siguiente": "Next month",
   "Este mes": "This month",
-  "Va {pct} % del mes": "{pct}% of the month elapsed",
+  "Va {pct}% del mes": "{pct}% of the month elapsed",
   "Copiar metas de {month}": "Copy goals from {month}",
   "Sin vendedores": "No salespeople",
   "Asigna el rol de vendedor en Administración para capturar sus metas.": "Assign the salesperson role in Administration to set their goals.",
