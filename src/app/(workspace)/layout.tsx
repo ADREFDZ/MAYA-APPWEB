@@ -11,9 +11,14 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { LanguageCurtain } from "@/components/layout/language-curtain";
 import { createClient } from "@/lib/supabase/server";
 import { FirstLoginPassword } from "./perfil/first-login";
+import { redirect } from "next/navigation";
+import { mustEnrollMfa, needsMfaCode } from "@/lib/mfa";
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const [user, deviceType, locale] = await Promise.all([getCurrentUser(), getDeviceType(), getLocale()]);
+  // Verificación en dos pasos: primero el código; si aún no la tiene y ya dejó la contraseña temporal, activarla.
+  if (needsMfaCode(user.mfa)) redirect("/verificar");
+  if (mustEnrollMfa(user)) redirect("/seguridad/activar");
 
   const supabase = await createClient();
   const [{ data: notifications }, { data: people }] = await Promise.all([

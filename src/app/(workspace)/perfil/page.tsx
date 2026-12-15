@@ -5,6 +5,7 @@ import { initials } from "@/lib/initials";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SessionsControl } from "./sessions-control";
+import { MfaSection } from "./mfa-section";
 import { getTr } from "@/lib/i18n/server";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
 import { dateFormat } from "@/lib/i18n/format";
@@ -98,6 +99,15 @@ export default async function PerfilPage() {
                   </p>
                 </div>
                 <PasswordForm />
+              </section>
+              <section id="verificacion" className="grid scroll-mt-4 gap-4 p-6 md:grid-cols-[220px_minmax(0,1fr)]">
+                <div>
+                  <h3 className="text-sm font-medium text-ink">{tr("Verificación en dos pasos")}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                    {tr("Al entrar se pide un código de la app de tu celular. Agrega un segundo dispositivo por si pierdes o cambias de celular.")}
+                  </p>
+                </div>
+                <MfaSection />
               </section>
               <section className="grid gap-4 p-6 md:grid-cols-[220px_minmax(0,1fr)]">
                 <div>

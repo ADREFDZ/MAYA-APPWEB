@@ -19,6 +19,8 @@ export type UserRow = {
   roles: { code: string; name: string }[];
   teams: string[];
   lastSignIn: string | null;
+  /** Tiene la verificación en dos pasos activada. */
+  mfa: boolean;
 };
 type Team = { id: string; name: string; color: string };
 
@@ -162,6 +164,14 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 font-medium text-(--ink) group-hover:underline">
                         {u.name}
+                        {!u.isTest && (
+                          <span
+                            className={u.mfa ? "rounded-full border border-ok/30 bg-ok/10 px-1.5 py-px text-[10px] font-medium text-ok" : "rounded-full border border-(--border-card) px-1.5 py-px text-[10px] font-medium text-(--ink-muted)"}
+                            title={u.mfa ? tr("Verificación en dos pasos activada") : tr("Sin verificación en dos pasos")}
+                          >
+                            {u.mfa ? tr("2 pasos") : tr("Sin 2 pasos")}
+                          </span>
+                        )}
                         {u.isTest && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning no-underline">{tr("Prueba")}</span>}
                       </span>
                       <span className="block text-xs text-(--ink-muted)">{u.email}</span>

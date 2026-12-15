@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import type { MfaLevel } from "@/lib/mfa";
 
 export type CurrentUser = {
   id: string;
@@ -12,6 +13,8 @@ export type CurrentUser = {
   mustChangePassword: boolean;
   roles: { code: string; name: string }[];
   permissions: Set<string>;
+  /** Verificación en dos pasos: nivel de esta sesión y el que puede alcanzar (aal2 = tiene dispositivo). */
+  mfa: MfaLevel;
 };
 
 type RoleRow = { roles: { code: string; name: string; role_permissions: { permission_code: string }[] | null } | null };
@@ -52,7 +55,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
   const { userId, claims, profile } = session;
 
   const supabase = await createClient();
-  const { data: userRoles } = await supabase.from("user_roles").select("roles(code, name, role_permissions(permission_code))").eq("user_id", userId);
+  const [{ data: userRoles }, { data: aal }] = await Promise.all([
+    supabase.from("user_roles").select("roles(code, name, role_permissions(permission_code))").eq("user_id", userId),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+  ]);
 
   const roles = ((userRoles ?? []) as unknown as RoleRow[]).flatMap((r) => (r.roles ? [r.roles] : []));
   return {
@@ -64,5 +70,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     mustChangePassword: profile?.must_change_password ?? false,
     roles: roles.map((r) => ({ code: r.code, name: r.name })),
     permissions: new Set(roles.flatMap((r) => (r.role_permissions ?? []).map((p) => p.permission_code))),
+    mfa: { current: aal?.currentLevel ?? null, next: aal?.nextLevel ?? null },
   };
 });

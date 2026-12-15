@@ -19,14 +19,16 @@ export default async function UsuariosPage() {
   if (!user.permissions.has("admin.users.read")) redirect("/");
 
   const supabase = await createClient();
-  const [users, logins, roles, teams, members] = await Promise.all([
+  const [users, logins, roles, teams, members, mfa] = await Promise.all([
     supabase.from("profiles").select("id, email, full_name, job_title, is_active, user_roles(roles(code, name))").order("full_name"),
     supabase.rpc("admin_user_last_sign_in"),
     supabase.from("roles").select("code, name"),
     supabase.from("crm_teams").select("id, name, color").order("name"),
     supabase.from("crm_team_members").select("team_id, user_id"),
+    supabase.rpc("admin_users_mfa"),
   ]);
   const last = new Map(((logins.data ?? []) as { id: string; last_sign_in_at: string | null }[]).map((l) => [l.id, l.last_sign_in_at]));
+  const mfaDevices = new Map(((mfa.data ?? []) as { user_id: string; devices: number }[]).map((m) => [m.user_id, m.devices]));
   const teamList = (teams.data ?? []) as { id: string; name: string; color: string }[];
   const memberRows = (members.data ?? []) as { team_id: string; user_id: string }[];
   const rows: UserRow[] = ((users.data ?? []) as unknown as {
@@ -42,6 +44,7 @@ export default async function UsuariosPage() {
     roles: u.user_roles.flatMap((r) => (r.roles ? [r.roles] : [])).sort((a, b) => roleRank(a.code) - roleRank(b.code)),
     teams: memberRows.filter((m) => m.user_id === u.id).map((m) => m.team_id),
     lastSignIn: last.get(u.id) ?? null,
+    mfa: (mfaDevices.get(u.id) ?? 0) > 0,
   }));
 
   return (

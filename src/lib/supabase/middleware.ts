@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /estilos (guía visual) solo es pública fuera de producción.
+/** Pantallas que se pueden abrir antes de escribir el código de verificación. */
+const MFA_FREE_PATHS = ["/verificar", "/seguridad/activar", "/auth/signout"];
 const PUBLIC_PATHS = process.env.NODE_ENV === "production" ? ["/login"] : ["/login", "/estilos"];
 
 /**
@@ -32,11 +34,25 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
 
-  const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
+  const path = request.nextUrl.pathname;
+  const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
+  }
+  // Verificación en dos pasos: con dispositivo activado, nada funciona hasta escribir el código (la base también lo exige).
+  if (signedIn && !isPublic && !MFA_FREE_PATHS.some((p) => path.startsWith(p))) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/verificar";
+      url.search = "";
+      const redirect = NextResponse.redirect(url);
+      // Conserva la sesión renovada en esta misma petición.
+      response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+      return redirect;
+    }
   }
   return response;
 }
