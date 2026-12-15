@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { getTr } from "@/lib/i18n/server";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
 import type { SoundKey } from "@/lib/notifications/events";
-import { NotificationsAdmin } from "./notifications-admin";
+import { NotificationsAdmin, type RecipientsData } from "./notifications-admin";
 import { EmailLog, type EmailLogRow } from "./email-log";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 
@@ -19,19 +19,20 @@ export default async function AvisosPage() {
   if (!user.permissions.has("admin.users.manage")) redirect("/admin");
   const tr = await getTr(ADMIN);
   const supabase = await createClient();
-  const [{ data }, { data: log }] = await Promise.all([
+  const [{ data }, { data: log }, { data: recipients }] = await Promise.all([
     supabase.from("notification_settings").select("event, email_enabled, sound"),
     supabase.rpc("admin_email_log", { p_limit: 50 }),
+    supabase.rpc("admin_notification_recipients"),
   ]);
   return (
     <div className="space-y-6">
-      <LiveRefresh topics={[`user:${user.id}:notifications`]} delay={4000} />
+      <LiveRefresh topics={[`user:${user.id}:notifications`, "admin:avisos:all"]} delay={4000} />
       <PageHeader
         eyebrow={tr("Administración")}
         title={tr("Avisos")}
-        description={tr("Todos los avisos llegan a la campanita. Aquí decides cuáles también se mandan por correo y con qué sonido suenan en la app.")}
+        description={tr("Todos llegan a la campanita. Decide a quién le llega cada uno, si también va por correo y con qué sonido.")}
       />
-      <NotificationsAdmin initial={(data ?? []) as { event: string; email_enabled: boolean; sound: SoundKey }[]} />
+      <NotificationsAdmin initial={(data ?? []) as { event: string; email_enabled: boolean; sound: SoundKey }[]} recipients={(recipients as RecipientsData | null) ?? null} />
       <EmailLog rows={(log ?? []) as EmailLogRow[]} />
     </div>
   );

@@ -56,7 +56,7 @@ async function processQueue() {
   for (const n of rows as Row[]) {
     const p = person.get(n.user_id);
     // Solo campanita: tipo sin correo, persona inactiva o aviso de hace más de un día.
-    if (!enabled.has(eventOf(n)) || !p?.email || !p.is_active || new Date(n.created_at).getTime() < dayAgo) {
+    if (!enabled.has(eventOf(n)) || !p?.email || /\.local$/i.test(p.email) || !p.is_active || new Date(n.created_at).getTime() < dayAgo) {
       await admin.from("notifications").update({ email_status: "omitido" }).eq("id", n.id);
       skipped++;
       continue;

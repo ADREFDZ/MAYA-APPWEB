@@ -73,7 +73,7 @@ async function callSend(body: Record<string, unknown>): Promise<{ ok: true; data
   return { ok: false, error: message };
 }
 
-export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
+export function InboxView({ initial, me, openId = null }: { initial: InboxData; me: Me; openId?: string | null }) {
   const tr = useTr(WHATSAPP);
   const locale = useLocale();
   const tl = useTrLoose(WHATSAPP);
@@ -128,6 +128,15 @@ export function InboxView({ initial, me }: { initial: InboxData; me: Me }) {
     void loadMessages(id);
     void markRead(id);
   };
+
+  // Enlace directo desde un aviso: abre la conversación una sola vez.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !openId || !initial.conversations.some((c) => c.id === openId)) return;
+    opened.current = true;
+    open(openId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
 
   // Identidad de una conversación nueva que llegó por tiempo real.
   const ensureIdentity = useCallback(async (identityId: string) => {
