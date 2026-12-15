@@ -322,10 +322,13 @@ export const SPS_SECTIONS: SpsSection[] = [
       {
         es: "Contabilidad general", en: "General Ledger",
         links: [
-          { es: "Pólizas", en: "Journal Entries", phase: 5 },
+          { es: "Pólizas", en: "Journal Entries", href: "/erp/accounting/polizas", permission: "finance.accounting.read" },
+          { es: "Catálogo de cuentas", en: "Chart of Accounts", href: "/erp/accounting/cuentas", permission: "finance.accounting.read" },
+          { es: "Reglas de póliza", en: "Posting Rules", href: "/erp/accounting/reglas", permission: "finance.accounting.read" },
+          { es: "Periodos y cierre", en: "Period Close", href: "/erp/accounting/periodos", permission: "finance.accounting.read" },
+          { es: "Exportar a CONTPAQi", en: "Export to CONTPAQi", phase: 5 },
           { es: "Balanza de comprobación", en: "Trial Balance", phase: 5 },
           { es: "Estados financieros", en: "Financial Statements", phase: 5 },
-          { es: "Cierres", en: "Period Close", phase: 5 },
           { es: "Presupuesto", en: "Budget", phase: 5 },
         ],
       },

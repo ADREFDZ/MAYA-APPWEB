@@ -16,6 +16,16 @@ const PURCH = ["erp.purchasing.read", "erp.purchasing.manage", "erp.purchasing.a
 
 export const ERP_SCREENS: ErpScreen[] = [
   {
+    key: "contabilidad", es: "Contabilidad general", en: "General Ledger", prefixes: ["/erp/accounting/"], params: ["mes"],
+    tabs: [
+      { es: "Pólizas", en: "Journal Entries", href: "/erp/accounting/polizas", permission: "finance.accounting.read" },
+      { es: "Catálogo de cuentas", en: "Chart of Accounts", href: "/erp/accounting/cuentas", permission: "finance.accounting.read" },
+      { es: "Reglas de póliza", en: "Posting Rules", href: "/erp/accounting/reglas", permission: "finance.accounting.read" },
+      { es: "Periodos y cierre", en: "Period Close", href: "/erp/accounting/periodos", permission: "finance.accounting.read" },
+      { es: "Exportar a CONTPAQi", en: "Export to CONTPAQi", phase: 5 },
+    ],
+  },
+  {
     key: "productos", es: "Productos", en: "Products", prefixes: ["/erp/lists/productos"], params: ["kind", "nuevo"],
     tabs: [
       { es: "Resumen de productos", en: "Products Master List", href: "/erp/lists/productos/resumen", permission: CATALOG },
