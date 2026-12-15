@@ -254,4 +254,5 @@ export const ADMIN = definePhrases({
   "A quien se le asigna el lead (por región, sitio web o a mano).": "Whoever the lead is assigned to (by region, website or by hand).",
   "Responsable de Compras": "Purchasing owner",
   "Agregado": "Added",
+  "Cerrar": "Close",
 });

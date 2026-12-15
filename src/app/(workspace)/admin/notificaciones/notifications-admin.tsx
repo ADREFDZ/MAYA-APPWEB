@@ -231,10 +231,15 @@ function RecipientsDrawer({
       width="max-w-md"
       label={tl(def.label)}
       header={
-        <div>
-          <p className="text-xs text-ink-muted">{tr("¿Quién lo recibe?")}</p>
-          <h2 className="text-xl font-medium text-ink">{tl(def.label)}</h2>
-          <p className="mt-1 text-sm text-ink-muted">{tr("Aplica a la campanita y, si está prendido, al correo.")}</p>
+        <div className="flex items-start justify-between gap-4 border-b border-card-border px-6 pb-5 pt-6">
+          <div className="min-w-0">
+            <p className="text-xs text-ink-muted">{tr("¿Quién lo recibe?")}</p>
+            <h2 className="text-xl font-medium text-ink">{tl(def.label)}</h2>
+            <p className="mt-1 text-sm text-ink-muted">{tr("Aplica a la campanita y, si está prendido, al correo.")}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label={tr("Cerrar")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-(--surface-subtle) hover:text-ink">
+            ×
+          </button>
         </div>
       }
       footer={
@@ -248,7 +253,7 @@ function RecipientsDrawer({
         </div>
       }
     >
-      <div className="space-y-7">
+      <div className="space-y-7 px-6 py-6">
         {def.fixed && (
           <section className="space-y-2">
             <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">{tr("Siempre")}</h3>
