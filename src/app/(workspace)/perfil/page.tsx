@@ -98,7 +98,7 @@ export default async function PerfilPage() {
                     {tr("Usa una contraseña que solo tú conozcas. Al cambiarla, se cierran tus sesiones en otros dispositivos.")}
                   </p>
                 </div>
-                <PasswordForm />
+                <PasswordForm needsCode={user.mfa.next === "aal2"} />
               </section>
               <section id="verificacion" className="grid scroll-mt-4 gap-4 p-6 md:grid-cols-[220px_minmax(0,1fr)]">
                 <div>

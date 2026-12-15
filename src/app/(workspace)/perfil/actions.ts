@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { getCurrentUser } from "@/lib/session";
 import { passwordFromFormData, profileFromFormData } from "@/lib/validation/profile";
 
@@ -29,9 +30,23 @@ export async function changePassword(_prev: ProfileFormState, formData: FormData
   if (!parsed.success) return { error: "Revisa los campos marcados.", fieldErrors: parsed.error.flatten().fieldErrors };
 
   const supabase = await createClient();
-  // Confirmar la contraseña actual antes de cambiarla.
-  const { error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password: parsed.data.current });
+  // 1) Contraseña actual: se comprueba con un cliente aparte para no reemplazar la sesión (que ya está verificada).
+  const check = createPlainClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error: authError } = await check.auth.signInWithPassword({ email: user.email, password: parsed.data.current });
   if (authError) return { error: "La contraseña actual no es correcta.", fieldErrors: { current: ["La contraseña actual no es correcta"] } };
+  await check.auth.signOut({ scope: "local" });
+
+  // 2) Con verificación en dos pasos: el código de la app en este momento.
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const factor = factors?.totp.find((f) => f.status === "verified");
+  if (factor) {
+    const code = String(formData.get("code") ?? "");
+    if (!/^\d{6}$/.test(code)) return { error: "Escribe el código de 6 dígitos de tu app.", fieldErrors: { code: ["Escribe el código de tu app"] } };
+    const { error: mfaError } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+    if (mfaError) return { error: "Código incorrecto o vencido. Escribe el que aparece ahora en tu app.", fieldErrors: { code: ["Código incorrecto"] } };
+  }
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data.next });
   if (error) {

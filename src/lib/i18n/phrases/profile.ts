@@ -130,4 +130,6 @@ export const PROFILE = definePhrases({
   "Gratis, sin mensajes SMS.": "Free, no text messages.",
   "¿Problemas? Pide ayuda a administración.": "Trouble? Ask an administrator for help.",
   "Cancelar": "Cancel",
+  "Código de tu app de verificación": "Code from your authenticator app",
+  "Para confirmar que eres tú, escribe el código de 6 dígitos que muestra tu app en este momento.": "To confirm it's you, enter the 6-digit code your app shows right now.",
 });
