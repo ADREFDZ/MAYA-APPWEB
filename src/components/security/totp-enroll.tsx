@@ -34,7 +34,12 @@ export function TotpEnroll({ deviceName, firstName, another }: { deviceName: str
       // Intentos anteriores sin terminar: se quitan para empezar limpio.
       const { data: list } = await supabase.auth.mfa.listFactors();
       for (const f of list?.all ?? []) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
-      const { data, error: e } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `${deviceName} ${new Date().toISOString().slice(0, 16)}` });
+      const { data, error: e } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        // Nombre que se ve en la app de códigos: siempre «MAYA», sin importar la dirección del sitio.
+        issuer: "MAYA",
+        friendlyName: `${deviceName} ${new Date().toISOString().slice(0, 16)}`,
+      });
       if (e || !data) return void setError(tr("No se pudo preparar la verificación. Recarga la página para intentarlo de nuevo."));
       setSetup({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri });
     })();
