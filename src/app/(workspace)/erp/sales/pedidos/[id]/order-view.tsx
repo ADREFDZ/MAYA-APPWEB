@@ -15,6 +15,8 @@ import { closeOrder, createDelivery } from "../../deliveries-actions";
 import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from "../../deliveries-shared";
 import { registerInvoice } from "../../invoices-actions";
 import { InvoiceDialog, StatementCard } from "../../invoice-ui";
+import { SelectionCard } from "../../selection-ui";
+import type { SelectionSheet } from "../../selection-shared";
 import { shortUuid, type Statement, type StatementRow } from "../../invoices-shared";
 import {
   FULFILLMENT_LABEL,
@@ -137,6 +139,8 @@ export function OrderView({
   taskTopic,
   banks = [],
   statement = null,
+  sheets = [],
+  canSelect = false,
   payInvoice = null,
 }: {
   order: OrderRow;
@@ -168,6 +172,10 @@ export function OrderView({
   banks?: BankOption[];
   /** Estado de cuenta por entrega (facturas, anticipo aplicado, cobros). */
   statement?: Statement | null;
+  /** Hojas de selección del pedido (la más reciente primero). */
+  sheets?: SelectionSheet[];
+  /** Preparar, enviar y capturar la firma de la hoja de selección. */
+  canSelect?: boolean;
   /** Abre el cobro de esta factura al entrar (viene de la remisión). */
   payInvoice?: string | null;
   canSeeStock: boolean;
@@ -555,6 +563,11 @@ export function OrderView({
           )}
         </div>
       </section>
+
+      {/* Hoja de selección: el cliente firma las placas apartadas antes de facturar */}
+      {order.status !== "cancelado" && (
+        <SelectionCard orderId={order.id} sheets={sheets} activeUnitIds={allocations.filter((a) => a.status === "activa").map((a) => a.stock_unit_id)} canManage={canSelect && open} />
+      )}
 
       {/* Estado de cuenta por entrega (plan de Marco: se factura cada entrega antes de cargar) */}
       {statement && (statement.rows.length > 0 || statement.collected > 0) && order.status !== "cancelado" && (

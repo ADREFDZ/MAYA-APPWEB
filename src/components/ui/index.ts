@@ -34,3 +34,4 @@ export { ConfirmProvider, useConfirm, type ConfirmOptions } from "./confirm";
 export { FacetList, FilterChip, PillInput, type FacetOption } from "./filter";
 export { EditableTable, type EditableColumn } from "./editable-table";
 export { Notice, NoticeStack, type NoticeTone } from "./notice";
+export { SignaturePad } from "./signature-pad";

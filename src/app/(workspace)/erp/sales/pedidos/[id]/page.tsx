@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { ORDER_LINE_SELECT, ORDER_SELECT, type Allocation, type OrderLine, type OrderNote, type OrderRow, type Payment } from "../../orders-shared";
 import { OrderView, type AllocatedSlab, type BankOption, type OrderDelivery } from "./order-view";
 import type { Statement } from "../../invoices-shared";
+import { SELECTION_FIELDS, type SelectionSheet } from "../../selection-shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
@@ -30,7 +31,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!order) notFound();
   const o = order as unknown as OrderRow;
 
-  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries, banks, statement, sp] = await Promise.all([
+  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries, banks, statement, sheets, sp] = await Promise.all([
     supabase.from("sales_order_lines").select(ORDER_LINE_SELECT).eq("order_id", id).order("position"),
     supabase.from("sales_order_allocations").select("id, order_line_id, stock_unit_id, status, allocated_at, allocated_by, released_at, release_reason").eq("order_id", id).order("allocated_at"),
     supabase.from("sales_order_payments").select("id, folio, received_on, amount, currency_code, exchange_rate, method, reference, deposit_to, invoice_id, notes, status, voided_on, void_reason, created_by").eq("order_id", id).order("received_on"),
@@ -45,6 +46,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     supabase.from("sales_deliveries").select("id, folio, status, created_at, delivered_on, authorized_at, sales_delivery_lines(order_line_id, stock_unit_id, qty)").eq("order_id", id).order("created_at"),
     supabase.from("bank_accounts").select("id, bank_name, currency_code, account_number").eq("is_active", true).order("position").order("bank_name"),
     supabase.rpc("erp_order_statement", { p_order: id }),
+    supabase.from("sales_selection_sheets").select(SELECTION_FIELDS).eq("order_id", id).order("created_at", { ascending: false }),
     searchParams,
   ]);
 
@@ -91,6 +93,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       taskTopic={p.has("crm.deals.read") ? "crm:tasks:all" : `crm:tasks:owner:${user.id}`}
       banks={(banks.data ?? []) as BankOption[]}
       statement={(statement.data ?? null) as Statement | null}
+      sheets={(sheets.data ?? []) as unknown as SelectionSheet[]}
+      canSelect={canEdit || p.has("finance.receivables.manage")}
       payInvoice={sp.cobrar && /^[0-9a-f-]{36}$/.test(sp.cobrar) ? sp.cobrar : null}
     />
   );

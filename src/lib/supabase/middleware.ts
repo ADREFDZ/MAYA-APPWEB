@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // /estilos (guía visual) solo es pública fuera de producción.
 /** Pantallas que se pueden abrir antes de escribir el código de verificación. */
 const MFA_FREE_PATHS = ["/verificar", "/seguridad/activar", "/auth/signout"];
-const PUBLIC_PATHS = process.env.NODE_ENV === "production" ? ["/login"] : ["/login", "/estilos"];
+const PUBLIC_PATHS = process.env.NODE_ENV === "production" ? ["/login", "/firma/"] : ["/login", "/firma/", "/estilos"];
 
 /**
  * Refresca la sesión en cada petición y envía al login a quien no la tenga.

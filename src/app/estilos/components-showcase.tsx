@@ -31,6 +31,7 @@ import {
   useToast,
   useConfirm,
   ConfirmProvider,
+  SignaturePad,
 } from "@/components/ui";
 
 const CITIES = ["Mérida", "Cancún", "Monterrey", "CDMX", "Guadalajara", "Querétaro", "Puebla", "Tulum", "Playa del Carmen"].map((c) => ({ value: c, label: c }));
@@ -154,6 +155,9 @@ function Inner() {
           </Tooltip>
         </Demo>
 
+        <Demo title="Firma" note="Firma con el dedo, pluma o mouse; entrega un PNG. Se usa en la hoja de selección (firma del cliente).">
+          <SignaturePad className="w-full" onChange={() => {}} label="Firme aquí" />
+        </Demo>
         <Demo title="Cifras" note="Odómetro: cada dígito rueda en la dirección del cambio.">
           <MetricCard className="w-full sm:w-64" label="Pipeline (sin IVA)" value={value} format="money" change={12} context="vs. mes anterior" />
           <div className="flex flex-col gap-2">
