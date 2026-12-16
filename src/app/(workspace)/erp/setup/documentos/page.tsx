@@ -4,6 +4,7 @@ import { Alert, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { DocumentsForm } from "./documents-form";
+import { StorageForm } from "./storage-form";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
@@ -23,13 +24,13 @@ export default async function DocumentosPage() {
   const supabase = await createClient();
   const [branches, settings, banks] = await Promise.all([
     supabase.from("branches").select("id, code, kind, legal_name, address_line1, address_line2, city, state, postal_code, phone, website, rfc").eq("is_active", true).order("code"),
-    supabase.from("sales_settings").select("quote_terms, order_terms").limit(1).maybeSingle(),
+    supabase.from("sales_settings").select("quote_terms, order_terms, storage_free_days, storage_fee, storage_notice_text").limit(1).maybeSingle(),
     supabase.from("bank_accounts").select("id, bank_name, currency_code, show_on_documents, is_active").order("position"),
   ]);
   type B = { id: string; code: string; kind: string; legal_name: string | null; address_line1: string | null; address_line2: string | null; city: string | null; state: string | null; postal_code: string | null; phone: string | null; website: string | null; rfc: string | null };
   const list = (branches.data ?? []) as B[];
   const main = list.find((b) => b.kind === "centro_distribucion") ?? list[0] ?? null;
-  const s = settings.data as { quote_terms: string | null; order_terms: string | null } | null;
+  const s = settings.data as { quote_terms: string | null; order_terms: string | null; storage_free_days?: number; storage_fee?: number | null; storage_notice_text?: string } | null;
   const bankList = (banks.data ?? []) as { id: string; bank_name: string; currency_code: string; show_on_documents: boolean; is_active: boolean }[];
   const shown = bankList.filter((b) => b.is_active && b.show_on_documents);
   return (
@@ -51,6 +52,7 @@ export default async function DocumentosPage() {
         <Link href="/erp/setup/cuentas-bancarias" className="inline-block text-xs font-medium text-(--ink) hover:underline">{tr("Ver y editar cuentas bancarias →")}</Link>
       </section>
       <DocumentsForm branchId={main?.id ?? null} initial={{ rfc: main?.rfc ?? "", quote_terms: s?.quote_terms ?? "", order_terms: s?.order_terms ?? "" }} canEdit={canEdit} />
+      <StorageForm canEdit={canEdit} initial={{ storage_free_days: String(s?.storage_free_days ?? 15), storage_fee: s?.storage_fee == null ? "" : String(s.storage_fee), storage_notice_text: s?.storage_notice_text ?? "" }} />
     </div>
   );
 }

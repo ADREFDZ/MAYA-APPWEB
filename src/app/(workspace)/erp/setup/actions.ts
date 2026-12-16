@@ -165,6 +165,24 @@ export async function saveDocumentSettings(values: unknown): Promise<ErpResult> 
   return { ok: true };
 }
 
+/** Aviso de material disponible: días sin costo, tarifa de almacenaje y texto del aviso. */
+export async function saveStorageSettings(values: unknown): Promise<ErpResult> {
+  if (!(await canManageErp())) return { ok: false, error: "Solo quien administra el ERP cambia el almacenaje." };
+  const parsed = z
+    .object({
+      storage_free_days: z.coerce.number().int("Días enteros").min(0).max(365),
+      storage_fee: z.preprocess((v) => (v === "" || v === null || v === undefined ? null : v), z.coerce.number().min(0, "La tarifa no puede ser negativa").max(100000).nullable()),
+      storage_notice_text: z.string().trim().min(20, "Escribe el texto del aviso").max(2000),
+    })
+    .safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
+  if (!parsed.data.storage_notice_text.includes("{vence}")) return { ok: false, error: "El texto debe incluir {vence} (la fecha límite sin costo)." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("sales_settings").update(parsed.data).eq("id", true);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 const bankSchema = z.object({
   bank_name: z.string().trim().min(2, "Escribe el banco").max(80),
   currency_code: z.enum(["MXN", "USD", "EUR"]),

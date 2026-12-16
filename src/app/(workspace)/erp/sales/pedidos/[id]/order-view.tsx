@@ -16,6 +16,8 @@ import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from "../../deliveries-sha
 import { registerInvoice } from "../../invoices-actions";
 import { InvoiceDialog, StatementCard } from "../../invoice-ui";
 import { SelectionCard } from "../../selection-ui";
+import { NoticeCard } from "../../notice-ui";
+import type { ReadyNotice } from "../../notice-shared";
 import type { SelectionSheet } from "../../selection-shared";
 import { shortUuid, type Statement, type StatementRow } from "../../invoices-shared";
 import {
@@ -141,6 +143,9 @@ export function OrderView({
   statement = null,
   sheets = [],
   canSelect = false,
+  notices = [],
+  storageFee = null,
+  canNotice = false,
   payInvoice = null,
 }: {
   order: OrderRow;
@@ -176,6 +181,12 @@ export function OrderView({
   sheets?: SelectionSheet[];
   /** Preparar, enviar y capturar la firma de la hoja de selección. */
   canSelect?: boolean;
+  /** Avisos de material disponible (sin los reemplazados). */
+  notices?: ReadyNotice[];
+  /** Tarifa de almacenaje por m² al día (null = sin definir). */
+  storageFee?: number | null;
+  /** Preparar, enviar y capturar la firma del aviso de material. */
+  canNotice?: boolean;
   /** Abre el cobro de esta factura al entrar (viene de la remisión). */
   payInvoice?: string | null;
   canSeeStock: boolean;
@@ -567,6 +578,19 @@ export function OrderView({
       {/* Hoja de selección: el cliente firma las placas apartadas antes de facturar */}
       {order.status !== "cancelado" && (
         <SelectionCard orderId={order.id} sheets={sheets} activeUnitIds={allocations.filter((a) => a.status === "activa").map((a) => a.stock_unit_id)} canManage={canSelect && open} />
+      )}
+
+      {/* Aviso de material disponible: el cliente firma «Enterado» y corren los días sin costo de almacenaje */}
+      {(order.status === "confirmado" || notices.length > 0) && (
+        <NoticeCard
+          orderId={order.id}
+          notices={notices}
+          inWarehouse={new Set(allocations.filter((a) => a.status === "activa").map((a) => a.stock_unit_id))}
+          fee={storageFee === null ? null : Number(storageFee)}
+          currency={cur}
+          canManage={canNotice && open}
+          canPrepare={order.status === "confirmado"}
+        />
       )}
 
       {/* Estado de cuenta por entrega (plan de Marco: se factura cada entrega antes de cargar) */}
