@@ -113,6 +113,8 @@ html {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
+.maya-scroll-none { scrollbar-width: none; }
+.maya-scroll-none::-webkit-scrollbar { display: none; }
 .maya-scroll-quiet:hover,
 .maya-scroll-quiet:focus-within {
   scrollbar-color: var(--border-card) transparent;
