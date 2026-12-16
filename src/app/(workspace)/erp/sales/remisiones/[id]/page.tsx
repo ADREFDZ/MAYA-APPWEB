@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { DELIVERY_LINE_SELECT, DELIVERY_SELECT, DELIVERY_SLAB_SELECT, RETURNED_LINE_SELECT, type DeliveryLine, type DeliveryRow, type DeliverySlab, type ReturnedLine } from "../../deliveries-shared";
 import { DeliveryView } from "./delivery-view";
+import type { Statement } from "../../invoices-shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
@@ -25,10 +26,12 @@ export default async function RemisionPage({ params }: { params: Promise<{ id: s
   const { data } = await supabase.from("sales_deliveries").select(DELIVERY_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
   const d = data as unknown as DeliveryRow;
-  const [lines, people] = await Promise.all([
+  const [lines, people, statement] = await Promise.all([
     supabase.from("sales_delivery_lines").select(DELIVERY_LINE_SELECT).eq("delivery_id", id),
     supabase.rpc("crm_people"),
+    supabase.rpc("erp_order_statement", { p_order: d.order_id }),
   ]);
+  const st = (statement.data ?? null) as Statement | null;
   const list = (lines.data ?? []) as unknown as DeliveryLine[];
   const unitIds = list.map((l) => l.stock_unit_id).filter(Boolean) as string[];
   const [slabs, returned] = await Promise.all([
@@ -48,6 +51,9 @@ export default async function RemisionPage({ params }: { params: Promise<{ id: s
       canWarehouse={p.has("erp.deliveries.manage")}
       canAuthorize={p.has("erp.discounts.approve") || p.has("finance.receivables.manage") || p.has("finance.credit.manage")}
       canCancel={p.has("erp.deliveries.manage") || p.has("erp.orders.manage")}
+      statementRow={st?.rows.find((r) => r.delivery_id === id) ?? null}
+      available={Number(st?.available ?? 0)}
+      canCollect={p.has("finance.receivables.manage")}
       topic={p.has("erp.deliveries.manage") || p.has("erp.orders.read") ? "erp:deliveries:all" : `erp:orders:owner:${user.id}`}
     />
   );

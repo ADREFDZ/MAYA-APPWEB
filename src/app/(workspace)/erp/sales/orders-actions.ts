@@ -110,6 +110,8 @@ const paymentSchema = z.object({
   method: z.enum(["transferencia", "cheque", "efectivo", "tarjeta", "otro"]),
   reference: z.string().trim().max(120).nullable(),
   bank_account_id: z.uuid("Elige la cuenta bancaria donde se depositó."),
+  // Con factura es el cobro del saldo de esa entrega; sin factura, anticipo.
+  invoice_id: z.uuid().nullable().optional(),
   exchange_rate: z.coerce.number().positive().max(1000).nullable(),
   notes: z.string().trim().max(1000).nullable(),
   // Llave de la operación: la misma al reintentar o con doble clic, así la base no registra dos anticipos.

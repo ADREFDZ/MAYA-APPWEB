@@ -16,12 +16,14 @@ import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import { dateFormat } from "@/lib/i18n/format";
+import { cancelInvoice, registerInvoice } from "../../invoices-actions";
+import { InvoiceDialog } from "../../invoice-ui";
+import { shortUuid, type StatementRow } from "../../invoices-shared";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const whenFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
-const STEPS = ["por_surtir", "surtida", "entregada"] as const;
 
 /**
  * Hoja de surtido → remisión. Ventas la pide; Almacén prepara («surtida») y confirma la salida (fecha, quién recibe,
@@ -38,6 +40,9 @@ export function DeliveryView({
   canAuthorize,
   canCancel,
   topic,
+  statementRow = null,
+  available = 0,
+  canCollect = false,
 }: {
   delivery: DeliveryRow;
   lines: DeliveryLine[];
@@ -49,20 +54,28 @@ export function DeliveryView({
   canAuthorize: boolean;
   canCancel: boolean;
   topic: string;
+  /** Esta entrega en el estado de cuenta del pedido (factura, anticipo aplicado y saldo). */
+  statementRow?: StatementRow | null;
+  available?: number;
+  canCollect?: boolean;
 }) {
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [dialog, setDialog] = useState<"confirm" | "authorize" | "cancel" | "return" | null>(null);
+  const [dialog, setDialog] = useState<"confirm" | "authorize" | "cancel" | "return" | "invoice" | "cancelInvoice" | null>(null);
   const [stale, setStale] = useState(false);
   const own = useRef(0);
   const o = d.sales_orders;
   const cur = o?.currency_code ?? "MXN";
   const balance = o ? Math.round((Number(o.total) - Number(o.paid_total)) * 100) / 100 : 0;
   const open = d.status === "por_surtir" || d.status === "surtida";
-  const needsAuth = open && balance > 0.005 && !d.authorized_at;
+  // Plan de Marco: se factura antes de cargar y el saldo de esa factura se cobra antes de que salga.
+  const inv = statementRow?.invoice ?? null;
+  const invBalance = inv ? Math.round(Number(inv.balance) * 100) / 100 : 0;
+  const missingInvoice = open && !inv;
+  const needsAuth = open && !!inv && invBalance > 0.005 && !d.authorized_at;
   const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
   const customer = o?.accounts ? (o.accounts.trade_name || o.accounts.legal_name) + (o.accounts.customer_number ? ` (${o.accounts.customer_number})` : "") : "—";
   const totalM2 = lines.filter((l) => l.unit_code === "M2").reduce((s, l) => s + Number(l.qty), 0);
@@ -109,30 +122,40 @@ export function DeliveryView({
         </div>
       </div>
 
-      {/* Pasos */}
+      {/* Pasos: surtir → facturar → cobrar el saldo → cargar */}
       {d.status !== "cancelada" ? (
-        <ol className="grid grid-cols-3 gap-2 text-xs">
-          {STEPS.map((s, i) => {
-            const done = STEPS.indexOf(d.status as (typeof STEPS)[number]) >= i;
-            const label = [tr("Hoja de surtido"), tr("Surtida por Almacén"), tr("Salió (remisión)")][i];
-            const when = [d.created_at, d.prepared_at, d.delivered_on][i];
-            return (
-              <li key={s} className={cn("rounded-xl border px-3 py-2", done ? "border-(--ink) bg-(--surface-subtle) text-(--ink)" : "border-(--border-card) text-(--ink-muted)")}>
-                <span className="font-medium">{i + 1}. {label}</span>
-                {done && when && <span className="block text-(--ink-muted)">{fmtDate(when)}</span>}
-              </li>
-            );
-          })}
+        <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+          {[
+            { label: tr("Hoja de surtido"), done: true, when: d.created_at },
+            { label: tr("Surtida por Almacén"), done: d.status !== "por_surtir", when: d.prepared_at },
+            { label: tr("Facturada"), done: !!inv || d.status === "entregada", when: inv?.cfdi_date ?? null },
+            { label: tr("Saldo cobrado"), done: (!!inv && invBalance <= 0.005) || d.status === "entregada", when: null, note: inv && invBalance > 0.005 && d.authorized_at ? tr("salida autorizada") : null },
+            { label: tr("Salió (remisión)"), done: d.status === "entregada", when: d.delivered_on },
+          ].map((s, i) => (
+            <li key={i} className={cn("rounded-xl border px-3 py-2", s.done ? "border-(--ink) bg-(--surface-subtle) text-(--ink)" : "border-(--border-card) text-(--ink-muted)")}>
+              <span className="font-medium">{i + 1}. {s.label}</span>
+              {s.done && s.when && <span className="block text-(--ink-muted)">{fmtDate(s.when)}</span>}
+              {s.note && <span className="block text-warning">{s.note}</span>}
+            </li>
+          ))}
         </ol>
       ) : (
         <Alert tone="danger">Cancelada{d.cancel_reason ? `: ${d.cancel_reason}` : "."}</Alert>
       )}
 
       {stale && <Alert tone="info">{tr("Otra persona actualizó esta hoja; ya ves la versión más reciente.")}</Alert>}
+      {missingInvoice && (
+        <Alert tone="warning">
+          {tr("Falta registrar la factura de esta entrega: se factura antes de cargar.")}
+          {d.status === "por_surtir" && <span className="block text-xs">{tr("Primero Almacén la marca como surtida.")}</span>}
+          {canCollect && d.status === "surtida" && statementRow && <Button size="sm" className="ml-3" onClick={() => setDialog("invoice")}>{tr("Registrar factura")}</Button>}
+        </Alert>
+      )}
       {needsAuth && (
         <Alert tone="warning">
-          El pedido tiene saldo por cobrar de {money(balance, cur)}. Para que salga el material, Gerencia o Cobranza debe autorizarlo.
-          {canAuthorize && <Button size="sm" className="ml-3" onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</Button>}
+          {tr("La factura tiene saldo por cobrar de {amount}. Para que salga el material, se cobra o Gerencia o Cobranza lo autoriza.", { amount: money(invBalance, cur) })}
+          {canCollect && inv && <Link href={`/erp/sales/pedidos/${d.order_id}?cobrar=${inv.id}`} className="ml-3 rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium !text-white">{tr("Registrar cobro")}</Link>}
+          {canAuthorize && <Button size="sm" variant="secondary" className="ml-2" onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</Button>}
         </Alert>
       )}
       {d.authorized_at && (
@@ -161,6 +184,20 @@ export function DeliveryView({
           </>
         )}
       </section>
+
+      {inv && (
+        <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Info label={tr("Factura")} value={`${inv.payment_method} · ${shortUuid(inv.cfdi_uuid)} · ${fmtDate(inv.cfdi_date)}`} />
+          <Info label={tr("Total de la factura")} value={money(inv.total, cur)} />
+          <Info label={tr("Anticipo aplicado")} value={`${money(inv.advance_applied, cur)}${inv.credit_note_uuid ? ` · ${tr("egreso")} ${shortUuid(inv.credit_note_uuid)}` : ""}`} />
+          <Info label={tr("Cobrado · saldo")} value={`${money(inv.paid, cur)} · ${money(inv.balance, cur)}`} />
+          {canCollect && d.status !== "entregada" && Number(inv.paid) <= 0 && (
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Button size="sm" variant="ghost" onClick={() => setDialog("cancelInvoice")}>{tr("Cancelar factura")}</Button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Renglones */}
       <section className="overflow-x-auto rounded-2xl border border-(--border-card)">
@@ -235,7 +272,7 @@ export function DeliveryView({
           {canWarehouse && (
             <div className="flex gap-2">
               {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>{tr("Marcar como surtida")}</Button>}
-              <Button size="sm" disabled={pending || needsAuth} title={needsAuth ? tr("Falta la autorización por saldo") : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
+              <Button size="sm" disabled={pending || needsAuth || missingInvoice} title={missingInvoice ? tr("Falta la factura de la entrega") : needsAuth ? tr("Falta cobrar el saldo o la autorización") : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
             </div>
           )}
         </div>
@@ -252,7 +289,14 @@ export function DeliveryView({
       )}
       {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), tr("Salida confirmada: el material ya no está en existencia"))} />}
       {dialog === "authorize" && (
-        <TextDialog title={tr("Autorizar salida con saldo")} description={tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(balance, cur) })} label={tr("Motivo")} pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
+        <TextDialog title={tr("Autorizar salida con saldo")} description={tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(inv ? invBalance : balance, cur) })} label={tr("Motivo")} pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
+      )}
+      {dialog === "invoice" && statementRow && (
+        <InvoiceDialog row={statementRow} cur={cur} available={available} pending={pending} onClose={() => setDialog(null)}
+          onSave={(v) => run(() => registerInvoice(d.id, v), tr("Factura registrada: ya se ve el saldo a cobrar antes de cargar"))} />
+      )}
+      {dialog === "cancelInvoice" && inv && (
+        <TextDialog title={tr("Cancelar factura {uuid}", { uuid: shortUuid(inv.cfdi_uuid) })} description={tr("Cancela también el CFDI en la plataforma de facturación. Sus pólizas se revierten solas.")} label={tr("Motivo")} pending={pending} confirm={tr("Cancelar factura")} danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelInvoice(inv.id, t), tr("Factura cancelada"))} />
       )}
       {dialog === "cancel" && (
         <TextDialog title={tr("Cancelar {folio}", { folio: d.folio })} description={tr("Las placas siguen asignadas al pedido.")} label={tr("Motivo")} pending={pending} confirm={tr("Cancelar hoja")} danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), tr("Hoja de surtido cancelada"))} />

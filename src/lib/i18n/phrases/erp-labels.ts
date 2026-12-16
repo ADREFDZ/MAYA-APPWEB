@@ -66,6 +66,7 @@ export const ERP_LABELS = definePhrases({
   "Servicios y gastos": "Services and expenses",
   "Por surtir": "To pick",
   "Surtida · lista para salir": "Picked · ready to ship",
+  "Surtida · por facturar y cobrar": "Picked · to invoice and collect",
   "Entregada": "Delivered",
   "El cliente no la aceptó": "Customer didn't accept it",
   "Se dañó en la entrega": "Damaged on delivery",

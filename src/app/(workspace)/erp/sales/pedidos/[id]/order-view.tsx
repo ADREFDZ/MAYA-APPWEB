@@ -13,6 +13,9 @@ import { money } from "../../shared";
 import { addOrderNote, addPayment, allocateUnits, cancelOrder, deallocateUnits, extendOrderHold, updateOrder, updateOrderLine, voidPayment } from "../../orders-actions";
 import { closeOrder, createDelivery } from "../../deliveries-actions";
 import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from "../../deliveries-shared";
+import { registerInvoice } from "../../invoices-actions";
+import { InvoiceDialog, StatementCard } from "../../invoice-ui";
+import { shortUuid, type Statement, type StatementRow } from "../../invoices-shared";
 import {
   FULFILLMENT_LABEL,
   ORDER_STATUS_LABEL,
@@ -133,6 +136,8 @@ export function OrderView({
   canSeeStock,
   taskTopic,
   banks = [],
+  statement = null,
+  payInvoice = null,
 }: {
   order: OrderRow;
   lines: OrderLine[];
@@ -161,6 +166,10 @@ export function OrderView({
   canNote: boolean;
   /** Cuentas bancarias activas: el cobro dice a cuál entró (la póliza toma su cuenta contable). */
   banks?: BankOption[];
+  /** Estado de cuenta por entrega (facturas, anticipo aplicado, cobros). */
+  statement?: Statement | null;
+  /** Abre el cobro de esta factura al entrar (viene de la remisión). */
+  payInvoice?: string | null;
   canSeeStock: boolean;
   /** Canal de actividades (Agenda) que puede escuchar quien ve. */
   taskTopic: string;
@@ -180,6 +189,8 @@ export function OrderView({
   const [editLine, setEditLine] = useState<OrderLine | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [paying, setPaying] = useState(false);
+  const [invoicing, setInvoicing] = useState<StatementRow | null>(null);
+  const [payingInvoice, setPayingInvoice] = useState<StatementRow | null>(() => statement?.rows.find((r) => r.invoice?.id === payInvoice && r.invoice.balance > 0.005) ?? null);
   const [voiding, setVoiding] = useState<Payment | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -545,12 +556,16 @@ export function OrderView({
         </div>
       </section>
 
+      {/* Estado de cuenta por entrega (plan de Marco: se factura cada entrega antes de cargar) */}
+      {statement && (statement.rows.length > 0 || statement.collected > 0) && order.status !== "cancelado" && (
+        <StatementCard s={statement} canCollect={canCollect} onInvoice={setInvoicing} onCollect={setPayingInvoice} />
+      )}
+
       {/* Documentos y transacciones */}
       <section className="space-y-2">
         <div className="flex flex-wrap justify-end gap-2">
           {canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Recibir anticipo")}</Button> : soon("Recibir anticipo")}
           {canPick ? <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{tr("Hoja de surtido")}</Button> : soon(tr("Hoja de surtido"))}
-          {soon(tr("Factura"))}
           {soon(tr("Orden de compra"))}
         </div>
         <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
@@ -595,7 +610,7 @@ export function OrderView({
                   <td className="px-3 py-2">{fmtDate(x.received_on)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{daysSince(x.received_on)}</td>
                   <td className="px-3 py-2">
-                    Anticipo <span className="font-mono text-xs">{x.folio}</span>
+                    {x.invoice_id ? tr("Cobro") : tr("Anticipo")} <span className="font-mono text-xs">{x.folio}</span>{x.invoice_id && <span className="ml-1 text-xs text-(--ink-muted)">· {tr("factura")} {shortUuid(statement?.rows.find((r) => r.invoice?.id === x.invoice_id)?.invoice?.cfdi_uuid)}</span>}
                     <span className="block text-xs text-(--ink-muted)">{[tl(PAYMENT_METHOD_LABEL[x.method]) ?? x.method, x.reference, x.deposit_to].filter(Boolean).join(" · ")}</span>
                   </td>
                   <td className="px-3 py-2">{x.status === "anulado" ? <span title={x.void_reason ?? ""}>Anulado {x.voided_on ? fmtDate(x.voided_on) : ""}{x.void_reason ? ` · ${x.void_reason}` : ""}</span> : tr("Registrado por {created_by}", { created_by: name(x.created_by) })}</td>
@@ -668,6 +683,15 @@ export function OrderView({
 
       {allocFor && <AllocateDialog line={allocFor} already={activeUnits} pending={pending} onClose={() => setAllocFor(null)} onSave={(ids) => run(() => allocateUnits(allocFor.id, ids), `${ids.length} placas asignadas`, () => setAllocFor(null))} />}
       {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), tr("Línea actualizada"), () => setEditLine(null))} />}
+      {invoicing && statement && (
+        <InvoiceDialog row={invoicing} cur={cur} available={statement.available} pending={pending} onClose={() => setInvoicing(null)}
+          onSave={(v) => run(() => registerInvoice(invoicing.delivery_id, v), tr("Factura registrada: ya se ve el saldo a cobrar antes de cargar"), () => setInvoicing(null))} />
+      )}
+      {payingInvoice?.invoice && (
+        <PaymentDialog cur={cur} balance={payingInvoice.invoice.balance} banks={banks} pending={pending}
+          invoice={{ id: payingInvoice.invoice.id, label: `${payingInvoice.folio} · ${shortUuid(payingInvoice.invoice.cfdi_uuid)}` }}
+          onClose={() => setPayingInvoice(null)} onSave={(v) => run(() => addPayment(order.id, v), tr("Cobro registrado"), () => setPayingInvoice(null))} />
+      )}
       {paying && <PaymentDialog cur={cur} balance={balance} banks={banks} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? tr("Anticipo registrado (se confirma al llegar al mínimo)") : "Anticipo registrado", () => setPaying(false))} />}
       {voiding && <ReasonDialog title={`Anular anticipo ${voiding.folio}`} description={tr("Queda en el historial con la fecha y el motivo; el saldo vuelve a quedar pendiente.")} withDate pending={pending} onClose={() => setVoiding(null)} onSave={(reason, date) => run(() => voidPayment(voiding.id, reason, date), "Anticipo anulado", () => setVoiding(null))} />}
       {picking && (
@@ -1093,7 +1117,7 @@ function LineDialog({ line, cur, discountMax, canApprove, pending, onClose, onSa
 
 export type BankOption = { id: string; bank_name: string; currency_code: string; account_number: string | null };
 
-function PaymentDialog({ cur, balance, banks, pending, onClose, onSave }: { cur: string; balance: number; banks: BankOption[]; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+function PaymentDialog({ cur, balance, banks, invoice = null, pending, onClose, onSave }: { cur: string; balance: number; banks: BankOption[]; invoice?: { id: string; label: string } | null; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
   const tr = useTr(ERP_SALES);
   const [v, setV] = useState({ received_on: today(), amount: balance > 0 ? String(balance) : "", method: "transferencia", reference: "", bank_account_id: banks.length === 1 ? banks[0].id : (banks.find((b) => b.currency_code === cur)?.id ?? ""), exchange_rate: "", notes: "" });
   // Una llave por diálogo abierto: si se envía dos veces (doble clic, red lenta), la base regresa el mismo anticipo.
@@ -1103,14 +1127,14 @@ function PaymentDialog({ cur, balance, banks, pending, onClose, onSave }: { cur:
     <Dialog
       open
       onClose={onClose}
-      title={tr("Registrar anticipo")}
-      description={tr("Saldo por cobrar: {amount}", { amount: money(balance, cur) })}
+      title={invoice ? tr("Registrar cobro de {label}", { label: invoice.label }) : tr("Registrar anticipo")}
+      description={invoice ? tr("Saldo de la factura: {amount}", { amount: money(balance, cur) }) : tr("Saldo por cobrar: {amount}", { amount: money(balance, cur) })}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button
             disabled={pending || !(Number(v.amount) > 0) || Number(v.amount) > balance + 0.005 || !v.bank_account_id}
-            onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, notes: v.notes || null })}
+            onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, notes: v.notes || null, invoice_id: invoice?.id ?? null })}
           >
             {tr("Registrar")}
           </Button>

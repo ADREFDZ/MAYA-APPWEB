@@ -128,6 +128,7 @@ export type Payment = {
   method: string;
   reference: string | null;
   deposit_to: string | null;
+  invoice_id: string | null;
   notes: string | null;
   status: "registrado" | "anulado";
   voided_on: string | null;

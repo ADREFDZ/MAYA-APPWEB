@@ -3,7 +3,7 @@ export type DeliveryStatus = "por_surtir" | "surtida" | "entregada" | "cancelada
 
 export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
   por_surtir: "Por surtir",
-  surtida: "Surtida · lista para salir",
+  surtida: "Surtida · por facturar y cobrar",
   entregada: "Entregada",
   cancelada: "Cancelada",
 };
