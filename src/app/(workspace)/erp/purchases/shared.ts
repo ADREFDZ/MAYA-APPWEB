@@ -163,7 +163,7 @@ export function approverFor(rules: ApprovalRule[], totalMxn: number): string | n
 }
 
 export const SIPL_SELECT =
-  "id, folio, po_id, supplier_id, status, transit_status, invoice_number, invoice_date, bl_date, due_date, eta, payment_terms_text, shipment_method, shipment_terms, container_number, freight_forwarder, currency_code, exchange_rate, warehouse_id, notes, internal_notes, received_on, received_at, received_by, cancel_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name), purchase_orders(folio, supplier_so), warehouses(code, name)";
+  "id, folio, po_id, supplier_id, status, transit_status, invoice_number, invoice_date, bl_date, due_date, eta, payment_terms_text, shipment_method, shipment_terms, container_number, freight_forwarder, currency_code, exchange_rate, warehouse_id, notes, bl_number, vessel, voyage, port_loading, port_discharge, arrived_on, customs_cleared_on, pedimento_number, pedimento_exchange_rate, gross_weight_kg, internal_notes, received_on, received_at, received_by, cancel_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name), purchase_orders(folio, supplier_so), warehouses(code, name)";
 
 export type SiplRow = {
   id: string;
@@ -182,6 +182,16 @@ export type SiplRow = {
   shipment_terms: string | null;
   container_number: string | null;
   freight_forwarder: string | null;
+  bl_number: string | null;
+  vessel: string | null;
+  voyage: string | null;
+  port_loading: string | null;
+  port_discharge: string | null;
+  arrived_on: string | null;
+  customs_cleared_on: string | null;
+  pedimento_number: string | null;
+  pedimento_exchange_rate: number | null;
+  gross_weight_kg: number | null;
   currency_code: string;
   exchange_rate: number | null;
   warehouse_id: string | null;
@@ -310,3 +320,82 @@ export const approverName = (code: string | null) => (code ? (APPROVER_ROLE_LABE
 /** Tipos de gasto de importación (Configuración → Compras). allocation: por m² recibido o por valor (arancel). */
 export type ExpenseType = { code: string; name: string; at_cost: boolean; allocation: "m2" | "valor" | null; is_active: boolean };
 export const ALLOCATION_LABEL = { m2: "Por m² recibido", valor: "Por valor (arancel)" } as const;
+
+// ---------------------------------------------------------------- documentos del embarque
+export type DocStage = "antes" | "recibir";
+export type DocType = { code: string; name: string; required: boolean; has_prices: boolean; stage: DocStage; ai_read: boolean; is_active: boolean };
+export const DOC_TYPE_SELECT = "code, name, required, has_prices, stage, ai_read, is_active, position";
+export const DOC_STAGE_LABEL: Record<DocStage, string> = { antes: "Antes de llegar", recibir: "Al recibir" };
+export type ReadStatus = "no_aplica" | "pendiente" | "leyendo" | "leido" | "error" | "aplicado" | "descartado";
+export type ExtractedField = { value: string | number; page: number | null };
+export type SiplDoc = {
+  id: string;
+  sipl_id: string;
+  doc_type_code: string | null;
+  path: string;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+  notes: string | null;
+  read_status: ReadStatus;
+  read_error: string | null;
+  read_started_at: string | null;
+  read_cost_usd: number;
+  extraction: { fields: Record<string, ExtractedField>; warnings: string[] } | null;
+  applied: Record<string, unknown> | null;
+  created_at: string;
+  created_by: string | null;
+  removed_at: string | null;
+};
+export const SIPL_DOC_SELECT =
+  "id, sipl_id, doc_type_code, path, file_name, mime, size_bytes, notes, read_status, read_error, read_started_at, read_cost_usd, extraction, applied, created_at, created_by, removed_at";
+export type DateKind = "factura" | "embarque" | "eta" | "arribo" | "despacho" | "recibido";
+export type DateEvent = { id: string; kind: DateKind; new_date: string | null; old_date: string | null; source: "documento" | "manual" | "sistema" | "inicial"; document_id: string | null; created_at: string; created_by: string | null };
+export const DATE_EVENT_SELECT = "id, kind, new_date, old_date, source, document_id, created_at, created_by";
+export type DocsSummary = { sipl_id: string; required_total: number; required_done: number; missing_before: number; files: number; to_review: number };
+/** Archivos que se aceptan (igual que el bucket «embarques»). */
+export const DOC_MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv", zip: "application/zip",
+};
+export const DOC_MAX_BYTES = 25 * 1024 * 1024;
+/** Tipo probable por el nombre del archivo (el usuario lo puede cambiar antes de subir). */
+export function guessDocType(fileName: string, codes: string[]): string | null {
+  const n = fileName.toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/packing|lista.?de.?empaque|\bpl[_ -]/, "packing_list"],
+    [/pedimento|\bped[_ -]/, "pedimento"],
+    [/\bb\/?l\b|\bbl[_ -]|bill.?of.?lading|conocimiento/, "bl"],
+    [/arrival|arribo|llegada/, "aviso_arribo"],
+    [/origin|origen|\bco[_ -]/, "certificado_origen"],
+    [/insurance|seguro|poliza|póliza/, "seguro"],
+    [/cuenta.?de.?gastos|\bcg[_ -]/, "cuenta_gastos"],
+    [/foto|photo|\.zip$|img_|image_/, "fotos_carga"],
+    [/invoice|factura|\bci[_ -]/, "factura_comercial"],
+  ];
+  for (const [re, code] of rules) if (re.test(n) && codes.includes(code)) return code;
+  return null;
+}
+/** Datos que la lectura puede proponer, con su etiqueta y la columna de la SIPL que cambian (null = solo se compara). */
+export const DOC_FIELD_LABEL: Record<string, { label: string; column: keyof SiplRow | null; kind: "text" | "date" | "number" | "transit" }> = {
+  invoice_number: { label: "Factura del proveedor", column: "invoice_number", kind: "text" },
+  invoice_date: { label: "Fecha de factura", column: "invoice_date", kind: "date" },
+  invoice_total: { label: "Total de la factura", column: null, kind: "number" },
+  invoice_currency: { label: "Moneda", column: null, kind: "text" },
+  supplier_name: { label: "Proveedor en el documento", column: null, kind: "text" },
+  shipment_terms: { label: "Incoterm", column: "shipment_terms", kind: "text" },
+  bl_number: { label: "Número de BL", column: "bl_number", kind: "text" },
+  bl_date: { label: "Fecha del BL (embarque)", column: "bl_date", kind: "date" },
+  vessel: { label: "Buque", column: "vessel", kind: "text" },
+  voyage: { label: "Viaje", column: "voyage", kind: "text" },
+  port_loading: { label: "Puerto de carga", column: "port_loading", kind: "text" },
+  port_discharge: { label: "Puerto de descarga", column: "port_discharge", kind: "text" },
+  container_number: { label: "Contenedores", column: "container_number", kind: "text" },
+  gross_weight_kg: { label: "Peso bruto (kg)", column: "gross_weight_kg", kind: "number" },
+  eta: { label: "ETA", column: "eta", kind: "date" },
+  arrived_on: { label: "Llegó a puerto", column: "arrived_on", kind: "date" },
+  pedimento_number: { label: "Número de pedimento", column: "pedimento_number", kind: "text" },
+  customs_cleared_on: { label: "Despacho aduanal", column: "customs_cleared_on", kind: "date" },
+  pedimento_exchange_rate: { label: "Tipo de cambio del pedimento", column: "pedimento_exchange_rate", kind: "number" },
+  transit_status: { label: "Estado del viaje", column: "transit_status", kind: "transit" },
+};

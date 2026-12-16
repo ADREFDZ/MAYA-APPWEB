@@ -36,3 +36,7 @@ verify_jwt = false
 # Tipo de cambio DOF diario (ADR-061): la llama pg_cron con el encabezado x-cron-key, no con sesión.
 [functions.tipo-cambio-dof]
 verify_jwt = false
+
+# Lectura con IA de documentos del embarque: sesión + permiso de Compras (la base lo revisa).
+[functions.leer-documento]
+verify_jwt = true

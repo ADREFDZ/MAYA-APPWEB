@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
+import { ownChangeAt } from "./own-change";
 import { BackLink } from "@/components/layout/back-link";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { money } from "../../../sales/shared";
 import { addSlabs, cancelSipl, removeSlab, updateSipl } from "../../actions";
 import {
   INCOTERMS, SHIPMENT_METHOD_LABEL, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, TRANSIT_STATUSES,
-  fmtDate, measureOf, supplierName, type LandedData, type SiplLine, type SiplRow, type SiplSlab, type TransitStatus,
+  fmtDate, measureOf, supplierName, today, type LandedData, type SiplLine, type SiplRow, type SiplSlab, type TransitStatus,
 } from "../../shared";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
@@ -58,7 +59,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
       // Un gasto nuevo, editado o cancelado de esta SIPL cambia su costo aterrizado.
       if (table === "vendor_bills" && record?.sipl_id === s.id) return void router.refresh();
       if (table !== "supplier_invoices" || record?.id !== s.id) return;
-      if (Date.now() - own.current > 4000) setStale(true);
+      if (Date.now() - own.current > 4000 && Date.now() - ownChangeAt() > 15000) setStale(true);
       if (typeof record.transit_status === "string") setTransit(record.transit_status as TransitStatus);
       router.refresh();
     },
@@ -164,7 +165,12 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
             <p className="mt-0.5 font-medium text-(--ink)">{open ? tl(TRANSIT_LABEL[transit]) : "—"}</p>
           )}
         </div>
-        <Info label={tr("Contenedor")} value={s.container_number ?? "—"} />
+        <Info label={tr("Contenedores")} value={s.container_number ?? "—"} />
+        <Info label={tr("BL · buque")} value={[s.bl_number, [s.vessel, s.voyage].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "—"} />
+        <Info label={tr("Ruta")} value={s.port_loading || s.port_discharge ? `${s.port_loading ?? "—"} → ${s.port_discharge ?? "—"}` : "—"} />
+        {(s.pedimento_number || s.customs_cleared_on) && (
+          <Info label={tr("Pedimento")} value={[s.pedimento_number, s.customs_cleared_on && fmtDate(s.customs_cleared_on), s.pedimento_exchange_rate && `TC ${Number(s.pedimento_exchange_rate).toFixed(4)}`].filter(Boolean).join(" · ")} />
+        )}
         <Info label={tr("Agente de carga")} value={s.freight_forwarder ?? "—"} />
         <Info label={tr("Moneda")} value={s.currency_code + (s.exchange_rate ? ` · TC ${Number(s.exchange_rate).toFixed(4)}` : "")} />
         {showCosts && <Info label={tr("Importe de la factura")} value={money(s.total, s.currency_code)} />}
@@ -392,6 +398,9 @@ function ShipmentDialog({ sipl: s, pending, onClose, onSave }: { sipl: SiplRow; 
     invoice_number: s.invoice_number ?? "", invoice_date: s.invoice_date ?? "", due_date: s.due_date ?? "", bl_date: s.bl_date ?? "", eta: s.eta ?? "",
     shipment_method: s.shipment_method ?? "", shipment_terms: s.shipment_terms ?? "", container_number: s.container_number ?? "", freight_forwarder: s.freight_forwarder ?? "",
     exchange_rate: s.exchange_rate?.toString() ?? "", notes: s.notes ?? "", internal_notes: s.internal_notes ?? "",
+    bl_number: s.bl_number ?? "", vessel: s.vessel ?? "", voyage: s.voyage ?? "", port_loading: s.port_loading ?? "", port_discharge: s.port_discharge ?? "",
+    arrived_on: s.arrived_on ?? "", customs_cleared_on: s.customs_cleared_on ?? "", pedimento_number: s.pedimento_number ?? "",
+    pedimento_exchange_rate: s.pedimento_exchange_rate?.toString() ?? "", gross_weight_kg: s.gross_weight_kg?.toString() ?? "",
   };
   const [v, setV] = useState(initial);
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
@@ -402,6 +411,8 @@ function ShipmentDialog({ sipl: s, pending, onClose, onSave }: { sipl: SiplRow; 
       open
       onClose={onClose}
       title={`Embarque · SIPL ${s.folio}`}
+      size="lg"
+      description={tr("Los cambios de fechas quedan en el seguimiento del embarque.")}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
@@ -415,7 +426,17 @@ function ShipmentDialog({ sipl: s, pending, onClose, onSave }: { sipl: SiplRow; 
         <Field label={tr("Vence")} htmlFor="sh-due"><Input id="sh-due" type="date" {...f("due_date")} /></Field>
         <Field label={tr("Fecha de B/L")} htmlFor="sh-bl"><Input id="sh-bl" type="date" {...f("bl_date")} /></Field>
         <Field label={tr("ETA")} htmlFor="sh-eta"><Input id="sh-eta" type="date" {...f("eta")} /></Field>
-        <Field label={tr("Contenedor")} htmlFor="sh-cont"><Input id="sh-cont" maxLength={40} {...f("container_number")} /></Field>
+        <Field label={tr("Llegó a puerto")} htmlFor="sh-arr"><Input id="sh-arr" type="date" max={today()} {...f("arrived_on")} /></Field>
+        <Field label={tr("Despacho aduanal")} htmlFor="sh-clr"><Input id="sh-clr" type="date" max={today()} {...f("customs_cleared_on")} /></Field>
+        <Field label={tr("Número de BL")} htmlFor="sh-bln"><Input id="sh-bln" maxLength={60} {...f("bl_number")} /></Field>
+        <Field label={tr("Buque")} htmlFor="sh-ves"><Input id="sh-ves" maxLength={120} {...f("vessel")} /></Field>
+        <Field label={tr("Viaje")} htmlFor="sh-voy"><Input id="sh-voy" maxLength={40} {...f("voyage")} /></Field>
+        <Field label={tr("Puerto de carga")} htmlFor="sh-pol"><Input id="sh-pol" maxLength={80} {...f("port_loading")} /></Field>
+        <Field label={tr("Puerto de descarga")} htmlFor="sh-pod"><Input id="sh-pod" maxLength={80} {...f("port_discharge")} /></Field>
+        <Field label={tr("Peso bruto (kg)")} htmlFor="sh-kg"><Input id="sh-kg" inputMode="decimal" {...f("gross_weight_kg")} /></Field>
+        <Field label={tr("Contenedores")} htmlFor="sh-cont" className="sm:col-span-2"><Input id="sh-cont" maxLength={200} placeholder="CMAU2565910, TLLU2821510" {...f("container_number")} /></Field>
+        <Field label={tr("Pedimento")} htmlFor="sh-ped"><Input id="sh-ped" maxLength={40} {...f("pedimento_number")} /></Field>
+        <Field label={tr("Tipo de cambio del pedimento")} htmlFor="sh-pedtc"><Input id="sh-pedtc" inputMode="decimal" {...f("pedimento_exchange_rate")} /></Field>
         <Field label={tr("Método")} htmlFor="sh-met"><Select id="sh-met" {...f("shipment_method")}><option value="">—</option>{Object.entries(SHIPMENT_METHOD_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
         <Field label={tr("Incoterm")} htmlFor="sh-inc"><Select id="sh-inc" {...f("shipment_terms")}><option value="">—</option>{INCOTERMS.map((t) => <option key={t} value={t}>{t === "otro" ? "Otro" : t}</option>)}</Select></Field>
         {s.currency_code !== "MXN" && <Field label={tr("Tipo de cambio")} htmlFor="sh-rate"><Input id="sh-rate" inputMode="decimal" {...f("exchange_rate")} /></Field>}

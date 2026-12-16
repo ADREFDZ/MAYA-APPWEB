@@ -206,7 +206,24 @@ export async function createSipl(poId: string, values: unknown): Promise<ActionR
   return { ok: true, data: { id: data as string } };
 }
 
-const siplUpdateSchema = z.object({ ...shipment, internal_notes: opt(2000) }).partial();
+const posNum = (max: number, msg: string) => z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive(msg).max(max).nullable());
+const siplUpdateSchema = z
+  .object({
+    ...shipment,
+    container_number: opt(200),
+    internal_notes: opt(2000),
+    bl_number: opt(60),
+    vessel: opt(120),
+    voyage: opt(40),
+    port_loading: opt(80),
+    port_discharge: opt(80),
+    arrived_on: date,
+    customs_cleared_on: date,
+    pedimento_number: opt(40),
+    pedimento_exchange_rate: posNum(999, "Tipo de cambio del pedimento inválido"),
+    gross_weight_kg: posNum(9_999_999, "Peso inválido"),
+  })
+  .partial();
 
 /** Datos del embarque (estado del viaje, ETA, contenedor…). Solo se mandan los campos que cambiaron. */
 export async function updateSipl(id: string, values: unknown): Promise<ActionResult> {

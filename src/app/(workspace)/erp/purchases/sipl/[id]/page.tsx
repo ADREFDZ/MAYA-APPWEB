@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/session";
 import { PURCHASING_PERMS, canManageBills, type LandedData, SIPL_LINE_SELECT, SIPL_SELECT, SIPL_SLAB_SELECT, canSeePurchaseCosts, type PurchaseCosts, type SiplLine, type SiplRow, type SiplSlab } from "../../shared";
 import { SiplView } from "./sipl-view";
 import { DocPaymentsCard } from "../../doc-payments-card";
+import { SiplDocsCard, ShipmentTimeline } from "./docs-card";
+import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, type DocType, type SiplDoc } from "../../shared";
 import { canManagePayments, canReadPayments, type DocPayments } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
@@ -22,13 +24,18 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
   const p = user.permissions;
   if (!PURCHASING_PERMS.some((x) => p.has(x))) redirect("/");
   const supabase = await createClient();
-  const [sipl, lines, people, wh, checks] = await Promise.all([
+  const [sipl, lines, people, wh, checks, docTypes, docs, events, docCfg] = await Promise.all([
     supabase.from("supplier_invoices").select(SIPL_SELECT).eq("id", id).maybeSingle(),
     supabase.from("supplier_invoice_lines").select(SIPL_LINE_SELECT).eq("sipl_id", id).order("position"),
     supabase.rpc("crm_people"),
     supabase.from("warehouses").select("id, code, name").eq("is_active", true).eq("holds_stock", true).order("code"),
     // Revisión de la recepción guiada (I-3): quién marcó qué, y qué placas no llegaron.
     supabase.from("sipl_receipt_checks").select("stock_unit_id, result, notes").eq("sipl_id", id),
+    // Documentos del embarque (la base no da los «con precios» a quien no ve costos) y su seguimiento de fechas.
+    supabase.from("import_document_types").select(DOC_TYPE_SELECT).order("position"),
+    supabase.from("sipl_documents").select(SIPL_DOC_SELECT).eq("sipl_id", id).order("created_at"),
+    supabase.from("sipl_date_events").select(DATE_EVENT_SELECT).eq("sipl_id", id).order("created_at"),
+    supabase.from("import_document_settings").select("ai_enabled").maybeSingle(),
   ]);
   if (!sipl.data) notFound();
   const showCosts = canSeePurchaseCosts(p);
@@ -44,6 +51,7 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
   const landed = showCosts || p.has("finance.payables.manage") ? ((await supabase.rpc("erp_sipl_landed", { p_sipl: id })).data as LandedData | null) : null;
   const canWarehouse = p.has("erp.inventory.manage");
   const payments = canReadPayments(p) ? ((await supabase.rpc("erp_doc_payments", { p_doc_type: "sipl", p_doc: id })).data as DocPayments | null) : null;
+  const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   return (
     <div className="space-y-5">
     <SiplView
@@ -52,7 +60,7 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
       slabs={((slabs.data ?? []) as unknown as SiplSlab[]).sort((a, b) => serialNo(a.serial) - serialNo(b.serial))}
       warehouses={(wh.data ?? []) as { id: string; code: string; name: string }[]}
       checks={Object.fromEntries(((checks.data ?? []) as { stock_unit_id: string; result: "bien" | "danada" | "falta"; notes: string | null }[]).map((c) => [c.stock_unit_id, c]))}
-      people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      people={peopleMap}
       userId={user.id}
       canPurchase={canPurchase}
       canPackingList={canPurchase || canWarehouse}
@@ -60,6 +68,27 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
       showCosts={showCosts}
       landed={landed}
       canBills={canManageBills(p)}
+    />
+    <ShipmentTimeline
+      sipl={siplRow}
+      events={(events.data ?? []) as DateEvent[]}
+      docs={(docs.data ?? []) as SiplDoc[]}
+      types={(docTypes.data ?? []) as DocType[]}
+      people={peopleMap}
+      userId={user.id}
+    />
+    <SiplDocsCard
+      sipl={siplRow}
+      types={(docTypes.data ?? []) as DocType[]}
+      docs={(docs.data ?? []) as SiplDoc[]}
+      events={(events.data ?? []) as DateEvent[]}
+      people={peopleMap}
+      userId={user.id}
+      canManage={canPurchase || p.has("erp.landed_cost.manage")}
+      canApply={canPurchase}
+      canWarehouse={canWarehouse}
+      showCosts={showCosts}
+      aiEnabled={docCfg.data?.ai_enabled !== false}
     />
     {payments && siplRow.status !== "cancelada" && <DocPaymentsCard docType="sipl" docId={id} data={payments} canManage={canManagePayments(p)} />}
     </div>

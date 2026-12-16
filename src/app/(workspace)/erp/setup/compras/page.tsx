@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import type { ApprovalRule } from "../../purchases/shared";
 import { ApprovalRulesForm } from "./approval-rules-form";
 import { ExpenseTypesForm } from "./expense-types-form";
+import { DocumentTypesForm } from "./document-types-form";
+import { DOC_TYPE_SELECT, type DocType } from "../../purchases/shared";
 import type { ExpenseType } from "../../purchases/shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
@@ -22,17 +24,23 @@ export default async function ComprasSetupPage() {
   const p = user.permissions;
   const canEdit = p.has("erp.config.manage") || p.has("admin.config.manage");
   const canTypes = canEdit || p.has("erp.landed_cost.manage");
-  if (!canTypes && !p.has("erp.purchasing.approve") && !p.has("erp.purchasing.manage") && !p.has("finance.payables.manage")) redirect("/");
+  const canDocs = canEdit || p.has("erp.purchasing.manage");
+  if (!canTypes && !canDocs && !p.has("erp.purchasing.approve") && !p.has("erp.purchasing.manage") && !p.has("finance.payables.manage")) redirect("/");
   const supabase = await createClient();
-  const [{ data, error }, types] = await Promise.all([
+  // Lo gastado hoy en lecturas (hora de León).
+  const dayStart = new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })}T00:00:00-06:00`).toISOString();
+  const [{ data, error }, types, docTypes, docCfg, spent] = await Promise.all([
     supabase.from("purchase_approval_rules").select("min_mxn, approver_role").order("min_mxn"),
     supabase.from("import_expense_types").select("code, name, at_cost, allocation, is_active").order("position"),
+    supabase.from("import_document_types").select(DOC_TYPE_SELECT).order("position"),
+    supabase.from("import_document_settings").select("ai_enabled, daily_budget_usd").maybeSingle(),
+    supabase.from("sipl_documents").select("read_cost_usd").gte("read_at", dayStart).gt("read_cost_usd", 0),
   ]);
   return (
     <div className="space-y-6">
       <PageHeader
         title={tr("Configuración de compras")}
-        description={tr("Quién autoriza las órdenes de compra y cómo entran los gastos de importación al costo de las placas.")}
+        description={tr("Quién autoriza las órdenes de compra, cómo entran los gastos de importación al costo y qué documentos se piden a cada embarque.")}
       />
       {error && <Alert tone="danger">{tr("No se pudo cargar. Revisa que se haya corrido la migración 20261217220000.")}</Alert>}
       <ApprovalRulesForm initial={((data ?? []) as ApprovalRule[]).map((r) => ({ ...r, min_mxn: Number(r.min_mxn) }))} canEdit={canEdit} />
@@ -40,6 +48,17 @@ export default async function ComprasSetupPage() {
         <Alert tone="danger">{tr("No se pudieron cargar los tipos de gasto. Revisa que se haya corrido la migración 20261217240000.")}</Alert>
       ) : (
         <ExpenseTypesForm key={((types.data ?? []) as ExpenseType[]).map((t) => `${t.code}:${t.name}:${t.is_active}`).join("|")} initial={(types.data ?? []) as ExpenseType[]} canEdit={canTypes} />
+      )}
+      {docTypes.error ? (
+        <Alert tone="danger">{tr("No se pudieron cargar los documentos de embarque. Revisa que se haya corrido la migración 20261218090000.")}</Alert>
+      ) : (
+        <DocumentTypesForm
+          key={((docTypes.data ?? []) as DocType[]).map((t) => `${t.code}:${t.name}:${t.is_active}`).join("|")}
+          initial={(docTypes.data ?? []) as DocType[]}
+          settings={{ ai_enabled: docCfg.data?.ai_enabled ?? true, daily_budget_usd: Number(docCfg.data?.daily_budget_usd ?? 5) }}
+          spentToday={((spent.data ?? []) as { read_cost_usd: number }[]).reduce((t, r) => t + Number(r.read_cost_usd), 0)}
+          canEdit={canDocs}
+        />
       )}
     </div>
   );
