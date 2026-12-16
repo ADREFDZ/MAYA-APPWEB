@@ -32,6 +32,9 @@ export const PERIOD_FIELDS = "period, status, closed_at, reopened_at, reopen_rea
 export function sourceHref(type: string | null, id: string | null): string | null {
   if (!type || !id) return null;
   if (type === "pedido") return `/erp/sales/pedidos/${id}`;
+  if (type === "sipl" || type === "recepcion") return `/erp/purchases/sipl/${id}`;
+  if (type === "factura_servicio") return `/erp/purchases/gastos/${id}`;
+  if (type === "ajuste") return "/erp/inventory/ajustes";
   return null;
 }
 

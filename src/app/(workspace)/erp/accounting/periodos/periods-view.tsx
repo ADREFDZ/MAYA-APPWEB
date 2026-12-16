@@ -7,7 +7,7 @@ import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { INTL_LOCALE } from "@/lib/i18n";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
 import { monthKey, monthsBetween, nextToClose } from "@/lib/erp/accounting";
-import { closePeriod, reopenPeriod, setStartPeriod } from "../actions";
+import { closePeriod, reopenPeriod, retryPending, setStartPeriod } from "../actions";
 import { money, type PeriodRow } from "../shared";
 
 export type PendingRow = { id: string; rule_code: string | null; source_label: string | null; event_date: string; reason: string };
@@ -104,7 +104,10 @@ export function PeriodsView({ start, periods, stats, pending, canSetup, canClose
                     : <span className="shrink-0 text-xs text-ink-muted">{tl(p.reason)}</span>}
                 </div>
               ))}
-              <p className="mt-3 text-xs text-ink-muted">{tr("Al validar la regla, se genera su póliza y sale de esta lista.")}</p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-ink-muted">{tr("Cuando Marco valide las reglas, genera aquí sus pólizas con los datos guardados.")}</p>
+                {canSetup && <RetryButton />}
+              </div>
             </div>
           ) : <p className="mt-3 text-sm text-ok">{tr("No hay movimientos pendientes de póliza.")}</p>}
         </section>
@@ -169,4 +172,20 @@ function StartSetup({ canSetup, label }: { canSetup: boolean; label: (m: string)
       ) : undefined}
     />
   );
+}
+
+function RetryButton() {
+  const tr = useTr(ERP_ACCOUNTING);
+  const toast = useToast();
+  const [busy, start] = useTransition();
+  const run = () =>
+    start(async () => {
+      const r = await retryPending();
+      if (!r.ok) return void toast.error(r.error);
+      const { posted = 0, left = 0 } = r.data ?? {};
+      if (posted) toast.ok(tr("{n} pólizas generadas", { n: posted }));
+      else toast.info(tr("Ninguna se pudo generar todavía: revisa que sus reglas estén validadas."));
+      if (posted && left) toast.info(tr("{n} siguen pendientes", { n: left }));
+    });
+  return <Button size="sm" variant="secondary" disabled={busy} onClick={run}>{busy ? tr("Generando…") : tr("Generar pólizas pendientes")}</Button>;
 }

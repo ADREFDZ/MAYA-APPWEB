@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { ORDER_LINE_SELECT, ORDER_SELECT, type Allocation, type OrderLine, type OrderNote, type OrderRow, type Payment } from "../../orders-shared";
-import { OrderView, type AllocatedSlab, type OrderDelivery } from "./order-view";
+import { OrderView, type AllocatedSlab, type BankOption, type OrderDelivery } from "./order-view";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
@@ -29,7 +29,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!order) notFound();
   const o = order as unknown as OrderRow;
 
-  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries] = await Promise.all([
+  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries, banks] = await Promise.all([
     supabase.from("sales_order_lines").select(ORDER_LINE_SELECT).eq("order_id", id).order("position"),
     supabase.from("sales_order_allocations").select("id, order_line_id, stock_unit_id, status, allocated_at, allocated_by, released_at, release_reason").eq("order_id", id).order("allocated_at"),
     supabase.from("sales_order_payments").select("id, folio, received_on, amount, currency_code, exchange_rate, method, reference, deposit_to, notes, status, voided_on, void_reason, created_by").eq("order_id", id).order("received_on"),
@@ -42,6 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     // Vendedores del equipo de ventas (para «Vendedor 2»).
     supabase.from("crm_sales_team").select("user_id").eq("is_active", true),
     supabase.from("sales_deliveries").select("id, folio, status, created_at, delivered_on, authorized_at, sales_delivery_lines(order_line_id, stock_unit_id, qty)").eq("order_id", id).order("created_at"),
+    supabase.from("bank_accounts").select("id, bank_name, currency_code, account_number").eq("is_active", true).order("position").order("bank_name"),
   ]);
 
   const allocs = (allocations.data ?? []) as Allocation[];
@@ -85,6 +86,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       canNote={["erp.orders.manage", "erp.orders.read", "finance.receivables.manage"].some((x) => p.has(x))}
       canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
       taskTopic={p.has("crm.deals.read") ? "crm:tasks:all" : `crm:tasks:owner:${user.id}`}
+      banks={(banks.data ?? []) as BankOption[]}
     />
   );
 }

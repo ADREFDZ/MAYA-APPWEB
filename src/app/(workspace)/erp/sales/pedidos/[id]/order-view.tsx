@@ -132,6 +132,7 @@ export function OrderView({
   canNote,
   canSeeStock,
   taskTopic,
+  banks = [],
 }: {
   order: OrderRow;
   lines: OrderLine[];
@@ -158,6 +159,8 @@ export function OrderView({
   canCollect: boolean;
   canDeliver: boolean;
   canNote: boolean;
+  /** Cuentas bancarias activas: el cobro dice a cuál entró (la póliza toma su cuenta contable). */
+  banks?: BankOption[];
   canSeeStock: boolean;
   /** Canal de actividades (Agenda) que puede escuchar quien ve. */
   taskTopic: string;
@@ -665,7 +668,7 @@ export function OrderView({
 
       {allocFor && <AllocateDialog line={allocFor} already={activeUnits} pending={pending} onClose={() => setAllocFor(null)} onSave={(ids) => run(() => allocateUnits(allocFor.id, ids), `${ids.length} placas asignadas`, () => setAllocFor(null))} />}
       {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), tr("Línea actualizada"), () => setEditLine(null))} />}
-      {paying && <PaymentDialog cur={cur} balance={balance} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? tr("Anticipo registrado (se confirma al llegar al mínimo)") : "Anticipo registrado", () => setPaying(false))} />}
+      {paying && <PaymentDialog cur={cur} balance={balance} banks={banks} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? tr("Anticipo registrado (se confirma al llegar al mínimo)") : "Anticipo registrado", () => setPaying(false))} />}
       {voiding && <ReasonDialog title={`Anular anticipo ${voiding.folio}`} description={tr("Queda en el historial con la fecha y el motivo; el saldo vuelve a quedar pendiente.")} withDate pending={pending} onClose={() => setVoiding(null)} onSave={(reason, date) => run(() => voidPayment(voiding.id, reason, date), "Anticipo anulado", () => setVoiding(null))} />}
       {picking && (
         <PickDialog
@@ -1088,9 +1091,11 @@ function LineDialog({ line, cur, discountMax, canApprove, pending, onClose, onSa
   );
 }
 
-function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string; balance: number; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
+export type BankOption = { id: string; bank_name: string; currency_code: string; account_number: string | null };
+
+function PaymentDialog({ cur, balance, banks, pending, onClose, onSave }: { cur: string; balance: number; banks: BankOption[]; pending: boolean; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
   const tr = useTr(ERP_SALES);
-  const [v, setV] = useState({ received_on: today(), amount: balance > 0 ? String(balance) : "", method: "transferencia", reference: "", deposit_to: "", exchange_rate: "", notes: "" });
+  const [v, setV] = useState({ received_on: today(), amount: balance > 0 ? String(balance) : "", method: "transferencia", reference: "", bank_account_id: banks.length === 1 ? banks[0].id : (banks.find((b) => b.currency_code === cur)?.id ?? ""), exchange_rate: "", notes: "" });
   // Una llave por diálogo abierto: si se envía dos veces (doble clic, red lenta), la base regresa el mismo anticipo.
   const [requestKey] = useState(() => crypto.randomUUID());
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -1104,8 +1109,8 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button
-            disabled={pending || !(Number(v.amount) > 0) || Number(v.amount) > balance + 0.005}
-            onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, deposit_to: v.deposit_to || null, notes: v.notes || null })}
+            disabled={pending || !(Number(v.amount) > 0) || Number(v.amount) > balance + 0.005 || !v.bank_account_id}
+            onClick={() => onSave({ ...v, request_key: requestKey, amount: Number(v.amount), exchange_rate: v.exchange_rate ? Number(v.exchange_rate) : null, reference: v.reference || null, notes: v.notes || null })}
           >
             {tr("Registrar")}
           </Button>
@@ -1124,7 +1129,13 @@ function PaymentDialog({ cur, balance, pending, onClose, onSave }: { cur: string
           </Select>
         </Field>
         <Field label={tr("Referencia")} htmlFor="p-ref" hint={tr("Folio SPEI, número de cheque…")}><Input id="p-ref" maxLength={120} value={v.reference} onChange={set("reference")} /></Field>
-        <Field label={tr("Depositado en")} htmlFor="p-dep" hint={tr("Cuenta bancaria.")}><Input id="p-dep" maxLength={120} value={v.deposit_to} onChange={set("deposit_to")} /></Field>
+        <Field label={tr("Depositado en")} htmlFor="p-dep" hint={banks.length ? tr("Cuenta bancaria; de aquí sale la póliza.") : undefined}
+          error={banks.length ? undefined : tr("No hay cuentas bancarias activas: dalas de alta en Configuración → Cuentas bancarias.")}>
+          <Select id="p-dep" value={v.bank_account_id} onChange={set("bank_account_id")} disabled={!banks.length}>
+            <option value="">{tr("Elige la cuenta")}</option>
+            {banks.map((b) => <option key={b.id} value={b.id}>{`${b.bank_name} · ${b.currency_code}${b.account_number ? ` · ${b.account_number.slice(-4)}` : ""}`}</option>)}
+          </Select>
+        </Field>
         <Field label={tr("Tipo de cambio usado")} htmlFor="p-xr" hint={tr("Solo si pagó en otra moneda.")}><Input id="p-xr" type="number" inputMode="decimal" min="0" step="0.0001" value={v.exchange_rate} onChange={set("exchange_rate")} /></Field>
         <Field label={tr("Notas")} htmlFor="p-notes" className="sm:col-span-2"><Textarea id="p-notes" rows={2} maxLength={1000} value={v.notes} onChange={set("notes")} /></Field>
       </div>

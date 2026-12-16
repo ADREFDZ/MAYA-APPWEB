@@ -114,3 +114,12 @@ export async function setStartPeriod(period: string): Promise<AccResult> {
   const { error } = await supabase.rpc("acc_set_start", { p_period: period });
   return error ? fail(error) : { ok: true };
 }
+
+/** Genera las pólizas que quedaron pendientes (cuando su regla ya está validada). */
+export async function retryPending(): Promise<AccResult<{ posted: number; left: number }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("acc_pending_retry");
+  if (error) return fail(error);
+  const d = (data ?? {}) as { posted?: number; left?: number };
+  return { ok: true, data: { posted: Number(d.posted ?? 0), left: Number(d.left ?? 0) } };
+}

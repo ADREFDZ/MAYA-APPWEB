@@ -11,7 +11,9 @@ export type BankRow = { id: string; bank_name: string; currency_code: string; ac
 const SELECT = "id, bank_name, currency_code, account_number, clabe, ledger_account, show_on_documents, position, notes, is_active";
 const sort = (l: BankRow[]) => [...l].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.position - b.position || a.bank_name.localeCompare(b.bank_name, "es"));
 
-export function BanksView({ initial, canEdit }: { initial: BankRow[]; canEdit: boolean }) {
+export type LedgerOption = { code: string; name: string };
+
+export function BanksView({ initial, canEdit, ledger = [] }: { initial: BankRow[]; canEdit: boolean; ledger?: LedgerOption[] }) {
   const tr = useTr(ERP_SALES);
   const toast = useToast();
   const [rows, setRows] = useState(initial);
@@ -56,6 +58,7 @@ export function BanksView({ initial, canEdit }: { initial: BankRow[]; canEdit: b
       )}
       {editing && (
         <BankDialog
+          ledger={ledger}
           row={editing === "new" ? null : editing}
           nextPosition={rows.length ? Math.max(...rows.map((r) => r.position)) + 1 : 0}
           onClose={() => setEditing(null)}
@@ -70,7 +73,7 @@ export function BanksView({ initial, canEdit }: { initial: BankRow[]; canEdit: b
   );
 }
 
-function BankDialog({ row, nextPosition, onClose, onSaved }: { row: BankRow | null; nextPosition: number; onClose: () => void; onSaved: (id: string, isNew: boolean) => void }) {
+function BankDialog({ row, ledger, nextPosition, onClose, onSaved }: { row: BankRow | null; ledger: LedgerOption[]; nextPosition: number; onClose: () => void; onSaved: (id: string, isNew: boolean) => void }) {
   const tr = useTr(ERP_SALES);
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -94,7 +97,14 @@ function BankDialog({ row, nextPosition, onClose, onSaved }: { row: BankRow | nu
         <Field label={tr("Moneda")} htmlFor="ba-cur"><Select id="ba-cur" value={v.currency_code} onChange={(e) => setV((x) => ({ ...x, currency_code: e.target.value }))}><option>{tr("MXN")}</option><option>{tr("USD")}</option><option>{tr("EUR")}</option></Select></Field>
         <Field label={tr("Número de cuenta")} htmlFor="ba-acc"><Input id="ba-acc" inputMode="numeric" maxLength={30} {...f("account_number")} /></Field>
         <Field label={tr("CLABE (18 dígitos)")} htmlFor="ba-clabe"><Input id="ba-clabe" inputMode="numeric" maxLength={22} {...f("clabe")} /></Field>
-        <Field label={tr("Cuenta contable")} htmlFor="ba-gl" hint={tr("Como en el catálogo, p. ej. 102.010. Se usará para las pólizas.")}><Input id="ba-gl" maxLength={30} {...f("ledger_account")} /></Field>
+        <Field label={tr("Cuenta contable")} htmlFor="ba-gl" hint={tr("La del catálogo de CONTPAQi, p. ej. 1102-001-000. De aquí sale la póliza de cada cobro y pago.")}>
+          {ledger.length ? (
+            <Select id="ba-gl" value={v.ledger_account} onChange={(e) => setV((x) => ({ ...x, ledger_account: e.target.value }))}>
+              <option value="">{tr("Sin cuenta contable")}</option>
+              {ledger.map((a) => <option key={a.code} value={a.code}>{`${a.code} · ${a.name}`}</option>)}
+            </Select>
+          ) : <Input id="ba-gl" maxLength={30} {...f("ledger_account")} />}
+        </Field>
         <Field label={tr("Orden en documentos")} htmlFor="ba-pos"><Input id="ba-pos" type="number" min={0} max={999} {...f("position")} /></Field>
         <Field label={tr("Notas")} htmlFor="ba-notes" className="sm:col-span-2"><Textarea id="ba-notes" rows={2} maxLength={500} {...f("notes")} /></Field>
         <Checkbox label={tr("Sale en cotizaciones y pedidos impresos")} checked={v.show_on_documents} onChange={(e) => setV((x) => ({ ...x, show_on_documents: e.target.checked }))} />
