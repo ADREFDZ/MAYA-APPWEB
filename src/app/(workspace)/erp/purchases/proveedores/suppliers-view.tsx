@@ -148,7 +148,7 @@ function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierR
         </div>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 px-6 py-5 sm:grid-cols-2">
         <Field label={tr("Nombre o razón social *")} htmlFor="sp-name" className="sm:col-span-2"><Input id="sp-name" maxLength={200} {...f("legal_name")} /></Field>
         <Field label={tr("Nombre comercial")} htmlFor="sp-trade" className="sm:col-span-2"><Input id="sp-trade" maxLength={200} {...f("trade_name")} /></Field>
         <Field label={tr("Tipo de proveedor *")} htmlFor="sp-kind" hint={tr("Mercancía: sus compras entran al inventario. Servicios: fletes, aduana y gastos.")}>

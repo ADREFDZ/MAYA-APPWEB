@@ -101,7 +101,7 @@ export function GapsPanel({ rows, onKnowledge, onChange }: { rows: GapRow[]; onK
             </div>
           }
         >
-          <div className="space-y-4">
+          <div className="space-y-4 px-6 py-5">
             {error && <p className="rounded-xl bg-danger/5 px-3 py-2 text-xs text-danger">{error}</p>}
             <p className="rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs text-(--ink)">Pregunta: «{draft.group.question}»</p>
             <Field label={tr("Categoría")} htmlFor="gap-cat">

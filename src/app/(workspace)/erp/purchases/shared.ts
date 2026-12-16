@@ -411,3 +411,26 @@ export const DOC_FIELD_LABEL: Record<string, { label: string; column: keyof Sipl
   pedimento_exchange_rate: { label: "Tipo de cambio del pedimento", column: "pedimento_exchange_rate", kind: "number" },
   transit_status: { label: "Estado del viaje", column: "transit_status", kind: "transit" },
 };
+
+/** Conciliación de la importación (erp_sipl_reconcile): pedimento contra factura, SIPL, packing list y facturas del agente. */
+export type ReconState = "cuadra" | "revisar" | "falta" | "sin_dato" | "explicada";
+export type ReconRow = {
+  group: "mercancia" | "impuestos" | "calculos";
+  key: string;
+  label: string;
+  ped: string | number | null;
+  ours: string | number | null;
+  source: string;
+  diff: number | null;
+  kind: "money" | "fx" | "qty" | null;
+  state: ReconState;
+  note?: string;
+  note_by?: string | null;
+  note_at?: string;
+};
+export type Recon = {
+  pedimento: { doc_id: string; file_name: string; number: string | null; paid_on: string | null; aduana: string | null; fraccion: string | null } | null;
+  rows: ReconRow[];
+  reconciled_at: string | null;
+  reconciled_by: string | null;
+};

@@ -162,3 +162,25 @@ export async function applyPackingList(id: string, lines: unknown): Promise<Acti
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudieron crear las placas.") };
   return { ok: true, data: { created: Number(data ?? 0) } };
 }
+
+// ------------------------------------------------------------------ conciliación de la importación
+const conceptKey = z.string().regex(/^[a-z0-9_]{2,40}$/);
+
+/** Explica una diferencia de la conciliación (texto vacío la quita). Quitar o cambiar una nota deja la SIPL sin conciliar. */
+export async function saveReconNote(siplId: string, concept: string, text: string): Promise<ActionResult> {
+  const p = z.object({ siplId: uuid, concept: conceptKey, text: z.string().trim().max(500) }).safeParse({ siplId, concept, text });
+  if (!p.success || (p.data.text && p.data.text.length < 3)) return { ok: false, error: "Escribe una nota de al menos 3 letras." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_recon_note", { p_sipl: p.data.siplId, p_concept: p.data.concept, p_note: p.data.text });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar la nota.") };
+  return { ok: true };
+}
+
+/** Marca (o quita) la SIPL como conciliada; la base exige que todo cuadre o esté explicado. */
+export async function closeRecon(siplId: string, on: boolean): Promise<ActionResult> {
+  if (!uuid.safeParse(siplId).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_recon_close", { p_sipl: siplId, p_on: on === true });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo marcar la conciliación.") };
+  return { ok: true };
+}

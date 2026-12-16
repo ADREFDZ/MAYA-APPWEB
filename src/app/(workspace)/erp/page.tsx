@@ -20,15 +20,15 @@ type FlowItem = Localized & { href?: string; phase?: number };
 const MASTER: FlowItem[] = [
   { es: "Productos", en: "Products", href: "/erp/lists/productos" },
   { es: "Clientes", en: "Customers", href: "/erp/lists/clientes" },
-  { es: "Proveedores de inventario", en: "Inventory Suppliers", phase: 3 },
-  { es: "Proveedores de gastos", en: "Non Inventory Vendors", phase: 3 },
-  { es: "Catálogo de cuentas", en: "Chart of Accounts", phase: 5 },
+  { es: "Proveedores de inventario", en: "Inventory Suppliers", href: "/erp/purchases/proveedores?tipo=mercancia" },
+  { es: "Proveedores de gastos", en: "Non Inventory Vendors", href: "/erp/purchases/proveedores?tipo=servicios" },
+  { es: "Catálogo de cuentas", en: "Chart of Accounts", href: "/erp/accounting/cuentas" },
 ];
 const PURCHASING: FlowItem[] = [
-  { es: "Órdenes de compra", en: "PO's", phase: 3 },
-  { es: "Facturas de proveedor (SIPL)", en: "Supplier Invoices", phase: 3 },
+  { es: "Órdenes de compra", en: "PO's", href: "/erp/purchases/ordenes" },
+  { es: "Facturas de proveedor (SIPL)", en: "Supplier Invoices", href: "/erp/purchases/sipl" },
   { es: "Devoluciones a proveedor", en: "Inventory Returns", phase: 3 },
-  { es: "Facturas de gastos", en: "Non Inventory Bills", phase: 4 },
+  { es: "Facturas de gastos", en: "Non Inventory Bills", href: "/erp/purchases/gastos" },
 ];
 const COMPANY: FlowItem[] = [
   { es: "Ubicaciones", en: "Locations", href: "/erp/setup/ubicaciones" },
@@ -43,8 +43,8 @@ const SALES: FlowItem[] = [
 ];
 const ACCOUNTING: FlowItem[] = [
   { es: "Cuentas por cobrar", en: "Acct Receivable Home", phase: 4 },
-  { es: "Cuentas por pagar", en: "Acct Payable Home", phase: 4 },
-  { es: "Contabilidad general", en: "General Ledger Home", phase: 5 },
+  { es: "Cuentas por pagar", en: "Acct Payable Home", href: "/erp/accounting/pagos-proveedores" },
+  { es: "Contabilidad general", en: "General Ledger Home", href: "/erp/accounting/polizas" },
   { es: "Bancos", en: "Banking Home", phase: 4 },
 ];
 

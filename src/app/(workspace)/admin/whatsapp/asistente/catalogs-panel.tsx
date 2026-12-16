@@ -118,7 +118,7 @@ export function CatalogsPanel({ rows, onChange }: { rows: CatalogRow[]; onChange
             </div>
           }
         >
-          <div className="space-y-4">
+          <div className="space-y-4 px-6 py-5">
             {error && <p className="rounded-xl bg-danger/5 px-3 py-2 text-xs text-danger">{error}</p>}
             <Field label={tr("Archivo PDF")} htmlFor="cat-file" hint={tr("Hasta 50 MB. Se guarda en un espacio privado de MAYA Systems.")}>
               <div className="flex flex-wrap items-center gap-2">

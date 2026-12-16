@@ -5,7 +5,8 @@ import { PURCHASING_PERMS, canManageBills, type LandedData, SIPL_LINE_SELECT, SI
 import { SiplView } from "./sipl-view";
 import { DocPaymentsCard } from "../../doc-payments-card";
 import { SiplDocsCard, ShipmentTimeline } from "./docs-card";
-import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, type DocType, type SiplDoc } from "../../shared";
+import { ReconCard } from "./recon-card";
+import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, type DocType, type Recon, type SiplDoc } from "../../shared";
 import { canManagePayments, canReadPayments, type DocPayments } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
@@ -51,6 +52,8 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
   const landed = showCosts || p.has("finance.payables.manage") ? ((await supabase.rpc("erp_sipl_landed", { p_sipl: id })).data as LandedData | null) : null;
   const canWarehouse = p.has("erp.inventory.manage");
   const payments = canReadPayments(p) ? ((await supabase.rpc("erp_doc_payments", { p_doc_type: "sipl", p_doc: id })).data as DocPayments | null) : null;
+  // Conciliación de la importación (pedimento): quien ve costos de compra.
+  const recon = showCosts && siplRow.status !== "cancelada" ? ((await supabase.rpc("erp_sipl_reconcile", { p_sipl: id })).data as Recon | null) : null;
   const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   return (
     <div className="space-y-5">
@@ -95,6 +98,15 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
         existing: ((slabs.data ?? []) as unknown as SiplSlab[]).filter((u) => u.supplier_invoice_line_id === l.id).length,
       }))}
     />
+    {recon && (
+      <ReconCard
+        siplId={id}
+        data={recon}
+        people={peopleMap}
+        userId={user.id}
+        canManage={canPurchase || p.has("finance.payables.manage") || p.has("erp.landed_cost.manage")}
+      />
+    )}
     {payments && siplRow.status !== "cancelada" && <DocPaymentsCard docType="sipl" docId={id} data={payments} canManage={canManagePayments(p)} />}
     </div>
   );

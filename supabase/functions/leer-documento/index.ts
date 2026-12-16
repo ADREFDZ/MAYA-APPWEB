@@ -100,6 +100,30 @@ function jsonFromText(t: string, key = "fields"): Record<string, unknown> | null
   }
 }
 
+/** FIX (Banxico SF43718) de los 10 días antes de la fecha de pago del pedimento; se guarda con fuente «banxico». */
+async function saveFixHistory(paid: string) {
+  const token = Deno.env.get("BANXICO_TOKEN");
+  if (!token || !/^\d{4}-\d{2}-\d{2}$/.test(paid)) return;
+  const end = new Date(`${paid}T12:00:00Z`);
+  if (Number.isNaN(end.getTime()) || end.getTime() > Date.now() + 86_400_000) return;
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const from = new Date(end.getTime() - 10 * 86_400_000);
+  const to = new Date(end.getTime() - 86_400_000);
+  const url = `https://www.banxico.org.mx/SieAPIRest/service/v1/series/SF43718/datos/${day(from)}/${day(to)}`;
+  const res = await fetch(url, { headers: { "Bmx-Token": token, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) return;
+  // deno-lint-ignore no-explicit-any
+  const body = (await res.json().catch(() => null)) as any;
+  const datos: { fecha: string; dato: string }[] = body?.bmx?.series?.[0]?.datos ?? [];
+  const rates = datos
+    .map((d) => {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d.fecha);
+      return { date: m ? `${m[3]}-${m[2]}-${m[1]}` : "", rate: Number(String(d.dato).replace(",", "")) };
+    })
+    .filter((d) => d.date && Number.isFinite(d.rate) && d.rate > 0);
+  if (rates.length) await admin.rpc("erp_save_banxico_fix", { p_rates: rates });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
@@ -151,7 +175,7 @@ Deno.serve(async (req) => {
         messages: [{ role: "user", content: [block, { type: "text", text: "Lee el packing list y registra todas las placas llamando la herramienta registrar_placas una sola vez." }] }],
       }
       : {
-        max_tokens: 1500,
+        max_tokens: s.doc_type === "pedimento" ? 3000 : 1500,
         system: systemPrompt(s.doc_type_name, s.sipl),
         tools: [toolSchema(fieldsFor(s.doc_type))],
         tool_choice: { type: "auto" },
@@ -174,6 +198,12 @@ Deno.serve(async (req) => {
       p_tokens_in: usage.input_tokens ?? 0, p_tokens_out: usage.output_tokens ?? 0, p_model: model,
     });
     if (finErr) throw new ReadError("No se pudo guardar la lectura.", 500);
+    // 5) Pedimento: el FIX de Banxico de los días anteriores al pago, para comparar el tipo de cambio (si falla, no tumba la lectura).
+    if (s.doc_type === "pedimento") {
+      // deno-lint-ignore no-explicit-any
+      const paid = String((raw as any)?.fields?.customs_cleared_on?.value ?? "");
+      await saveFixHistory(paid).catch(() => undefined);
+    }
     return json({ ok: true });
   } catch (e) {
     const msg = e instanceof ReadError ? e.message : e instanceof DOMException && e.name === "TimeoutError" ? "La lectura tardó demasiado. Intenta de nuevo." : "No se pudo leer el documento.";

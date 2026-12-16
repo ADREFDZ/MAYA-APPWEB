@@ -83,7 +83,7 @@ export const SPS_SECTIONS: SpsSection[] = [
       {
         es: "Contabilidad", en: "Accounting",
         links: [
-          { es: "Catálogo de cuentas", en: "Chart of Accounts", phase: 5 },
+          { es: "Catálogo de cuentas", en: "Chart of Accounts", href: "/erp/accounting/cuentas", permission: "finance.accounting.read" },
           { es: "Impuestos", en: "Tax Codes", phase: 5 },
           { es: "Autoridades fiscales", en: "Tax Authorities", phase: 5 },
         ],
@@ -309,7 +309,7 @@ export const SPS_SECTIONS: SpsSection[] = [
           { es: "Pagos a proveedores", en: "Payments", href: "/erp/accounting/pagos-proveedores", permission: ["finance.payables.manage", "finance.read", ...PURCH] },
           { es: "Anticipos a proveedores por aplicar", en: "Unapplied Prepayments", href: "/erp/accounting/pagos-proveedores?filtro=anticipos", permission: ["finance.payables.manage", "finance.read", ...PURCH] },
           { es: "Nuevo pago a proveedor", en: "New Payment", href: "/erp/accounting/pagos-proveedores/nuevo", permission: "finance.payables.manage" },
-          { es: "Facturas de gastos", en: "Bills", phase: 4 },
+          { es: "Facturas de gastos", en: "Bills", href: "/erp/purchases/gastos", permission: [...PURCH, "finance.payables.manage", "finance.read"] },
           { es: "OC de gastos", en: "Expense POs", phase: 4 },
         ],
       },

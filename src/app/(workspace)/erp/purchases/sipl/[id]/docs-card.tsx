@@ -177,7 +177,7 @@ export function SiplDocsCard(props: Props) {
       return <Badge tone="ok">{tr("{n} placas creadas", { n: Number((d.applied as { slabs?: number } | null)?.slabs ?? 0) })}</Badge>;
     }
     if (d.read_status === "leido") {
-      const n = Object.keys(d.extraction?.fields ?? {}).length;
+      const n = Object.keys(d.extraction?.fields ?? {}).filter((k) => k in DOC_FIELD_LABEL).length;
       return <button type="button" onClick={() => setReview(d)} className="rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning hover:bg-warning/25">{tr("Revisar {n} datos", { n })}</button>;
     }
     if (d.read_status === "aplicado") return <Badge tone="ok">{tr("Datos aplicados")}</Badge>;
