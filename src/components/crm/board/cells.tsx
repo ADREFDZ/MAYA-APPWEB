@@ -279,7 +279,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
         ) : field.type === "bool" ? (
           <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", value ? "bg-ok/10 text-ok" : "bg-(--surface-subtle) text-(--ink-muted)")}>{text}</span>
         ) : (
-          <span className="truncate">{text}</span>
+          <span className="truncate" title={field.type === "longtext" && text.length > 30 ? text : undefined}>{text}</span>
         )}
       </button>
       {href && (

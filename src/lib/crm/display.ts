@@ -52,3 +52,9 @@ export function daysBetween(from: string, to: string): number {
 
 /** Un deal abierto se considera estancado después de estos días en la misma etapa (aviso visual, no regla). */
 export const STALE_DAYS = 10;
+
+/** Tope de ancho de una columna (el mismo de su clase w-N): un texto largo ya no la estira. */
+export function colMax(width?: string): { maxWidth: string } | undefined {
+  const n = Number(/^w-(\d+)$/.exec(width ?? "")?.[1]);
+  return n ? { maxWidth: `${n / 4}rem` } : undefined;
+}

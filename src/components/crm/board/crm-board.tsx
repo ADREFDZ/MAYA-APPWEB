@@ -6,7 +6,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button, EmptyState, InfoHint, Kpi, KpiRow, PageHeader, SegmentedControl, SlabStrip, cn, useConfirm } from "@/components/ui";
-import { STALE_DAYS, daysBetween, followBucket, leadTitle, type FollowBucket } from "@/lib/crm/display";
+import { STALE_DAYS, colMax, daysBetween, followBucket, leadTitle, type FollowBucket } from "@/lib/crm/display";
 import { FollowView } from "./follow-view";
 import { AvatarGroup } from "@/components/ui/display";
 import { Dialog } from "@/components/ui/overlay";
@@ -611,7 +611,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                 const cols = columnsForStage(allColumns, stage.code);
                 const groupCollapsed = isCollapsed(stage.code);
                 const canQuickAdd = !(kind === "lead" && stage.code === "deal") && missingForStage(kind, stage.code, {}).length === 0;
-                const span = cols.length + (kind === "deal" ? 4 : 3);
+                const span = cols.length + 2 + (kind === "deal" ? 1 : 0) + (canManage ? 1 : 0);
                 return (
                   <SortableGroup key={stage.code} id={stage.code} canDrag={canManage}>
                     {(handle) => (
@@ -659,8 +659,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                             <table className="w-full min-w-max text-left text-xs">
                               <thead className="border-b border-(--border-card) text-xs font-medium text-(--ink-muted)">
                                 <tr>
-                                  <th className="sticky left-0 z-[2] min-w-[300px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
-                                  {kind === "deal" && <th className="w-44 px-3 py-2">{tr("Avance")}</th>}
+                                  <th className="sticky left-0 z-[2] w-[270px] min-w-[270px] max-w-[270px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
+                                  {kind === "deal" && <th className="w-36 px-3 py-2">{tr("Avance")}</th>}
                                   {cols.map((c) => (
                                     <ColumnHeader
                                       key={c.key}
@@ -680,10 +680,12 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       onOptions={(opts, multiple) => changeLayout(setColumnOptions(layout, c.key, opts, multiple))}
                                     />
                                   ))}
-                                  <th className="w-16 px-3 py-2 text-right">{tr("Días")}</th>
-                                  <th className="w-12 px-2 py-1.5 text-center">
-                                    {canManage && <AddColumn stage={stage} onAdd={(label, type, s, extra) => changeLayout(addCustomColumn(kind, layout, label, type, s, extra).layout)} />}
-                                  </th>
+                                  <th className="w-14 px-3 py-2 text-right">{tr("Días")}</th>
+                                  {canManage && (
+                                    <th className="w-10 px-1 py-1.5 text-center">
+                                      <AddColumn stage={stage} onAdd={(label, type, s, extra) => changeLayout(addCustomColumn(kind, layout, label, type, s, extra).layout)} />
+                                    </th>
+                                  )}
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-(--border-card)">
@@ -695,7 +697,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                       className={cn("maya-row-in group/row transition-colors hover:bg-(--surface-canvas)", dragRow === row.id && "opacity-40", pulse[row.id] && "maya-row-flash")}
                                       style={{ animationDelay: `${Math.min(rowIndex, 15) * 18}ms` }}
                                     >
-                                      <td className="sticky left-0 z-[1] bg-white py-1 pl-4 pr-4 transition-colors group-hover/row:bg-(--surface-canvas)" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>
+                                      <td className="sticky left-0 z-[1] w-[270px] min-w-[270px] max-w-[270px] bg-white py-1 pl-4 pr-4 transition-colors group-hover/row:bg-(--surface-canvas)" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>
                                         <div className="flex items-center gap-1">
                                         <span
                                           {...rowDrag(row.id)}
@@ -707,7 +709,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                             {[5, 10, 15].flatMap((cy) => [7, 13].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" />))}
                                           </svg>
                                         </span>
-                                        <button type="button" onClick={() => setOpenId(row.id)} className="flex min-w-0 max-w-[300px] flex-1 items-center gap-2.5 py-1 text-left">
+                                        <button type="button" onClick={() => setOpenId(row.id)} className="flex min-w-0 flex-1 items-center gap-2.5 py-1 text-left">
                                           <span
                                             title={alerts.map((a) => a.title).join("\n") || undefined}
                                             className={cn("size-2 shrink-0 rounded-full", alerts.length ? (alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning") : "bg-transparent")}
@@ -715,7 +717,22 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                           <RecordName row={row} kind={kind} />
                                         </button>
                                         {kind === "lead" && Boolean(row.deal_id) && <DealBadge row={row} />}
-                                        <RowQuick row={row} stages={stages} onStage={(to) => requestStage(row, to)} disabled={pending} />
+                                        <RowQuick
+                                          row={row}
+                                          stages={stages}
+                                          onStage={(to) => requestStage(row, to)}
+                                          disabled={pending}
+                                          menu={
+                                            <RowMenu
+                                              row={row}
+                                              canDelete={canDelete(row)}
+                                              canConvert={kind === "lead" && row.stage === "calificado"}
+                                              onConvert={() => setDialog({ type: "convert", row })}
+                                              onOpen={() => setOpenId(row.id)}
+                                              onDelete={() => remove(row)}
+                                            />
+                                          }
+                                        />
                                         </div>
                                       </td>
                                       {kind === "deal" && (
@@ -724,23 +741,14 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                         </td>
                                       )}
                                       {cols.map((c) => (
-                                        <td key={c.key} className={cn("px-1.5 py-1.5", c.width)}>
+                                        <td key={c.key} className={cn("px-1.5 py-1.5", c.width)} style={colMax(c.width)}>
                                           <EditableCell row={row} field={c} ctx={ctx} />
                                         </td>
                                       ))}
                                       <td className="px-3 py-1.5 text-right tabular-nums">
                                         <DaysInStage row={row} kind={kind} closed={closedStage.has(String(row.stage))} />
                                       </td>
-                                      <td className="px-2 py-1.5 text-center">
-                                        <RowMenu
-                                          row={row}
-                                          canDelete={canDelete(row)}
-                                          canConvert={kind === "lead" && row.stage === "calificado"}
-                                          onConvert={() => setDialog({ type: "convert", row })}
-                                          onOpen={() => setOpenId(row.id)}
-                                          onDelete={() => remove(row)}
-                                        />
-                                      </td>
+                                      {canManage && <td aria-hidden />}
                                     </tr>
                                   );
                                 })}
@@ -1015,7 +1023,7 @@ function RowMenu({
       label={tr("Opciones de {name}", { name: String(row.name) })}
       align="right"
       trigger={() => (
-        <span className="flex size-7 items-center justify-center rounded-full text-(--ink-muted) opacity-0 transition-opacity hover:bg-(--surface-subtle) hover:text-(--ink) group-hover/row:opacity-100">
+        <span className="flex size-7 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink-muted) hover:text-(--ink)">
           <svg className="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
             <circle cx="4" cy="10" r="1.6" />
             <circle cx="10" cy="10" r="1.6" />
@@ -1207,12 +1215,12 @@ function RecordName({ row, kind, compact }: { row: Row; kind: CrmKind; compact?:
 }
 
 /** Al pasar el cursor por la fila: WhatsApp y mover de etapa (también con teclado). */
-function RowQuick({ row, stages, onStage, disabled }: { row: Row; stages: StageDef[]; onStage: (to: string) => void; disabled?: boolean }) {
+function RowQuick({ row, stages, onStage, disabled, menu }: { row: Row; stages: StageDef[]; onStage: (to: string) => void; disabled?: boolean; menu?: React.ReactNode }) {
   const tr = useTr(CRM_BOARD);
   const phone = String(row.whatsapp_e164 ?? "").replace(/[^\d+]/g, "");
   const wa = /^\+?\d{8,15}$/.test(phone) ? `https://wa.me/${phone.replace(/\D/g, "")}` : null;
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
+    <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center gap-1 pl-6 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100" style={{ background: "linear-gradient(90deg, transparent, var(--surface-canvas) 22px)" }}>
       {wa && (
         <a
           href={wa}
@@ -1226,6 +1234,7 @@ function RowQuick({ row, stages, onStage, disabled }: { row: Row; stages: StageD
         </a>
       )}
       <StagePill stages={stages} current={String(row.stage)} onChange={onStage} disabled={disabled} compact />
+      {menu}
     </span>
   );
 }
@@ -1237,7 +1246,7 @@ function DealProgress({ row }: { row: Row }) {
   if (row.stage === "perdida") return <span className="text-xs text-danger">{tr("Perdido")}</span>;
   const i = DEAL_PATH.findIndex((s) => s.code === row.stage);
   const current = row.stage === "ganada" ? DEAL_PATH.length : Math.max(0, i);
-  return <SlabStrip steps={DEAL_PATH.map((s) => L(s.label))} current={current} mini className="w-36" />;
+  return <SlabStrip steps={DEAL_PATH.map((s) => L(s.label))} current={current} mini className="w-28" />;
 }
 
 /** Días en la etapa; un deal abierto que pasa de STALE_DAYS se marca. */

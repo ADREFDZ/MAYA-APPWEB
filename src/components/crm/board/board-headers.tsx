@@ -1,5 +1,7 @@
 "use client";
 
+import { colMax } from "@/lib/crm/display";
+
 import { useState } from "react";
 import { ToolLabel } from "./board-toolbar";
 import { Button, cn, useConfirm } from "@/components/ui";
@@ -206,7 +208,8 @@ export function ColumnHeader({
         dragKey === column.key && "opacity-40",
         over && "shadow-[inset_3px_0_0_var(--maya-neutral-black)]",
       )}
-      title={canManage ? tr("Arrastra para mover la columna") : undefined}
+      title={canManage ? tr("Arrastra para mover la columna") : L(column.label)}
+      style={colMax(column.width)}
     >
       {editingOptions && (
         <OptionsDialog
@@ -231,10 +234,10 @@ export function ColumnHeader({
         />
       ) : (
         <div className={cn("flex items-center gap-1", column.type === "money" && "justify-end")}>
-          <span className="truncate">{L(column.label)}</span>
+          <span className="min-w-0 truncate">{L(column.short && column.label === column.defaultLabel ? column.short : column.label)}</span>
           {column.custom && <span className="rounded bg-(--surface-subtle) px-1 text-xs text-(--ink-muted)">{tr("propia")}</span>}
           {canManage && (
-            <span className="opacity-40 transition-opacity group-hover/col:opacity-100 focus-within:opacity-100">
+            <span className="opacity-0 transition-opacity group-hover/col:opacity-100 focus-within:opacity-100">
               <Popover label={tr("Opciones de la columna {name}", { name: L(column.label) })} trigger={() => <span className="flex size-6 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">{dots}</span>}>
                 {(close) => (
                   <>
