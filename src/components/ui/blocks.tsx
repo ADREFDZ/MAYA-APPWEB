@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Icon, type AnyIcon } from "@/components/layout/icons";
 import { cn } from "./cn";
+import { EmptyState } from "./display";
 
 /*
  * Componentes base del rediseño (fase 1, rama 3, ADR-084): franja de avance «la placa», tabla que en celular
@@ -256,4 +258,138 @@ export function DataTable<T>({
       {footer && <div className="mt-2.5 text-xs text-(--ink-muted)">{footer}</div>}
     </div>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Secciones, listas de acción, barras y columnas (Inicio por rol, ADR-086)
+// ---------------------------------------------------------------------------
+export type BlockTone = "danger" | "warning" | "info" | "ok" | "neutral";
+const TONE_BG: Record<BlockTone, string> = {
+  danger: "bg-danger/10 text-danger",
+  warning: "bg-warning/15 text-warning",
+  info: "bg-info/10 text-info",
+  ok: "bg-ok/10 text-ok",
+  neutral: "bg-(--surface-subtle) text-(--ink-muted)",
+};
+const BAR_BG: Record<BlockTone | "ink", string> = { ink: "bg-(--maya-neutral-black)", danger: "bg-danger", warning: "bg-warning", info: "bg-info", ok: "bg-ok", neutral: "bg-(--ink-muted)/50" };
+
+/** Tarjeta de sección: título, una línea de contexto y «Ver todo». Inicio, resúmenes y tableros. */
+export function SectionCard({ title, sub, href, linkLabel, children, delay = 0, className }: { title: string; sub?: string; href?: string; linkLabel?: string; children: React.ReactNode; delay?: number; className?: string }) {
+  return (
+    <section className={cn("maya-stagger flex flex-col rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)", className)} style={{ animationDelay: `${delay}ms` }}>
+      <header className="flex items-start justify-between gap-3 px-5 pb-2 pt-4">
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-(--ink)">{title}</h2>
+          {sub && <p className="mt-0.5 text-xs text-(--ink-muted)">{sub}</p>}
+        </div>
+        {href && linkLabel && (
+          <Link href={href} className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">
+            {linkLabel}
+          </Link>
+        )}
+      </header>
+      <div className="flex-1 px-5 pb-4">{children}</div>
+    </section>
+  );
+}
+
+export type ActionItem = { key: string; icon: AnyIcon; tone: BlockTone; title: string; sub?: string; href: string; action?: string };
+
+/** «Tu día»: lo que pide acción, cada cosa con su botón. */
+export function ActionList({ items, empty }: { items: ActionItem[]; empty: string }) {
+  if (items.length === 0) return <EmptyLine>{empty}</EmptyLine>;
+  return (
+    <ul className="divide-y divide-(--border-card)">
+      {items.map((a, i) => (
+        <li key={a.key} className="maya-row-in" style={{ animationDelay: `${120 + i * 45}ms` }}>
+          <Link href={a.href} className="group -mx-2 flex items-center gap-3 rounded-[12px] px-2 py-2.5 transition-colors hover:bg-(--surface-canvas)">
+            <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-[10px]", TONE_BG[a.tone])}>
+              <Icon name={a.icon} className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-table font-medium text-(--ink)">{a.title}</span>
+              {a.sub && <span className="block truncate text-xs text-(--ink-muted)">{a.sub}</span>}
+            </span>
+            {a.action && (
+              <span className="shrink-0 rounded-full border border-(--border-card) bg-white px-3 py-1 text-xs font-medium text-(--ink) transition-colors group-hover:border-(--ink)/20">
+                {a.action}
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Barra con etiqueta y cifra (metas, embudo, vendedores, inventario). */
+export function Meter({ label, value, pct, tone = "ink", delay = 0, href, hint }: { label: React.ReactNode; value: React.ReactNode; pct: number; tone?: BlockTone | "ink"; delay?: number; href?: string; hint?: React.ReactNode }) {
+  const body = (
+    <>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-table">
+        <span className="min-w-0 truncate text-(--ink)">{label}</span>
+        <span className="shrink-0 font-medium tabular-nums text-(--ink)">{value}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)">
+        <div className={cn("maya-bar-grow h-full rounded-full", BAR_BG[tone])} style={{ width: `${Math.max(0, Math.min(100, pct))}%`, animationDelay: `${delay}ms` }} />
+      </div>
+      {hint && <p className="mt-1 text-xs text-(--ink-muted)">{hint}</p>}
+    </>
+  );
+  return href ? (
+    <Link href={href} className="-mx-2 block rounded-[12px] px-2 py-1.5 transition-colors hover:bg-(--surface-canvas)">{body}</Link>
+  ) : (
+    <div className="py-1.5">{body}</div>
+  );
+}
+
+/** Columnas de dos series (p. ej. vendido y cobrado por semana); crecen al cargar. */
+export function ColumnChart({ weeks, labels, format }: { weeks: { label: string; a: number; b: number }[]; labels: [string, string]; format: (n: number) => string }) {
+  const max = Math.max(1, ...weeks.flatMap((w) => [w.a, w.b]));
+  return (
+    <div>
+      <div className="flex h-44 items-end gap-4 pt-2" role="img" aria-label={weeks.map((w) => `${w.label}: ${labels[0]} ${format(w.a)}, ${labels[1]} ${format(w.b)}`).join(". ")}>
+        {weeks.map((w, i) => (
+          <div key={w.label} className="flex h-full flex-1 flex-col justify-end gap-1.5">
+            <div className="flex flex-1 items-end gap-1">
+              {[w.a, w.b].map((v, j) => (
+                <div key={j} className="group/col relative flex h-full flex-1 items-end">
+                  <div
+                    title={`${labels[j]}: ${format(v)}`}
+                    className={cn("maya-col-grow w-full rounded-t-[6px] rounded-b-[2px]", j === 0 ? "bg-(--maya-neutral-black)" : "bg-(--maya-warm-gray-1)")}
+                    style={{ height: v > 0 ? `${Math.max(3, (v / max) * 100)}%` : "2px", animationDelay: `${150 + i * 90 + j * 40}ms` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="truncate text-center text-xs text-(--ink-muted)">{w.label}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 flex items-center gap-4 text-xs text-(--ink-muted)">
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-(--maya-neutral-black)" />{labels[0]}</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-(--maya-warm-gray-1)" />{labels[1]}</span>
+      </p>
+    </div>
+  );
+}
+
+/** Renglón simple: título, subtítulo y algo a la derecha (estado, monto, avance). */
+export function ListRow({ href, title, sub, right, delay = 0 }: { href: string; title: string; sub?: string; right?: React.ReactNode; delay?: number }) {
+  return (
+    <li className="maya-row-in" style={{ animationDelay: `${delay}ms` }}>
+      <Link href={href} className="-mx-2 flex items-center gap-3 rounded-[12px] px-2 py-2.5 transition-colors hover:bg-(--surface-canvas)">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-table font-medium text-(--ink)">{title}</span>
+          {sub && <span className="block truncate text-xs text-(--ink-muted)">{sub}</span>}
+        </span>
+        {right && <span className="flex shrink-0 items-center gap-3">{right}</span>}
+      </Link>
+    </li>
+  );
+}
+
+/** Vacío dentro de una tarjeta de sección (usa EmptyState compacto). */
+export function EmptyLine({ children }: { children: React.ReactNode }) {
+  return <EmptyState compact className="rounded-[14px] bg-(--surface-canvas)" title={children} />;
 }

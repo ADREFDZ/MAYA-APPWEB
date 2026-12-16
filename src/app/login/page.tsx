@@ -22,8 +22,7 @@ export default async function LoginPage({
         <div>
           <p className="type-data text-ink-muted">Stone Imports</p>
           <p className="mt-3 max-w-sm text-highlight">
-            {tr("Clientes, inventario por placa, ventas y cobranza en un solo")}
-            {tr("sistema.")}
+            {tr("Clientes, inventario por placa, ventas y cobranza en un solo sistema.")}
           </p>
         </div>
         <p className="type-data text-ink-muted">MAYA</p>

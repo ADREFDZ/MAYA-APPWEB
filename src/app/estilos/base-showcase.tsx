@@ -2,8 +2,13 @@
 
 import { useState } from "react";
 import {
+  ActionList,
   Badge,
   Button,
+  ColumnChart,
+  ListRow,
+  Meter,
+  SectionCard,
   DataTable,
   Drawer,
   EmptyState,
@@ -104,6 +109,34 @@ export function BaseShowcase() {
           <Button variant="secondary" onClick={() => setDirty((d) => d + 1)}>Hacer un cambio</Button>
         </div>
         <SaveBar changes={dirty} saving={saving} onDiscard={() => setDirty(0)} onSave={() => { setSaving(true); setTimeout(() => { setSaving(false); setDirty(0); }, 700); }} />
+      </Block>
+
+      <Block n={9} title="Secciones del Inicio" note="SectionCard con ActionList («Tu día»), Meter (barras que crecen), ColumnChart (dos series) y ListRow.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SectionCard title="Tu día" sub="Lo más urgente primero" href="/estilos" linkLabel="Ver todo">
+            <ActionList
+              empty="Al día."
+              items={[
+                { key: "1", icon: "leads", tone: "danger", title: "Lead de ejemplo", sub: "Seguimiento vencido hace 3 días", href: "/estilos", action: "Abrir" },
+                { key: "2", icon: "document", tone: "info", title: "Cotizar «Obra de ejemplo»", sub: "Solicitada hace 2 días", href: "/estilos", action: "Cotizar" },
+              ]}
+            />
+          </SectionCard>
+          <SectionCard title="Meta del mes" sub="Día 16 de 31">
+            <Meter label="Vendido" value="$186,400 / $500,000" pct={37} />
+            <Meter label="Cotizaciones enviadas" value="7 / 12" pct={58} tone="info" delay={80} />
+            <Meter label="Leads atendidos" value="18 / 20" pct={90} tone="ok" delay={160} />
+          </SectionCard>
+          <SectionCard title="Ventas y cobranza" sub="Por semana">
+            <ColumnChart weeks={[{ label: "Sem 1", a: 60, b: 40 }, { label: "Sem 2", a: 85, b: 62 }, { label: "Sem 3", a: 40, b: 30 }]} labels={["Vendido", "Cobrado"]} format={(n) => `$${n}k`} />
+          </SectionCard>
+          <SectionCard title="Pedidos" sub="Renglones simples">
+            <ul className="divide-y divide-(--border-card)">
+              <ListRow href="/estilos" title="PED-EJEMPLO-1" sub="Torre B" right={<Badge tone="warning">Esperando anticipo</Badge>} />
+              <ListRow href="/estilos" title="PED-EJEMPLO-2" sub="Casa Lomas" right={<Badge tone="ok">Confirmado</Badge>} />
+            </ul>
+          </SectionCard>
+        </div>
       </Block>
 
       <Block n={8} title="Panel lateral" note="Drawer trae margen y pie por defecto (flush para quitarlo).">

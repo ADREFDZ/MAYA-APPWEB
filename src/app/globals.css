@@ -207,9 +207,12 @@ body {
 .maya-page-enter { animation: maya-fade-up 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .maya-stagger { animation: maya-fade-up 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .maya-row-in { animation: maya-row-in 260ms ease-out both; }
+/* Barras y columnas que crecen al cargar (Inicio, tableros). El retraso va en style. */
+.maya-bar-grow { transform-origin: left center; animation: maya-grow-x 760ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.maya-col-grow { transform-origin: center bottom; animation: maya-grow-y 760ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .maya-page-enter, .maya-stagger, .maya-row-in, .maya-row-flash, .maya-row-flash > td { animation: none; }
+  .maya-page-enter, .maya-stagger, .maya-row-in, .maya-row-flash, .maya-row-flash > td, .maya-bar-grow, .maya-col-grow { animation: none; }
 }
 
 /* ── Cortina al cambiar de idioma (ADR-079): velo carbón que se funde, logo, línea de carga; fases in / out. ── */

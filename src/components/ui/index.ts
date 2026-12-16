@@ -27,7 +27,7 @@ export { Dialog, Drawer } from "./overlay";
 export { Floating, Popover, ContextMenu, MenuItem, MenuLabel, MenuSeparator, type Anchor } from "./menu";
 export { SegmentedControl, type SegmentOption } from "./segmented";
 export { Switch, SearchField, HoldButton, Tooltip, SaveBar } from "./controls";
-export { SlabStrip, Thumb, Kpi, KpiRow, DataTable, type DataColumn } from "./blocks";
+export { SlabStrip, Thumb, Kpi, KpiRow, DataTable, SectionCard, ActionList, Meter, ColumnChart, ListRow, EmptyLine, type DataColumn, type ActionItem, type BlockTone } from "./blocks";
 export { AnimatedNumber, MetricCard, Avatar, AvatarGroup, Skeleton, SkeletonRows, EmptyState, StatFilter, SegmentBar, SelectionBar, type StatTone } from "./display";
 export { Combobox, MultiSelect, type SelectOption } from "./select";
 export { ToastProvider, useToast, type ToastApi } from "./toast";
