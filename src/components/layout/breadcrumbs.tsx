@@ -5,7 +5,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { breadcrumbs } from "@/config/nav-model";
 import type { NavItem, SpaceKey } from "@/config/navigation";
-import { rememberedSection } from "@/lib/nav-history";
 import { t, type Locale } from "@/lib/i18n";
 import { Icon } from "./icons";
 
@@ -42,9 +41,7 @@ export function Breadcrumbs({ space, access, locale }: { space: SpaceKey; access
     return () => obs?.disconnect();
   }, [pathname]);
 
-  const [pref, setPref] = useState<string | null>(null);
-  useEffect(() => setPref(rememberedSection()), [pathname]);
-  const crumbs = breadcrumbs({ space, pathname, search, access, locale, preferredSection: pref, detail: detail.path === pathname ? detail.label : null });
+  const crumbs = breadcrumbs({ space, pathname, search, access, locale, detail: detail.path === pathname ? detail.label : null });
   // Un título genérico igual a la pantalla no se repite (p. ej. «Pedidos › Pedidos»).
   const shown = crumbs.filter((c, i) => i === 0 || c.label !== crumbs[i - 1].label);
   return (
