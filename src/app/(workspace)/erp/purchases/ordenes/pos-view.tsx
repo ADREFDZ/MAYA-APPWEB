@@ -57,6 +57,7 @@ export function PosView({ initialRows, estado, showCosts, initialTotals }: { ini
     return rows.filter((r) => {
       if (estado === "abiertas" && !OPEN.has(r.status)) return false;
       if (estado === "borrador" && r.status !== "borrador") return false;
+      if (estado === "por_autorizar" && r.status !== "por_autorizar") return false;
       if (estado === "cerradas" && r.status !== "cerrada" && r.status !== "recibida") return false;
       if (!t) return true;
       return [r.folio, r.supplier_so, r.accounts?.legal_name, r.accounts?.trade_name, ...r.supplier_invoices.flatMap((s) => [s.folio, s.container_number])].some((v) => v?.toLowerCase().includes(t));

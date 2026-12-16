@@ -12,23 +12,35 @@ import type { EditorData } from "./editor-data";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
-type Line = { key: string; line_kind: "producto" | "cargo"; product_id: string | null; description: string; unit_code: string; qty: string; unit_cost: string; eta: string; notes: string };
+type Line = { key: string; line_kind: "producto" | "cargo"; product_id: string | null; description: string; unit_code: string; qty: string; unit_cost: string; eta: string; notes: string; requisition_id: string | null; req: string | null };
 let seq = 0;
 const key = () => `l${++seq}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Nueva OC / OC en borrador (New Purchase Order de SPS). Al guardar queda en borrador; se emite desde la OC. */
-export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; lines: PoLine[]; data: EditorData }) {
+/** Texto corto del origen de un renglón: «REQ-0007 · Pedido PED-9021» o «REQ-0009 · Reposición». */
+export const reqLabel = (r: PoLine["purchase_requisitions"]) =>
+  r ? `${r.folio} · ${r.source === "pedido" ? `Pedido ${r.sales_orders?.folio ?? ""}`.trim() : "Reposición"}` : null;
+
+/** Nueva OC / OC en borrador (New Purchase Order de SPS). Al guardar queda en borrador; se emite desde la OC.
+ *  Desde Requisiciones llega con renglones ya ligados (`lines` con requisition_id) y el proveedor sugerido. */
+export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rejectedBy }: { po: PoRow | null; lines: PoLine[]; data: EditorData; initialSupplierId?: string | null; rejectedBy?: string | null }) {
   const tr = useTr(ERP_PURCHASES);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
   const firstWh = data.warehouses[0]?.id ?? "";
+  const preset = !po && initialSupplierId ? data.suppliers.find((x) => x.id === initialSupplierId) : undefined;
+  const defaultTax = (country: string) => {
+    const has = (c: string) => data.taxes.some((t) => t.code === c);
+    if (country !== "MX" && has("EXENTO")) return "EXENTO";
+    return has("IVA16") ? "IVA16" : (data.taxes[0]?.code ?? "");
+  };
   const [h, setH] = useState({
-    supplier_id: po?.supplier_id ?? "",
-    currency_code: po?.currency_code ?? "USD",
-    exchange_rate: po?.exchange_rate?.toString() ?? (data.usdRate ? String(data.usdRate) : ""),
-    tax_code: po?.tax_code ?? (data.taxes.find((t) => t.code === "IVA16") ? "IVA16" : (data.taxes[0]?.code ?? "")),
+    supplier_id: po?.supplier_id ?? initialSupplierId ?? "",
+    currency_code: po?.currency_code ?? preset?.currency ?? "USD",
+    // El tipo de cambio guardado es el del dólar: solo se propone para OC en USD.
+    exchange_rate: po?.exchange_rate?.toString() ?? ((preset?.currency ?? "USD") === "USD" && data.usdRate ? String(data.usdRate) : ""),
+    tax_code: po?.tax_code ?? (preset ? defaultTax(preset.country) : data.taxes.find((t) => t.code === "IVA16") ? "IVA16" : (data.taxes[0]?.code ?? "")),
     payment_terms_text: po?.payment_terms_text ?? "",
     purchase_warehouse_id: po?.purchase_warehouse_id ?? firstWh,
     ship_to_warehouse_id: po?.ship_to_warehouse_id ?? firstWh,
@@ -38,7 +50,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
     internal_notes: po?.internal_notes ?? "",
   });
   const [lines, setLines] = useState<Line[]>(
-    initialLines.map((l) => ({ key: key(), line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: String(l.qty), unit_cost: String(l.unit_cost), eta: l.eta ?? "", notes: l.notes ?? "" })),
+    initialLines.map((l) => ({ key: key(), line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: String(l.qty), unit_cost: l.id ? String(l.unit_cost) : "", eta: l.eta ?? "", notes: l.notes ?? "", requisition_id: l.requisition_id, req: reqLabel(l.purchase_requisitions) })),
   );
   const [adding, setAdding] = useState<string | null>(null);
   const productById = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
@@ -49,11 +61,6 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
   const setHead = (k: keyof typeof h) => ({ value: h[k], onChange: (e: { target: { value: string } }) => setH((x) => ({ ...x, [k]: e.target.value })) });
   const setLine = (k: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
 
-  const defaultTax = (country: string) => {
-    const has = (c: string) => data.taxes.some((t) => t.code === c);
-    if (country !== "MX" && has("EXENTO")) return "EXENTO";
-    return has("IVA16") ? "IVA16" : (data.taxes[0]?.code ?? "");
-  };
   const pickSupplier = (id: string | null) => {
     const s = data.suppliers.find((x) => x.id === id);
     setH((x) => ({
@@ -70,15 +77,15 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
     const p = id ? productById.get(id) : null;
     setAdding(null);
     if (!p) return;
-    setLines((ls) => [...ls, { key: key(), line_kind: "producto", product_id: p.id, description: p.name, unit_code: p.unit_code, qty: "", unit_cost: "", eta: "", notes: "" }]);
+    setLines((ls) => [...ls, { key: key(), line_kind: "producto", product_id: p.id, description: p.name, unit_code: p.unit_code, qty: "", unit_cost: "", eta: "", notes: "", requisition_id: null, req: null }]);
   };
-  const addCharge = () => setLines((ls) => [...ls, { key: key(), line_kind: "cargo", product_id: null, description: "", unit_code: data.units.includes("PZA") ? "PZA" : data.units[0], qty: "1", unit_cost: "", eta: "", notes: "" }]);
+  const addCharge = () => setLines((ls) => [...ls, { key: key(), line_kind: "cargo", product_id: null, description: "", unit_code: data.units.includes("PZA") ? "PZA" : data.units[0], qty: "1", unit_cost: "", eta: "", notes: "", requisition_id: null, req: null }]);
 
   const payload = () => ({
     ...h,
     exchange_rate: h.currency_code === "MXN" ? null : h.exchange_rate,
     sales_order_id: po?.sales_order_id ?? null,
-    lines: lines.map((l) => ({ line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: l.qty, unit_cost: l.unit_cost, eta: l.eta, notes: l.notes })),
+    lines: lines.map((l) => ({ line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: l.qty, unit_cost: l.unit_cost, eta: l.eta, notes: l.notes, requisition_id: l.requisition_id })),
   });
   // Emitir = aprobar la OC: primero se guarda lo que esté en pantalla y luego se emite (erp_po_issue valida permisos).
   const issue = () =>
@@ -88,7 +95,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
       if (!r.ok) return void toast.error(r.error);
       const i = await issuePo(po.id);
       if (!i.ok) return void toast.error(i.error);
-      toast.ok("OC emitida");
+      toast.ok(i.data?.status === "por_autorizar" ? tr("OC enviada a autorizar") : "OC emitida");
       router.refresh();
     });
   const save = () =>
@@ -104,6 +111,9 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
     <div className="space-y-5">
       <BackLink fallback={po ? `/erp/purchases/ordenes/${po.id}` : "/erp/purchases/ordenes"} fallbackLabel={po ? `OC ${po.folio}` : "Órdenes de compra"} />
       <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{po ? <>{tr("Orden de compra")} <span className="font-mono">{po.folio}</span> {tr("(borrador)")}</> : "Nueva orden de compra"}</h1>
+      {po?.rejected_at && po.reject_reason && (
+        <Alert tone="warning">{tr("Rechazada por {name}: {reason}", { name: rejectedBy ?? "—", reason: po.reject_reason })}</Alert>
+      )}
       {!data.suppliers.length && <Alert tone="warning">{tr("No hay proveedores activos. Da de alta uno en Compras → Proveedores.")}</Alert>}
 
       <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -152,6 +162,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
                     <td className="px-3 py-2">
                       <Input aria-label={tr("Descripción")} maxLength={300} value={l.description} placeholder={l.line_kind === "cargo" ? "Cargo: racks, muestras, flete…" : ""} onChange={(e) => setLine(l.key, { description: e.target.value })} />
                       {p && <span className="mt-1 block font-mono text-(--ink-muted)">{p.sku}</span>}
+                      {l.req && <span className="mt-1 block text-(--ink-muted)">{l.req}</span>}
                       {l.line_kind === "cargo" && <span className="mt-1 block text-(--ink-muted)">{tr("Cargo (no entra al inventario)")}</span>}
                     </td>
                     <td className="px-3 py-2">
@@ -192,7 +203,7 @@ export function PoEditor({ po, lines: initialLines, data }: { po: PoRow | null; 
       </section>
 
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <p className="text-xs text-(--ink-muted)">{po ? tr("Cuando esté lista, «Emitir OC» la aprueba y ya se le pueden capturar SIPL.") : tr("Se guarda en borrador; después la emites desde aquí.")}</p>
+        <p className="text-xs text-(--ink-muted)">{po ? tr("Al emitirla, según su total en pesos queda emitida o pasa a autorización.") : tr("Se guarda en borrador; después la emites desde aquí.")}</p>
         <div className="flex gap-2">
           <Button variant={po ? "secondary" : "primary"} disabled={pending || !h.supplier_id || !lines.length} onClick={save}>{po ? tr("Guardar cambios") : "Crear OC"}</Button>
           {po && <Button disabled={pending || !h.supplier_id || !lines.length} onClick={issue}>{tr("Emitir OC")}</Button>}

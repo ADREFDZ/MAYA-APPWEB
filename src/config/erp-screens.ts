@@ -101,6 +101,7 @@ export const ERP_SCREENS: ErpScreen[] = [
       { es: "Nueva OC", en: "New Purchase Order", href: "/erp/purchases/ordenes/nueva", permission: "erp.purchasing.manage" },
       { es: "Abiertas", en: "Open POs", href: "/erp/purchases/ordenes?estado=abiertas", permission: PURCH },
       { es: "En borrador", en: "Draft POs", href: "/erp/purchases/ordenes?estado=borrador", permission: PURCH },
+      { es: "Por autorizar", en: "Pending Approval", href: "/erp/purchases/ordenes?estado=por_autorizar", permission: PURCH },
       { es: "Cerradas", en: "Closed POs", href: "/erp/purchases/ordenes?estado=cerradas", permission: PURCH },
       { es: "Solicitudes de compra", en: "Pre-Purchase Requests" },
       { es: "Facturas y packing lists", en: "Supplier Invoices", href: "/erp/purchases/sipl", permission: PURCH },

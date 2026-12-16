@@ -17,12 +17,13 @@ export type PurchaseTotals = { po: Record<string, number>; sipl: Record<string, 
 /** Quién ve Compras: Compras, quien aprueba o ve costos aterrizados y Almacén (recibe las SIPL). */
 export const PURCHASING_PERMS = ["erp.purchasing.read", "erp.purchasing.manage", "erp.purchasing.approve", "erp.landed_cost.manage", "erp.inventory.manage"];
 
-export type PoStatus = "borrador" | "emitida" | "parcial" | "recibida" | "cerrada" | "cancelada";
+export type PoStatus = "borrador" | "por_autorizar" | "emitida" | "parcial" | "recibida" | "cerrada" | "cancelada";
 export type SiplStatus = "capturada" | "recibida" | "cancelada";
 export type TransitStatus = "no_enviado" | "listo" | "en_el_mar" | "en_puerto" | "retenido_aduana" | "en_tren" | "en_camino";
 
 export const PO_STATUS_LABEL: Record<PoStatus, string> = {
   borrador: "Borrador",
+  por_autorizar: "Por autorizar",
   emitida: "Emitida",
   parcial: "Recibida en parte",
   recibida: "Recibida",
@@ -31,6 +32,7 @@ export const PO_STATUS_LABEL: Record<PoStatus, string> = {
 };
 export const PO_STATUS_TONE: Record<PoStatus, "neutral" | "info" | "warning" | "ok" | "danger"> = {
   borrador: "neutral",
+  por_autorizar: "warning",
   emitida: "info",
   parcial: "warning",
   recibida: "ok",
@@ -56,7 +58,7 @@ export const INCOTERMS = ["FOB", "CIF", "CFR", "EXW", "FCA", "DAP", "DDP", "otro
 export const SUPPLIER_KIND_LABEL: Record<string, string> = { mercancia: "Mercancía (inventario)", servicios: "Servicios y gastos" };
 
 export const PO_SELECT =
-  "id, folio, status, supplier_id, currency_code, exchange_rate, tax_code, payment_terms_text, purchase_warehouse_id, ship_to_warehouse_id, sales_order_id, supplier_so, requested_ship_date, notes, internal_notes, issued_at, issued_by, closed_at, close_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name, phone_e164, country), ship_to:warehouses!purchase_orders_ship_to_warehouse_id_fkey(code, name), supplier_invoices(id, folio, status, transit_status, container_number, eta)";
+  "id, folio, status, supplier_id, currency_code, exchange_rate, tax_code, payment_terms_text, purchase_warehouse_id, ship_to_warehouse_id, sales_order_id, supplier_so, requested_ship_date, notes, internal_notes, issued_at, issued_by, closed_at, close_reason, approval_role, approval_requested_at, approval_requested_by, approved_at, approved_by, approval_comment, rejected_at, rejected_by, reject_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name, phone_e164, country), ship_to:warehouses!purchase_orders_ship_to_warehouse_id_fkey(code, name), supplier_invoices(id, folio, status, transit_status, container_number, eta)";
 
 export type PoRow = {
   id: string;
@@ -81,6 +83,15 @@ export type PoRow = {
   issued_by: string | null;
   closed_at: string | null;
   close_reason: string | null;
+  approval_role: string | null;
+  approval_requested_at: string | null;
+  approval_requested_by: string | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  approval_comment: string | null;
+  rejected_at: string | null;
+  rejected_by: string | null;
+  reject_reason: string | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -89,7 +100,7 @@ export type PoRow = {
   supplier_invoices: { id: string; folio: string; status: SiplStatus; transit_status: TransitStatus; container_number: string | null; eta: string | null }[];
 };
 
-export const PO_LINE_SELECT = "id, position, line_kind, product_id, description, unit_code, qty, sales_order_line_id, eta, notes, products(sku, name)";
+export const PO_LINE_SELECT = "id, position, line_kind, product_id, description, unit_code, qty, sales_order_line_id, eta, notes, requisition_id, products(sku, name), purchase_requisitions(folio, source, sales_orders(folio))";
 export type PoLine = {
   id: string;
   position: number;
@@ -103,8 +114,53 @@ export type PoLine = {
   sales_order_line_id: string | null;
   eta: string | null;
   notes: string | null;
+  requisition_id: string | null;
   products: { sku: string; name: string } | null;
+  purchase_requisitions: { folio: string; source: ReqSource; sales_orders: { folio: string } | null } | null;
 };
+
+// ---------------------------------------------------------------- requisiciones (compras con control)
+export type ReqStatus = "por_comprar" | "en_oc" | "cerrada" | "cancelada";
+export type ReqSource = "pedido" | "reposicion";
+export const REQ_STATUS_LABEL: Record<ReqStatus, string> = { por_comprar: "Por comprar", en_oc: "En OC", cerrada: "Cerrada", cancelada: "Cancelada" };
+export const REQ_STATUS_TONE: Record<ReqStatus, "neutral" | "info" | "warning" | "ok" | "danger"> = { por_comprar: "warning", en_oc: "info", cerrada: "ok", cancelada: "neutral" };
+export const REQ_SELECT =
+  "id, folio, source, status, sales_order_id, sales_order_line_id, product_id, description, unit_code, qty, qty_covered, supplier_id, needed_by, notes, cancel_reason, cancelled_at, created_at, created_by, products(sku, name), accounts(legal_name, trade_name), sales_orders(folio, project_name, accounts(legal_name, trade_name)), purchase_order_lines(qty, purchase_orders(id, folio, status))";
+export type ReqRow = {
+  id: string;
+  folio: string;
+  source: ReqSource;
+  status: ReqStatus;
+  sales_order_id: string | null;
+  sales_order_line_id: string | null;
+  product_id: string | null;
+  description: string;
+  unit_code: string;
+  qty: number;
+  qty_covered: number;
+  supplier_id: string | null;
+  needed_by: string | null;
+  notes: string | null;
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  created_by: string | null;
+  products: { sku: string; name: string } | null;
+  accounts: { legal_name: string; trade_name: string | null } | null;
+  sales_orders: { folio: string; project_name: string | null; accounts: { legal_name: string; trade_name: string | null } | null } | null;
+  purchase_order_lines: { qty: number; purchase_orders: { id: string; folio: string; status: PoStatus } | null }[];
+};
+/** Lo que falta por pedir de una requisición. */
+export const reqPending = (r: Pick<ReqRow, "qty" | "qty_covered" | "status">) =>
+  r.status === "por_comprar" ? Math.max(0, Math.round((Number(r.qty) - Number(r.qty_covered)) * 10000) / 10000) : 0;
+
+/** Rangos de autorización de OC (Configuración → Compras). */
+export type ApprovalRule = { min_mxn: number; approver_role: string | null };
+/** Quién autoriza un total en pesos con los rangos dados (igual que private.erp_po_approver). null = no necesita. */
+export function approverFor(rules: ApprovalRule[], totalMxn: number): string | null {
+  const hit = rules.filter((r) => Number(r.min_mxn) <= totalMxn).sort((a, b) => Number(b.min_mxn) - Number(a.min_mxn))[0];
+  return hit ? hit.approver_role : "gerencia_ventas";
+}
 
 export const SIPL_SELECT =
   "id, folio, po_id, supplier_id, status, transit_status, invoice_number, invoice_date, bl_date, due_date, eta, payment_terms_text, shipment_method, shipment_terms, container_number, freight_forwarder, currency_code, exchange_rate, warehouse_id, notes, internal_notes, received_on, received_at, received_by, cancel_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name), purchase_orders(folio, supplier_so), warehouses(code, name)";
@@ -241,3 +297,12 @@ export type LandedData = {
   other_charges: number;
   lines: { line_id: string; description: string; unit_code: string; billed_qty: number; unit_cost: number; received_qty: number; fob_ext: number; net_unit: number | null; by_qty: number; by_tariff: number; freight: number; unit_freight: number | null; unit_landed: number | null; landed_ext: number }[];
 };
+
+/** Roles que pueden autorizar OC (tienen erp.purchasing.approve). Dirección además autoriza cualquiera. */
+export const APPROVER_ROLE_LABEL: Record<string, string> = {
+  gerencia_ventas: "Gerencia de ventas",
+  direccion: "Dirección",
+  finanzas: "Finanzas",
+  operaciones: "Operaciones",
+};
+export const approverName = (code: string | null) => (code ? (APPROVER_ROLE_LABEL[code] ?? code) : "—");

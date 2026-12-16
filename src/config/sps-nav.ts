@@ -32,6 +32,7 @@ export const SPS_SECTIONS: SpsSection[] = [
           { es: "Reglas de recepción", en: "Receiving Rules", href: "/erp/setup/recepcion", permission: CONFIG },
           { es: "Documentos impresos", en: "Printed Documents", href: "/erp/setup/documentos", permission: CONFIG },
           { es: "Cuentas bancarias", en: "Bank Accounts", href: "/erp/setup/cuentas-bancarias", permission: CONFIG },
+          { es: "Autorización de compras", en: "PO Approval Ranges", href: "/erp/setup/compras", permission: [...CONFIG, "erp.purchasing.approve"] },
           { es: "Usuarios", en: "User Admin", href: "/erp/setup/usuarios", permission: "admin.users.read" },
           { es: "Roles y permisos", en: "Roles & Permissions", href: "/erp/setup/roles", permission: "admin.users.read" },
           { es: "Herramientas de administración", en: "Admin Tools", href: "/erp/setup/avance", permission: CONFIG },
@@ -136,8 +137,7 @@ export const SPS_SECTIONS: SpsSection[] = [
       {
         es: "Antes de comprar", en: "Pre-purchase",
         links: [
-          { es: "Solicitud de compra", en: "Pre-Purchase Request", phase: 3 },
-          { es: "Por comprar", en: "To be Purchased", phase: 3 },
+          { es: "Requisiciones", en: "Purchase Requisitions", href: "/erp/purchases/requisiciones", permission: PURCH },
           { es: "Por asignar", en: "To be Allocated", phase: 3 },
           { es: "Proveedores por WhatsApp", en: "WhatsApp Supplier Leads", href: "/erp/purchases/solicitudes-proveedores", permission: "erp.purchasing.manage" },
         ],
@@ -149,6 +149,7 @@ export const SPS_SECTIONS: SpsSection[] = [
           { es: "Nueva OC", en: "New Purchase Order", href: "/erp/purchases/ordenes/nueva", permission: "erp.purchasing.manage" },
           { es: "OC abiertas", en: "Open POs", href: "/erp/purchases/ordenes?estado=abiertas", permission: PURCH },
           { es: "OC en borrador", en: "Draft POs", href: "/erp/purchases/ordenes?estado=borrador", permission: PURCH },
+          { es: "OC por autorizar", en: "POs Pending Approval", href: "/erp/purchases/ordenes?estado=por_autorizar", permission: PURCH },
           { es: "Cierre de OC por lote", en: "Batch PO Close", phase: 3 },
         ],
       },

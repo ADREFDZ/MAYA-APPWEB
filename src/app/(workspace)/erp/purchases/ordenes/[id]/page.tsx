@@ -36,10 +36,14 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
   const row = { ...(po.data as unknown as PoRow), subtotal: Number(costs?.po?.subtotal ?? 0), tax_total: Number(costs?.po?.tax_total ?? 0), total: Number(costs?.po?.total ?? 0) };
   const poLines = ((lines.data ?? []) as unknown as PoLine[]).map((l) => ({ ...l, unit_cost: Number(costs?.lines[l.id]?.unit_cost ?? 0), line_total: Number(costs?.lines[l.id]?.line_total ?? 0) }));
 
+  const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   if (row.status === "borrador" && canEdit) {
     const data = await loadEditorData(supabase);
-    return <PoEditor po={row} lines={poLines} data={data} />;
+    return <PoEditor po={row} lines={poLines} data={data} rejectedBy={row.rejected_by ? (peopleMap[row.rejected_by] ?? null) : null} />;
   }
+  // Autoriza quien tiene erp.purchasing.approve y el rol que pide el rango; Dirección autoriza cualquiera.
+  const roles = new Set(user.roles.map((r) => r.code));
+  const canApprove = row.status === "por_autorizar" && p.has("erp.purchasing.approve") && (roles.has(row.approval_role ?? "") || roles.has("direccion"));
 
   // Avance por renglón (Qty · Fulfilled · Balance de SPS): facturado en SIPL vigentes y recibido en las recibidas.
   type SL = { id: string; po_line_id: string | null; billed_qty: number; supplier_invoices: { status: string } };
@@ -66,7 +70,8 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
       po={row}
       lines={poLines}
       progress={progress}
-      people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      people={peopleMap}
+      canApprove={canApprove}
       userId={user.id}
       canEdit={canEdit}
       showCosts={showCosts}

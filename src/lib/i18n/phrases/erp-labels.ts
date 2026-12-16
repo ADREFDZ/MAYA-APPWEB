@@ -47,6 +47,7 @@ export const ERP_LABELS = definePhrases({
   "Borrador": "Draft",
   "Emitida": "Issued",
   "Recibida en parte": "Partially received",
+  "Por autorizar": "Pending approval",
   "Recibida": "Received",
   "Cerrada": "Closed",
   "Cancelada": "Canceled",

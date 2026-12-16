@@ -8,11 +8,12 @@ import { useRealtime } from "@/lib/realtime";
 import { BackLink } from "@/components/layout/back-link";
 import { formatQty } from "@/lib/erp/inventory";
 import { money } from "../../../sales/shared";
-import { closePo, createSipl } from "../../actions";
+import { approvePo, closePo, createSipl, rejectPo, withdrawPo } from "../../actions";
 import {
   INCOTERMS, PO_STATUS_LABEL, PO_STATUS_TONE, SHIPMENT_METHOD_LABEL, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, TRANSIT_STATUSES,
-  fmtDate, supplierName, type PoLine, type PoRow,
+  approverName, fmtDate, supplierName, type PoLine, type PoRow,
 } from "../../shared";
+import { reqLabel } from "../po-editor";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
@@ -23,15 +24,15 @@ export type LineProgress = { billed: number; received: number };
 const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /** Orden de compra emitida: renglones con su avance, sus SIPL y las acciones de Compras (nueva SIPL, cerrar, cancelar). */
-export function PoView({ po, lines, progress, people, userId, canEdit, showCosts }: {
-  po: PoRow; lines: PoLine[]; progress: Record<string, LineProgress>; people: Record<string, string>; userId: string; canEdit: boolean; showCosts: boolean;
+export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts }: {
+  po: PoRow; lines: PoLine[]; progress: Record<string, LineProgress>; people: Record<string, string>; userId: string; canEdit: boolean; canApprove: boolean; showCosts: boolean;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [dialog, setDialog] = useState<"sipl" | "close" | "cancel" | null>(null);
+  const [dialog, setDialog] = useState<"sipl" | "close" | "cancel" | "approve" | "reject" | null>(null);
   const [stale, setStale] = useState(false);
   const own = useRef(0);
   const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
@@ -73,6 +74,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
           <p className="mt-1 text-xs text-(--ink-muted)">
             Capturada por {name(po.created_by)} el {whenFmt.format(new Date(po.created_at))}
             {po.issued_at && <> · emitida por {name(po.issued_by)} el {whenFmt.format(new Date(po.issued_at))}</>}
+            {po.approved_at && <> · autorizada por {name(po.approved_by)} el {whenFmt.format(new Date(po.approved_at))}{po.approval_comment ? ` («${po.approval_comment}»)` : ""}</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -84,6 +86,11 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
         </div>
       </div>
 
+      {po.status === "por_autorizar" && (
+        <ApprovalCard po={po} requestedBy={name(po.approval_requested_by)} showCosts={showCosts} canApprove={canApprove} canEdit={canEdit} pending={pending}
+          onApprove={() => setDialog("approve")} onReject={() => setDialog("reject")}
+          onWithdraw={() => run(() => withdrawPo(po.id), tr("La OC regresó a borrador"))} />
+      )}
       {stale && <Alert tone="info">{tr("Otra persona actualizó esta OC; ya ves la versión más reciente.")}</Alert>}
       {(po.status === "cerrada" || po.status === "cancelada") && <Alert tone={po.status === "cancelada" ? "danger" : "info"}>{po.status === "cancelada" ? "Cancelada" : "Cerrada"}{po.close_reason ? `: ${po.close_reason}` : "."}</Alert>}
 
@@ -122,6 +129,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
                   <td className="px-3 py-2">
                     <span className="font-medium text-(--ink)">{l.description}</span>
                     <span className="block text-(--ink-muted)">{l.products?.sku ? <span className="font-mono">{l.products.sku}</span> : l.line_kind === "cargo" ? "Cargo" : ""}</span>
+                    {l.purchase_requisitions && <span className="block text-(--ink-muted)">{reqLabel(l.purchase_requisitions)}</span>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">{l.eta ? fmtDate(l.eta) : ""}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</td>
@@ -182,7 +190,13 @@ export function PoView({ po, lines, progress, people, userId, canEdit, showCosts
           onSave={(v) => run(() => createSipl(po.id, v), tr("SIPL creada: ahora captura el packing list"), (id) => `/erp/purchases/sipl/${id}`)} />
       )}
       {dialog === "close" && (
-        <ReasonDialog title={tr("Cerrar OC {folio}", { folio: po.folio })} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia.")} confirm={tr("Cerrar OC")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), "OC cerrada")} />
+        <ReasonDialog title={tr("Cerrar OC {folio}", { folio: po.folio })} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia; lo que falte vuelve a su requisición como «por comprar».")} confirm={tr("Cerrar OC")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), "OC cerrada")} />
+      )}
+      {dialog === "approve" && (
+        <ReasonDialog title={tr("Autorizar OC {folio}", { folio: po.folio })} description={tr("Queda emitida y Compras ya puede mandarla al proveedor.")} confirm={tr("Autorizar OC")} label={tr("Comentario (opcional)")} optional pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => approvePo(po.id, t), tr("OC autorizada"))} />
+      )}
+      {dialog === "reject" && (
+        <ReasonDialog title={tr("Rechazar OC {folio}", { folio: po.folio })} description={tr("Regresa a borrador con tu comentario para que Compras la corrija.")} confirm={tr("Rechazar")} label={tr("¿Por qué se rechaza?")} danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => rejectPo(po.id, t), tr("OC rechazada"))} />
       )}
       {dialog === "cancel" && (
         <ReasonDialog title={tr("Cancelar OC {folio}", { folio: po.folio })} description={tr("Solo se cancela si no tiene SIPL.")} confirm={tr("Cancelar OC")} danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, true, t), "OC cancelada")} />
@@ -274,7 +288,7 @@ function SiplDialog({ po, lines, progress, pending, showCosts, onClose, onSave }
   );
 }
 
-function ReasonDialog({ title, description, confirm, danger, pending, onClose, onSave }: { title: string; description: string; confirm: string; danger?: boolean; pending: boolean; onClose: () => void; onSave: (t: string) => void }) {
+function ReasonDialog({ title, description, confirm, danger, label, optional, pending, onClose, onSave }: { title: string; description: string; confirm: string; danger?: boolean; label?: string; optional?: boolean; pending: boolean; onClose: () => void; onSave: (t: string) => void }) {
   const tr = useTr(ERP_PURCHASES);
   const [t, setT] = useState("");
   return (
@@ -286,11 +300,44 @@ function ReasonDialog({ title, description, confirm, danger, pending, onClose, o
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
-          <Button variant={danger ? "danger" : "primary"} disabled={pending || !t.trim()} onClick={() => onSave(t)}>{confirm}</Button>
+          <Button variant={danger ? "danger" : "primary"} disabled={pending || (!optional && !t.trim())} onClick={() => onSave(t)}>{confirm}</Button>
         </div>
       }
     >
-      <Field label={tr("Motivo")} htmlFor="rs-text"><Textarea id="rs-text" rows={3} maxLength={500} value={t} onChange={(e) => setT(e.target.value)} /></Field>
+      <Field label={label ?? tr("Motivo")} htmlFor="rs-text"><Textarea id="rs-text" rows={3} maxLength={500} value={t} onChange={(e) => setT(e.target.value)} /></Field>
     </Dialog>
+  );
+}
+
+/** OC por autorizar: monto, quién la autoriza (según los rangos) y las acciones. */
+function ApprovalCard({ po, requestedBy, showCosts, canApprove, canEdit, pending, onApprove, onReject, onWithdraw }: {
+  po: PoRow; requestedBy: string; showCosts: boolean; canApprove: boolean; canEdit: boolean; pending: boolean; onApprove: () => void; onReject: () => void; onWithdraw: () => void;
+}) {
+  const tr = useTr(ERP_PURCHASES);
+  const rate = po.currency_code === "MXN" ? 1 : Number(po.exchange_rate ?? 0);
+  const mxn = Math.round(po.total * rate * 100) / 100;
+  return (
+    <section className="space-y-3 rounded-2xl border border-warning/25 bg-warning/10 p-4 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="font-semibold text-(--ink)">{tr("Esperando autorización")}</p>
+          <p className="text-(--ink-muted)">
+            {tr("Por el monto, la autoriza {role}.", { role: approverName(po.approval_role) })} {po.approval_requested_at && tr("Pidió {name} el {date}", { name: requestedBy, date: whenFmt.format(new Date(po.approval_requested_at)) })}
+          </p>
+          {showCosts && (
+            <p className="text-(--ink)">
+              {tr("Total")} <span className="font-semibold tabular-nums">{money(po.total, po.currency_code)}</span>
+              {po.currency_code !== "MXN" && <> · {tr("equivale a")} <span className="font-semibold tabular-nums">{money(mxn, "MXN")}</span> <span className="text-(--ink-muted)">(TC {rate.toFixed(4)})</span></>}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {canEdit && <Button size="sm" variant="ghost" disabled={pending} onClick={onWithdraw}>{tr("Regresar a borrador")}</Button>}
+          {canApprove && <Button size="sm" variant="secondary" disabled={pending} onClick={onReject}>{tr("Rechazar")}</Button>}
+          {canApprove && <Button size="sm" disabled={pending} onClick={onApprove}>{tr("Autorizar OC")}</Button>}
+        </div>
+      </div>
+      {!canApprove && <p className="text-xs text-(--ink-muted)">{tr("Mientras espera no se edita. Si hay que corregirla, regrésala a borrador.")}</p>}
+    </section>
   );
 }

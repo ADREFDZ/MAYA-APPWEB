@@ -24,6 +24,8 @@ export const TITLES = definePhrases({
   "Orden de compra": "Purchase order",
   "Nuevo cliente": "New customer",
   "Nueva orden de compra": "New purchase order",
+  "Requisiciones": "Requisitions",
+  "Autorización de compras": "PO approvals",
   "Nueva factura de flete": "New freight bill",
   "Nueva cuenta": "New account",
   "Listas del CRM": "CRM lists",

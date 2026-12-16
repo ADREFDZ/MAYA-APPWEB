@@ -17,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const TITLES: Record<string, [string, string]> = {
   abiertas: ["OC abiertas", "Open POs"],
   borrador: ["OC en borrador", "Draft POs"],
+  por_autorizar: ["OC por autorizar", "POs Pending Approval"],
   cerradas: ["OC cerradas", "Closed POs"],
 };
 

@@ -52,6 +52,7 @@ const poLineSchema = z.object({
   unit_cost: num(0, "Costo inválido"),
   eta: date,
   notes: opt(500),
+  requisition_id: optUuid.optional(),
 });
 const poSchema = z.object({
   supplier_id: z.uuid({ message: "Elige el proveedor" }),
@@ -80,11 +81,78 @@ export async function savePo(id: string | null, values: unknown): Promise<Action
   return { ok: true, data: { id: data as string } };
 }
 
-export async function issuePo(id: string): Promise<ActionResult> {
+/** Emitir: según el total en pesos queda emitida o «por autorizar» (rangos de Configuración → Compras). */
+export async function issuePo(id: string): Promise<ActionResult<{ status: "emitida" | "por_autorizar" }>> {
   if (!uuid.safeParse(id).success) return bad;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("erp_po_issue", { p_po: id });
+  const { data, error } = await supabase.rpc("erp_po_issue", { p_po: id });
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo emitir la OC.") };
+  return { ok: true, data: { status: data === "por_autorizar" ? "por_autorizar" : "emitida" } };
+}
+
+export async function approvePo(id: string, comment: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_approve", { p_po: id, p_comment: comment.trim().slice(0, 500) || null });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo autorizar la OC.") };
+  return { ok: true };
+}
+
+export async function rejectPo(id: string, reason: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe por qué se rechaza." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_reject", { p_po: id, p_reason: reason.trim().slice(0, 500) });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo rechazar la OC.") };
+  return { ok: true };
+}
+
+export async function withdrawPo(id: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_withdraw", { p_po: id });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo regresar a borrador.") };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- requisiciones
+const reqSchema = z.object({
+  product_id: z.uuid({ message: "Elige el producto" }),
+  qty: num(0.0001, "Escribe la cantidad"),
+  supplier_id: optUuid,
+  needed_by: date,
+  notes: opt(1000),
+});
+
+/** Requisición de reposición (Gerencia de ventas o Compras). Las de pedidos se crean solas al confirmar. */
+export async function createRequisition(values: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = reqSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la requisición." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_req_create", { p: parsed.data });
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo crear la requisición.") };
+  return { ok: true, data: { id: data as string } };
+}
+
+export async function cancelRequisition(id: string, reason: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe el motivo." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_req_cancel", { p_req: id, p_reason: reason.trim().slice(0, 500) });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cancelar la requisición.") };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- rangos de autorización
+const rulesSchema = z
+  .array(z.object({ min_mxn: z.coerce.number({ message: "Monto inválido" }).min(0, "Monto inválido").max(1_000_000_000_000), approver_role: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).nullable() }))
+  .max(10, "Máximo 10 rangos");
+
+export async function saveApprovalRules(values: unknown): Promise<ActionResult> {
+  const parsed = rulesSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los rangos." };
+  if (new Set(parsed.data.map((r) => r.min_mxn)).size !== parsed.data.length) return { ok: false, error: "Dos rangos empiezan en el mismo monto." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_approval_rules_save", { p: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudieron guardar los rangos.") };
   return { ok: true };
 }
 
