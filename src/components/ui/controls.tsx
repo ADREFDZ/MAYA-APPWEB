@@ -279,3 +279,51 @@ export function Tooltip({ content, children, side = "top" }: { content: React.Re
     </>
   );
 }
+
+// ---------------------------------------------------------------------------
+// SaveBar (ADR-084)
+// ---------------------------------------------------------------------------
+/**
+ * Barra de guardar: aparece abajo solo cuando hay cambios (`changes` > 0 o `true`). Mientras se ve, salir de la
+ * página o recargar pregunta antes. Para configuración y formularios largos.
+ */
+export function SaveBar({
+  changes,
+  onSave,
+  onDiscard,
+  saving,
+  saveLabel,
+}: {
+  changes: number | boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  saving?: boolean;
+  saveLabel?: string;
+}) {
+  const tr = useTr(UI);
+  const show = typeof changes === "number" ? changes > 0 : changes;
+  useEffect(() => {
+    if (!show) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [show]);
+  if (!show) return null;
+  const text = typeof changes === "number" ? (changes === 1 ? tr("1 cambio sin guardar") : tr("{n} cambios sin guardar", { n: changes })) : tr("Cambios sin guardar");
+  return (
+    <div className="sticky bottom-24 z-30 mt-6 flex justify-center md:bottom-4" style={{ animation: "maya-fade-up 180ms ease-out" }}>
+      <div role="status" className="flex w-full max-w-2xl items-center gap-2 rounded-full bg-(--maya-neutral-black) py-2 pl-5 pr-2 text-white shadow-(--shadow-floating)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 opacity-80" aria-hidden>
+          <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+        </svg>
+        <span className="min-w-0 flex-1 truncate text-table">{text}</span>
+        <button type="button" onClick={onDiscard} disabled={saving} className="shrink-0 rounded-full px-3.5 py-2 text-table font-medium text-white/85 hover:bg-white/10 hover:text-white disabled:opacity-50">
+          {tr("Descartar")}
+        </button>
+        <button type="button" onClick={onSave} disabled={saving} className="shrink-0 rounded-full bg-white px-4 py-2 text-table font-medium text-(--ink) hover:bg-white/90 disabled:opacity-60">
+          {saving ? tr("Guardando…") : saveLabel ?? tr("Guardar cambios")}
+        </button>
+      </div>
+    </div>
+  );
+}

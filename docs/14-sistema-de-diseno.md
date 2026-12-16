@@ -42,3 +42,16 @@
 ## 5. Graphik
 
 La app usa Graphik (licencia de MAYA, confirmada el 3 nov 2026) desde `src/fonts/` y `src/app/fonts.ts`. El comprobante de licencia va en `docs/licencias/`, nunca en `public/`.
+
+## Componentes base (ADR-084)
+
+Usar siempre estos antes de armar algo a mano (ejemplos en `/estilos`):
+
+- `PageHeader`: título, `count`, `lead` (ayuda visible), `status` (Badge junto al folio), `eyebrow` y `actions`. Sin «← Volver».
+- `SlabStrip`: avance de cualquier proceso; `mini` en listas y tarjetas.
+- `DataTable`: columnas con `card` (title, amount, sub, status, meta) para que en celular se vuelvan tarjetas.
+- `EmptyState`: `variant` empty, search (ofrece quitar filtros) o locked (a quién pedir acceso).
+- `Kpi` / `KpiRow`: etiqueta, cifra, contexto; `attention` en ámbar; `loading` con esqueleto.
+- `Thumb`: foto del material o ícono de placa.
+- `SaveBar`: barra de guardar que aparece solo con cambios y avisa al salir.
+- `Drawer`: ya trae margen; `flush` solo si el contenido pone el suyo.

@@ -44,8 +44,13 @@ describe("grupos", () => {
 
 describe("columnas", () => {
   it("mueve una columna antes de otra", () => {
-    const l = moveColumn("lead", EMPTY_LAYOUT, "location", "owner_id");
-    expect(resolveColumns("lead", l)[0].key).toBe("location");
+    const l = moveColumn("lead", EMPTY_LAYOUT, "owner_id", "origin");
+    expect(resolveColumns("lead", l)[0].key).toBe("owner_id");
+  });
+  it("columnas ocultas de entrada (ADR-085) y que se pueden mostrar", () => {
+    const visible = (l: typeof EMPTY_LAYOUT) => columnsForStage(resolveColumns("lead", l), "por_contactar").map((c) => c.key);
+    expect(visible(EMPTY_LAYOUT)).toEqual(["origin", "location", "next_follow_up", "comments", "owner_id"]);
+    expect(visible(updateColumn("lead", EMPTY_LAYOUT, "email", { hidden: false }))).toContain("email");
   });
   it("oculta, renombra y muestra en todos los grupos", () => {
     let l = updateColumn("lead", EMPTY_LAYOUT, "origin", { hidden: true });

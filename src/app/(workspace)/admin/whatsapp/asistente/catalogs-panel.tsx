@@ -104,7 +104,7 @@ export function CatalogsPanel({ rows, onChange }: { rows: CatalogRow[]; onChange
       )}
 
       {draft && (
-        <Drawer
+        <Drawer flush
           open
           onClose={() => setDraft(null)}
           title={draft.id ? tr("Editar catálogo") : tr("Nuevo catálogo")}

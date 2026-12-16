@@ -190,7 +190,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
         </div>
       )}
 
-      <Drawer open={!!detail} onClose={() => setDetail(null)} title={detail?.title ?? ""}>
+      <Drawer flush open={!!detail} onClose={() => setDetail(null)} title={detail?.title ?? ""}>
         {detail?.last_result && (
           <div className="space-y-3 p-6">
             <p className="text-xs text-(--ink-muted)">
@@ -209,7 +209,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
         )}
       </Drawer>
 
-      <Drawer
+      <Drawer flush
         open={!!draft}
         onClose={() => setDraft(null)}
         title={draft?.id ? tr("Editar prueba") : "Nueva prueba"}

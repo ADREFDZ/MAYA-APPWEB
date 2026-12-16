@@ -92,6 +92,8 @@ export type FieldDef = {
   stages?: string[];
   /** No se muestra como columna; solo en el detalle. */
   detailOnly?: boolean;
+  /** Columna disponible pero oculta de entrada (se muestra con «Columnas»). ADR-085. */
+  hiddenByDefault?: boolean;
   /** Columnas propias de tipo lista. */
   options?: string[];
   multiple?: boolean;
@@ -111,24 +113,24 @@ export type FieldDef = {
 };
 
 export const LEAD_FIELDS: FieldDef[] = [
-  // Mismo orden que el tablero «1. Leads» de Monday.
-  { key: "owner_id", label: "Vendedor", type: "owner", width: "w-40" },
-  { key: "next_follow_up", label: "Próx. seguimiento", type: "date", width: "w-36" },
-  { key: "comments", label: "Comentarios", type: "longtext", width: "w-56" },
+  // Orden y columnas visibles de entrada (ADR-085): Lead, Origen, Ubicación, Seguimiento, Comentarios, Vendedor.
   { key: "origin", label: "Origen", type: "option", list: "origen", width: "w-32" },
   { key: "location", label: "Ubicación", type: "text", width: "w-32" },
-  { key: "project", label: "Proyecto", type: "text", width: "w-40" },
-  { key: "company", label: "Empresa", type: "text", width: "w-40" },
-  { key: "contact_name", label: "Contacto", type: "text", width: "w-40" },
-  { key: "email", label: "Correo", type: "email", width: "w-44" },
-  { key: "whatsapp_e164", label: "Teléfono", type: "phone", width: "w-36" },
-  { key: "client_type", label: "Tipo de cliente", type: "option", list: "tipo_cliente", width: "w-32" },
+  { key: "next_follow_up", label: "Próx. seguimiento", type: "date", width: "w-36" },
+  { key: "comments", label: "Comentarios", type: "longtext", width: "w-56" },
+  { key: "owner_id", label: "Vendedor", type: "owner", width: "w-40" },
+  { key: "project", label: "Proyecto", type: "text", width: "w-40", hiddenByDefault: true },
+  { key: "company", label: "Empresa", type: "text", width: "w-40", hiddenByDefault: true },
+  { key: "contact_name", label: "Contacto", type: "text", width: "w-40", hiddenByDefault: true },
+  { key: "email", label: "Correo", type: "email", width: "w-44", hiddenByDefault: true },
+  { key: "whatsapp_e164", label: "Teléfono", type: "phone", width: "w-36", hiddenByDefault: true },
+  { key: "client_type", label: "Tipo de cliente", type: "option", list: "tipo_cliente", width: "w-32", hiddenByDefault: true },
   { key: "quote_sps", label: "Cotización SPS", type: "text", width: "w-32", stages: ["calificado", "deal"] },
   { key: "disqualify_reason", label: "Motivo de descarte", type: "option", list: "motivo_no_calificado", width: "w-44", stages: ["no_calificado"] },
-  { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", managerOnly: true },
-  { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", readonly: true },
-  { key: "assigned_at", byKey: "assigned_by", byLabel: "Asignó", label: "Fecha de asignación", type: "date", width: "w-32", readonly: true },
-  { key: "updated_at", byKey: "updated_by", byLabel: "Modificó", label: "Última actualización", type: "date", width: "w-32", readonly: true },
+  { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", managerOnly: true, hiddenByDefault: true },
+  { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", readonly: true, hiddenByDefault: true },
+  { key: "assigned_at", byKey: "assigned_by", byLabel: "Asignó", label: "Fecha de asignación", type: "date", width: "w-32", readonly: true, hiddenByDefault: true },
+  { key: "updated_at", byKey: "updated_by", byLabel: "Modificó", label: "Última actualización", type: "date", width: "w-32", readonly: true, hiddenByDefault: true },
   { key: "instagram", label: "Instagram", type: "text", detailOnly: true },
   { key: "past_comments", label: "Comentarios pasados", type: "longtext", detailOnly: true },
 ];
@@ -139,31 +141,31 @@ const SPS_SO = { regex: /^\d{3,6}$/, message: "Usa el número de pedido de SPS, 
 
 /** Columnas de Deals en los cinco bloques de la hoja, de izquierda a derecha. «Deal» y «Estatus» van fijos al inicio. */
 export const DEAL_FIELDS: FieldDef[] = [
-  // Mismo orden que el tablero «2. Deals» de Monday.
-  { key: "owner_id", label: "Vendedor", type: "owner", width: "w-40", block: "Identificación" },
+  // Visibles de entrada (ADR-085): seguimiento, cierre, valor en pesos, vendedor y comentarios; el resto en «Columnas».
   { key: "next_follow_up", label: "Próximo seguimiento", type: "date", width: "w-36", block: "Qué sigue" },
-  { key: "quote_sps", label: "Quote SPS", type: "text", width: "w-28", block: "Identificación", pattern: SPS_QUOTE },
-  { key: "business_line", label: "Línea de negocio", type: "option", list: "linea_negocio", width: "w-36", block: "Valor" },
-  { key: "sps_mxn", label: "SPS (MXN S/IVA)", type: "money", width: "w-36", block: "Valor" },
   { key: "expected_close", label: "Fecha estimada de cierre", type: "date", width: "w-36", block: "Valor" },
-  { key: "forecast", label: "Pronóstico", type: "option", list: "pronostico", width: "w-40", block: "Negociación y cierre" },
-  { key: "samples", label: "Muestras", type: "bool", width: "w-24", block: "Negociación y cierre" },
-  { key: "so_sps", label: "SPS SO", type: "text", width: "w-28", block: "Negociación y cierre", pattern: SPS_SO },
+  { key: "value_mxn", label: "Valor (MXN S/IVA)", type: "money", width: "w-36", block: "Valor" },
+  { key: "owner_id", label: "Vendedor", type: "owner", width: "w-40", block: "Identificación" },
+  { key: "comments", label: "Comentarios", type: "longtext", width: "w-56", block: "Fin" },
   { key: "loss_reason", label: "Motivo pérdida", type: "option", list: "motivo_perdida", width: "w-44", block: "Negociación y cierre", stages: ["perdida"] },
-  { key: "location", label: "Ubicación", type: "text", width: "w-32", block: "Identificación" },
+  { key: "quote_sps", label: "Quote SPS", type: "text", width: "w-28", block: "Identificación", pattern: SPS_QUOTE, hiddenByDefault: true },
+  { key: "business_line", label: "Línea de negocio", type: "option", list: "linea_negocio", width: "w-36", block: "Valor", hiddenByDefault: true },
+  { key: "sps_mxn", label: "SPS (MXN S/IVA)", type: "money", width: "w-36", block: "Valor", hiddenByDefault: true },
+  { key: "forecast", label: "Pronóstico", type: "option", list: "pronostico", width: "w-40", block: "Negociación y cierre", hiddenByDefault: true },
+  { key: "samples", label: "Muestras", type: "bool", width: "w-24", block: "Negociación y cierre", hiddenByDefault: true },
+  { key: "so_sps", label: "SPS SO", type: "text", width: "w-28", block: "Negociación y cierre", pattern: SPS_SO, hiddenByDefault: true },
+  { key: "location", label: "Ubicación", type: "text", width: "w-32", block: "Identificación", hiddenByDefault: true },
   // Muestra el contacto principal de «Contactos del proyecto» (ADR-057); si no hay, el texto que venía de Monday.
   // Se edita desde el deal (Contactos del proyecto), no en la celda.
-  { key: "contact_name", label: "Contacto", type: "text", width: "w-40", block: "Identificación", readonly: true },
-  { key: "comments", label: "Comentarios", type: "longtext", width: "w-56", block: "Fin" },
-  { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", block: "Fin", managerOnly: true },
-  { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", block: "Fin", readonly: true },
-  { key: "updated_at", byKey: "updated_by", byLabel: "Modificó", label: "Última actualización", type: "date", width: "w-32", block: "Fin", readonly: true },
-  { key: "closed_at", label: "Fecha de cierre real", type: "date", width: "w-32", block: "Negociación y cierre", readonly: true },
-  { key: "negocio", label: "Negocio", type: "option", list: "negocio", width: "w-32", block: "Valor" },
-  { key: "project_type", label: "Tipo de proyecto", type: "option", list: "tipo_proyecto", width: "w-32", block: "Valor" },
-  { key: "advance_pct", label: "% Anticipo", type: "option", list: "anticipo", width: "w-28", block: "Negociación y cierre" },
-  { key: "value_mxn", label: "Valor (MXN S/IVA)", type: "money", width: "w-36", block: "Valor" },
-  { key: "value_usd", label: "Valor (USD S/IVA)", type: "money", width: "w-36", block: "Valor", currency: "USD" },
+  { key: "contact_name", label: "Contacto", type: "text", width: "w-40", block: "Identificación", readonly: true, hiddenByDefault: true },
+  { key: "comments_aa", label: "Comentarios AA", type: "longtext", width: "w-56", block: "Fin", managerOnly: true, hiddenByDefault: true },
+  { key: "created_at", byKey: "created_by", byLabel: "Registró", label: "Fecha de ingreso", type: "date", width: "w-32", block: "Fin", readonly: true, hiddenByDefault: true },
+  { key: "updated_at", byKey: "updated_by", byLabel: "Modificó", label: "Última actualización", type: "date", width: "w-32", block: "Fin", readonly: true, hiddenByDefault: true },
+  { key: "closed_at", label: "Fecha de cierre real", type: "date", width: "w-32", block: "Negociación y cierre", readonly: true, hiddenByDefault: true },
+  { key: "negocio", label: "Negocio", type: "option", list: "negocio", width: "w-32", block: "Valor", hiddenByDefault: true },
+  { key: "project_type", label: "Tipo de proyecto", type: "option", list: "tipo_proyecto", width: "w-32", block: "Valor", hiddenByDefault: true },
+  { key: "advance_pct", label: "% Anticipo", type: "option", list: "anticipo", width: "w-28", block: "Negociación y cierre", hiddenByDefault: true },
+  { key: "value_usd", label: "Valor (USD S/IVA)", type: "money", width: "w-36", block: "Valor", currency: "USD", hiddenByDefault: true },
   { key: "amount_paid", label: "Monto pagado", type: "money", detailOnly: true },
 ];
 

@@ -129,7 +129,7 @@ export function NoticeStack({ children, className }: { children: React.ReactNode
       {shown}
       {items.length > 2 && (
         <button type="button" onClick={() => setOpen((o) => !o)} className="px-1 text-xs font-medium text-(--ink-muted) hover:text-(--ink)">
-          {open ? tr("Ver menos avisos") : tr("Ver {items} {más}", { items: items.length - 2, más: items.length - 2 === 1 ? tr("aviso más") : tr("avisos más") })}
+          {open ? tr("Ver menos avisos") : tr("Ver {items} {mas}", { items: items.length - 2, mas: items.length - 2 === 1 ? tr("aviso más") : tr("avisos más") })}
         </button>
       )}
     </div>

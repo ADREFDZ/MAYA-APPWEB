@@ -58,3 +58,10 @@ describe("fechas y números", () => {
     expect(formatNumber(1234.5, "en", 2)).toBe("1,234.50");
   });
 });
+
+describe("fill: variables con acento", () => {
+  it("sustituye {más} y {días}", async () => {
+    const { fill } = await import("./index");
+    expect(fill("Ver {items} {más}", { items: 2, más: "avisos más" })).toBe("Ver 2 avisos más");
+  });
+});

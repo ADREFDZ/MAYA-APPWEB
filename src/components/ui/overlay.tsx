@@ -121,10 +121,13 @@ export function Drawer({
   footer,
   width = "max-w-xl",
   label,
+  flush,
 }: {
   open: boolean;
   onClose: () => void;
   side?: Side;
+  /** Sin margen interior: el contenido pone el suyo (tablas a todo lo ancho, cabeceras propias). */
+  flush?: boolean;
   title?: React.ReactNode;
   /** Cabecera propia (reemplaza al título). También es la zona para arrastrar. */
   header?: React.ReactNode;
@@ -205,7 +208,7 @@ export function Drawer({
             </div>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", !flush && "px-6 py-5")}>{children}</div>
         {footer && <div className="shrink-0 border-t border-(--border-card) px-6 py-4">{footer}</div>}
       </div>
     </div>,

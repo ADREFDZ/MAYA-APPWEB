@@ -280,7 +280,7 @@ export function HoldsView({
                         <>
                           <span className={cn(d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink)")}>{fmtDay(s.alloc_hold_until)}</span>
                           <span className={cn("block text-xs", d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink-muted)")}>
-                            {d === null ? "" : d < 0 ? tr("venció hace {d} {días}", { d: -d, días: -d === 1 ? tr("día") : tr("días") }) : d === 0 ? "vence hoy" : d === 1 ? tr("vence mañana") : tr("{d} días", { d: d })}
+                            {d === null ? "" : d < 0 ? tr("venció hace {d} {días}", { d: -d, días: -d === 1 ? tr("día") : tr("días") }) : d === 0 ? tr("vence hoy") : d === 1 ? tr("vence mañana") : tr("{d} días", { d: d })}
                           </span>
                         </>
                       ) : (

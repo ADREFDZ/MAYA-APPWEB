@@ -166,7 +166,7 @@ export function NotificationsBell({
         )}
       </button>
 
-      <Drawer
+      <Drawer flush
         open={open}
         onClose={() => setOpen(false)}
         width="max-w-md"

@@ -627,7 +627,7 @@ function UnitDrawer({
   };
 
   return (
-    <Drawer
+    <Drawer flush
       open={!!row}
       onClose={onClose}
       width="sm:max-w-2xl"

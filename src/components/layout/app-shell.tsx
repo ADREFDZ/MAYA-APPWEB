@@ -169,7 +169,7 @@ export function AppShell({
       </div>
 
       <CommandPalette destinations={dests} locale={locale} />
-      <Drawer open={mobileMenu} onClose={() => setMobileMenu(false)} side="left" width="max-w-[300px]" label={sectionTitle || t(locale, "menu")}
+      <Drawer flush open={mobileMenu} onClose={() => setMobileMenu(false)} side="left" width="max-w-[300px]" label={sectionTitle || t(locale, "menu")}
         header={<div className="flex items-center justify-between px-4 pb-1 pt-4"><MayaLogo tone="dark" className="w-[70px]" /><button type="button" onClick={() => setMobileMenu(false)} aria-label={t(locale, "hideMenu")} className="flex size-8 items-center justify-center rounded-full text-(--ink-muted)"><Icon name="collapse" className="size-4" /></button></div>}>
         <div className="h-full bg-(--surface-canvas) px-3 pt-3">
           <Suspense fallback={null}>

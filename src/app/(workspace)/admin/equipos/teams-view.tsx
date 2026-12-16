@@ -174,7 +174,7 @@ function TeamDrawer({
   };
 
   return (
-    <Drawer open onClose={onClose} title={isNew ? "Nuevo equipo" : team.name} width="max-w-lg">
+    <Drawer flush open onClose={onClose} title={isNew ? "Nuevo equipo" : team.name} width="max-w-lg">
       <div className="space-y-6 px-6 py-5">
         <section className="space-y-3">
           <Field label={tr("Nombre")} htmlFor="t-name">

@@ -382,4 +382,5 @@ export const ERP_INVENTORY = definePhrases({
   "Origen del material: {label}": "Material origin: {label}",
   " por {name}": " by {name}",
   "otra bodega": "another warehouse",
+  "vence hoy": "expires today",
 });

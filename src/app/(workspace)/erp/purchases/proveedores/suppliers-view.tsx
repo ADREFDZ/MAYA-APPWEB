@@ -137,7 +137,7 @@ function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierR
       onSaved(r.data!.id);
     });
   return (
-    <Drawer
+    <Drawer flush
       open
       onClose={onClose}
       title={row ? row.trade_name || row.legal_name : "Nuevo proveedor"}

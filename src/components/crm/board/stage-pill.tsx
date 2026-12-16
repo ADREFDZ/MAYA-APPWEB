@@ -14,12 +14,15 @@ export function StagePill({
   onChange,
   disabled,
   className,
+  compact,
 }: {
   stages: StageDef[];
   current: string;
   onChange: (code: string) => void;
   disabled?: boolean;
   className?: string;
+  /** Solo un botón redondo «Mover a…» (acciones rápidas de la fila). */
+  compact?: boolean;
 }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
@@ -39,10 +42,22 @@ export function StagePill({
       <span className="truncate">{active ? L(active.label) : tr("Sin etapa")}</span>
     </span>
   );
-  if (disabled) return pill;
+  if (disabled) return compact ? null : pill;
+  const trigger = compact ? (
+    <span
+      title={tr("Mover a otra etapa")}
+      className="flex size-7 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink-muted) hover:text-(--ink)"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden>
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
+    </span>
+  ) : (
+    pill
+  );
 
   return (
-    <Popover label={tr("Etapa: {name}. Cambiar", { name: active ? L(active.label) : "" })} trigger={() => pill} className="w-52">
+    <Popover label={tr("Etapa: {name}. Cambiar", { name: active ? L(active.label) : "" })} trigger={() => trigger} className="w-52" align={compact ? "right" : undefined}>
       {(close) => (
         <>
           <MenuLabel>{tr("Mover a")}</MenuLabel>

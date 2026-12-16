@@ -129,7 +129,7 @@ export function resolveColumns(kind: CrmKind, layout: BoardLayout): BoardColumn[
   const deleted = new Set(layout.trash.map((t) => t.key));
   const builtIn: BoardColumn[] = fieldsFor(kind)
     .filter((f) => !f.detailOnly && !deleted.has(f.key))
-    .map((f) => ({ ...f, hidden: false, defaultLabel: f.label }));
+    .map((f) => ({ ...f, hidden: Boolean(f.hiddenByDefault), defaultLabel: f.label }));
   const custom: BoardColumn[] = layout.custom.map((c) => ({
     key: c.key,
     label: c.label,
@@ -152,7 +152,7 @@ export function resolveColumns(kind: CrmKind, layout: BoardLayout): BoardColumn[
     return {
       ...col,
       label: o.label ?? col.label,
-      hidden: o.hidden ?? false,
+      hidden: o.hidden ?? col.hidden,
       stages: o.stages === undefined ? col.stages : (o.stages ?? undefined),
     };
   });
@@ -228,7 +228,8 @@ export function updateColumn(
         if (isCustom || patch.label.trim() === base) delete next.label;
         else next.label = patch.label.trim();
       }
-      if (patch.hidden === false) delete next.hidden;
+      // Guardar «visible» solo si de entrada estaría oculta (ADR-085); si no, se deja el valor de fábrica.
+      if (patch.hidden === false && !fieldsFor(kind).find((f) => f.key === key)?.hiddenByDefault) delete next.hidden;
       return next;
     }),
   };

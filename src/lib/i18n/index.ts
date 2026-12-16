@@ -34,7 +34,7 @@ export const asLocale = (value: string | null | undefined): Locale => (LOCALES a
 /** Reemplaza `{nombre}` por su valor. Un hueco sin valor se deja tal cual para que se note. */
 export function fill(text: string, vars?: Vars): string {
   if (!vars) return text;
-  return text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
+  return text.replace(/\{([\p{L}\w]+)\}/gu, (all, name: string) => (name in vars ? String(vars[name]) : all));
 }
 
 /** Declara un diccionario: TypeScript exige que cada texto tenga español e inglés. */

@@ -135,7 +135,7 @@ export function SupplierRequestsView({ initialRows, contactIds, openId }: { init
         </tbody>
       </Table>
 
-      <Drawer open={!!current} onClose={() => setOpen(null)} title={current ? name(current) : ""} width="max-w-lg">
+      <Drawer flush open={!!current} onClose={() => setOpen(null)} title={current ? name(current) : ""} width="max-w-lg">
         {current && (
           <RequestDetail
             key={current.id}

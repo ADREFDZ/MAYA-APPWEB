@@ -62,7 +62,7 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn("relative inline-flex max-w-full overflow-x-auto", line ? "gap-1" : "rounded-full p-1", solid || line ? "" : "bg-(--surface-subtle)", className)}
+      className={cn("maya-scroll-none relative inline-flex max-w-full overflow-x-auto", line ? "gap-1" : "rounded-full p-1", solid || line ? "" : "bg-(--surface-subtle)", className)}
     >
       <span
         aria-hidden

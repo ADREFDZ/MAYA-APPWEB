@@ -374,6 +374,7 @@ export function ColumnsPanel({
   trash,
   onRestore,
   onPurge,
+  personal,
 }: {
   columns: BoardColumn[];
   onToggle: (key: string, hidden: boolean) => void;
@@ -381,6 +382,8 @@ export function ColumnsPanel({
   trash: TrashEntry[];
   onRestore: (key: string) => void;
   onPurge: (key: string) => void;
+  /** Solo cambia lo que ve esta persona (sin papelera ni diseño del equipo). ADR-085. */
+  personal?: boolean;
 }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
@@ -401,6 +404,7 @@ export function ColumnsPanel({
       {(close) => (
         <>
           <MenuLabel>{tr("Mostrar columnas")}</MenuLabel>
+          <p className="px-2.5 pb-1 text-xs text-(--ink-muted)">{personal ? tr("Solo cambia lo que ves tú.") : tr("Cambia lo que ve todo el equipo.")}</p>
           {columns.map((c) => (
             <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-(--ink) hover:bg-(--surface-subtle)">
               <input type="checkbox" checked={!c.hidden} onChange={(e) => onToggle(c.key, !e.target.checked)} className="size-3.5 accent-(--maya-neutral-black)" />
@@ -408,6 +412,8 @@ export function ColumnsPanel({
               {c.stages && <span className="ml-auto shrink-0 text-xs text-(--ink-muted)">{tr("algunos grupos")}</span>}
             </label>
           ))}
+          {!personal && (
+            <>
           <MenuDivider />
           <MenuLabel>{tr("Papelera")}{bin.length ? ` (${bin.length})` : ""}</MenuLabel>
           {bin.length === 0 ? (
@@ -446,7 +452,12 @@ export function ColumnsPanel({
               );
             })
           )}
+            </>
+          )}
           <MenuDivider />
+          {personal ? (
+            <MenuItem onClick={() => (close(), onReset())}>{tr("Volver a las columnas de entrada")}</MenuItem>
+          ) : (
           <MenuItem
             tone="danger"
             onClick={() => {
@@ -461,6 +472,7 @@ export function ColumnsPanel({
           >
             {tr("Restablecer diseño original")}
           </MenuItem>
+          )}
         </>
       )}
     </Popover>

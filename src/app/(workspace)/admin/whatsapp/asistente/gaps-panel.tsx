@@ -90,7 +90,7 @@ export function GapsPanel({ rows, onKnowledge, onChange }: { rows: GapRow[]; onK
       )}
 
       {draft && (
-        <Drawer
+        <Drawer flush
           open
           onClose={() => setDraft(null)}
           title={tr("Nueva ficha de conocimiento")}

@@ -171,7 +171,7 @@ function EntryDrawer({ entry, names, canEdit, onClose, dateLabel, originLabel, o
     });
 
   return (
-    <Drawer open onClose={onClose} width="max-w-2xl" label={entry.folio}
+    <Drawer flush open onClose={onClose} width="max-w-2xl" label={entry.folio}
       header={
         <div className="flex items-start justify-between gap-4 border-b border-card-border px-6 pb-4 pt-6">
           <div className="min-w-0">

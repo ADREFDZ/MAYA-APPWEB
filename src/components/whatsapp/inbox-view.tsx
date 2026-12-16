@@ -561,7 +561,7 @@ function Chat({
         {win.open && <p className="mt-1.5 text-xs text-ink-muted">{tr("Enter envía · Shift + Enter hace salto de línea · Arrastra o pega fotos y PDF")}</p>}
       </footer>
 
-      <Drawer open={showDetails} onClose={() => setShowDetails(false)} title={tr("Datos del cliente")} width="max-w-sm">
+      <Drawer flush open={showDetails} onClose={() => setShowDetails(false)} title={tr("Datos del cliente")} width="max-w-sm">
         {details}
       </Drawer>
     </>

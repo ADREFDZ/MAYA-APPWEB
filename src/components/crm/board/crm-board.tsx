@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button, EmptyState, InfoHint, SegmentedControl, cn, useConfirm } from "@/components/ui";
+import { Button, EmptyState, InfoHint, Kpi, KpiRow, PageHeader, SegmentedControl, SlabStrip, cn, useConfirm } from "@/components/ui";
+import { STALE_DAYS, daysBetween, followBucket, leadTitle, type FollowBucket } from "@/lib/crm/display";
+import { FollowView } from "./follow-view";
 import { AvatarGroup } from "@/components/ui/display";
 import { Dialog } from "@/components/ui/overlay";
 import { Icon } from "@/components/layout/icons";
@@ -16,7 +18,7 @@ import { FilterPanel } from "./filter-panel";
 import { EMPTY_FILTERS, applyFilters, parseFilters, type BoardFilters } from "@/lib/crm/filters";
 import { MenuSeparator } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
-import { canMoveTo, daysSince, missingForStage, todayInMexico, type CrmKind, type StageDef } from "@/lib/crm/config";
+import { DEAL_STAGES, canMoveTo, daysSince, missingForStage, todayInMexico, type CrmKind, type StageDef } from "@/lib/crm/config";
 import {
   EMPTY_LAYOUT,
   addCustomColumn,
@@ -72,10 +74,16 @@ type Props = {
 
 const COLLAPSE_KEY = (kind: CrmKind) => `maya.crm.${kind}.collapsed.v3`;
 
+/** Atajos de urgencia arriba del tablero (ADR-085). */
+type Focus = FollowBucket | "sin_vendedor" | "estancado";
+/** Avance de un deal: sus etapas abiertas y «Ganado» (Perdido no es un paso). */
+const DEAL_PATH = DEAL_STAGES.filter((s) => s.code !== "perdida");
+
 export function CrmBoard({ kind, title, description, initialRows, options, sellers, names, alertsById, layout: initialLayout, views: initialViews = [], currentUserId, canSeeAll, canManage, canQuote }: Props) {
   const router = useRouter();
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
+  const locale = useLocale();
   const params = useSearchParams();
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [layout, setLayout] = useState<BoardLayout>(initialLayout);
@@ -107,6 +115,31 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   }, [pending]);
   const toast = useToast();
   const [pulse, setPulse] = useState<Record<string, true>>({});
+  const [focus, setFocus] = useState<Focus | null>(null);
+  // Columnas que esta persona eligió ver u ocultar (solo en su navegador). Gerencia cambia las del equipo.
+  const colsKey = `maya.crm.${kind}.cols.${currentUserId}`;
+  const [myCols, setMyCols] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(colsKey) ?? "null");
+      if (saved && typeof saved === "object") setMyCols(saved);
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [colsKey]);
+  function setMyCol(key: string, hidden: boolean | null) {
+    setMyCols((prev) => {
+      const next = { ...prev };
+      if (hidden === null) delete next[key];
+      else next[key] = hidden;
+      try {
+        localStorage.setItem(colsKey, JSON.stringify(next));
+      } catch {
+        /* ignorar */
+      }
+      return next;
+    });
+  }
 
   // Tiempo real: los cambios de los demás llegan fila por fila (sin recargar ni perder filtros).
   function markChanged(id: string) {
@@ -161,7 +194,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
       const saved = JSON.parse(localStorage.getItem(stateKey) ?? "null");
       if (saved) {
         setMainFilters(parseFilters(saved.filters));
-        if (typeof saved.tab === "string" && (saved.tab === "table" || saved.tab === "kanban" || initialViews.some((v) => `v:${v.id}` === saved.tab))) setTab(saved.tab);
+        if (typeof saved.tab === "string" && (saved.tab === "table" || saved.tab === "kanban" || saved.tab === "follow" || initialViews.some((v) => `v:${v.id}` === saved.tab))) setTab(saved.tab);
       }
     } catch {
       /* sin almacenamiento */
@@ -177,7 +210,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   }, [stateKey, mainFilters, tab]);
 
   const activeView = tab.startsWith("v:") ? (views.find((v) => v.id === tab.slice(2)) ?? null) : null;
-  const view: "table" | "kanban" = activeView ? (activeView.config.view === "kanban" ? "kanban" : "table") : tab === "kanban" ? "kanban" : "table";
+  const view: "table" | "kanban" | "follow" = activeView ? (activeView.config.view === "kanban" ? "kanban" : "table") : tab === "kanban" ? "kanban" : tab === "follow" ? "follow" : "table";
   const savedFilters = activeView ? parseFilters(activeView.config.filters) : null;
   const filters = activeView ? (viewDraft ?? savedFilters!) : mainFilters;
   const viewDirty = Boolean(activeView && viewDraft && JSON.stringify(viewDraft) !== JSON.stringify(savedFilters));
@@ -238,7 +271,12 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   }
 
   const stages = useMemo(() => resolveStages(kind, layout), [kind, layout]);
-  const allColumns = useMemo(() => resolveColumns(kind, layout), [kind, layout]);
+  const teamColumns = useMemo(() => resolveColumns(kind, layout), [kind, layout]);
+  // Gerencia edita el diseño del equipo; los demás solo eligen qué ven ellos.
+  const allColumns = useMemo(
+    () => (canManage ? teamColumns : teamColumns.map((c) => (c.key in myCols ? { ...c, hidden: myCols[c.key] } : c))),
+    [canManage, teamColumns, myCols],
+  );
   const today = todayInMexico();
 
   useEffect(() => setRows(initialRows), [initialRows]);
@@ -297,10 +335,27 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         query,
         fields: [{ key: "stage", label: tr("Grupo"), type: "option" }, ...filterFields],
         hasAlert: (id) => Boolean(alertsById[id]?.length),
-        searchKeys: ["name", "code", "location", "whatsapp_e164", "email", "quote_sps", "so_sps"],
+        searchKeys: ["name", "code", "contact_name", "company", "project", "location", "whatsapp_e164", "email", "quote_sps", "so_sps"],
       }),
     [rows, filters, query, filterFields, alertsById],
   );
+
+  const closedStage = useMemo(() => new Set(stages.filter((st) => st.closed).map((st) => st.code)), [stages]);
+  const matchesFocus = useCallback(
+    (r: Row, f: Focus) => {
+      if (closedStage.has(String(r.stage))) return false;
+      if (f === "sin_vendedor") return !r.owner_id;
+      if (f === "estancado") return daysBetween(String(r.stage_changed_at ?? today).slice(0, 10), today) > STALE_DAYS;
+      return followBucket(r.next_follow_up, today) === f;
+    },
+    [closedStage, today],
+  );
+  const focusCounts = useMemo(() => {
+    const keys: Focus[] = kind === "deal" ? ["vencido", "hoy", "semana", "estancado", "sin_vendedor"] : ["vencido", "hoy", "semana", "sin_vendedor"];
+    return keys.map((k) => ({ key: k, n: filtered.filter((r) => matchesFocus(r, k)).length }));
+  }, [filtered, matchesFocus, kind]);
+  const shown = useMemo(() => (focus ? filtered.filter((r) => matchesFocus(r, focus)) : filtered), [filtered, focus, matchesFocus]);
+  const narrowing = filtering || Boolean(focus);
 
   function requestStage(row: Row, to: string) {
     const move = canMoveTo(kind, row.stage, to, Boolean(row.deal_id), canManage);
@@ -427,23 +482,20 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
     <div className="space-y-4">
       {/* Cabecera del tablero (estilo Monday): título, vistas y barra de herramientas */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="flex items-baseline gap-2 text-2xl font-medium tracking-tight text-(--ink)">
-                {title}
-                <span className="text-sm font-normal tabular-nums text-(--ink-muted)">{rows.length.toLocaleString("es-MX")}</span>
-              </h1>
-              {description && <InfoHint>{description}</InfoHint>}
-            </div>
-          </div>
-          {canManage && (
-            <Link href="/admin/automatizaciones" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-table text-(--ink) transition-colors hover:bg-(--surface-canvas)">
-              <Icon name="bolt" className="size-4 text-(--ink-muted)" />
-              Automatizar
-            </Link>
-          )}
-        </div>
+        <PageHeader
+          title={title}
+          count={rows.length.toLocaleString(locale === "en" ? "en-US" : "es-MX")}
+          lead={description}
+          actions={
+            canManage ? (
+              <Link href="/admin/automatizaciones" className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-table text-(--ink) transition-colors hover:bg-(--surface-canvas)">
+                <Icon name="bolt" className="size-4 text-(--ink-muted)" />
+                {tr("Automatizar")}
+              </Link>
+            ) : undefined
+          }
+        />
+        {kind === "deal" && <DealKpis rows={rows} today={today} onStale={() => setFocus((f) => (f === "estancado" ? null : "estancado"))} staleActive={focus === "estancado"} />}
         <div className="border-b border-(--border-card)">
           <SegmentedControl
             label={tr("Vista")}
@@ -453,10 +505,12 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
             options={[
               { value: "table", label: tr("Tabla principal") },
               { value: "kanban", label: tr("Kanban") },
+              { value: "follow", label: tr("Seguimiento") },
               ...views.map((v) => ({ value: `v:${v.id}`, label: v.name })),
             ]}
           />
         </div>
+        <FocusChips counts={focusCounts.filter((c) => c.key !== "sin_vendedor" || canSeeAll)} value={focus} onChange={setFocus} />
         <div className="flex flex-wrap items-center gap-1">
           <AddSplitButton noun={noun} stages={stages.filter((st) => !(kind === "lead" && st.code === "deal") && missingForStage(kind, st.code, {}).length === 0)} onAdd={setCreating} />
           <span className="mx-1 h-5 w-px bg-(--border-card)" aria-hidden />
@@ -481,16 +535,34 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
             onChange={setFilters}
             onSaveView={() => setNaming({ mode: "create" })}
           />
-          {canManage && view === "table" && (
-            <ColumnsPanel
-              columns={allColumns}
-              onToggle={(key, hidden) => changeLayout(updateColumn(kind, layout, key, { hidden }))}
-              onReset={() => changeLayout(EMPTY_LAYOUT)}
-              trash={layout.trash}
-              onRestore={(key) => changeLayout(restoreColumn(layout, key))}
-              onPurge={(key) => changeLayout(purgeColumn(layout, key))}
-            />
-          )}
+          {view === "table" &&
+            (canManage ? (
+              <ColumnsPanel
+                columns={allColumns}
+                onToggle={(key, hidden) => changeLayout(updateColumn(kind, layout, key, { hidden }))}
+                onReset={() => changeLayout(EMPTY_LAYOUT)}
+                trash={layout.trash}
+                onRestore={(key) => changeLayout(restoreColumn(layout, key))}
+                onPurge={(key) => changeLayout(purgeColumn(layout, key))}
+              />
+            ) : (
+              <ColumnsPanel
+                personal
+                columns={allColumns}
+                onToggle={(key, hidden) => setMyCol(key, hidden === Boolean(teamColumns.find((c) => c.key === key)?.hidden) ? null : hidden)}
+                onReset={() => {
+                  setMyCols({});
+                  try {
+                    localStorage.removeItem(colsKey);
+                  } catch {
+                    /* ignorar */
+                  }
+                }}
+                trash={[]}
+                onRestore={() => {}}
+                onPurge={() => {}}
+              />
+            ))}
           {view === "table" && <MoreMenu onExpandAll={() => setAll(false)} onCollapseAll={() => setAll(true)} />}
           <span className="ml-auto flex items-center gap-2">
             {viewDirty && (
@@ -513,14 +585,19 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
               </Popover>
             )}
             <span className="text-xs tabular-nums text-(--ink-muted)">
-              {filtered.length === rows.length ? tr("{n} {noun}s", { n: rows.length, noun }) : tr("{n} de {total} {noun}s", { n: filtered.length, total: rows.length, noun })}
+              {shown.length === rows.length ? (rows.length === 1 ? tr("1 {noun}", { noun }) : tr("{n} {noun}s", { n: rows.length, noun })) : tr("{n} de {total} {noun}s", { n: shown.length, total: rows.length, noun })}
             </span>
           </span>
         </div>
       </div>
 
-      {filtering && filtered.length === 0 && (
-        <EmptyState title={tr("Ningún {noun} coincide", { noun })} description={tr("Cambia o borra los filtros para ver más resultados.")} />
+      {narrowing && shown.length === 0 && (
+        <EmptyState
+          variant="search"
+          title={tr("Ningún {noun} coincide", { noun })}
+          description={tr("Cambia o borra los filtros para ver más resultados.")}
+          action={focus ? <Button variant="secondary" size="sm" onClick={() => setFocus(null)}>{tr("Quitar «{name}»", { name: tr(FOCUS_LABEL[focus]) })}</Button> : undefined}
+        />
       )}
 
       {view === "table" ? (
@@ -528,13 +605,13 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
           <SortableContext items={stages.map((s) => s.code)} strategy={verticalListSortingStrategy}>
             <div className="space-y-4">
               {stages.map((stage, index) => {
-                const group = filtered.filter((r) => r.stage === stage.code);
+                const group = shown.filter((r) => r.stage === stage.code);
                 // Con filtros activos, los grupos sin resultados se ocultan (como Monday).
-                if (filtering && group.length === 0) return null;
+                if (narrowing && group.length === 0) return null;
                 const cols = columnsForStage(allColumns, stage.code);
                 const groupCollapsed = isCollapsed(stage.code);
                 const canQuickAdd = !(kind === "lead" && stage.code === "deal") && missingForStage(kind, stage.code, {}).length === 0;
-                const span = cols.length + 4;
+                const span = cols.length + (kind === "deal" ? 4 : 3);
                 return (
                   <SortableGroup key={stage.code} id={stage.code} canDrag={canManage}>
                     {(handle) => (
@@ -572,6 +649,9 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                           {groupCollapsed && (
                             <GroupSummary kind={kind} rows={group} names={names} alertsById={alertsById} onOpen={() => toggle(stage.code)} />
                           )}
+                          {!groupCollapsed && kind === "deal" && group.some((r) => Number(r.value_mxn ?? 0) > 0) && (
+                            <span className="ml-1 text-xs tabular-nums text-(--ink-muted)">· {formatMxn(group.reduce((sum, r) => sum + Number(r.value_mxn ?? 0), 0), locale)}</span>
+                          )}
                         </div>
 
                         <Collapse open={!groupCollapsed}>
@@ -579,8 +659,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                             <table className="w-full min-w-max text-left text-xs">
                               <thead className="border-b border-(--border-card) text-xs font-medium text-(--ink-muted)">
                                 <tr>
-                                  <th className="sticky left-0 z-[2] min-w-[260px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
-                                  <th className="w-44 px-3 py-2">{tr("Etapa")}</th>
+                                  <th className="sticky left-0 z-[2] min-w-[300px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
+                                  {kind === "deal" && <th className="w-44 px-3 py-2">{tr("Avance")}</th>}
                                   {cols.map((c) => (
                                     <ColumnHeader
                                       key={c.key}
@@ -627,25 +707,30 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                             {[5, 10, 15].flatMap((cy) => [7, 13].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" />))}
                                           </svg>
                                         </span>
-                                        <button type="button" onClick={() => setOpenId(row.id)} className="flex max-w-[300px] items-center gap-2.5 text-left">
+                                        <button type="button" onClick={() => setOpenId(row.id)} className="flex min-w-0 max-w-[300px] flex-1 items-center gap-2.5 py-1 text-left">
                                           <span
                                             title={alerts.map((a) => a.title).join("\n") || undefined}
                                             className={cn("size-2 shrink-0 rounded-full", alerts.length ? (alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning") : "bg-transparent")}
                                           />
-                                          <span className="min-w-0 truncate text-table font-medium text-(--ink) underline-offset-2 group-hover/row:underline">{String(row.name)}</span>
+                                          <RecordName row={row} kind={kind} />
                                         </button>
                                         {kind === "lead" && Boolean(row.deal_id) && <DealBadge row={row} />}
+                                        <RowQuick row={row} stages={stages} onStage={(to) => requestStage(row, to)} disabled={pending} />
                                         </div>
                                       </td>
-                                      <td className="px-3 py-1.5">
-                                        <StagePill stages={stages} current={row.stage} onChange={(to) => requestStage(row, to)} disabled={pending} />
-                                      </td>
+                                      {kind === "deal" && (
+                                        <td className="px-3 py-1.5">
+                                          <DealProgress row={row} />
+                                        </td>
+                                      )}
                                       {cols.map((c) => (
                                         <td key={c.key} className={cn("px-1.5 py-1.5", c.width)}>
                                           <EditableCell row={row} field={c} ctx={ctx} />
                                         </td>
                                       ))}
-                                      <td className="px-3 py-1.5 text-right tabular-nums text-(--ink-muted)">{daysSince(String(row.stage_changed_at))}</td>
+                                      <td className="px-3 py-1.5 text-right tabular-nums">
+                                        <DaysInStage row={row} kind={kind} closed={closedStage.has(String(row.stage))} />
+                                      </td>
                                       <td className="px-2 py-1.5 text-center">
                                         <RowMenu
                                           row={row}
@@ -699,11 +784,36 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
             </div>
           </SortableContext>
         </DndContext>
+      ) : view === "follow" ? (
+        <FollowView
+          kind={kind}
+          rows={shown.filter((r) => !closedStage.has(String(r.stage)))}
+          today={today}
+          openId={openId}
+          onOpen={setOpenId}
+          renderDetail={(row) => (
+            <RecordDrawer
+              inline
+              row={row}
+              ctx={ctx}
+              stages={stages}
+              columns={allColumns}
+              alerts={alertsById[row.id] ?? []}
+              onClose={() => setOpenId(null)}
+              onStage={requestStage}
+              onConvert={(r) => setDialog({ type: "convert", row: r })}
+              dealsVersion={dealsVersion}
+              onActivity={() => router.refresh()}
+              onDelete={canDelete(row) ? () => remove(row, true) : undefined}
+              sales={kind === "deal" ? { userId: currentUserId, canSeeAll, canQuote: canQuote ?? false } : undefined}
+            />
+          )}
+        />
       ) : (
         <div className="flex gap-3 overflow-x-auto pb-6">
           {stages.map((stage) => {
-            const group = filtered.filter((r) => r.stage === stage.code);
-            if (filtering && group.length === 0) return null;
+            const group = shown.filter((r) => r.stage === stage.code);
+            if (narrowing && group.length === 0) return null;
             return (
               <div
                 key={stage.code}
@@ -717,7 +827,10 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                   <span className="truncate text-xs font-medium text-(--ink)">
                     <span className="text-(--ink-muted)">{stage.number}</span> {L(stage.label)}
                   </span>
-                  <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium tabular-nums text-(--ink-muted)">{group.length}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {kind === "deal" && group.some((r) => Number(r.value_mxn ?? 0) > 0) && <span className="text-xs tabular-nums text-(--ink-muted)">{formatMxn(group.reduce((sum, r) => sum + Number(r.value_mxn ?? 0), 0), locale)}</span>}
+                    <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium tabular-nums text-(--ink-muted)">{group.length}</span>
+                  </span>
                 </div>
                 <div className="max-h-[calc(100vh-300px)] flex-1 space-y-2 overflow-y-auto">
                   {group.map((row) => (
@@ -731,7 +844,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         </div>
       )}
 
-      {openRow && (
+      {openRow && view !== "follow" && (
         <RecordDrawer
           row={openRow}
           ctx={ctx}
@@ -866,7 +979,7 @@ function KanbanCard({
       className={cn("cursor-grab space-y-2 rounded-xl border border-(--border-card) bg-white p-3 shadow-xs transition hover:shadow-(--shadow-card) active:cursor-grabbing", dragging && "opacity-40", changed && "maya-row-flash")}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-(--ink)">{String(row.name)}</p>
+        <RecordName row={row} kind={kind} compact />
         {alerts.length > 0 && <span title={alerts.map((a) => a.title).join("\n")} className={cn("mt-1 size-2 shrink-0 rounded-full", alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning")} />}
       </div>
       {sub && sub !== "—" && <p className="text-xs text-(--ink-muted)">{sub}</p>}
@@ -1062,5 +1175,133 @@ function NameDialog({ open, title, description, initial, pending, onClose, onSav
         </div>
       </form>
     </Dialog>
+  );
+}
+
+const FOCUS_LABEL: Record<Focus, "Vencidos" | "Para hoy" | "Esta semana" | "Después" | "Sin fecha" | "Sin vendedor" | "Estancados"> = {
+  vencido: "Vencidos",
+  hoy: "Para hoy",
+  semana: "Esta semana",
+  despues: "Después",
+  sin_fecha: "Sin fecha",
+  sin_vendedor: "Sin vendedor",
+  estancado: "Estancados",
+};
+
+function formatMxn(n: number, locale: string) {
+  return new Intl.NumberFormat(INTL_LOCALE[locale as keyof typeof INTL_LOCALE] ?? "es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
+}
+
+/** Nombre del registro: en leads, persona arriba y empresa · proyecto abajo (ADR-085). */
+function RecordName({ row, kind, compact }: { row: Row; kind: CrmKind; compact?: boolean }) {
+  const { title, sub } =
+    kind === "lead" ? leadTitle(row) : { title: String(row.name ?? "—"), sub: [row.contact_name, row.location].map((v) => (typeof v === "string" ? v.trim() : "")).filter(Boolean).join(" · ") };
+  return (
+    <span className="min-w-0">
+      <span className={cn("block truncate font-medium text-(--ink)", compact ? "text-xs" : "text-table underline-offset-2 group-hover/row:underline")} title={String(row.name ?? "")}>
+        {title}
+      </span>
+      {sub && <span className="block truncate text-xs text-(--ink-muted)">{sub}</span>}
+    </span>
+  );
+}
+
+/** Al pasar el cursor por la fila: WhatsApp y mover de etapa (también con teclado). */
+function RowQuick({ row, stages, onStage, disabled }: { row: Row; stages: StageDef[]; onStage: (to: string) => void; disabled?: boolean }) {
+  const tr = useTr(CRM_BOARD);
+  const phone = String(row.whatsapp_e164 ?? "").replace(/[^\d+]/g, "");
+  const wa = /^\+?\d{8,15}$/.test(phone) ? `https://wa.me/${phone.replace(/\D/g, "")}` : null;
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
+      {wa && (
+        <a
+          href={wa}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={tr("Escribir por WhatsApp")}
+          title={tr("Escribir por WhatsApp")}
+          className="flex size-7 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink-muted) hover:text-(--ink)"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className="size-3.5" aria-hidden><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.3z" /></svg>
+        </a>
+      )}
+      <StagePill stages={stages} current={String(row.stage)} onChange={onStage} disabled={disabled} compact />
+    </span>
+  );
+}
+
+/** Franja de avance del deal (Solicitada → Ganado); un deal perdido lo dice en texto. */
+function DealProgress({ row }: { row: Row }) {
+  const tr = useTr(CRM_BOARD);
+  const L = useTrLoose(CRM_CONFIG);
+  if (row.stage === "perdida") return <span className="text-xs text-danger">{tr("Perdido")}</span>;
+  const i = DEAL_PATH.findIndex((s) => s.code === row.stage);
+  const current = row.stage === "ganada" ? DEAL_PATH.length : Math.max(0, i);
+  return <SlabStrip steps={DEAL_PATH.map((s) => L(s.label))} current={current} mini className="w-36" />;
+}
+
+/** Días en la etapa; un deal abierto que pasa de STALE_DAYS se marca. */
+function DaysInStage({ row, kind, closed }: { row: Row; kind: CrmKind; closed: boolean }) {
+  const tr = useTr(CRM_BOARD);
+  const d = daysSince(String(row.stage_changed_at));
+  if (kind === "deal" && !closed && d > STALE_DAYS) {
+    return <span title={tr("Más de {n} días en la etapa", { n: STALE_DAYS })} className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">{d}</span>;
+  }
+  return <span className="text-(--ink-muted)">{d}</span>;
+}
+
+/** Atajos de urgencia: filtran el tablero con un toque (otra vez = quitar). */
+function FocusChips({ counts, value, onChange }: { counts: { key: Focus; n: number }[]; value: Focus | null; onChange: (f: Focus | null) => void }) {
+  const tr = useTr(CRM_BOARD);
+  // Sin nada pendiente no se muestra la fila (evita una hilera de ceros).
+  if (!value && counts.every((c) => c.n === 0)) return null;
+  return (
+    <div className="maya-scroll-none -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label={tr("Urgencia del seguimiento")}>
+      {counts.map(({ key, n }) => {
+        const on = value === key;
+        const hot = key === "vencido" || key === "estancado";
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? null : key)}
+            disabled={n === 0 && !on}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-table transition-colors disabled:opacity-45",
+              on ? (hot ? "bg-danger text-white" : "bg-(--maya-neutral-black) text-white") : hot && n > 0 ? "bg-danger/10 text-danger hover:bg-danger/15" : "bg-(--surface-canvas) text-(--ink-muted) hover:text-(--ink)",
+            )}
+          >
+            <span className="font-medium tabular-nums">{n}</span>
+            {tr(FOCUS_LABEL[key])}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Indicadores de Deals: en juego, estancados, ganado y tasa de cierre del mes (ADR-085). */
+function DealKpis({ rows, today, onStale, staleActive }: { rows: Row[]; today: string; onStale: () => void; staleActive: boolean }) {
+  const tr = useTr(CRM_BOARD);
+  const locale = useLocale();
+  const month = today.slice(0, 7);
+  const open = rows.filter((r) => r.stage !== "ganada" && r.stage !== "perdida");
+  const value = open.reduce((sum, r) => sum + Number(r.value_mxn ?? 0), 0);
+  const stale = open.filter((r) => daysBetween(String(r.stage_changed_at ?? today).slice(0, 10), today) > STALE_DAYS).length;
+  const closedThisMonth = (stage: string) => rows.filter((r) => r.stage === stage && String(r.closed_at ?? "").slice(0, 7) === month);
+  const won = closedThisMonth("ganada");
+  const lost = closedThisMonth("perdida");
+  const wonValue = won.reduce((sum, r) => sum + Number(r.value_mxn ?? 0), 0);
+  const rate = won.length + lost.length ? Math.round((won.length / (won.length + lost.length)) * 100) : null;
+  return (
+    <KpiRow>
+      <Kpi label={tr("En juego")} value={formatMxn(value, locale)} context={open.length === 1 ? tr("1 deal abierto") : tr("{n} deals abiertos", { n: open.length })} />
+      <button type="button" onClick={onStale} aria-pressed={staleActive} className={cn("rounded-(--radius-card) text-left", staleActive && "ring-2 ring-warning/60")}>
+        <Kpi label={tr("Estancados")} value={stale} context={tr("Más de {n} días en la etapa", { n: STALE_DAYS })} attention={stale > 0} className="h-full" />
+      </button>
+      <Kpi label={tr("Ganado este mes")} value={formatMxn(wonValue, locale)} context={won.length === 1 ? tr("1 deal ganado") : tr("{n} deals ganados", { n: won.length })} />
+      <Kpi label={tr("Tasa de cierre del mes")} value={rate === null ? "—" : `${rate}%`} context={rate === null ? tr("Sin deals cerrados este mes") : tr("{won} ganados · {lost} perdidos", { won: won.length, lost: lost.length })} />
+    </KpiRow>
   );
 }

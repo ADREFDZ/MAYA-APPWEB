@@ -225,7 +225,7 @@ function RecipientsDrawer({
   );
 
   return (
-    <Drawer
+    <Drawer flush
       open
       onClose={onClose}
       width="max-w-md"

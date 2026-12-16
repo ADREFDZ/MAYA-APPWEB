@@ -1,0 +1,120 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Badge,
+  Button,
+  DataTable,
+  Drawer,
+  EmptyState,
+  Field,
+  Input,
+  Kpi,
+  KpiRow,
+  PageHeader,
+  SaveBar,
+  SlabStrip,
+  Thumb,
+  type DataColumn,
+} from "@/components/ui";
+
+/* Componentes base del rediseño (ADR-084). Datos inventados: solo para ver cómo se comportan. */
+
+const STEPS = ["Cotizado", "Anticipo", "Placas", "Hoja firmada", "Entregado", "Facturado"];
+type Row = { id: string; folio: string; obra: string; cliente: string; paso: number; total: string; estado: string; tone: "warning" | "info" | "ok" };
+const ROWS: Row[] = [
+  { id: "1", folio: "PED-EJEMPLO-1", obra: "Torre B", cliente: "Constructora de ejemplo", paso: 1, total: "$412,300", estado: "Esperando anticipo", tone: "warning" },
+  { id: "2", folio: "PED-EJEMPLO-2", obra: "Casa Lomas", cliente: "Estudio de ejemplo", paso: 3, total: "$96,800", estado: "Placas apartadas", tone: "info" },
+  { id: "3", folio: "PED-EJEMPLO-3", obra: "Cocina", cliente: "Particular de ejemplo", paso: 5, total: "$58,200", estado: "Entregado", tone: "ok" },
+];
+const COLS: DataColumn<Row>[] = [
+  { key: "folio", header: "Pedido", card: "title", cell: (r) => <span><span className="block font-medium">{r.folio}</span><span className="block text-xs text-(--ink-muted)">{r.obra}</span></span> },
+  { key: "cliente", header: "Cliente", card: "sub", cell: (r) => r.cliente },
+  { key: "avance", header: "Avance", className: "w-44", card: "meta", cell: (r) => <SlabStrip steps={STEPS} current={r.paso} mini className="w-36" /> },
+  { key: "total", header: "Total", align: "right", card: "amount", cell: (r) => r.total },
+  { key: "estado", header: "Estado", card: "status", cell: (r) => <Badge tone={r.tone}>{r.estado}</Badge> },
+];
+
+function Block({ n, title, note, children }: { n: number; title: string; note: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card) sm:p-6">
+      <div className="flex gap-3">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--maya-neutral-black) text-xs font-medium text-white">{n}</span>
+        <div>
+          <h3 className="text-base font-medium text-(--ink)">{title}</h3>
+          <p className="text-table text-(--ink-muted)">{note}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function BaseShowcase() {
+  const [dirty, setDirty] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  return (
+    <div className="space-y-5">
+      <h2 className="text-xl font-medium text-(--ink)">Componentes base (rediseño, ADR-084)</h2>
+
+      <Block n={1} title="Encabezado de página" note="Título, cuántos hay, una línea de ayuda y las acciones; en documentos, estado junto al folio.">
+        <div className="space-y-6 rounded-[14px] bg-(--surface-canvas) p-5">
+          <PageHeader title="Pedidos" count={12} lead="Se crean al aceptar una cotización." actions={<><Button variant="secondary">Exportar</Button><Button>Ir a cotizaciones</Button></>} />
+          <PageHeader eyebrow="Pedido · 14 dic 2026" title="PED-EJEMPLO-1" status={<Badge tone="warning">Esperando anticipo</Badge>} lead="Constructora de ejemplo · Obra Torre B" actions={<Button>Registrar anticipo</Button>} />
+        </div>
+      </Block>
+
+      <Block n={2} title="Franja de avance «la placa»" note="SlabStrip: completa en el documento, mini en listas y tarjetas.">
+        <SlabStrip steps={STEPS} current={3} />
+        <div className="flex flex-wrap items-center gap-6">
+          <SlabStrip steps={STEPS} current={1} mini className="w-40" />
+          <SlabStrip steps={STEPS} current={4} mini className="w-40" />
+          <SlabStrip steps={STEPS} current={6} mini className="w-40" />
+        </div>
+      </Block>
+
+      <Block n={3} title="Tabla que en celular es tarjetas" note="DataTable: en escritorio tabla; en celular cada columna toma su lugar en la tarjeta (título, importe, estado).">
+        <DataTable rows={ROWS} columns={COLS} rowKey={(r) => r.id} thumb={() => null} onRowClick={() => setDrawer(true)} footer="3 de 12 · ordenado por fecha" />
+      </Block>
+
+      <Block n={4} title="Estados vacíos" note="Qué es, por qué está vacío y qué hacer.">
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="rounded-[14px] border border-(--border-card)"><EmptyState title="Aún no hay pedidos" description="Se crean al aceptar una cotización." action={<Button variant="secondary" size="sm">Ir a cotizaciones</Button>} /></div>
+          <div className="rounded-[14px] border border-(--border-card)"><EmptyState variant="search" title="Nada coincide con «torre c»" description="Revisa la palabra o quita el filtro «Míos»." action={<Button variant="secondary" size="sm">Quitar filtros</Button>} /></div>
+          <div className="rounded-[14px] border border-(--border-card)"><EmptyState variant="locked" title="No tienes acceso a Compras" description="Pídelo a quien administra los roles." /></div>
+        </div>
+      </Block>
+
+      <Block n={5} title="Indicadores" note="Kpi: etiqueta, cifra y contexto; ámbar si pide atención; esqueleto mientras carga.">
+        <KpiRow>
+          <Kpi label="Por cobrar" value="$1,284,500" context="18 pedidos con saldo" />
+          <Kpi label="Esperando anticipo" value="6" context="3 llevan más de 7 días" attention />
+          <Kpi label="En tránsito" value="2" context="ETA 12 y 20 ene" />
+          <Kpi label="Vendido este mes" value="" loading />
+        </KpiRow>
+      </Block>
+
+      <Block n={6} title="Miniatura del material" note="Thumb: foto del material; sin foto, ícono de placa.">
+        <div className="flex items-center gap-4"><Thumb size={56} /><Thumb size={40} /><Thumb size={32} /></div>
+      </Block>
+
+      <Block n={7} title="Barra de guardar" note="SaveBar: aparece solo con cambios; salir con cambios pregunta antes.">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setDirty((d) => d + 1)}>Hacer un cambio</Button>
+        </div>
+        <SaveBar changes={dirty} saving={saving} onDiscard={() => setDirty(0)} onSave={() => { setSaving(true); setTimeout(() => { setSaving(false); setDirty(0); }, 700); }} />
+      </Block>
+
+      <Block n={8} title="Panel lateral" note="Drawer trae margen y pie por defecto (flush para quitarlo).">
+        <Button variant="secondary" onClick={() => setDrawer(true)}>Abrir panel</Button>
+        <Drawer open={drawer} onClose={() => setDrawer(false)} title="Nuevo proveedor" width="max-w-md" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDrawer(false)}>Cancelar</Button><Button onClick={() => setDrawer(false)}>Guardar</Button></div>}>
+          <div className="space-y-4">
+            <Field label="Nombre" htmlFor="bs-name"><Input id="bs-name" defaultValue="Proveedor de ejemplo" /></Field>
+            <Field label="País" htmlFor="bs-pais"><Input id="bs-pais" defaultValue="Italia" /></Field>
+          </div>
+        </Drawer>
+      </Block>
+    </div>
+  );
+}

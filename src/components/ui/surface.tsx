@@ -79,35 +79,49 @@ export function InfoHint({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Encabezado de página (ADR-084): título, cuántos hay, una línea de ayuda visible y las acciones. En documentos,
+ * `status` (un Badge) va junto al folio y `eyebrow` arriba («Pedido · 14 dic 2026»). Las migas de la barra ya dicen
+ * dónde estás: no hace falta «← Volver». En celular las acciones bajan debajo del título.
+ */
 export function PageHeader({
   eyebrow,
   title,
+  count,
+  status,
+  lead,
   description,
   actions,
+  className,
 }: {
-  eyebrow?: string;
-  title: string;
+  eyebrow?: React.ReactNode;
+  title: React.ReactNode;
+  /** Cuántos registros hay (se ve en gris junto al título). */
+  count?: number | string | null;
+  /** Estado del documento, junto al título. */
+  status?: React.ReactNode;
+  /** Una línea de ayuda visible debajo del título. */
+  lead?: React.ReactNode;
+  /** Explicación larga: se ve en el ícono «i». */
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
+    <div className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-2", className)}>
       <div className="min-w-0">
-        {eyebrow && (
-          <p className="text-xs font-medium text-(--ink-muted) mb-1">
-            {eyebrow}
-          </p>
-        )}
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">
+        {eyebrow && <p className="mb-1 text-table text-(--ink-muted)">{eyebrow}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="min-w-0 text-2xl font-medium tracking-tight text-(--ink) sm:text-3xl">
             {title}
+            {count !== undefined && count !== null && <span className="ml-2 align-baseline text-base font-normal tabular-nums text-(--ink-muted)">{count}</span>}
           </h1>
+          {status}
           {description && <InfoHint>{description}</InfoHint>}
         </div>
+        {lead && <p className="mt-1 text-sm text-(--ink-muted)">{lead}</p>}
       </div>
-      {actions && (
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
-      )}
+      {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
     </div>
   );
 }

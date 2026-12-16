@@ -134,7 +134,7 @@ export function AccountsView({ initial, usedBy, monthCount, canEdit }: { initial
           {detail ?? <p className="text-sm text-ink-muted">{tr("Toca una cuenta para ver su ficha.")}</p>}
         </div>
       </aside>
-      {current && !wide && <Drawer open onClose={() => setSelected(null)} label={current.name} title={`${current.code} · ${current.name}`}><div className="p-5">{detail}</div></Drawer>}
+      {current && !wide && <Drawer flush open onClose={() => setSelected(null)} label={current.name} title={`${current.code} · ${current.name}`}><div className="p-5">{detail}</div></Drawer>}
 
       {editing && <AccountDialog row={editing === "new" ? null : editing} accounts={rows} onClose={() => setEditing(null)} onSaved={(c) => { setEditing(null); setSelected(c); void refetch(c); }} />}
     </div>

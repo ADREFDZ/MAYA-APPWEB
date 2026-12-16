@@ -138,7 +138,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
         </div>
       )}
 
-      <Drawer
+      <Drawer flush
         open={!!draft}
         onClose={() => setDraft(null)}
         title={draft?.id ? tr("Editar tema") : "Nuevo tema"}

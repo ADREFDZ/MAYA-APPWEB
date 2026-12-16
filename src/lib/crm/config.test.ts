@@ -36,11 +36,11 @@ describe("columnas por grupo", () => {
     expect(columnsFor("lead", "no_calificado").some((c) => c.key === "disqualify_reason")).toBe(true);
     expect(columnsFor("lead", "por_contactar").some((c) => c.key === "disqualify_reason")).toBe(false);
   });
-  it("deals: mismas columnas y orden que el tablero «2. Deals» de Monday, en todos los grupos", () => {
+  it("deals: todas las columnas de «2. Deals» de Monday, primero las visibles de entrada (ADR-085)", () => {
     const order = [
-      "owner_id", "next_follow_up", "quote_sps", "business_line", "sps_mxn", "expected_close", "forecast", "samples",
-      "so_sps", "loss_reason", "location", "contact_name", "comments", "comments_aa", "created_at", "updated_at",
-      "closed_at", "negocio", "project_type", "advance_pct", "value_mxn", "value_usd",
+      "next_follow_up", "expected_close", "value_mxn", "owner_id", "comments", "loss_reason", "quote_sps", "business_line",
+      "sps_mxn", "forecast", "samples", "so_sps", "location", "contact_name", "comments_aa", "created_at", "updated_at",
+      "closed_at", "negocio", "project_type", "advance_pct", "value_usd",
     ];
     // «Motivo pérdida» solo en Deals Perdidos.
     for (const s of DEAL_STAGES)

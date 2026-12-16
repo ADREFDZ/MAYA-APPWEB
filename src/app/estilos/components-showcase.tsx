@@ -191,10 +191,10 @@ function Inner() {
       >
         <Combobox label="Línea de negocio" value={null} onChange={() => {}} options={LINES} />
       </Dialog>
-      <Drawer open={drawer} onClose={() => setDrawer(false)} title="Detalle del lead">
+      <Drawer flush open={drawer} onClose={() => setDrawer(false)} title="Detalle del lead">
         <SkeletonRows rows={8} columns={2} />
       </Drawer>
-      <Drawer open={sheet} side="bottom" onClose={() => setSheet(false)} title="Acciones">
+      <Drawer flush open={sheet} side="bottom" onClose={() => setSheet(false)} title="Acciones">
         <div className="space-y-2 p-6 text-sm text-(--ink-muted)">Arrastra la barra hacia abajo para cerrar.</div>
       </Drawer>
     </section>

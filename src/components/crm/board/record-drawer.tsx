@@ -61,6 +61,7 @@ export function RecordDrawer({
   onDelete,
   dealsVersion = 0,
   sales,
+  inline,
 }: {
   row: Row;
   ctx: CellContext;
@@ -77,6 +78,8 @@ export function RecordDrawer({
   dealsVersion?: number;
   /** Solo deals: cliente y cotizaciones (Fase 2). */
   sales?: { userId: string; canSeeAll: boolean; canQuote: boolean };
+  /** Dentro de la vista «Seguimiento»: la ficha va en la página, no en un panel lateral. */
+  inline?: boolean;
 }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
@@ -136,8 +139,8 @@ export function RecordDrawer({
   const isLead = kind === "lead";
 
   return (
-    <Drawer open onClose={onClose} label={String(row.name)} width="max-w-xl">
-        <header className="sticky top-0 z-10 border-b border-(--border-card) bg-white px-6 py-4">
+    <Shell inline={inline} onClose={onClose} label={String(row.name)}>
+        <header className={cn("sticky top-0 z-10 border-b border-(--border-card) bg-white px-6 py-4", inline && "rounded-t-(--radius-card)")}>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="[&_button]:h-auto [&_button]:py-1 [&_button]:text-lg [&_button]:font-medium [&_input]:h-10 [&_input]:text-base">
@@ -150,9 +153,11 @@ export function RecordDrawer({
                   {tr("Eliminar")}
                 </HoldButton>
               )}
-              <Button variant="ghost" size="icon" onClick={onClose} aria-label={tr("Cerrar")}>
-                ✕
-              </Button>
+              {!inline && (
+                <Button variant="ghost" size="icon" onClick={onClose} aria-label={tr("Cerrar")}>
+                  ✕
+                </Button>
+              )}
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -160,6 +165,7 @@ export function RecordDrawer({
             <span className="text-xs text-(--ink-muted)">
               {tr("{n} días en la etapa", { n: daysSince(String(row.stage_changed_at)) })}
             </span>
+            <ContactLinks row={row} />
             {!isLead && Boolean(row.lead_id) && (
               <Link href={`/crm/leads?lead=${String(row.lead_id)}`} className="ml-auto text-xs font-medium text-(--ink) underline">
                 {tr("Ver lead de origen")}
@@ -308,7 +314,7 @@ export function RecordDrawer({
             )}
           </section>
         </div>
-    </Drawer>
+    </Shell>
   );
 }
 
@@ -356,5 +362,42 @@ function DealValueNote({ row }: { row: Row }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Panel lateral o, en la vista «Seguimiento», tarjeta dentro de la página. */
+function Shell({ inline, onClose, label, children }: { inline?: boolean; onClose: () => void; label: string; children: React.ReactNode }) {
+  if (inline) {
+    return (
+      <section aria-label={label} className="rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
+        {children}
+      </section>
+    );
+  }
+  return (
+    <Drawer flush open onClose={onClose} label={label} width="max-w-xl">
+      {children}
+    </Drawer>
+  );
+}
+
+/** WhatsApp y llamada a un toque (solo si hay teléfono). */
+function ContactLinks({ row }: { row: Row }) {
+  const tr = useTr(CRM_BOARD);
+  const phone = String(row.whatsapp_e164 ?? "").replace(/[^\d+]/g, "");
+  if (!/^\+?\d{8,15}$/.test(phone)) return null;
+  const digits = phone.replace(/\D/g, "");
+  const cls = "inline-flex h-7 items-center gap-1.5 rounded-full border border-(--border-card) px-2.5 text-xs font-medium text-(--ink) transition-colors hover:bg-(--surface-canvas)";
+  return (
+    <span className="flex items-center gap-1.5">
+      <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" className={cls}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className="size-3.5" aria-hidden><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.3z" /></svg>
+        {tr("WhatsApp")}
+      </a>
+      <a href={`tel:${phone}`} className={cls}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className="size-3.5" aria-hidden><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
+        {tr("Llamar")}
+      </a>
+    </span>
   );
 }

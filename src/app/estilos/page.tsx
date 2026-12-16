@@ -25,6 +25,7 @@ import {
 } from "@/components/ui";
 
 import { ComponentsShowcase } from "./components-showcase";
+import { BaseShowcase } from "./base-showcase";
 
 export const metadata = { title: "Guía visual" };
 
@@ -232,6 +233,8 @@ export default function EstilosPage() {
           <EmptyRow colSpan={4}>Fila vacía de ejemplo.</EmptyRow>
         </tbody>
       </Table>
+      <BaseShowcase />
+
       <ComponentsShowcase />
     </main>
   );

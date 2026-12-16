@@ -122,11 +122,11 @@ export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
         </tbody>
       </Table>
 
-      <Drawer open={creating} onClose={() => setCreating(false)} title={tr("Nueva plantilla")} width="max-w-xl">
+      <Drawer flush open={creating} onClose={() => setCreating(false)} title={tr("Nueva plantilla")} width="max-w-xl">
         {creating && <CreateForm onDone={() => setCreating(false)} />}
       </Drawer>
 
-      <Drawer open={!!current} onClose={() => setOpenId(null)} title={current?.name ?? ""} width="max-w-lg">
+      <Drawer flush open={!!current} onClose={() => setOpenId(null)} title={current?.name ?? ""} width="max-w-lg">
         {current && (
           <div className="space-y-5 px-6 py-5 text-sm">
             <div className="flex flex-wrap gap-2">

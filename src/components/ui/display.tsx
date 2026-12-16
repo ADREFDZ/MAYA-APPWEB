@@ -205,9 +205,24 @@ export function SkeletonRows({ rows = 5, columns = 5 }: { rows?: number; columns
 // ---------------------------------------------------------------------------
 // EmptyState
 // ---------------------------------------------------------------------------
-/** Estado vacío: ícono, título, texto y acción opcional. Entra con un ligero ascenso. */
+const EMPTY_ICONS = {
+  empty: <path d="M4 7h16M4 12h10M4 17h7" strokeLinecap="round" />,
+  search: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3" strokeLinecap="round" />,
+  locked: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+    </>
+  ),
+} as const;
+
+/**
+ * Estado vacío (ADR-084): qué es, por qué está vacío y qué hacer. `variant` elige el ícono: «empty» (todavía no
+ * hay nada), «search» (búsqueda o filtros sin resultados: ofrece quitarlos), «locked» (sin permiso: a quién pedirlo).
+ */
 export function EmptyState({
   icon,
+  variant = "empty",
   title,
   description,
   action,
@@ -215,6 +230,7 @@ export function EmptyState({
   compact,
 }: {
   icon?: React.ReactNode;
+  variant?: keyof typeof EMPTY_ICONS;
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -231,15 +247,15 @@ export function EmptyState({
       className={cn("flex flex-col items-center text-center", compact ? "px-4 py-6" : "px-8 py-14", className)}
       style={{ opacity: shown ? 1 : 0, transform: shown ? "none" : "translateY(6px)", transition: `opacity 220ms ease, transform ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
     >
-      <span className={cn("flex items-center justify-center rounded-full bg-(--surface-subtle) text-(--ink-muted)", compact ? "size-9" : "size-12")}>
+      <span className={cn("flex items-center justify-center bg-(--surface-subtle) text-(--ink-muted)", compact ? "size-9 rounded-[12px]" : "size-12 rounded-[14px]")}>
         {icon ?? (
-          <svg className={compact ? "size-4" : "size-5"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-            <path d="M4 7h16M4 12h10M4 17h7" strokeLinecap="round" />
+          <svg className={compact ? "size-4" : "size-5"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+            {EMPTY_ICONS[variant]}
           </svg>
         )}
       </span>
       <p className={cn("font-medium text-(--ink)", compact ? "mt-2 text-xs" : "mt-3 text-sm")}>{title}</p>
-      {description && <p className={cn("max-w-sm text-(--ink-muted)", compact ? "mt-0.5 text-xs" : "mt-1 text-xs")}>{description}</p>}
+      {description && <p className={cn("max-w-sm text-(--ink-muted)", compact ? "mt-0.5 text-xs" : "mt-1 text-table")}>{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
