@@ -7,7 +7,7 @@ export type Side = "cargo" | "abono";
 export type AmountKey =
   | "total" | "base" | "iva" | "descuento" | "costo" | "gastos" | "base_aplicada" | "iva_aplicado" | "total_aplicado"
   | "utilidad_cambiaria" | "perdida_cambiaria";
-export type AuxKind = "ninguno" | "cliente" | "proveedor" | "pedido" | "placa" | "banco" | "sipl" | "motivo";
+export type AuxKind = "ninguno" | "cliente" | "proveedor" | "pedido" | "placa" | "banco" | "sipl" | "motivo" | "anticipo";
 /** documento = tipo de cambio del movimiento; origen = el del documento que se aplica o cobra (anticipo, factura). */
 export type FxBasis = "documento" | "origen";
 export type RuleStatus = "sin_regla" | "por_validar" | "validada";
@@ -20,8 +20,8 @@ export const AMOUNT_LABEL: Record<AmountKey, string> = {
   base_aplicada: "Base aplicada del anticipo", iva_aplicado: "IVA aplicado del anticipo", total_aplicado: "Total aplicado del anticipo",
   utilidad_cambiaria: "Utilidad cambiaria", perdida_cambiaria: "Pérdida cambiaria",
 };
-export const AUX_KINDS: AuxKind[] = ["ninguno", "cliente", "proveedor", "pedido", "placa", "banco", "sipl", "motivo"];
-export const AUX_LABEL: Record<AuxKind, string> = { ninguno: "—", cliente: "Cliente", proveedor: "Proveedor", pedido: "Pedido", placa: "Placa", banco: "Banco", sipl: "SIPL", motivo: "Motivo" };
+export const AUX_KINDS: AuxKind[] = ["ninguno", "cliente", "proveedor", "pedido", "placa", "banco", "sipl", "motivo", "anticipo"];
+export const AUX_LABEL: Record<AuxKind, string> = { ninguno: "—", cliente: "Cliente", proveedor: "Proveedor", pedido: "Pedido", placa: "Placa", banco: "Banco", sipl: "SIPL", motivo: "Motivo", anticipo: "Anticipo a proveedor" };
 export const FX_BASES: FxBasis[] = ["documento", "origen"];
 export const FX_BASIS_LABEL: Record<FxBasis, string> = { documento: "Del movimiento", origen: "De origen (anticipo o factura)" };
 /** Importes que no se capturan: el motor pone ahí la diferencia cambiaria. */

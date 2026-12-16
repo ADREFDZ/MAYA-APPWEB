@@ -306,7 +306,9 @@ export const SPS_SECTIONS: SpsSection[] = [
       {
         es: "Por pagar", en: "Payables",
         links: [
-          { es: "Pagos a proveedores", en: "Payments", phase: 4 },
+          { es: "Pagos a proveedores", en: "Payments", href: "/erp/accounting/pagos-proveedores", permission: ["finance.payables.manage", "finance.read", ...PURCH] },
+          { es: "Anticipos a proveedores por aplicar", en: "Unapplied Prepayments", href: "/erp/accounting/pagos-proveedores?filtro=anticipos", permission: ["finance.payables.manage", "finance.read", ...PURCH] },
+          { es: "Nuevo pago a proveedor", en: "New Payment", href: "/erp/accounting/pagos-proveedores/nuevo", permission: "finance.payables.manage" },
           { es: "Facturas de gastos", en: "Bills", phase: 4 },
           { es: "OC de gastos", en: "Expense POs", phase: 4 },
         ],

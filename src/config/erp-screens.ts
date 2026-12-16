@@ -16,6 +16,16 @@ const PURCH = ["erp.purchasing.read", "erp.purchasing.manage", "erp.purchasing.a
 
 export const ERP_SCREENS: ErpScreen[] = [
   {
+    key: "pagos_proveedores", es: "Pagos a proveedores", en: "Supplier Payments", prefixes: ["/erp/accounting/pagos-proveedores"], params: ["filtro"],
+    tabs: [
+      { es: "Pagos", en: "Payments", href: "/erp/accounting/pagos-proveedores", permission: ["finance.payables.manage", "finance.read", ...PURCH] },
+      { es: "Anticipos por aplicar", en: "Unapplied Prepayments", href: "/erp/accounting/pagos-proveedores?filtro=anticipos", permission: ["finance.payables.manage", "finance.read", ...PURCH] },
+      { es: "Nuevo pago", en: "New Payment", href: "/erp/accounting/pagos-proveedores/nuevo", permission: "finance.payables.manage" },
+      { es: "Facturas y packing lists", en: "Supplier Invoices", href: "/erp/purchases/sipl", permission: PURCH },
+      { es: "Facturas de fletes y gastos", en: "Freight Bills", href: "/erp/purchases/gastos", permission: [...PURCH, "finance.payables.manage", "finance.read"] },
+    ],
+  },
+  {
     key: "contabilidad", es: "Contabilidad general", en: "General Ledger", prefixes: ["/erp/accounting/"], params: ["mes"],
     tabs: [
       { es: "Pólizas", en: "Journal Entries", href: "/erp/accounting/polizas", permission: "finance.accounting.read" },

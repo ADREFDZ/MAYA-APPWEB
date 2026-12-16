@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/session";
 import { BILL_LINE_SELECT, BILL_READ_PERMS, BILL_SELECT, canManageBills, type BillLine, type BillRow } from "../../shared";
 import { BillEditor } from "../bill-editor";
 import { loadBillEditorData } from "../editor-data";
+import { DocPaymentsCard } from "../../doc-payments-card";
+import { canManagePayments, canReadPayments, type DocPayments } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import type { Metadata } from "next";
@@ -26,7 +28,10 @@ export default async function FacturaPage({ params }: { params: Promise<{ id: st
     supabase.rpc("crm_people"),
   ]);
   if (!bill.data) notFound();
+  const b = bill.data as unknown as BillRow;
+  const payments = canReadPayments(user.permissions) && b.status === "abierta" ? ((await supabase.rpc("erp_doc_payments", { p_doc_type: "gasto", p_doc: id })).data as DocPayments | null) : null;
   return (
+    <div className="space-y-5">
     <BillEditor
       key={(bill.data as unknown as BillRow).updated_at}
       bill={bill.data as unknown as BillRow}
@@ -36,5 +41,7 @@ export default async function FacturaPage({ params }: { params: Promise<{ id: st
       presetSipl={null}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
     />
+    {payments && <DocPaymentsCard docType="gasto" docId={id} data={payments} canManage={canManagePayments(user.permissions)} />}
+    </div>
   );
 }

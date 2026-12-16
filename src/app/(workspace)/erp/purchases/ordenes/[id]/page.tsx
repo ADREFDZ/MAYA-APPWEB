@@ -5,6 +5,7 @@ import { PO_LINE_SELECT, PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type 
 import { loadEditorData } from "../editor-data";
 import { PoEditor } from "../po-editor";
 import { PoView, type LineProgress } from "./po-view";
+import { PAYMENT_SELECT, canManagePayments, canReadPayments, type PaymentRow } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import type { Metadata } from "next";
@@ -65,8 +66,11 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
     if (l.supplier_invoices.status === "recibida") x.received += recByLine.get(l.id) ?? Number(l.billed_qty);
   }
 
+  const advances = canReadPayments(p) ? (((await supabase.from("supplier_payments").select(PAYMENT_SELECT).eq("po_id", id).order("paid_on")).data ?? []) as unknown as PaymentRow[]) : null;
   return (
     <PoView
+      advances={advances}
+      canPay={canManagePayments(p)}
       po={row}
       lines={poLines}
       progress={progress}

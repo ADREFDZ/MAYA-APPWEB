@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Dialog, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { BackLink } from "@/components/layout/back-link";
 import { formatQty } from "@/lib/erp/inventory";
@@ -14,6 +14,7 @@ import {
   approverName, fmtDate, supplierName, type PoLine, type PoRow,
 } from "../../shared";
 import { reqLabel } from "../po-editor";
+import { paymentTotals, type PaymentRow } from "../../../accounting/pagos-proveedores/shared";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
@@ -24,8 +25,9 @@ export type LineProgress = { billed: number; received: number };
 const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /** Orden de compra emitida: renglones con su avance, sus SIPL y las acciones de Compras (nueva SIPL, cerrar, cancelar). */
-export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts }: {
+export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts, advances = null, canPay = false }: {
   po: PoRow; lines: PoLine[]; progress: Record<string, LineProgress>; people: Record<string, string>; userId: string; canEdit: boolean; canApprove: boolean; showCosts: boolean;
+  advances?: PaymentRow[] | null; canPay?: boolean;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
@@ -43,7 +45,8 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
   useRealtime<Record<string, unknown>>(
     ["erp:purchasing:all"],
     ({ table, record }) => {
-      const mine = (table === "purchase_orders" && record?.id === po.id) || (table === "supplier_invoices" && record?.po_id === po.id);
+      if (table === "supplier_payment_applications") return void router.refresh(); // el saldo de los anticipos, sin aviso
+      const mine = (table === "purchase_orders" && record?.id === po.id) || ((table === "supplier_invoices" || table === "supplier_payments") && record?.po_id === po.id);
       if (!mine) return;
       if (Date.now() - own.current > 4000) setStale(true);
       router.refresh();
@@ -151,6 +154,8 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
           )}
         </table>
       </section>
+
+      {advances && po.status !== "borrador" && po.status !== "por_autorizar" && po.status !== "cancelada" && <AdvancesCard po={po} payments={advances} canPay={canPay} />}
 
       {/* SIPL */}
       <section className="space-y-2">
@@ -338,6 +343,57 @@ function ApprovalCard({ po, requestedBy, showCosts, canApprove, canEdit, pending
         </div>
       </div>
       {!canApprove && <p className="text-xs text-(--ink-muted)">{tr("Mientras espera no se edita. Si hay que corregirla, regrésala a borrador.")}</p>}
+    </section>
+  );
+}
+
+/** Anticipos al proveedor ligados a esta OC: anticipado, aplicado a sus facturas y por aplicar. */
+function AdvancesCard({ po, payments, canPay }: { po: PoRow; payments: PaymentRow[]; canPay: boolean }) {
+  const tr = useTr(ERP_PURCHASES);
+  const live = payments.filter((p) => p.status === "registrado");
+  const byCur = new Map<string, { paid: number; applied: number; pending: number }>();
+  for (const p of live) {
+    const t = paymentTotals(p);
+    const x = byCur.get(p.currency_code) ?? { paid: 0, applied: 0, pending: 0 };
+    byCur.set(p.currency_code, { paid: x.paid + Number(p.amount), applied: x.applied + t.applied, pending: x.pending + t.unapplied });
+  }
+  return (
+    <section className="space-y-3 rounded-2xl border border-(--border-card) p-4 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-(--ink)">{tr("Anticipos al proveedor")}</h2>
+          <p className="mt-1 text-xs text-(--ink-muted)">{tr("Se registra el pago hecho en el banco y se aplica cuando llega la factura del proveedor (SIPL).")}</p>
+        </div>
+        {canPay && (po.status === "emitida" || po.status === "parcial") && (
+          <ButtonLink size="sm" variant="secondary" href={`/erp/accounting/pagos-proveedores/nuevo?proveedor=${po.supplier_id}&oc=${po.id}`}>{tr("+ Registrar anticipo")}</ButtonLink>
+        )}
+      </div>
+      {live.length ? (
+        <>
+          <ul className="divide-y divide-(--border-card) rounded-xl border border-(--border-card)">
+            {live.map((p) => {
+              const t = paymentTotals(p);
+              return (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-xs">
+                  <span><Link href={`/erp/accounting/pagos-proveedores/${p.id}`} className="font-mono font-semibold hover:underline">{p.folio}</Link> · {fmtDate(p.paid_on)} · {p.bank_accounts?.bank_name ?? ""}{p.reference ? ` · ${p.reference}` : ""}</span>
+                  <span className="tabular-nums">{money(p.amount, p.currency_code)}{t.unapplied > 0 && <span className="ml-2 text-warning">{tr("por aplicar")} {money(t.unapplied, p.currency_code)}</span>}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+            {[...byCur.entries()].map(([c, v]) => (
+              <div key={c} className="flex gap-4">
+                <span>{tr("Anticipado")} <b className="tabular-nums">{money(v.paid, c)}</b></span>
+                <span>{tr("Aplicado")} <b className="tabular-nums">{money(v.applied, c)}</b></span>
+                <span>{tr("Por aplicar")} <b className={`tabular-nums ${v.pending > 0 ? "text-warning" : ""}`}>{money(v.pending, c)}</b></span>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : (
+        <p className="text-xs text-(--ink-muted)">{tr("Sin anticipos.")}</p>
+      )}
     </section>
   );
 }
