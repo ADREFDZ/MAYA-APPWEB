@@ -1,0 +1,154 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { cn } from "@/components/ui";
+import { activeHref, erpMenu, flatMenu, type NavLink, type NavSection } from "@/config/nav-model";
+import { activeSection } from "@/config/sps-nav";
+import { findScreen, isTabActive } from "@/config/erp-screens";
+import { rememberSection, rememberedSection } from "@/lib/nav-history";
+import type { NavItem, SpaceKey } from "@/config/navigation";
+import { pick, t, type Locale } from "@/lib/i18n";
+import { Icon } from "./icons";
+
+type Access = { has: (p?: string | string[]) => boolean; allowItem: (i: NavItem) => boolean };
+
+const rowCls = (active: boolean) =>
+  cn(
+    "relative flex min-h-9 items-center gap-2.5 rounded-[10px] px-3 py-1.5 text-sm transition-colors",
+    active ? "bg-white font-medium text-(--ink) shadow-(--shadow-card)" : "text-(--ink-muted) hover:bg-white/70 hover:text-(--ink)",
+  );
+
+/**
+ * Menú de la sección (rediseño, ADR-082): siempre visible y con la misma forma en todos los espacios.
+ * CRM, WhatsApp y Administración: lista plana. ERP: sus ocho secciones (como SPS); la sección actual abierta
+ * con sus grupos y, bajo la pantalla actual, sus pestañas.
+ */
+export function SectionNav({ space, access, locale, title, onNavigate }: { space: SpaceKey; access: Access; locale: Locale; title: string; onNavigate?: () => void }) {
+  return (
+    <div className="flex h-full flex-col">
+      <p className="truncate px-3 pb-3 pt-1 text-base font-medium text-(--ink)">{title}</p>
+      <nav aria-label={title} data-section-nav className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1 pb-4">
+        {space === "erp" ? <ErpNav access={access} locale={locale} onNavigate={onNavigate} /> : <FlatNav space={space} access={access} locale={locale} onNavigate={onNavigate} />}
+      </nav>
+    </div>
+  );
+}
+
+function FlatNav({ space, access, locale, onNavigate }: { space: SpaceKey; access: Access; locale: Locale; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const links = flatMenu(space, access, locale);
+  const active = activeHref(links.map((l) => l.href), pathname, search);
+  return (
+    <>
+      {links.map((l) => (
+        <Link key={l.href} href={l.href} onClick={onNavigate} aria-current={l.href === active ? "page" : undefined} className={rowCls(l.href === active)}>
+          <Icon name={l.icon ?? "leads"} className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{l.label}</span>
+        </Link>
+      ))}
+    </>
+  );
+}
+
+function ErpNav({ access, locale, onNavigate }: { access: Access; locale: Locale; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const sections = erpMenu(access, locale);
+  const [preferred, setPreferred] = useState<string | null>(null);
+  useEffect(() => {
+    const own = sections.find((s) => pathname === s.href);
+    if (own) rememberSection(own.key);
+    setPreferred(rememberedSection());
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const current = activeSection(pathname, preferred)?.key;
+  const [open, setOpen] = useState<Set<string>>(new Set(current ? [current] : []));
+  // Al cambiar de sección se abre solo la nueva (acordeón) y la pantalla actual queda a la vista.
+  useEffect(() => {
+    if (current) setOpen(new Set([current]));
+  }, [current]);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-section-nav] [aria-current='page']")?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(id);
+  }, [pathname, current]);
+  const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+
+  return (
+    <>
+      <Link href="/erp" onClick={onNavigate} aria-current={pathname === "/erp" ? "page" : undefined} className={rowCls(pathname === "/erp")}>
+        <Icon name="erp" className="size-4 shrink-0" />
+        <span className="flex-1">{locale === "en" ? "ERP Home" : "Inicio del ERP"}</span>
+      </Link>
+      {sections.map((s) => (
+        <SectionBlock key={s.key} section={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} locale={locale} onNavigate={onNavigate} />
+      ))}
+    </>
+  );
+}
+
+function SectionBlock({ section, isCurrent, open, onToggle, pathname, search, locale, onNavigate }: {
+  section: NavSection; isCurrent: boolean; open: boolean; onToggle: () => void; pathname: string; search: URLSearchParams; locale: Locale; onNavigate?: () => void;
+}) {
+  const links = section.groups.flatMap((g) => g.links);
+  const active = isCurrent ? activeHref(links.map((l) => l.href), pathname, search) : undefined;
+  const screen = isCurrent ? findScreen(pathname) : undefined;
+  const tabs = (screen?.tabs ?? []).filter((t) => t.href && !links.some((l) => l.href === t.href));
+  return (
+    <div className="pt-1">
+      <div className="flex items-center">
+        <Link
+          href={section.href}
+          onClick={onNavigate}
+          aria-current={pathname === section.href ? "page" : undefined}
+          className={cn(rowCls(pathname === section.href), "flex-1", isCurrent && pathname !== section.href && "text-(--ink)")}
+        >
+          <Icon name={section.icon ?? "lists"} className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{section.label}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={open ? t(locale, "hideMenu") : t(locale, "showMenu")}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-white hover:text-(--ink)"
+        >
+          <Icon name="chevron" className={cn("size-3.5 transition-transform duration-200", open ? "" : "-rotate-90")} />
+        </button>
+      </div>
+      {open && (
+        <div className="ml-[22px] mt-0.5 space-y-0.5 border-l border-(--border-card) pl-2" style={{ animation: "maya-fade-up 180ms ease-out" }}>
+          {section.groups.map((g, gi) => (
+            <div key={`${section.key}-${gi}`}>
+              {section.groups.length > 1 && g.title && <p className="px-3 pb-1 pt-2 text-xs text-(--ink-muted)">{g.title}</p>}
+              {g.links.map((l: NavLink) => {
+                const on = l.href === active;
+                return (
+                  <div key={`${section.key}-${l.href}`}>
+                    <Link href={l.href} onClick={onNavigate} aria-current={on ? "page" : undefined} className={rowCls(on)}>
+                      <span className="min-w-0 flex-1 leading-snug">{l.label}</span>
+                      {l.crm && <span className="shrink-0 rounded-full bg-(--surface-subtle) px-1.5 text-xs text-(--ink-muted)">CRM</span>}
+                    </Link>
+                    {on && tabs.length > 0 && (
+                      <div className="ml-3 space-y-0.5 py-0.5">
+                        {tabs.map((tab) => {
+                          const tOn = screen ? isTabActive(screen, tab, pathname, search) : false;
+                          return (
+                            <Link key={tab.href} href={tab.href!} onClick={onNavigate} aria-current={tOn ? "page" : undefined} className={cn("block rounded-[10px] px-3 py-1 text-table leading-snug", tOn ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}>
+                              {pick(tab, locale)}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -36,7 +36,7 @@
 
 - Suavizar o endurecer toda la app: radios y sombras en `globals.css` (`@theme`).
 - Nuevo componente: `src/components/ui/` + export en `index.ts` + ejemplo en `/estilos`.
-- Nuevo módulo en el menú (escritorio y móvil): `src/config/navigation.ts` con `ready: true` y, si aplica, `mobileLabel`.
+- Nuevo módulo en el menú (escritorio y móvil): `src/config/navigation.ts` (CRM, WhatsApp, Admin) o `src/config/sps-nav.ts` (ERP). El menú, las migas de pan y el buscador salen de `src/config/nav-model.ts` (ADR-082). Una pantalla de detalle pone su nombre en las migas con `<PageCrumb label="Pedido 1543" />`.
 - Detección de dispositivo: `getDeviceType()` (servidor, `src/lib/device.ts`) o `useDevice()` (cliente, `src/lib/hooks/use-device.ts`). Para mostrar/ocultar por tamaño, preferir clases responsivas (`md:hidden`).
 
 ## 5. Graphik

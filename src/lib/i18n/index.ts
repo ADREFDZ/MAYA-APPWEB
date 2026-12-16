@@ -91,6 +91,13 @@ export const COMMON = defineDict({
   viewProgress: { es: "Ver avance", en: "View progress" },
   crmShortcut: { es: "Se abre en el CRM", en: "Opens in the CRM" },
   noAccess: { es: "Tu rol aún no tiene accesos en este menú.", en: "Your role has no shortcuts in this menu yet." },
+  search: { es: "Buscar", en: "Search" },
+  searchPlaceholder: { es: "Buscar pantalla…", en: "Search screens…" },
+  searchScreens: { es: "Pantallas", en: "Screens" },
+  noResults: { es: "Nada coincide. Prueba con otra palabra.", en: "Nothing matches. Try another word." },
+  searchKeys: { es: "↑↓ para moverte · Enter para abrir · Esc para cerrar", en: "↑↓ to move · Enter to open · Esc to close" },
+  menu: { es: "Menú", en: "Menu" },
+  breadcrumb: { es: "Ruta", en: "Breadcrumb" },
 });
 
 export type DictKey = keyof typeof COMMON;

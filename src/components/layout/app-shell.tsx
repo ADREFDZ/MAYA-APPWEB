@@ -2,20 +2,23 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { findScreen } from "@/config/erp-screens";
 import { trackVisit } from "@/lib/nav-history";
 import { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { MayaLogo, Tooltip, cn } from "@/components/ui";
 import { Popover, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { Avatar } from "@/components/ui/display";
-import { SPACES, activeSpace, spaceAccess, type Space, type SpaceKey } from "@/config/navigation";
+import { SPACES, activeSpace, spaceAccess, type SpaceKey } from "@/config/navigation";
+import { destinations } from "@/config/nav-model";
 import { SPRING } from "@/lib/motion";
 import { Icon } from "./icons";
 import { LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
 import { setLanguage } from "@/lib/i18n/actions";
 import { hideLanguageCurtain, showLanguageCurtain } from "./language-curtain";
 import { useToast } from "@/components/ui/toast";
-import { ErpSidebar, ErpTopMenu, SpaceSidebar } from "./nav-links";
+import { SectionNav } from "./section-nav";
+import { Breadcrumbs } from "./breadcrumbs";
+import { CommandPalette, openSearch } from "./command-palette";
+import { Drawer } from "@/components/ui/overlay";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
 import type { NotificationSettings } from "@/lib/notifications/events";
 
@@ -24,9 +27,9 @@ export type ShellUser = { id?: string; name: string; email: string; roles: strin
 const SIDEBAR_KEY = "maya.sidebar.collapsed";
 
 /**
- * Estructura de la app (distribución tipo Monday, colores MAYA):
- * barra superior · riel de espacios (Inicio, CRM, ERP, Administración) · menú del espacio plegable · área de trabajo.
- * Cada persona solo ve los espacios y páginas de sus permisos.
+ * Estructura de la app (rediseño, ADR-082): riel de espacios (logo, Inicio, CRM, WhatsApp, ERP, Admin, cuenta) ·
+ * menú de la sección siempre visible (plegable) · barra con migas de pan, búsqueda (Ctrl K) y avisos · pantalla.
+ * En celular: barra inferior con los espacios y el menú de la sección en un panel. Cada quien ve solo lo de sus permisos.
  */
 export function AppShell({
   user,
@@ -48,11 +51,18 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const perms = useMemo(() => new Set(permissions), [permissions]);
-  const access = useMemo(() => spaceAccess(perms), [perms]);
+  const access = useMemo(() => {
+    const a = spaceAccess(perms);
+    // El administrador de sistema ve todos los menús (como antes en el ERP).
+    const sys = perms.has("admin.users.manage");
+    return { ...a, has: (p?: string | string[]) => sys || a.has(p) };
+  }, [perms]);
   const current = activeSpace(pathname);
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
   // Historial dentro de la app: «Volver» regresa a donde venía la persona.
   useEffect(() => trackVisit(pathname), [pathname]);
+  useEffect(() => setMobileMenu(false), [pathname]);
 
   useEffect(() => {
     try {
@@ -68,114 +78,127 @@ export function AppShell({
     });
   }
 
-  const spaces = SPACES.filter((s) => s.key === "inicio" || (s.key === "crm" ? access.crm : s.key === "whatsapp" ? access.whatsapp : s.key === "erp" ? access.erp : false));
-  const space = SPACES.find((s) => s.key === current);
-  // En el ERP el menú lateral solo aparece en pantallas con pestañas (Productos, Inventario…), con esas pestañas.
-  const screen = current === "erp" ? findScreen(pathname) : undefined;
-  const showSidebar = current === "erp" ? Boolean(screen) : Boolean(space && space.items.length);
-  const firstHref = (s: Space) => (s.key === "inicio" ? "/" : (s.items.find((i) => i.ready && access.allowItem(i))?.href ?? s.items[0]?.href ?? "/"));
+  const rail = [
+    ...SPACES.filter((s) => s.key === "inicio" || (s.key === "crm" ? access.crm : s.key === "whatsapp" ? access.whatsapp : s.key === "erp" ? access.erp : false)).map((s) => ({
+      key: s.key,
+      icon: s.icon,
+      label: s.key === "inicio" ? t(locale, "home") : s.label,
+      href: s.key === "inicio" ? "/" : s.key === "erp" ? "/erp" : (s.items.find((i) => i.ready && access.allowItem(i))?.href ?? "/"),
+    })),
+    ...(access.admin ? [{ key: "admin" as SpaceKey, icon: "admin" as const, label: locale === "en" ? "Admin" : "Admin", href: "/admin" }] : []),
+  ];
+  const sectionTitle = current === "admin" ? t(locale, "admin") : current === "inicio" ? "" : ((locale === "en" ? SPACES.find((s) => s.key === current)?.titleEn : undefined) ?? SPACES.find((s) => s.key === current)?.title ?? "");
+  const showSidebar = current !== "inicio";
+  const dests = useMemo(() => destinations({ crm: access.crm, whatsapp: access.whatsapp, erp: access.erp, admin: access.admin }, access, locale), [access, locale]);
 
   return (
-    <div className="flex h-dvh flex-col bg-(--surface-canvas)">
-      {/* Barra superior */}
-      <header className="flex h-14 shrink-0 items-center gap-3 px-3 sm:px-4">
-        <Link href="/" aria-label="Inicio" className="flex items-center gap-3 rounded-full px-1 py-1">
-          <MayaLogo tone="dark" className="w-[84px]" />
+    <div className="flex h-dvh bg-(--surface-canvas)">
+      {/* Riel de espacios: logo, espacios y la cuenta abajo */}
+      <nav aria-label={locale === "en" ? "Spaces" : "Espacios"} className="hidden w-[76px] shrink-0 flex-col items-center gap-1 pb-4 pt-4 md:flex">
+        <Link href="/" aria-label={t(locale, "home")} className="mb-4 rounded-full px-1 py-1">
+          <MayaLogo tone="dark" className="w-[46px]" />
         </Link>
-        {current === "erp" && <ErpTopMenu locale={locale} />}
-        <div className="ml-auto flex items-center gap-1">
-          <NotificationsBell items={notifications} names={names} userId={user.id} sound={sound} />
-          {access.admin && (
-            <Tooltip content={t(locale, "admin")} side="bottom">
-              <Link
-                href="/admin"
-                aria-label={t(locale, "admin")}
-                aria-current={current === "admin" ? "page" : undefined}
-                className={cn(
-                  "flex size-9 items-center justify-center rounded-full transition-colors",
-                  current === "admin" ? "bg-white text-(--ink) shadow-sm" : "text-(--ink-muted) hover:bg-white hover:text-(--ink)",
-                )}
-              >
-                <Icon name="admin" />
-              </Link>
-            </Tooltip>
-          )}
-          <span className="mx-1.5 h-6 w-px bg-(--border-card)" aria-hidden />
+        {rail.map((r) => (
+          <RailItem key={r.key} icon={r.icon} label={r.label} href={r.href} active={current === r.key} />
+        ))}
+        <div className="mt-auto">
           <ProfileMenu user={user} locale={locale} />
         </div>
-      </header>
+      </nav>
 
-      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2 md:pl-0">
-        {/* Riel de espacios */}
-        <nav aria-label="Espacios" className="hidden w-[72px] shrink-0 flex-col items-center gap-1 pt-1 md:flex">
-          {spaces.map((s) => (
-            <RailItem key={s.key} space={s} label={s.key === "inicio" ? t(locale, "home") : s.label} href={firstHref(s)} active={current === s.key} />
-          ))}
-        </nav>
-
-        {/* Menú del espacio */}
-        {showSidebar && space && (
+      {/* Menú de la sección: siempre visible (se puede plegar) */}
+      {showSidebar && (
+        <div
+          className="relative hidden shrink-0 md:block"
+          style={{ width: collapsed ? 0 : 248, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
+        >
           <div
-            className="relative hidden shrink-0 md:block"
-            style={{ width: collapsed ? 0 : 240, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
+            className="h-full w-[248px] overflow-hidden border-r border-(--border-card) px-3 pt-4"
+            style={{ opacity: collapsed ? 0 : 1, transform: collapsed ? "translateX(-12px)" : "none", transition: `opacity 160ms ease, transform ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
+            aria-hidden={collapsed}
+            inert={collapsed}
           >
-            <div
-              className="h-full w-60 overflow-hidden rounded-2xl border border-(--border-card) bg-white shadow-sm"
-              style={{ opacity: collapsed ? 0 : 1, transform: collapsed ? "translateX(-12px)" : "none", transition: `opacity 160ms ease, transform ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
-              aria-hidden={collapsed}
-              inert={collapsed}
-            >
-              {current === "erp" && screen ? (
-                <Suspense fallback={null}>
-                  <ErpSidebar screen={screen} locale={locale} can={(p) => permissions.includes("admin.users.manage") || access.has(p)} onCollapse={toggleSidebar} />
-                </Suspense>
-              ) : (
-                <SpaceSidebar space={space} locale={locale} allowItem={access.allowItem} onCollapse={toggleSidebar} />
-              )}
-            </div>
-            {collapsed && (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                aria-label={t(locale, "showMenu")}
-                className="absolute left-0 top-4 z-10 flex size-7 -translate-x-1/2 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink-muted) shadow-sm hover:text-(--ink)"
-              >
-                <Icon name="collapse" className="size-3.5 rotate-180" />
-              </button>
-            )}
+            <Suspense fallback={null}>
+              <SectionNav space={current} access={access} locale={locale} title={sectionTitle} />
+            </Suspense>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? t(locale, "showMenu") : t(locale, "hideMenu")}
+            title={collapsed ? t(locale, "showMenu") : t(locale, "hideMenu")}
+            className="absolute right-0 top-5 z-10 flex size-7 translate-x-1/2 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink-muted) shadow-sm hover:text-(--ink)"
+          >
+            <Icon name="collapse" className={cn("size-3.5", collapsed && "rotate-180")} />
+          </button>
+        </div>
+      )}
 
-        {/* Área de trabajo */}
-        <main className="min-w-0 flex-1 overflow-y-auto rounded-2xl border border-(--border-card) bg-white shadow-sm">
+      {/* Columna de trabajo: barra con migas de pan, búsqueda y avisos; luego la pantalla */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5 md:pl-7">
+          {showSidebar && (
+            <button type="button" onClick={() => setMobileMenu(true)} aria-label={t(locale, "menu")} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-(--ink) shadow-sm md:hidden">
+              <Icon name="lists" className="size-[18px]" />
+            </button>
+          )}
+          <Link href="/" aria-label={t(locale, "home")} className={cn("shrink-0 md:hidden", showSidebar && "hidden")}>
+            <MayaLogo tone="dark" className="w-[76px]" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <Suspense fallback={null}>
+              <Breadcrumbs space={current} access={access} locale={locale} />
+            </Suspense>
+          </div>
+          <button
+            type="button"
+            onClick={openSearch}
+            className="hidden h-9 w-[300px] shrink items-center gap-2 rounded-full bg-white px-3.5 text-table text-(--ink-muted) shadow-sm transition-colors hover:text-(--ink) lg:flex"
+          >
+            <Icon name="search" className="size-4 shrink-0" />
+            <span className="flex-1 truncate text-left">{t(locale, "searchPlaceholder")}</span>
+            <kbd className="rounded-md bg-(--surface-subtle) px-1.5 text-xs">Ctrl K</kbd>
+          </button>
+          <button type="button" onClick={openSearch} aria-label={t(locale, "search")} className="flex size-9 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-white hover:text-(--ink) lg:hidden">
+            <Icon name="search" className="size-[18px]" />
+          </button>
+          <NotificationsBell items={notifications} names={names} userId={user.id} sound={sound} />
+          <div className="md:hidden">
+            <ProfileMenu user={user} locale={locale} />
+          </div>
+        </header>
+
+        <main className="mx-2 mb-2 min-w-0 flex-1 overflow-y-auto rounded-[20px] border border-(--border-card) bg-white shadow-sm md:ml-3">
           <div className="mx-auto max-w-[1600px] px-4 pb-28 pt-5 sm:px-6 md:pb-8">{children}</div>
         </main>
       </div>
 
-      <MobileBar spaces={spaces} space={space} current={current} locale={locale} allowItem={access.allowItem} />
+      <CommandPalette destinations={dests} locale={locale} />
+      <Drawer open={mobileMenu} onClose={() => setMobileMenu(false)} side="left" width="max-w-[300px]" label={sectionTitle || t(locale, "menu")}
+        header={<div className="flex items-center justify-between px-4 pb-1 pt-4"><MayaLogo tone="dark" className="w-[70px]" /><button type="button" onClick={() => setMobileMenu(false)} aria-label={t(locale, "hideMenu")} className="flex size-8 items-center justify-center rounded-full text-(--ink-muted)"><Icon name="collapse" className="size-4" /></button></div>}>
+        <div className="h-full bg-(--surface-canvas) px-3 pt-3">
+          <Suspense fallback={null}>
+            <SectionNav space={current} access={access} locale={locale} title={sectionTitle} onNavigate={() => setMobileMenu(false)} />
+          </Suspense>
+        </div>
+      </Drawer>
+      <MobileBar items={rail} current={current} locale={locale} />
     </div>
   );
 }
 
-function RailItem({ space, label, href, active }: { space: Space; label: string; href: string; active: boolean }) {
+function RailItem({ icon, label, href, active }: { icon: Parameters<typeof Icon>[0]["name"]; label: string; href: string; active: boolean }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-xs font-medium transition-colors",
-        active ? "text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)",
+        "flex w-[60px] flex-col items-center gap-1 rounded-[14px] py-2 text-xs transition-colors",
+        active ? "bg-(--maya-neutral-black) font-medium !text-white shadow-sm" : "text-(--ink-muted) hover:bg-white hover:text-(--ink)",
       )}
+      style={{ transitionTimingFunction: SPRING.snappy.ease }}
     >
-      <span
-        className={cn(
-          "flex size-10 items-center justify-center rounded-xl transition-all duration-200",
-          active ? "bg-(--maya-neutral-black) !text-white shadow-sm" : "group-hover:bg-white group-hover:shadow-sm",
-        )}
-        style={{ transitionTimingFunction: SPRING.snappy.ease }}
-      >
-        <Icon name={space.icon} />
-      </span>
+      <Icon name={icon} />
       {label}
     </Link>
   );
@@ -263,21 +286,13 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
   );
 }
 
-/** Celular: barra inferior con las páginas del espacio actual y un selector de espacio. */
-function MobileBar({ spaces, space, current, locale, allowItem }: { spaces: Space[]; space?: Space; current: SpaceKey; locale: Locale; allowItem: (i: Space["items"][number]) => boolean }) {
-  const en = locale === "en";
-  const pathname = usePathname();
-  const items = (space?.items ?? []).filter((i) => i.ready && allowItem(i)).slice(0, 4);
+/** Celular: barra inferior con los espacios; el menú de la sección se abre con el botón de la barra superior. */
+function MobileBar({ items, current, locale }: { items: { key: SpaceKey; icon: Parameters<typeof Icon>[0]["name"]; label: string; href: string }[]; current: SpaceKey; locale: Locale }) {
   return (
-    <nav aria-label={en ? "Navigation" : "Navegación"} className="fixed inset-x-3 bottom-3 z-50 flex h-16 items-center justify-around gap-1 rounded-3xl border border-(--border-card) bg-white/95 px-2 shadow-(--shadow-floating) backdrop-blur-md md:hidden">
-      {items.length === 0
-        ? spaces.map((s) => (
-            <MobileLink key={s.key} href={s.key === "inicio" ? "/" : (s.items.find((i) => i.ready)?.href ?? "/")} active={current === s.key} icon={s.icon} label={s.key === "inicio" ? t(locale, "home") : s.label} />
-          ))
-        : [
-            <MobileLink key="inicio" href="/" active={false} icon="home" label={t(locale, "home")} />,
-            ...items.map((i) => <MobileLink key={i.href} href={i.href} active={pathname.startsWith(i.href)} icon={i.icon ?? "leads"} label={en ? (i.labelEn ?? i.mobileLabel ?? i.label) : (i.mobileLabel ?? i.label)} />),
-          ]}
+    <nav aria-label={locale === "en" ? "Spaces" : "Espacios"} className="fixed inset-x-3 bottom-3 z-50 flex h-16 items-center justify-around gap-1 rounded-3xl border border-(--border-card) bg-white/95 px-2 shadow-(--shadow-floating) backdrop-blur-md md:hidden">
+      {items.map((s) => (
+        <MobileLink key={s.key} href={s.href} active={current === s.key} icon={s.icon} label={s.label} />
+      ))}
     </nav>
   );
 }
