@@ -7,13 +7,13 @@ import { Alert, Badge, Button, Card, Checkbox, Combobox, Dialog, Field, Input, S
 import { BackLink } from "@/components/layout/back-link";
 import { money } from "../../sales/shared";
 import { cancelBill, saveBill } from "../actions";
-import { fmtDate, today, type BillLine, type BillRow } from "../shared";
+import { ALLOCATION_LABEL, fmtDate, today, type BillLine, type BillRow } from "../shared";
 import type { BillEditorData } from "./editor-data";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
-type LineForm = { account_name: string; service: string; description: string; qty: string; unit_code: string; unit_price: string; taxable: boolean };
-const emptyLine = (): LineForm => ({ account_name: "", service: "", description: "", qty: "1", unit_code: "", unit_price: "", taxable: true });
+type LineForm = { expense_type_code: string; account_name: string; service: string; description: string; qty: string; unit_code: string; unit_price: string; taxable: boolean };
+const emptyLine = (): LineForm => ({ expense_type_code: "", account_name: "", service: "", description: "", qty: "1", unit_code: "", unit_price: "", taxable: true });
 const n = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /**
@@ -49,7 +49,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
   }));
   const [rows, setRows] = useState<LineForm[]>(() =>
     lines.length
-      ? lines.map((l) => ({ account_name: l.account_name ?? "", service: l.service ?? "", description: l.description ?? "", qty: String(l.qty), unit_code: l.unit_code ?? "", unit_price: String(l.unit_price), taxable: l.taxable }))
+      ? lines.map((l) => ({ expense_type_code: l.expense_type_code ?? "", account_name: l.account_name ?? "", service: l.service ?? "", description: l.description ?? "", qty: String(l.qty), unit_code: l.unit_code ?? "", unit_price: String(l.unit_price), taxable: l.taxable }))
       : [emptyLine(), emptyLine(), emptyLine()],
   );
   const [cancelling, setCancelling] = useState(false);
@@ -80,6 +80,22 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
     return { sub, tax, total: sub + tax };
   }, [used, taxRate]);
   const rate = f.currency_code === "MXN" ? 1 : n(f.exchange_rate);
+  // Tipos de gasto: lo que va al costo por m², por valor (arancel) y lo que se acredita (IVA de importación).
+  const typeOf = (code: string) => data.expenseTypes.find((t) => t.code === code) ?? null;
+  const typed = used.some((r) => r.expense_type_code);
+  const split = useMemo(() => {
+    const amt = (r: LineForm) => Math.round(n(r.qty) * n(r.unit_price) * 100) / 100;
+    let m2 = 0, value = 0, nonCost = 0, untyped = 0;
+    for (const r of used) {
+      const t = typeOf(r.expense_type_code);
+      if (!t) untyped += amt(r);
+      else if (!t.at_cost) nonCost += amt(r);
+      else if (t.allocation === "valor") value += amt(r);
+      else m2 += amt(r);
+    }
+    return { m2, value, nonCost, untyped };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [used, data.expenseTypes]);
   const vendorOpts = data.suppliers.map((s) => ({ value: s.id, label: s.name + (s.kind === "servicios" ? "" : " (inventario)") }));
   const siplLabel = data.sipls.find((s) => s.id === f.sipl_id)?.label;
 
@@ -88,8 +104,8 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
       const r = await saveBill(bill?.id ?? null, {
         ...f,
         exchange_rate: f.currency_code === "MXN" ? 1 : f.exchange_rate,
-        alloc_by_tariff: f.sipl_id ? f.alloc_by_tariff || 0 : 0,
-        lines: used.map((x) => ({ ...x, unit_code: x.unit_code || null })),
+        alloc_by_tariff: f.sipl_id ? (typed ? Math.round(split.value * rate * 100) / 100 : f.alloc_by_tariff || 0) : 0,
+        lines: used.map((x) => ({ ...x, unit_code: x.unit_code || null, expense_type_code: x.expense_type_code || null, taxable: typeOf(x.expense_type_code)?.at_cost === false ? false : x.taxable })),
       });
       if (!r.ok) {
         toast.error(r.error);
@@ -176,8 +192,9 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
           {readOnly ? <p className="text-sm">{siplLabel ?? "—"}</p> : <Combobox label={tr("SIPL")} value={f.sipl_id} onChange={(v) => set("sipl_id", v)} options={data.sipls.map((s) => ({ value: s.id, label: s.label }))} allowClear searchable placeholder={tr("No se aplica a una SIPL")} />}
         </div>
         {f.sipl_id && (
-          <Field label={tr("Parte que se reparte por arancel (MXN)")} htmlFor="b-tariff" hint={tr("Lo demás se reparte por cantidad recibida (lo normal en MAYA).")}>
-            <Input id="b-tariff" inputMode="decimal" value={f.alloc_by_tariff} disabled={readOnly} onChange={(e) => set("alloc_by_tariff", e.target.value)} />
+          <Field label={tr("Parte que se reparte por arancel (MXN)")} htmlFor="b-tariff"
+            hint={typed ? tr("Se calcula con los renglones «por valor» del tipo de gasto.") : tr("Lo demás se reparte por cantidad recibida (lo normal en MAYA).")}>
+            <Input id="b-tariff" inputMode="decimal" value={typed ? String(Math.round(split.value * rate * 100) / 100) : f.alloc_by_tariff} disabled={readOnly || typed} onChange={(e) => set("alloc_by_tariff", e.target.value)} />
           </Field>
         )}
         <div className="flex flex-col justify-end gap-2">
@@ -188,10 +205,12 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
         <Field label={tr("Notas internas")} htmlFor="b-in" className="sm:col-span-2"><Textarea id="b-in" value={f.internal_notes} disabled={readOnly} onChange={(e) => set("internal_notes", e.target.value)} /></Field>
       </Card>
 
-      <section className="overflow-x-auto rounded-2xl border border-(--border-card)">
-        <table className="w-full min-w-[900px] text-xs">
+      <section className="overflow-hidden rounded-2xl border border-(--border-card)">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[1120px] text-xs">
           <thead className="bg-(--surface-subtle) text-(--ink-muted)">
             <tr>
+              <th className="w-64 px-2 py-2 text-left font-medium">{tr("Tipo de gasto")}</th>
               <th className="px-2 py-2 text-left font-medium">{tr("Cuenta")}</th>
               <th className="px-2 py-2 text-left font-medium">{tr("Servicio")}</th>
               <th className="px-2 py-2 text-left font-medium">{tr("Descripción")}</th>
@@ -203,8 +222,19 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
-            {rows.map((r, i) => (
+            {rows.map((r, i) => {
+              const t = typeOf(r.expense_type_code);
+              const nonCost = t?.at_cost === false;
+              return (
               <tr key={i}>
+                <td className="px-2 py-1.5">
+                  <Select aria-label={tr("Tipo de gasto")} value={r.expense_type_code} disabled={readOnly}
+                    onChange={(e) => { const nt = typeOf(e.target.value); setRow(i, { expense_type_code: e.target.value, ...(nt && !nt.at_cost ? { taxable: false } : {}), ...(nt && !r.service ? { service: nt.name } : {}) }); }}>
+                    <option value="">{tr("Sin tipo")}</option>
+                    {data.expenseTypes.filter((x) => x.is_active || x.code === r.expense_type_code).map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+                  </Select>
+                  {t && <span className="mt-1 block text-[11px] text-(--ink-muted)">{t.at_cost ? tr(ALLOCATION_LABEL[t.allocation ?? "m2"]) : tr("No va al costo: se acredita")}</span>}
+                </td>
                 <td className="px-2 py-1.5"><Input aria-label={tr("Cuenta")} list="bill-accounts" value={r.account_name} disabled={readOnly} onChange={(e) => setRow(i, { account_name: e.target.value })} /></td>
                 <td className="px-2 py-1.5"><Input aria-label={tr("Servicio")} value={r.service} disabled={readOnly} onChange={(e) => setRow(i, { service: e.target.value })} /></td>
                 <td className="px-2 py-1.5"><Input aria-label={tr("Descripción")} value={r.description} disabled={readOnly} onChange={(e) => setRow(i, { description: e.target.value })} /></td>
@@ -217,11 +247,13 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
                 </td>
                 <td className="px-2 py-1.5"><Input aria-label={tr("Precio")} inputMode="decimal" className="text-right" value={r.unit_price} disabled={readOnly} onChange={(e) => setRow(i, { unit_price: e.target.value })} /></td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{n(r.unit_price) ? money(n(r.qty) * n(r.unit_price), f.currency_code) : ""}</td>
-                <td className="px-2 py-1.5 text-center"><input type="checkbox" aria-label={tr("Lleva IVA")} checked={r.taxable} disabled={readOnly} onChange={(e) => setRow(i, { taxable: e.target.checked })} className="size-4 accent-(--maya-neutral-black)" /></td>
+                <td className="px-2 py-1.5 text-center"><input type="checkbox" aria-label={tr("Lleva IVA")} checked={r.taxable && !nonCost} disabled={readOnly || nonCost} onChange={(e) => setRow(i, { taxable: e.target.checked })} className="size-4 accent-(--maya-neutral-black)" /></td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
+        </div>
         <datalist id="bill-accounts">
           <option value="501.001 - Costo Logístico" />
           <option value="500.002 - Compras de Importación" />
@@ -234,9 +266,16 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
             <dt className="font-semibold">{tr("Total")}</dt><dd className="font-semibold">{money(totals.total, f.currency_code)}</dd>
             {f.currency_code !== "MXN" && rate > 0 && <><dt className="text-(--ink-muted)">{tr("Total en MXN")}</dt><dd>{money(totals.total * rate, "MXN")}</dd></>}
           </dl>
+          {typed && f.sipl_id && (
+            <dl className="grid w-full grid-cols-[auto_auto] gap-x-6 gap-y-1 border-t border-(--border-card) pt-2 text-xs tabular-nums sm:w-auto sm:border-0 sm:pt-0">
+              <dt className="text-(--ink-muted)">{tr("Al costo, por m² recibido")}</dt><dd className="text-right">{money(split.m2 + split.untyped, f.currency_code)}</dd>
+              <dt className="text-(--ink-muted)">{tr("Al costo, por valor (arancel)")}</dt><dd className="text-right">{money(split.value, f.currency_code)}</dd>
+              <dt className="text-(--ink-muted)">{tr("Se acredita (IVA de importación)")}</dt><dd className="text-right">{money(split.nonCost, f.currency_code)}</dd>
+            </dl>
+          )}
         </div>
       </section>
-      <p className="text-xs text-(--ink-muted)">{tr("Al costo aterrizado entra el subtotal sin IVA, en pesos. Los pagos de esta factura llegan con Cuentas por pagar (Fase 4).")}</p>
+      <p className="text-xs text-(--ink-muted)">{tr("Al costo aterrizado entra el subtotal sin IVA, en pesos, menos lo que se acredita (IVA de importación). Los pagos se registran en la tarjeta «Pagos».")}</p>
 
       <Dialog
         open={cancelling}

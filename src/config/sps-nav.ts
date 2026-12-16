@@ -32,7 +32,7 @@ export const SPS_SECTIONS: SpsSection[] = [
           { es: "Reglas de recepción", en: "Receiving Rules", href: "/erp/setup/recepcion", permission: CONFIG },
           { es: "Documentos impresos", en: "Printed Documents", href: "/erp/setup/documentos", permission: CONFIG },
           { es: "Cuentas bancarias", en: "Bank Accounts", href: "/erp/setup/cuentas-bancarias", permission: CONFIG },
-          { es: "Autorización de compras", en: "PO Approval Ranges", href: "/erp/setup/compras", permission: [...CONFIG, "erp.purchasing.approve"] },
+          { es: "Compras: autorización y gastos", en: "Purchasing Setup", href: "/erp/setup/compras", permission: [...CONFIG, "erp.purchasing.approve", "erp.landed_cost.manage"] },
           { es: "Usuarios", en: "User Admin", href: "/erp/setup/usuarios", permission: "admin.users.read" },
           { es: "Roles y permisos", en: "Roles & Permissions", href: "/erp/setup/roles", permission: "admin.users.read" },
           { es: "Herramientas de administración", en: "Admin Tools", href: "/erp/setup/avance", permission: CONFIG },

@@ -285,6 +285,7 @@ const billSchema = z.object({
       unit_code: opt(10),
       unit_price: z.coerce.number({ message: "Precio inválido" }).min(-1_000_000_000).max(1_000_000_000),
       taxable: z.boolean(),
+      expense_type_code: z.preprocess((v) => (v === "" ? null : v ?? null), z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).nullable()),
     }))
     .min(1, "Agrega al menos un renglón")
     .max(60),
@@ -346,4 +347,24 @@ export async function finishReceipt(siplId: string, values: unknown): Promise<Ac
   const { data, error } = await supabase.rpc("erp_sipl_receive_checked", { p_sipl: siplId, p: parsed.data });
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo terminar la recepción.") };
   return { ok: true, data: data as { received: number; ok: number; damaged: number; missing: number } };
+}
+
+// ---------------------------------------------------------------- tipos de gasto de importación
+const typesSchema = z
+  .array(z.object({
+    code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).nullable(),
+    name: z.string().trim().min(2, "Cada tipo necesita nombre").max(80),
+    at_cost: z.boolean(),
+    allocation: z.enum(["m2", "valor"]).nullable(),
+    is_active: z.boolean(),
+  }))
+  .max(40);
+
+export async function saveExpenseTypes(values: unknown): Promise<ActionResult> {
+  const parsed = typesSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los tipos." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_expense_types_save", { p: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudieron guardar los tipos de gasto.") };
+  return { ok: true };
 }

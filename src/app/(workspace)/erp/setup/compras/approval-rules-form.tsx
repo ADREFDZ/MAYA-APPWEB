@@ -30,7 +30,11 @@ export function ApprovalRulesForm({ initial, canEdit }: { initial: ApprovalRule[
     });
   const roleOptions = [["", tr("Compras (sin autorización)")], ...Object.entries(APPROVER_ROLE_LABEL)];
   return (
-    <section className="max-w-3xl space-y-4 rounded-2xl border border-(--border-card) p-5 text-sm">
+    <section className="max-w-4xl space-y-4 rounded-2xl border border-(--border-card) p-5 text-sm">
+      <div>
+        <h2 className="font-semibold text-(--ink)">{tr("Autorización de OC")}</h2>
+        <p className="mt-1 text-xs text-(--ink-muted)">{tr("Quién autoriza cada orden de compra según su total en pesos (las OC en dólares o euros se convierten con su tipo de cambio). Dirección puede autorizar cualquiera.")}</p>
+      </div>
       {!rows.length && <Alert tone="info">{tr("Sin rangos: Gerencia de ventas autoriza todas las OC.")}</Alert>}
       {rows.length > 0 && Number(sorted[0]?.min || 0) > 0 && (
         <Alert tone="info">{tr("Debajo de {amount} las autoriza Gerencia de ventas.", { amount: money(Number(sorted[0].min), "MXN") })}</Alert>

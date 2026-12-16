@@ -29,6 +29,7 @@ export const TITLES = definePhrases({
   "Nuevo pago a proveedor": "New supplier payment",
   "Pago a proveedor": "Supplier payment",
   "Autorización de compras": "PO approvals",
+  "Configuración de compras": "Purchasing setup",
   "Nueva factura de flete": "New freight bill",
   "Nueva cuenta": "New account",
   "Listas del CRM": "CRM lists",

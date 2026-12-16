@@ -287,8 +287,8 @@ export type BillRow = {
   sales_orders: { folio: string } | null;
   warehouses: { code: string } | null;
 };
-export const BILL_LINE_SELECT = "id, bill_id, position, account_name, service, description, qty, unit_code, unit_price, line_total, taxable";
-export type BillLine = { id: string; bill_id: string; position: number; account_name: string | null; service: string | null; description: string | null; qty: number; unit_code: string | null; unit_price: number; line_total: number; taxable: boolean };
+export const BILL_LINE_SELECT = "id, bill_id, position, account_name, service, description, qty, unit_code, unit_price, line_total, taxable, expense_type_code";
+export type BillLine = { id: string; bill_id: string; position: number; account_name: string | null; service: string | null; description: string | null; qty: number; unit_code: string | null; unit_price: number; line_total: number; taxable: boolean; expense_type_code: string | null };
 
 /** Reparto del costo aterrizado de una SIPL (pestaña «Fletes y gastos», como SPS). Importes en MXN. */
 export type LandedData = {
@@ -306,3 +306,7 @@ export const APPROVER_ROLE_LABEL: Record<string, string> = {
   operaciones: "Operaciones",
 };
 export const approverName = (code: string | null) => (code ? (APPROVER_ROLE_LABEL[code] ?? code) : "—");
+
+/** Tipos de gasto de importación (Configuración → Compras). allocation: por m² recibido o por valor (arancel). */
+export type ExpenseType = { code: string; name: string; at_cost: boolean; allocation: "m2" | "valor" | null; is_active: boolean };
+export const ALLOCATION_LABEL = { m2: "Por m² recibido", valor: "Por valor (arancel)" } as const;
