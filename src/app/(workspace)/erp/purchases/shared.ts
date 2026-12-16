@@ -328,6 +328,18 @@ export const DOC_TYPE_SELECT = "code, name, required, has_prices, stage, ai_read
 export const DOC_STAGE_LABEL: Record<DocStage, string> = { antes: "Antes de llegar", recibir: "Al recibir" };
 export type ReadStatus = "no_aplica" | "pendiente" | "leyendo" | "leido" | "error" | "aplicado" | "descartado";
 export type ExtractedField = { value: string | number; page: number | null };
+/** Placa leída del packing list (medidas en cm, espesor en mm). */
+export type PackingSlab = {
+  line_id?: string; material?: string; block?: string; bundle?: string; supplier_ref?: string;
+  length_cm?: number; width_cm?: number; thickness_mm?: number; qty?: number; m2_doc?: number; page?: number;
+};
+/** Renglón de la SIPL al que se reparten las placas leídas. */
+export type PackLine = { id: string; description: string; sku: string | null; unit_code: string | null; billed_qty: number; existing: number };
+const READ_MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const SHEET_MIMES = ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv"];
+/** Igual que private.erp_doc_readable: PDF o foto ≤10 MB; el packing list también Excel/CSV ≤5 MB. */
+export const docReadable = (type: string | null | undefined, mime: string, size: number) =>
+  (READ_MIMES.includes(mime) && size <= 10 * 1024 * 1024) || (type === "packing_list" && SHEET_MIMES.includes(mime) && size <= 5 * 1024 * 1024);
 export type SiplDoc = {
   id: string;
   sipl_id: string;
@@ -341,7 +353,7 @@ export type SiplDoc = {
   read_error: string | null;
   read_started_at: string | null;
   read_cost_usd: number;
-  extraction: { fields: Record<string, ExtractedField>; warnings: string[] } | null;
+  extraction: { kind?: "packing"; fields?: Record<string, ExtractedField>; slabs?: PackingSlab[]; warnings: string[] } | null;
   applied: Record<string, unknown> | null;
   created_at: string;
   created_by: string | null;

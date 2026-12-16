@@ -11,7 +11,8 @@
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
-import { fieldsFor, systemPrompt, toolSchema } from "./fields.ts";
+import * as XLSX from "npm:xlsx@0.18.5";
+import { fieldsFor, packingPrompt, packingRowsToSlabs, packingToolSchema, systemPrompt, toolSchema, type SiplLineCtx } from "./fields.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +37,17 @@ type Start = {
   doc_type_name: string;
   model: string;
   sipl: { folio: string; supplier: string | null; currency: string; invoice_number: string | null; containers: string | null };
+  lines: SiplLineCtx[] | null;
 };
+const SHEET_MIMES = ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv"];
+
+/** Excel o CSV → texto CSV por hoja (Claude no abre Excel). Máximo ~300 mil caracteres. */
+function sheetToText(bytes: Uint8Array, mime: string): string {
+  if (mime === "text/csv") return new TextDecoder().decode(bytes).slice(0, 300_000);
+  const wb = XLSX.read(bytes, { type: "array" });
+  const parts = wb.SheetNames.map((n) => `### Hoja: ${n}\n${XLSX.utils.sheet_to_csv(wb.Sheets[n], { blankrows: false })}`);
+  return parts.join("\n\n").slice(0, 300_000);
+}
 type Usage = { input_tokens?: number; output_tokens?: number };
 
 async function callClaude(apiKey: string, model: string, body: Record<string, unknown>): Promise<{ data: Record<string, unknown>; model: string }> {
@@ -45,7 +56,7 @@ async function callClaude(apiKey: string, model: string, body: Record<string, un
       method: "POST",
       headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ ...body, model: m }),
-      signal: AbortSignal.timeout(100_000),
+      signal: AbortSignal.timeout(140_000),
     });
   let used = model;
   let res = await post(used);
@@ -78,12 +89,12 @@ async function callClaude(apiKey: string, model: string, body: Record<string, un
 }
 
 /** Último recurso: un objeto JSON {fields, warnings} escrito como texto. */
-function jsonFromText(t: string): Record<string, unknown> | null {
+function jsonFromText(t: string, key = "fields"): Record<string, unknown> | null {
   const a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a < 0 || b <= a) return null;
   try {
     const j = JSON.parse(t.slice(a, b + 1));
-    return j && typeof j === "object" && "fields" in j ? j : null;
+    return j && typeof j === "object" && key in j ? j : null;
   } catch {
     return null;
   }
@@ -119,27 +130,43 @@ Deno.serve(async (req) => {
     // 2) El archivo (privado).
     const file = await admin.storage.from("embarques").download(s.path);
     if (file.error || !file.data) throw new ReadError("No se encontró el archivo.", 404);
-    const b64 = encodeBase64(new Uint8Array(await file.data.arrayBuffer()));
-    const block = s.mime === "application/pdf"
-      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } }
-      : { type: "image", source: { type: "base64", media_type: s.mime, data: b64 } };
+    const bytes = new Uint8Array(await file.data.arrayBuffer());
+    const isSheet = SHEET_MIMES.includes(s.mime);
+    const block = isSheet
+      ? { type: "text", text: `Contenido del archivo (CSV):\n${sheetToText(bytes, s.mime)}` }
+      : s.mime === "application/pdf"
+        ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: encodeBase64(bytes) } }
+        : { type: "image", source: { type: "base64", media_type: s.mime, data: encodeBase64(bytes) } };
 
-    // 3) Lectura con salida estructurada.
-    const keys = fieldsFor(s.doc_type);
-    const r = await callClaude(apiKey, s.model, {
-      max_tokens: 1500,
-      system: systemPrompt(s.doc_type_name, s.sipl),
-      // tool_choice «auto»: algunos modelos no aceptan forzar la herramienta. Si contesta en texto, se toma el JSON.
-      tools: [toolSchema(keys)],
-      tool_choice: { type: "auto" },
-      messages: [{ role: "user", content: [block, { type: "text", text: "Lee el documento y registra los datos llamando la herramienta registrar_datos una sola vez." }] }],
-    });
+    // 3) Lectura con salida estructurada. tool_choice «auto»: algunos modelos no aceptan forzar la herramienta;
+    //    si contesta en texto, se toma el JSON.
+    const packing = s.doc_type === "packing_list";
+    const lines = s.lines ?? [];
+    const r = await callClaude(apiKey, s.model, packing
+      ? {
+        max_tokens: 16000,
+        system: packingPrompt(lines, s.sipl),
+        tools: [packingToolSchema()],
+        tool_choice: { type: "auto" },
+        messages: [{ role: "user", content: [block, { type: "text", text: "Lee el packing list y registra todas las placas llamando la herramienta registrar_placas una sola vez." }] }],
+      }
+      : {
+        max_tokens: 1500,
+        system: systemPrompt(s.doc_type_name, s.sipl),
+        tools: [toolSchema(fieldsFor(s.doc_type))],
+        tool_choice: { type: "auto" },
+        messages: [{ role: "user", content: [block, { type: "text", text: "Lee el documento y registra los datos llamando la herramienta registrar_datos una sola vez." }] }],
+      });
     model = r.model;
     usage = (r.data.usage as Usage) ?? {};
     const content = (r.data.content as { type: string; name?: string; input?: unknown; text?: string }[]) ?? [];
-    const tool = content.find((c) => c.type === "tool_use" && c.name === "registrar_datos");
-    const input = tool?.input ?? jsonFromText(content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n"));
-    if (!input) throw new ReadError("Claude no devolvió datos.", 502);
+    const toolName = packing ? "registrar_placas" : "registrar_datos";
+    const tool = content.find((c) => c.type === "tool_use" && c.name === toolName);
+    const raw = (tool?.input ?? jsonFromText(content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n"), packing ? "rows" : "fields")) as Record<string, unknown> | null;
+    if (!raw) throw new ReadError(r.data.stop_reason === "max_tokens" ? "El packing list es muy largo para leerlo de una vez; divídelo en partes." : "Claude no devolvió datos.", 502);
+    const warnings = Array.isArray(raw.warnings) ? (raw.warnings as unknown[]).map(String) : [];
+    if (packing && r.data.stop_reason === "max_tokens") warnings.unshift("El documento es muy largo: puede que falten placas al final. Revisa el total.");
+    const input = packing ? { slabs: packingRowsToSlabs(raw.rows, lines), warnings } : raw;
 
     // 4) La base valida y guarda.
     const { error: finErr } = await admin.rpc("erp_sipl_doc_read_finish", {

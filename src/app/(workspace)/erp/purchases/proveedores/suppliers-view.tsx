@@ -160,7 +160,7 @@ function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierR
         <Field label={tr("Persona")} htmlFor="sp-person">
           <Select id="sp-person" {...f("kind")}><option value="empresa">{tr("Empresa")}</option><option value="persona">{tr("Persona física")}</option></Select>
         </Field>
-        <Field label={tr("País (clave)")} htmlFor="sp-country" hint={tr("MX, IT, BR, ES, TR…")}><Input id="sp-country" maxLength={2} {...f("country")} /></Field>
+        <Field label={tr("País (clave)")} htmlFor="sp-country" hint={tr("MX, IT, BR, ES, TR…")}><Input id="sp-country" maxLength={2} onFocus={(e) => e.currentTarget.select()} {...f("country")} /></Field>
         <Field label={tr("Moneda habitual")} htmlFor="sp-cur">
           <Select id="sp-cur" {...f("preferred_currency")}><option>{tr("USD")}</option><option>{tr("EUR")}</option><option>{tr("MXN")}</option></Select>
         </Field>

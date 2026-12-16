@@ -134,3 +134,31 @@ export async function saveDocumentTypes(values: unknown): Promise<ActionResult> 
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar.") };
   return { ok: true };
 }
+
+const slabNum = (max: number) => z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().positive().max(max).nullable());
+const packingSchema = z
+  .array(
+    z.object({
+      line_id: uuid,
+      slabs: z
+        .array(
+          z.object({
+            block: note, bundle: note, supplier_ref: note,
+            length_cm: slabNum(2000), width_cm: slabNum(2000), thickness_mm: slabNum(500), qty: slabNum(1_000_000),
+          }),
+        )
+        .max(2000),
+    }),
+  )
+  .min(1)
+  .max(50);
+
+/** Crea las placas revisadas del packing list leído (misma captura que a mano: serie SIPL-n y código MSI). */
+export async function applyPackingList(id: string, lines: unknown): Promise<ActionResult<{ created: number }>> {
+  const parsed = packingSchema.safeParse(lines);
+  if (!uuid.safeParse(id).success || !parsed.success) return { ok: false, error: "Revisa las placas: hay medidas inválidas." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_sipl_doc_apply_packing", { p_doc: id, p_lines: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudieron crear las placas.") };
+  return { ok: true, data: { created: Number(data ?? 0) } };
+}

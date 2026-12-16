@@ -89,6 +89,11 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
       canWarehouse={canWarehouse}
       showCosts={showCosts}
       aiEnabled={docCfg.data?.ai_enabled !== false}
+      packLines={list.filter((l) => l.product_id).map((l) => ({
+        id: l.id, description: l.description ?? l.products?.name ?? "—", sku: l.products?.sku ?? null,
+        unit_code: l.unit_code ?? l.products?.unit_code ?? null, billed_qty: Number(l.billed_qty),
+        existing: ((slabs.data ?? []) as unknown as SiplSlab[]).filter((u) => u.supplier_invoice_line_id === l.id).length,
+      }))}
     />
     {payments && siplRow.status !== "cancelada" && <DocPaymentsCard docType="sipl" docId={id} data={payments} canManage={canManagePayments(p)} />}
     </div>
