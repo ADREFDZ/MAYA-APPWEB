@@ -62,6 +62,10 @@ export function Floating({
       setPos({ top: Math.max(8, top), left, up });
     };
     place();
+    // Si el contenido cambia de tamaño (p. ej. al filtrar una lista larga), se vuelve a acomodar junto a su botón.
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    ro?.observe(panel.current);
+    return () => ro?.disconnect();
   }, [mounted, anchor, align]);
 
   // Al abrir, el foco pasa al menú (o a su buscador) para que las flechas no desplacen la página.

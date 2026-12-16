@@ -66,7 +66,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
     <div className="space-y-5">
       <BackLink fallback="/erp/purchases/ordenes" fallbackLabel="Órdenes de compra" />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-[22rem]">
           <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
             {tr("Orden de compra")} <span className="font-mono">{po.folio}</span>
             {po.ship_to?.code && <span className="text-(--ink-muted)"> @ {po.ship_to.code}</span>}
@@ -77,7 +77,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
             {po.approved_at && <> · autorizada por {name(po.approved_by)} el {whenFmt.format(new Date(po.approved_at))}{po.approval_comment ? ` («${po.approval_comment}»)` : ""}</>}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <Badge tone={PO_STATUS_TONE[po.status]}>{tl(PO_STATUS_LABEL[po.status])}</Badge>
           {canEdit && open && <Button size="sm" onClick={() => setDialog("sipl")}>{tr("Agregar factura / packing list")}</Button>}
           {canEdit && open && <Button size="sm" variant="secondary" onClick={() => setDialog("close")}>{tr("Cerrar OC")}</Button>}

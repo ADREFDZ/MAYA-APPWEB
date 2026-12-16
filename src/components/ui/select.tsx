@@ -176,7 +176,7 @@ export function Combobox({
         label={label}
         returnFocus={btn.current}
       >
-        <div style={{ minWidth: anchor?.w ?? 200 }}>
+        <div style={{ minWidth: anchor?.w ?? 200, maxWidth: Math.max(anchor?.w ?? 200, 360) }}>
           <OptionList
             options={options}
             query={query}
@@ -248,7 +248,7 @@ export function MultiSelect({
         label={label}
         returnFocus={btn.current}
       >
-        <div style={{ minWidth: anchor?.w ?? 200 }}>
+        <div style={{ minWidth: anchor?.w ?? 200, maxWidth: Math.max(anchor?.w ?? 200, 360) }}>
           <OptionList
             options={options}
             query={query}
