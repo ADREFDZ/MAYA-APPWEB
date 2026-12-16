@@ -9,6 +9,7 @@ import { productImageUrl } from "@/lib/erp/product-image";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import { createSelection, linkSelection, revokeSelection, signSelection } from "./selection-actions";
+import { SignLinkDialog } from "./sign-link-dialog";
 import { sheetMatches, unsignedUnits, type SelectionSheet, type SelectionUnit } from "./selection-shared";
 
 const fmtDateTime = (d: string) => new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" }).format(new Date(d));
@@ -167,7 +168,17 @@ export function SelectionCard({ orderId, sheets, activeUnitIds, canManage }: {
       )}
 
       {signing && <SignDialog sheet={signing} onClose={() => setSigning(null)} />}
-      {linking && <LinkDialog sheet={linking} onClose={() => setLinking(null)} />}
+      {linking && (
+        <SignLinkDialog
+          title={tr("Enviar enlace para firmar")}
+          description={tr("El cliente abre el enlace en su celular, revisa las placas y firma. Vence en 3 días y sirve una sola vez.")}
+          docName={`la hoja de selección ${linking.folio}`}
+          sentTo={linking.link_sent_to}
+          resend={linking.status === "enviada"}
+          create={(to) => linkSelection(linking.id, to)}
+          onClose={() => setLinking(null)}
+        />
+      )}
     </section>
   );
 }
@@ -215,60 +226,6 @@ function SignDialog({ sheet, onClose }: { sheet: SelectionSheet; onClose: () => 
         <Checkbox label={tr("Acepto el texto de la hoja")} checked={accept} onChange={(e) => setAccept(e.target.checked)} />
         {error && <Alert tone="danger">{error}</Alert>}
       </div>
-    </Dialog>
-  );
-}
-
-/** Enlace para firmar a distancia: vence en 3 días, sirve una vez y solo muestra esta hoja (sin precios). */
-function LinkDialog({ sheet, onClose }: { sheet: SelectionSheet; onClose: () => void }) {
-  const tr = useTr(ERP_SALES);
-  const toast = useToast();
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [to, setTo] = useState(sheet.link_sent_to ?? "");
-  const [url, setUrl] = useState<string | null>(null);
-  const create = () =>
-    start(async () => {
-      const r = await linkSelection(sheet.id, to);
-      if (!r.ok) toast.error(r.error);
-      else { setUrl(r.data?.url ?? null); router.refresh(); }
-    });
-  const message = url ? tr("Hola, te comparto la hoja de selección {folio} de MAYA Stone Imports para revisar y firmar tus placas: {url}", { folio: sheet.folio, url }) : "";
-  const copy = async () => {
-    if (!url) return;
-    try { await navigator.clipboard.writeText(url); toast.ok(tr("Enlace copiado")); } catch { toast.error(tr("No se pudo copiar")); }
-  };
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={tr("Enviar enlace para firmar")}
-      description={tr("El cliente abre el enlace en su celular, revisa las placas y firma. Vence en 3 días y sirve una sola vez.")}
-      footer={url ? <Button onClick={onClose}>{tr("Listo")}</Button> : (
-        <>
-          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
-          <Button disabled={pending} onClick={create}>{tr("Crear enlace")}</Button>
-        </>
-      )}
-    >
-      {!url ? (
-        <div className="space-y-3">
-          {sheet.status === "enviada" && <Alert tone="info">{tr("Al crear un enlace nuevo, el anterior deja de funcionar.")}</Alert>}
-          <Field label={tr("Para quién (nombre o teléfono)")} htmlFor="sel-link-to">
-            <Input id="sel-link-to" value={to} maxLength={200} onChange={(e) => setTo(e.target.value)} />
-          </Field>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <Input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" aria-label={tr("Enlace")} />
-          <div className="flex flex-wrap gap-2">
-            <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-full bg-(--ink) px-4 text-sm font-medium text-white">WhatsApp</a>
-            <a href={`mailto:?subject=${encodeURIComponent(tr("Hoja de selección {folio}", { folio: sheet.folio }))}&body=${encodeURIComponent(message)}`} className="inline-flex h-9 items-center rounded-full border border-(--border-card) px-4 text-sm font-medium text-(--ink)">{tr("Correo")}</a>
-            <Button variant="secondary" onClick={copy}>{tr("Copiar enlace")}</Button>
-          </div>
-          <p className="text-xs text-(--ink-muted)">{tr("Este enlace solo se muestra ahora. Si se pierde, crea uno nuevo.")}</p>
-        </div>
-      )}
     </Dialog>
   );
 }

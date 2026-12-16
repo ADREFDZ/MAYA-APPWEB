@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Checkbox, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { BackLink } from "@/components/layout/back-link";
@@ -19,6 +19,9 @@ import { dateFormat } from "@/lib/i18n/format";
 import { cancelInvoice, registerInvoice } from "../../invoices-actions";
 import { InvoiceDialog } from "../../invoice-ui";
 import { shortUuid, type StatementRow } from "../../invoices-shared";
+import { ActCard } from "../../act-ui";
+import { DeliveryPhotos } from "../../delivery-photos";
+import type { ActLine, DeliveryAct, DeliveryPhoto } from "../../acts-shared";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
@@ -43,6 +46,10 @@ export function DeliveryView({
   statementRow = null,
   available = 0,
   canCollect = false,
+  photos = [],
+  act = null,
+  actLines = [],
+  canAct = false,
 }: {
   delivery: DeliveryRow;
   lines: DeliveryLine[];
@@ -58,6 +65,13 @@ export function DeliveryView({
   statementRow?: StatementRow | null;
   available?: number;
   canCollect?: boolean;
+  /** Fotos de la carga y de los detalles del acta (con enlace temporal). */
+  photos?: DeliveryPhoto[];
+  act?: DeliveryAct | null;
+  /** Renglones para el acta si aún no existe. */
+  actLines?: ActLine[];
+  /** Firmar o enviar el acta (Almacén, vendedor del pedido o Cobranza). */
+  canAct?: boolean;
 }) {
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
@@ -78,13 +92,24 @@ export function DeliveryView({
   const needsAuth = open && !!inv && invBalance > 0.005 && !d.authorized_at;
   const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
   const customer = o?.accounts ? (o.accounts.trade_name || o.accounts.legal_name) + (o.accounts.customer_number ? ` (${o.accounts.customer_number})` : "") : "—";
+  const cargaPhotos = photos.filter((p) => p.kind === "carga");
+  const actSigned = act?.status === "firmada";
+  const missingPhoto = open && cargaPhotos.length === 0;
   const totalM2 = lines.filter((l) => l.unit_code === "M2").reduce((s, l) => s + Number(l.qty), 0);
+
+  const markOwn = () => { own.current = Date.now(); };
+  // El aviso de «otra persona actualizó» se quita solo.
+  useEffect(() => {
+    if (!stale) return;
+    const t = setTimeout(() => setStale(false), 6000);
+    return () => clearTimeout(t);
+  }, [stale]);
 
   useRealtime<Record<string, unknown>>(
     [topic],
     ({ record }) => {
       if (record?.id !== d.id && record?.id !== d.order_id) return;
-      if (Date.now() - own.current > 4000) setStale(true);
+      if (Date.now() - own.current > 8000) setStale(true);
       router.refresh();
     },
     { onResync: () => router.refresh() },
@@ -124,13 +149,14 @@ export function DeliveryView({
 
       {/* Pasos: surtir → facturar → cobrar el saldo → cargar */}
       {d.status !== "cancelada" ? (
-        <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+        <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
           {[
             { label: tr("Hoja de surtido"), done: true, when: d.created_at },
             { label: tr("Surtida por Almacén"), done: d.status !== "por_surtir", when: d.prepared_at },
             { label: tr("Facturada"), done: !!inv || d.status === "entregada", when: inv?.cfdi_date ?? null },
             { label: tr("Saldo cobrado"), done: (!!inv && invBalance <= 0.005) || d.status === "entregada", when: null, note: inv && invBalance > 0.005 && d.authorized_at ? tr("salida autorizada") : null },
             { label: tr("Salió (remisión)"), done: d.status === "entregada", when: d.delivered_on },
+            { label: tr("Recibida por el cliente"), done: actSigned, when: act?.signed_at ?? null, note: d.status === "entregada" && !actSigned ? tr("falta el acta firmada") : null },
           ].map((s, i) => (
             <li key={i} className={cn("rounded-xl border px-3 py-2", s.done ? "border-(--ink) bg-(--surface-subtle) text-(--ink)" : "border-(--border-card) text-(--ink-muted)")}>
               <span className="font-medium">{i + 1}. {s.label}</span>
@@ -184,6 +210,24 @@ export function DeliveryView({
           </>
         )}
       </section>
+
+      {/* Fotos de la carga: Almacén toma al menos una antes de confirmar la salida */}
+      {d.status !== "cancelada" && (
+        <section className="space-y-2 rounded-2xl border border-(--border-card) p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-(--ink)">{tr("Fotos de la carga")}</p>
+              <p className="text-xs text-(--ink-muted)">{tr("Las placas y el vehículo cargado. Si el cliente reclama después, es la prueba de cómo salió el material.")}</p>
+            </div>
+            {missingPhoto && <Badge tone="warning">{tr("Falta al menos una")}</Badge>}
+          </div>
+          <DeliveryPhotos deliveryId={d.id} kind="carga" photos={cargaPhotos} canAdd={canWarehouse && !actSigned} canRemove={canWarehouse && open} onOwnChange={markOwn} />
+        </section>
+      )}
+
+      {d.status === "entregada" && (
+        <ActCard deliveryId={d.id} folio={d.folio} act={act} draftLines={actLines} photos={photos.filter((p) => p.kind === "acta")} canManage={canAct} onOwnChange={markOwn} />
+      )}
 
       {inv && (
         <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -272,7 +316,7 @@ export function DeliveryView({
           {canWarehouse && (
             <div className="flex gap-2">
               {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>{tr("Marcar como surtida")}</Button>}
-              <Button size="sm" disabled={pending || needsAuth || missingInvoice} title={missingInvoice ? tr("Falta la factura de la entrega") : needsAuth ? tr("Falta cobrar el saldo o la autorización") : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
+              <Button size="sm" disabled={pending || needsAuth || missingInvoice || missingPhoto} title={missingInvoice ? tr("Falta la factura de la entrega") : needsAuth ? tr("Falta cobrar el saldo o la autorización") : missingPhoto ? tr("Falta la foto de la carga") : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
             </div>
           )}
         </div>

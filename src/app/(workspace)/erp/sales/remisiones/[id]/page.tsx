@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { DELIVERY_LINE_SELECT, DELIVERY_SELECT, DELIVERY_SLAB_SELECT, RETURNED_LINE_SELECT, type DeliveryLine, type DeliveryRow, type DeliverySlab, type ReturnedLine } from "../../deliveries-shared";
 import { DeliveryView } from "./delivery-view";
+import { ACT_SELECT, PHOTO_SELECT, type ActLine, type DeliveryAct, type DeliveryPhoto } from "../../acts-shared";
 import type { Statement } from "../../invoices-shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
@@ -26,11 +27,17 @@ export default async function RemisionPage({ params }: { params: Promise<{ id: s
   const { data } = await supabase.from("sales_deliveries").select(DELIVERY_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
   const d = data as unknown as DeliveryRow;
-  const [lines, people, statement] = await Promise.all([
+  const [lines, people, statement, photoRows, actRow] = await Promise.all([
     supabase.from("sales_delivery_lines").select(DELIVERY_LINE_SELECT).eq("delivery_id", id),
     supabase.rpc("crm_people"),
     supabase.rpc("erp_order_statement", { p_order: d.order_id }),
+    supabase.from("sales_delivery_photos").select(PHOTO_SELECT).eq("delivery_id", id).order("created_at"),
+    supabase.from("sales_delivery_acts").select(ACT_SELECT).eq("delivery_id", id).maybeSingle(),
   ]);
+  // Fotos en bucket privado: enlaces temporales (1 h) solo para quien puede ver la remisión.
+  const photoList = (photoRows.data ?? []) as Omit<DeliveryPhoto, "url">[];
+  const signedUrls = photoList.length ? (await supabase.storage.from("remisiones").createSignedUrls(photoList.map((x) => x.path), 3600)).data ?? [] : [];
+  const urlByPath = new Map(signedUrls.map((s) => [s.path, s.signedUrl]));
   const st = (statement.data ?? null) as Statement | null;
   const list = (lines.data ?? []) as unknown as DeliveryLine[];
   const unitIds = list.map((l) => l.stock_unit_id).filter(Boolean) as string[];
@@ -54,6 +61,13 @@ export default async function RemisionPage({ params }: { params: Promise<{ id: s
       statementRow={st?.rows.find((r) => r.delivery_id === id) ?? null}
       available={Number(st?.available ?? 0)}
       canCollect={p.has("finance.receivables.manage")}
+      photos={photoList.map((x) => ({ ...x, url: urlByPath.get(x.path) ?? null }))}
+      act={(actRow.data ?? null) as DeliveryAct | null}
+      actLines={list.map((l): ActLine => {
+        const s = l.stock_unit_id ? ((slabs.data ?? []) as DeliverySlab[]).find((x) => x.id === l.stock_unit_id) : null;
+        return { line_id: l.id, stock_unit_id: l.stock_unit_id, serial: s?.serial ?? null, product: l.sales_order_lines?.description ?? null, block: s?.block ?? null, qty: Number(l.qty), unit_code: l.unit_code, image_path: null, condition: null, note: null };
+      })}
+      canAct={p.has("erp.deliveries.manage") || p.has("finance.receivables.manage") || (p.has("erp.orders.manage") && (d.sales_orders?.owner_id === user.id || p.has("crm.deals.update_all")))}
       topic={p.has("erp.deliveries.manage") || p.has("erp.orders.read") ? "erp:deliveries:all" : `erp:orders:owner:${user.id}`}
     />
   );
