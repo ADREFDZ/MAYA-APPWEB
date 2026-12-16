@@ -94,9 +94,9 @@ export function AppShell({
   return (
     <div className="flex h-dvh bg-(--surface-canvas)">
       {/* Riel de espacios: logo, espacios y la cuenta abajo */}
-      <nav aria-label={locale === "en" ? "Spaces" : "Espacios"} className="hidden w-[80px] shrink-0 flex-col items-center gap-1.5 pb-4 pt-4 md:flex">
-        <Link href="/" aria-label={t(locale, "home")} className="mb-4 rounded-full px-1 py-1">
-          <MayaLogo tone="dark" className="w-[46px]" />
+      <nav aria-label={locale === "en" ? "Spaces" : "Espacios"} className="hidden w-[92px] shrink-0 flex-col items-center gap-2 pb-5 pt-2 md:flex">
+        <Link href="/" aria-label={t(locale, "home")} className="mb-6 flex h-12 items-center justify-center rounded-full px-1">
+          <MayaLogo tone="dark" className="w-[56px]" />
         </Link>
         {rail.map((r) => (
           <RailItem key={r.key} icon={r.icon} label={r.label} href={r.href} active={current === r.key} />
@@ -106,25 +106,9 @@ export function AppShell({
         </div>
       </nav>
 
-      {/* Menú de la sección: panel blanco siempre visible (se puede plegar) */}
-      {showSidebar && (
-        <div className="hidden shrink-0 py-2 md:block" style={{ width: collapsed ? 0 : 252, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}>
-          <div
-            className="h-full w-[252px] overflow-hidden rounded-[20px] border border-(--border-card) bg-white px-3 pt-4 shadow-sm"
-            style={{ opacity: collapsed ? 0 : 1, transform: collapsed ? "translateX(-12px)" : "none", transition: `opacity 160ms ease, transform ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
-            aria-hidden={collapsed}
-            inert={collapsed}
-          >
-            <Suspense fallback={null}>
-              <SectionNav space={current} access={access} locale={locale} title={sectionTitle} onCollapse={toggleSidebar} />
-            </Suspense>
-          </div>
-        </div>
-      )}
-
-      {/* Columna de trabajo: barra con migas de pan, búsqueda y avisos; luego la pantalla */}
+      {/* Columna de trabajo: barra superior (migas, búsqueda, avisos) y debajo el menú de la sección y la pantalla, alineados */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5 md:pl-4">
+        <header className="flex h-16 shrink-0 items-center gap-2.5 px-3 sm:px-5 md:pl-1 md:pr-4">
           {showSidebar && (
             <button type="button" onClick={() => setMobileMenu(true)} aria-label={t(locale, "menu")} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-(--ink) shadow-sm md:hidden">
               <Icon name="lists" className="size-[18px]" />
@@ -146,7 +130,7 @@ export function AppShell({
           <button
             type="button"
             onClick={openSearch}
-            className="hidden h-9 w-[300px] shrink items-center gap-2 rounded-full bg-white px-3.5 text-table text-(--ink-muted) shadow-sm transition-colors hover:text-(--ink) lg:flex"
+            className="hidden h-10 w-[320px] shrink items-center gap-2.5 rounded-full bg-white px-4 text-table text-(--ink-muted) shadow-sm transition-colors hover:text-(--ink) lg:flex"
           >
             <Icon name="search" className="size-4 shrink-0" />
             <span className="flex-1 truncate text-left">{t(locale, "searchPlaceholder")}</span>
@@ -161,9 +145,27 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-2 mb-2 min-w-0 flex-1 overflow-y-auto rounded-[20px] border border-(--border-card) bg-white shadow-sm">
-          <div className="mx-auto max-w-[1600px] px-4 pb-28 pt-5 sm:px-6 md:pb-8">{children}</div>
-        </main>
+        <div className="flex min-h-0 flex-1 md:pb-3 md:pr-3">
+          {/* Menú de la sección: panel blanco (se puede plegar) */}
+          {showSidebar && (
+            <div className="hidden shrink-0 md:block" style={{ width: collapsed ? 0 : 284, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}>
+              <div
+                className="h-full w-[272px] overflow-hidden rounded-[20px] border border-(--border-card) bg-white px-3 pt-5 shadow-sm"
+                style={{ opacity: collapsed ? 0 : 1, transform: collapsed ? "translateX(-12px)" : "none", transition: `opacity 160ms ease, transform ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
+                aria-hidden={collapsed}
+                inert={collapsed}
+              >
+                <Suspense fallback={null}>
+                  <SectionNav space={current} access={access} locale={locale} title={sectionTitle} onCollapse={toggleSidebar} />
+                </Suspense>
+              </div>
+            </div>
+          )}
+
+          <main className="mx-2 mb-2 min-w-0 flex-1 overflow-y-auto rounded-[20px] border border-(--border-card) bg-white shadow-sm md:m-0">
+            <div className="mx-auto max-w-[1600px] px-4 pb-28 pt-6 sm:px-6 md:px-8 md:pb-10">{children}</div>
+          </main>
+        </div>
       </div>
 
       <CommandPalette destinations={dests} locale={locale} />
@@ -185,13 +187,13 @@ function RailItem({ icon, label, href, active }: { icon: Parameters<typeof Icon>
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={cn("group flex w-[64px] flex-col items-center gap-1 py-1.5 text-xs transition-colors", active ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}
+      className={cn("group flex w-[76px] flex-col items-center gap-1.5 py-1.5 text-xs transition-colors", active ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}
     >
       <span
-        className={cn("flex h-[34px] w-[42px] items-center justify-center rounded-[12px] transition-all duration-200", active ? "bg-(--maya-neutral-black) !text-white shadow-sm" : "group-hover:bg-white group-hover:shadow-sm")}
+        className={cn("flex h-10 w-[52px] items-center justify-center rounded-[14px] transition-all duration-200", active ? "bg-(--maya-neutral-black) !text-white shadow-sm" : "group-hover:bg-white group-hover:shadow-sm")}
         style={{ transitionTimingFunction: SPRING.snappy.ease }}
       >
-        <Icon name={icon} />
+        <Icon name={icon} className="size-5" />
       </span>
       {label}
     </Link>

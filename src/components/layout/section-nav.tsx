@@ -15,7 +15,7 @@ type Access = { has: (p?: string | string[]) => boolean; allowItem: (i: NavItem)
 
 const rowCls = (active: boolean) =>
   cn(
-    "relative flex min-h-9 items-center gap-2.5 rounded-[10px] px-3 py-1.5 text-sm transition-colors",
+    "relative flex min-h-10 items-center gap-3 rounded-[12px] px-3 py-2 text-sm transition-colors",
     active ? "bg-(--surface-subtle) font-medium text-(--ink)" : "text-(--ink-muted) hover:bg-(--surface-canvas) hover:text-(--ink)",
   );
 
@@ -35,18 +35,18 @@ export function SectionNav({ space, access, locale, title, onNavigate, onCollaps
   const sub = SUBTITLE[space];
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-start gap-2 px-3 pb-3 pt-1">
+      <div className="flex items-start gap-2 px-3 pb-4">
         <div className="min-w-0 flex-1">
           <p className="text-base font-medium leading-snug text-(--ink)">{title}</p>
-          {sub && <p className="mt-0.5 text-xs leading-snug text-(--ink-muted)">{pick(sub, locale)}</p>}
+          {sub && <p className="mt-1 text-xs leading-snug text-(--ink-muted)">{pick(sub, locale)}</p>}
         </div>
         {onCollapse && (
-          <button type="button" onClick={onCollapse} aria-label={t(locale, "hideMenu")} title={t(locale, "hideMenu")} className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-canvas) hover:text-(--ink)">
+          <button type="button" onClick={onCollapse} aria-label={t(locale, "hideMenu")} title={t(locale, "hideMenu")} className="-mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-canvas) hover:text-(--ink)">
             <Icon name="collapse" className="size-3.5" />
           </button>
         )}
       </div>
-      <nav aria-label={title} data-section-nav className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1 pb-4">
+      <nav aria-label={title} data-section-nav className="-mx-1 flex-1 maya-scroll-quiet space-y-1 overflow-y-auto px-1 pb-5">
         {space === "erp" ? <ErpNav access={access} locale={locale} onNavigate={onNavigate} /> : <FlatNav space={space} access={access} locale={locale} onNavigate={onNavigate} />}
       </nav>
     </div>
@@ -62,7 +62,7 @@ function FlatNav({ space, access, locale, onNavigate }: { space: SpaceKey; acces
     <>
       {links.map((l) => (
         <Link key={l.href} href={l.href} onClick={onNavigate} aria-current={l.href === active ? "page" : undefined} className={rowCls(l.href === active)}>
-          <Icon name={l.icon ?? "leads"} className="size-4 shrink-0" />
+          <Icon name={l.icon ?? "leads"} className="size-[18px] shrink-0" />
           <span className="min-w-0 flex-1 truncate">{l.label}</span>
         </Link>
       ))}
@@ -90,7 +90,7 @@ function ErpNav({ access, locale, onNavigate }: { access: Access; locale: Locale
   return (
     <>
       <Link href="/erp" onClick={onNavigate} aria-current={pathname === "/erp" ? "page" : undefined} className={rowCls(pathname === "/erp")}>
-        <Icon name="erp" className="size-4 shrink-0" />
+        <Icon name="erp" className="size-[18px] shrink-0" />
         <span className="flex-1">{locale === "en" ? "ERP Home" : "Inicio del ERP"}</span>
       </Link>
       {sections.map((s) => (
@@ -116,7 +116,7 @@ function SectionBlock({ section, isCurrent, open, onToggle, pathname, search, lo
           aria-current={pathname === section.href ? "page" : undefined}
           className={cn(rowCls(pathname === section.href), "flex-1", isCurrent && pathname !== section.href && "text-(--ink)")}
         >
-          <Icon name={section.icon ?? "lists"} className="size-4 shrink-0" />
+          <Icon name={section.icon ?? "lists"} className="size-[18px] shrink-0" />
           <span className="min-w-0 flex-1 truncate">{section.label}</span>
         </Link>
         <button
@@ -130,7 +130,7 @@ function SectionBlock({ section, isCurrent, open, onToggle, pathname, search, lo
         </button>
       </div>
       {open && (
-        <div className="ml-[22px] mt-0.5 space-y-0.5 border-l border-(--border-card) pl-2" style={{ animation: "maya-fade-up 180ms ease-out" }}>
+        <div className="ml-[24px] mt-1 space-y-0.5 border-l border-(--border-card) pl-2" style={{ animation: "maya-fade-up 180ms ease-out" }}>
           {section.groups.map((g, gi) => (
             <div key={`${section.key}-${gi}`}>
               {section.groups.length > 1 && g.title && <p className="px-3 pb-1 pt-2 text-xs text-(--ink-muted)">{g.title}</p>}
@@ -147,7 +147,7 @@ function SectionBlock({ section, isCurrent, open, onToggle, pathname, search, lo
                         {tabs.map((tab) => {
                           const tOn = screen ? isTabActive(screen, tab, pathname, search) : false;
                           return (
-                            <Link key={tab.href} href={tab.href!} onClick={onNavigate} aria-current={tOn ? "page" : undefined} className={cn("block rounded-[10px] px-3 py-1 text-table leading-snug", tOn ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}>
+                            <Link key={tab.href} href={tab.href!} onClick={onNavigate} aria-current={tOn ? "page" : undefined} className={cn("block rounded-[10px] px-3 py-1.5 text-table leading-snug", tOn ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}>
                               {pick(tab, locale)}
                             </Link>
                           );

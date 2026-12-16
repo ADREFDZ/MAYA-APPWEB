@@ -108,6 +108,16 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* Barra de desplazamiento discreta para menús y paneles (aparece al pasar el cursor) */
+.maya-scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.maya-scroll-quiet:hover,
+.maya-scroll-quiet:focus-within {
+  scrollbar-color: var(--border-card) transparent;
+}
+
 body {
   background-color: var(--surface-canvas);
   color: var(--ink);
