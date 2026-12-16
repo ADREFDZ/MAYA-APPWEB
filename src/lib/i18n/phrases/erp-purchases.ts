@@ -690,4 +690,5 @@ export const ERP_PURCHASES = definePhrases({
   "{n} placas por revisar": "{n} slabs to review",
   "{n} {u} · {q}": "{n} {u} · {q}",
   "1 placa por revisar": "1 slab to review",
+  "Imprimir": "Print",
 });

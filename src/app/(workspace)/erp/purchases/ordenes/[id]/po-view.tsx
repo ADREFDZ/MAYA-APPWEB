@@ -82,6 +82,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <Badge tone={PO_STATUS_TONE[po.status]}>{tl(PO_STATUS_LABEL[po.status])}</Badge>
+          <a href={`/imprimir/oc/${po.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
           {canEdit && open && <Button size="sm" onClick={() => setDialog("sipl")}>{tr("Agregar factura / packing list")}</Button>}
           {canEdit && open && <Button size="sm" variant="secondary" onClick={() => setDialog("close")}>{tr("Cerrar OC")}</Button>}
           {canEdit && po.status !== "cerrada" && po.status !== "cancelada" && !live.length && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{tr("Cancelar")}</Button>}

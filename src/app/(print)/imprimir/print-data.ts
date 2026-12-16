@@ -76,3 +76,7 @@ export async function peopleNames(supabase: Supa): Promise<Record<string, string
 
 export const fmtDay = (d: string) =>
   new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" }).format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
+
+/** Fecha en inglés (OC a proveedor extranjero). */
+export const fmtDayEn = (d: string) =>
+  new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" }).format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
