@@ -111,7 +111,7 @@ export function TotpEnroll({ deviceName, firstName, another }: { deviceName: str
           return (
             <li key={label} aria-current={step === n ? "step" : undefined}>
               <span className={cn("block h-1 rounded-full transition-colors duration-300", on ? "bg-(--maya-neutral-black)" : "bg-(--border-card)")} />
-              <span className={cn("mt-2 block text-[11px]", step === n ? "font-semibold text-ink" : "text-ink-muted")}>
+              <span className={cn("mt-2 block text-xs", step === n ? "font-semibold text-ink" : "text-ink-muted")}>
                 {n} · {label}
               </span>
             </li>

@@ -214,7 +214,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-(--ink-muted)">{label}</p>
+      <p className="text-xs text-(--ink-muted)">{label}</p>
       <p className="mt-0.5 whitespace-pre-line font-medium text-(--ink)">{value}</p>
     </div>
   );

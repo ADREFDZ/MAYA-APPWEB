@@ -112,7 +112,7 @@ function OptionList({
                 )}
               </span>
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
-              {o.hint && <span className="shrink-0 text-[10px] text-(--ink-muted)">{o.hint}</span>}
+              {o.hint && <span className="shrink-0 text-xs text-(--ink-muted)">{o.hint}</span>}
             </button>
           );
         })}
@@ -227,12 +227,12 @@ export function MultiSelect({
       <button ref={btn} type="button" aria-haspopup="listbox" aria-expanded={!!anchor} aria-label={label} onClick={() => (anchor ? close() : open())} className={triggerClass}>
         {selected.length === 0 && <span className="truncate text-(--ink-muted)">{placeholder}</span>}
         {shown.map((o) => (
-          <span key={o.value} className="max-w-28 truncate rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px]" style={{ animation: `maya-chip ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }}>
+          <span key={o.value} className="max-w-28 truncate rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs" style={{ animation: `maya-chip ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }}>
             {o.label}
           </span>
         ))}
         {rest > 0 && (
-          <span key={rest} className="text-[11px] tabular-nums text-(--ink-muted)" style={{ animation: "maya-chip 200ms ease-out" }}>
+          <span key={rest} className="text-xs tabular-nums text-(--ink-muted)" style={{ animation: "maya-chip 200ms ease-out" }}>
             +{rest}
           </span>
         )}
@@ -260,7 +260,7 @@ export function MultiSelect({
             onPick={(v) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v])}
           />
           {values.length > 0 && (
-            <button type="button" onClick={() => onChange([])} className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] text-(--ink-muted) hover:text-(--ink)">
+            <button type="button" onClick={() => onChange([])} className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-(--ink-muted) hover:text-(--ink)">
               {tr("Quitar todo")}
             </button>
           )}

@@ -17,7 +17,7 @@
 
   /* Textos */
   --maya-ink-primary: #1a1a1a;
-  --maya-ink-muted: #7e7c77;
+  --maya-ink-muted: #6b6964; /* 4.9:1 sobre el fondo (AA); antes #7e7c77 */
 
   /* Estados funcionales MAYA (desaturados y elegantes) */
   --maya-status-ok: #3f5d45;

@@ -438,7 +438,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
             </div>
           </div>
           {canManage && (
-            <Link href="/admin/automatizaciones" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-(--ink) transition-colors hover:bg-(--surface-canvas)">
+            <Link href="/admin/automatizaciones" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-table text-(--ink) transition-colors hover:bg-(--surface-canvas)">
               <Icon name="bolt" className="size-4 text-(--ink-muted)" />
               Automatizar
             </Link>
@@ -473,7 +473,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
               }}
             />
           ) : (
-            <span className="inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-(--ink-muted)">Mis {noun}s</span>
+            <span className="inline-flex h-8 items-center rounded-lg px-2.5 text-table text-(--ink-muted)">Mis {noun}s</span>
           )}
           <FilterPanel
             ctx={{ noun, rows, shown: filtered.length, stages, options, sellers, names, fields: filterFields, showOwner: canSeeAll, alertCount }}
@@ -512,7 +512,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                 )}
               </Popover>
             )}
-            <span className="text-[11px] tabular-nums text-(--ink-muted)">
+            <span className="text-xs tabular-nums text-(--ink-muted)">
               {filtered.length === rows.length ? tr("{n} {noun}s", { n: rows.length, noun }) : tr("{n} de {total} {noun}s", { n: filtered.length, total: rows.length, noun })}
             </span>
           </span>
@@ -577,7 +577,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                         <Collapse open={!groupCollapsed}>
                           <div className="overflow-x-auto rounded-xl border border-(--border-card) bg-white">
                             <table className="w-full min-w-max text-left text-xs">
-                              <thead className="border-b border-(--border-card) text-[11px] font-medium text-(--ink-muted)">
+                              <thead className="border-b border-(--border-card) text-xs font-medium text-(--ink-muted)">
                                 <tr>
                                   <th className="sticky left-0 z-[2] min-w-[260px] bg-white py-2 pl-4 pr-4" style={{ boxShadow: `inset 3px 0 0 ${stage.color}, inset -1px 0 0 var(--border-card), 8px 0 10px -8px rgb(0 0 0 / 0.14)` }}>{kind === "lead" ? "Lead" : "Deal"}</th>
                                   <th className="w-44 px-3 py-2">{tr("Etapa")}</th>
@@ -632,7 +632,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                                             title={alerts.map((a) => a.title).join("\n") || undefined}
                                             className={cn("size-2 shrink-0 rounded-full", alerts.length ? (alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning") : "bg-transparent")}
                                           />
-                                          <span className="min-w-0 truncate text-[13px] font-medium text-(--ink) underline-offset-2 group-hover/row:underline">{String(row.name)}</span>
+                                          <span className="min-w-0 truncate text-table font-medium text-(--ink) underline-offset-2 group-hover/row:underline">{String(row.name)}</span>
                                         </button>
                                         {kind === "lead" && Boolean(row.deal_id) && <DealBadge row={row} />}
                                         </div>
@@ -717,7 +717,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
                   <span className="truncate text-xs font-medium text-(--ink)">
                     <span className="text-(--ink-muted)">{stage.number}</span> {L(stage.label)}
                   </span>
-                  <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium tabular-nums text-(--ink-muted)">{group.length}</span>
+                  <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium tabular-nums text-(--ink-muted)">{group.length}</span>
                 </div>
                 <div className="max-h-[calc(100vh-300px)] flex-1 space-y-2 overflow-y-auto">
                   {group.map((row) => (
@@ -869,8 +869,8 @@ function KanbanCard({
         <p className="text-xs font-medium text-(--ink)">{String(row.name)}</p>
         {alerts.length > 0 && <span title={alerts.map((a) => a.title).join("\n")} className={cn("mt-1 size-2 shrink-0 rounded-full", alerts.some((a) => a.severity === "vencido") ? "bg-danger" : "bg-warning")} />}
       </div>
-      {sub && sub !== "—" && <p className="text-[11px] text-(--ink-muted)">{sub}</p>}
-      <div className="flex items-center justify-between gap-2 text-[11px] text-(--ink-muted)">
+      {sub && sub !== "—" && <p className="text-xs text-(--ink-muted)">{sub}</p>}
+      <div className="flex items-center justify-between gap-2 text-xs text-(--ink-muted)">
         <span className="truncate">{row.owner_id ? (ctx.names[String(row.owner_id)] ?? "") : "Sin asignar"}</span>
         <span className="tabular-nums">{daysSince(String(row.stage_changed_at))} d</span>
       </div>
@@ -933,7 +933,7 @@ function DealBadge({ row }: { row: Row }) {
     <Link
       href={`/crm/deals?deal=${String(row.deal_id)}`}
       title={tr("Ver el Deal")}
-      className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium !text-white hover:opacity-90"
+      className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-xs font-medium !text-white hover:opacity-90"
     >
       Deal
     </Link>
@@ -964,11 +964,11 @@ function GroupSummary({ kind, rows, names, alertsById, onOpen }: { kind: CrmKind
   return (
     <button type="button" onClick={onOpen} className="ml-auto hidden items-center gap-6 rounded-xl px-2 py-1 text-left md:flex" style={{ animation: "maya-fade-up 260ms ease-out" }}>
       <span className="w-36">
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Vendedores")}</span>
-        <span className="mt-1 flex h-6 items-center">{owners.length ? <AvatarGroup names={owners} max={3} size={22} /> : <span className="text-[11px] text-(--ink-muted)">—</span>}</span>
+        <span className="block text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Vendedores")}</span>
+        <span className="mt-1 flex h-6 items-center">{owners.length ? <AvatarGroup names={owners} max={3} size={22} /> : <span className="text-xs text-(--ink-muted)">—</span>}</span>
       </span>
       <span className="w-44">
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Seguimiento")}</span>
+        <span className="block text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Seguimiento")}</span>
         <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-(--surface-subtle)" title={tr("{overdue} vencidos · {due} para hoy · {ok} al día", { overdue, due, ok })}>
           {rows.length > 0 && (
             <>
@@ -981,7 +981,7 @@ function GroupSummary({ kind, rows, names, alertsById, onOpen }: { kind: CrmKind
       </span>
       {kind === "deal" && (
         <span className="w-32 text-right">
-          <span className="block text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Valor sin IVA")}</span>
+          <span className="block text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Valor sin IVA")}</span>
           <span className="mt-0.5 block text-xs font-medium tabular-nums text-(--ink)">{new Intl.NumberFormat(INTL_LOCALE[locale], { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(value)}</span>
         </span>
       )}

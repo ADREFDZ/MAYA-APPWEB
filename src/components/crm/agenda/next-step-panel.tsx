@@ -83,7 +83,7 @@ export function NextStepPanel({ recordKind, recordId, today, canEdit, onChange }
             />
           )}
           {done.length > 0 && (
-            <button type="button" onClick={() => setShowDone((s) => !s)} className="text-[11px] font-medium text-(--ink-muted) hover:text-(--ink)">
+            <button type="button" onClick={() => setShowDone((s) => !s)} className="text-xs font-medium text-(--ink-muted) hover:text-(--ink)">
               {showDone ? tr("Ocultar hechas ({n})", { n: done.length }) : tr("Ver hechas ({n})", { n: done.length })}
             </button>
           )}

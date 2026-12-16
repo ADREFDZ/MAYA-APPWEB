@@ -132,7 +132,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
                 <Switch size="sm" checked={r.is_active} onChange={(v) => toggle(r, v)} disabled={pending || (isPending(r) && !r.is_active)} label={r.is_active ? tr("Activo") : tr("Apagado")} />
               </div>
               <p className="line-clamp-3 text-xs text-(--ink-muted)">{r.content}</p>
-              {r.questions.length > 0 && <p className="truncate text-[11px] text-(--ink-muted)/80">Preguntas: {r.questions.join(" · ")}</p>}
+              {r.questions.length > 0 && <p className="truncate text-xs text-(--ink-muted)/80">Preguntas: {r.questions.join(" · ")}</p>}
             </Card>
           ))}
         </div>

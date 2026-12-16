@@ -94,7 +94,7 @@ export function DevProfileSwitcher({
           {[5, 12, 19].flatMap((cy) => [9, 15].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.2" />))}
         </svg>
       </div>
-      <span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">Prueba</span>
+      <span className="px-1 text-xs font-semibold uppercase tracking-wider text-(--ink-muted)">Prueba</span>
       {profiles.map((p) => {
         const current = currentEmail.toLowerCase() === p.email;
         return (

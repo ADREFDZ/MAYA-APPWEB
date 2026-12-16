@@ -63,21 +63,21 @@ export function SimilarList({ hits, title }: { hits: SimilarHit[]; title?: strin
   return (
     <div className="rounded-xl border border-warning/30 bg-warning/5 p-3" style={{ animation: "maya-fade-up 220ms ease-out" }}>
       <p className="text-xs font-medium text-(--ink)">{title ?? tr("¿Es alguno de estos?")}</p>
-      {others && <p className="mt-0.5 text-[11px] text-(--ink-muted)">{tr("Si es el mismo proyecto de otra vendedora, avísale antes de seguir.")}</p>}
+      {others && <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("Si es el mismo proyecto de otra vendedora, avísale antes de seguir.")}</p>}
       <ul className="mt-2 space-y-1">
         {hits.map((h) => {
           const stage = h.stage ? stageOf(h.kind === "deal" ? "deal" : "lead", h.stage) : undefined;
           const href = h.kind === "deal" ? `/crm/deals?deal=${h.id}` : h.kind === "lead" ? `/crm/leads?lead=${h.id}` : null;
           return (
             <li key={`${h.kind}-${h.id}`} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs">
-              <span className="w-16 shrink-0 text-[10px] font-medium text-(--ink-muted)">{tr(KIND_LABEL[h.kind])}</span>
+              <span className="w-16 shrink-0 text-xs font-medium text-(--ink-muted)">{tr(KIND_LABEL[h.kind])}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-(--ink)">{h.name}</span>
-                <span className="block truncate text-[11px] text-(--ink-muted)">
+                <span className="block truncate text-xs text-(--ink-muted)">
                   {[h.location, stage ? L(stage.label) : null, h.reason].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className={cn("shrink-0 text-[11px]", h.mine ? "text-(--ink-muted)" : "font-medium text-warning")}>
+              <span className={cn("shrink-0 text-xs", h.mine ? "text-(--ink-muted)" : "font-medium text-warning")}>
                 {h.mine ? tr("Tuyo") : h.owner_name ? tr("Lo atiende {name}", { name: h.owner_name.split(" ")[0] }) : tr("Sin vendedor")}
               </span>
               {href && h.can_open && (
@@ -213,7 +213,7 @@ export function LeadDealsPanel({ lead, canCreate, onNew, version }: { lead: Row;
                   <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: st?.color }} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-(--ink)">{d.name}</span>
-                    <span className="block text-[11px] text-(--ink-muted)">{[st?.label, d.location].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-xs text-(--ink-muted)">{[st?.label, d.location].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-(--ink-muted)">{money(d.value_mxn)}</span>
                 </Link>
@@ -281,9 +281,9 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 truncate text-sm font-medium text-(--ink)">
                   {c.name}
-                  {c.is_primary && <span className="rounded-full bg-(--surface-subtle) px-1.5 py-px text-[10px] font-medium text-(--ink-muted)">{tr("Principal")}</span>}
+                  {c.is_primary && <span className="rounded-full bg-(--surface-subtle) px-1.5 py-px text-xs font-medium text-(--ink-muted)">{tr("Principal")}</span>}
                 </span>
-                <span className="block truncate text-[11px] text-(--ink-muted)">{[c.account, c.phone, c.email].filter(Boolean).join(" · ") || tr("Sin datos de contacto")}</span>
+                <span className="block truncate text-xs text-(--ink-muted)">{[c.account, c.phone, c.email].filter(Boolean).join(" · ") || tr("Sin datos de contacto")}</span>
               </span>
               {canEdit ? (
                 <Select aria-label={tr("Rol de {name}", { name: c.name })} value={c.role} disabled={pending} onChange={(e) => act(() => updateDealContact(dealId, c.contact_id, { role: e.target.value }))} className="h-7 w-36 text-xs">
@@ -294,7 +294,7 @@ export function DealContactsPanel({ dealId, canEdit, options }: { dealId: string
                   ))}
                 </Select>
               ) : (
-                <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium text-(--ink-muted)">{roleLabel(c.role)}</span>
+                <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-muted)">{roleLabel(c.role)}</span>
               )}
               {canEdit && (
                 <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/ct:opacity-100 focus-within:opacity-100">
@@ -377,7 +377,7 @@ function AddContact({ roles, onPick, onCancel }: { roles: CrmOption[]; onPick: (
               <li key={c.id}>
                 <button type="button" onClick={() => onPick(c.id, role)} className="w-full rounded-lg px-2 py-1.5 text-left hover:bg-white">
                   <span className="block truncate text-sm text-(--ink)">{c.name}</span>
-                  {c.detail && <span className="block truncate text-[11px] text-(--ink-muted)">{c.detail}</span>}
+                  {c.detail && <span className="block truncate text-xs text-(--ink-muted)">{c.detail}</span>}
                 </button>
               </li>
             ))}

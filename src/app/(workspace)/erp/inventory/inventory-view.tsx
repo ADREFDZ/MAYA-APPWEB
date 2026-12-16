@@ -651,9 +651,9 @@ function UnitDrawer({
               <p className="truncate text-sm font-medium text-(--ink)">{row.product_name}</p>
               <p className="truncate text-xs text-(--ink-muted)">{[row.block && `Bloque ${row.block}`, row.bundle && `Bundle ${row.bundle}`, row.supplier_ref && `Prov. ${row.supplier_ref}`, row.barcode].filter(Boolean).join(" · ") || row.sku}</p>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <div><dt className="text-[11px] text-(--ink-muted)">{tr("Medidas")}</dt><dd className="font-medium tabular-nums">{len && wid ? formatDims(len, wid) : "—"}</dd></div>
-                <div><dt className="text-[11px] text-(--ink-muted)">{tr("Cantidad")}</dt><dd className="font-medium tabular-nums">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</dd></div>
-                <div><dt className="text-[11px] text-(--ink-muted)">{transit ? "Llega" : "Recibida"}</dt><dd className="font-medium">{transit ? tr("En tránsito") : row.received_on ? fmtDay(row.received_on) : "—"}</dd></div>
+                <div><dt className="text-xs text-(--ink-muted)">{tr("Medidas")}</dt><dd className="font-medium tabular-nums">{len && wid ? formatDims(len, wid) : "—"}</dd></div>
+                <div><dt className="text-xs text-(--ink-muted)">{tr("Cantidad")}</dt><dd className="font-medium tabular-nums">{formatQty(transit ? row.pl_qty : row.qty_on_hand, row.unit_code)}</dd></div>
+                <div><dt className="text-xs text-(--ink-muted)">{transit ? "Llega" : "Recibida"}</dt><dd className="font-medium">{transit ? tr("En tránsito") : row.received_on ? fmtDay(row.received_on) : "—"}</dd></div>
               </dl>
             </div>
             <button type="button" onClick={onClose} aria-label={tr("Cerrar")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
@@ -832,8 +832,8 @@ function LifeLine({ steps }: { steps: LifeStep[] }) {
                 s.state === "actual" ? "border-(--ink) bg-(--ink) ring-4 ring-(--ink)/10" : s.state === "hecho" ? "border-(--ink)/70 bg-(--ink)/70" : "border-(--border-card) bg-(--surface)",
               )}
             />
-            <span className={cn("mt-1.5 text-[11px] leading-tight", on ? "font-medium text-(--ink)" : s.state === "omitido" ? "text-(--ink-muted) line-through decoration-(--ink-muted)/40" : "text-(--ink-muted)")}>{s.label}</span>
-            <span className="text-[10px] text-(--ink-muted)">{s.date ? fmtDay(s.date) : s.state === "omitido" ? tr("no aplicó") : "—"}</span>
+            <span className={cn("mt-1.5 text-xs leading-tight", on ? "font-medium text-(--ink)" : s.state === "omitido" ? "text-(--ink-muted) line-through decoration-(--ink-muted)/40" : "text-(--ink-muted)")}>{s.label}</span>
+            <span className="text-xs text-(--ink-muted)">{s.date ? fmtDay(s.date) : s.state === "omitido" ? tr("no aplicó") : "—"}</span>
           </li>
         );
       })}

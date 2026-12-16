@@ -246,18 +246,18 @@ export function InboxView({ initial, me, openId = null }: { initial: InboxData; 
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className={cn("truncate text-sm text-ink", c.unread_count > 0 ? "font-semibold" : "font-medium")}>{contactName(who, locale)}</span>
-                      <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">{shortTime(c.last_message_at, undefined, locale)}</span>
+                      <span className="shrink-0 text-xs text-ink-muted tabular-nums">{shortTime(c.last_message_at, undefined, locale)}</span>
                     </span>
                     <span className="block truncate text-xs text-ink-muted">
                       {c.last_message_direction === "out" ? `${c.last_message_author === "user" ? "Tú" : c.last_message_author === "agent_ai" ? "IA" : "Bot"}: ` : ""}
                       {c.last_message_preview ?? "—"}
                     </span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <Badge tone={TONE[st.tone]} className="!px-2 !text-[10px]">{st.label}</Badge>
-                      {c.location_text && <Badge className="!px-2 !text-[10px]">{c.location_text.slice(0, 24)}</Badge>}
-                      {data.channels[c.channel_id]?.is_test && <Badge className="!px-2 !text-[10px]">{tr("Prueba")}</Badge>}
+                      <Badge tone={TONE[st.tone]} className="!px-2 !text-xs">{st.label}</Badge>
+                      {c.location_text && <Badge className="!px-2 !text-xs">{c.location_text.slice(0, 24)}</Badge>}
+                      {data.channels[c.channel_id]?.is_test && <Badge className="!px-2 !text-xs">{tr("Prueba")}</Badge>}
                       {c.unread_count > 0 && (
-                        <span className="ml-auto rounded-full bg-(--maya-neutral-black) px-1.5 text-[10px] font-semibold !text-white tabular-nums" aria-label={tr("{unread_count} sin leer", { unread_count: c.unread_count })}>
+                        <span className="ml-auto rounded-full bg-(--maya-neutral-black) px-1.5 text-xs font-semibold !text-white tabular-nums" aria-label={tr("{unread_count} sin leer", { unread_count: c.unread_count })}>
                           {c.unread_count}
                         </span>
                       )}
@@ -488,7 +488,7 @@ function Chat({
             <div key={m.id}>
               {day !== prevDay && (
                 <p className="my-2 text-center">
-                  <span className="rounded-full bg-(--surface-subtle) px-3 py-0.5 text-[11px] text-ink-muted">
+                  <span className="rounded-full bg-(--surface-subtle) px-3 py-0.5 text-xs text-ink-muted">
                     {new Date(m.created_at).toLocaleDateString(locale === "en" ? "en-US" : "es-MX", { weekday: "long", day: "numeric", month: "long" })}
                   </span>
                 </p>
@@ -558,7 +558,7 @@ function Chat({
           />
           <Button type="submit" disabled={!win.open || (!text.trim() && !file) || busy === "send"}>{busy === "send" ? tr("Enviando…") : tr("Enviar")}</Button>
         </form>
-        {win.open && <p className="mt-1.5 text-[11px] text-ink-muted">{tr("Enter envía · Shift + Enter hace salto de línea · Arrastra o pega fotos y PDF")}</p>}
+        {win.open && <p className="mt-1.5 text-xs text-ink-muted">{tr("Enter envía · Shift + Enter hace salto de línea · Arrastra o pega fotos y PDF")}</p>}
       </footer>
 
       <Drawer open={showDetails} onClose={() => setShowDetails(false)} title={tr("Datos del cliente")} width="max-w-sm">
@@ -606,14 +606,14 @@ function Bubble({ m, me, names, grouped }: { m: InboxMessage; me: Me; names: Rec
           out && m.author === "business_app" && "border-transparent bg-(--maya-status-ok)/12",
         )}
       >
-        {!grouped && <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{who}</p>}
+        {!grouped && <p className="mb-0.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">{who}</p>}
         <Media m={m} />
         {text && <p className="whitespace-pre-wrap break-words text-ink">{text}</p>}
-        <p className="mt-1 flex justify-end gap-1 text-[10px] text-ink-muted tabular-nums">
+        <p className="mt-1 flex justify-end gap-1 text-xs text-ink-muted tabular-nums">
           {new Date(m.created_at).toLocaleTimeString(locale === "en" ? "en-US" : "es-MX", { hour: "2-digit", minute: "2-digit" })}
           {out && m.status && <span className={cn(m.status === "failed" && "text-(--maya-status-danger)")}>· {(locale === "en" ? STATUS_LABEL_EN : STATUS_LABEL)[m.status] ?? m.status}</span>}
         </p>
-        {m.status === "failed" && m.error && <p className="mt-1 text-[11px] text-(--maya-status-danger)">{m.error}</p>}
+        {m.status === "failed" && m.error && <p className="mt-1 text-xs text-(--maya-status-danger)">{m.error}</p>}
       </div>
     </div>
   );
@@ -639,7 +639,7 @@ function Media({ m }: { m: InboxMessage }) {
   if (kind === "audio") return <audio src={url} controls className="mb-1 w-64 max-w-full" />;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="mb-1 flex items-center gap-3 rounded-xl bg-(--surface-subtle) p-2 hover:bg-(--surface-subtle)/70">
-      <span className="grid h-10 w-8 place-items-center rounded-md bg-(--maya-status-danger) text-[9px] font-semibold !text-white">
+      <span className="grid h-10 w-8 place-items-center rounded-md bg-(--maya-status-danger) text-xs font-semibold !text-white">
         {(m.media_filename?.split(".").pop() ?? "DOC").slice(0, 4).toUpperCase()}
       </span>
       <span className="min-w-0">
@@ -671,7 +671,7 @@ function Details({
   return (
     <div className="divide-y divide-(--border-card) text-sm">
       <section className="p-5">
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Contacto")}</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Contacto")}</p>
         <p className="font-semibold text-ink">{contactName(identity, locale)}</p>
         <p className="text-ink-muted">{identity ? formatPhone(identity.external_id) : "—"}</p>
         {identity?.display_name && identity.address_book_name && <p className="text-xs text-ink-muted">En WhatsApp: {identity.display_name}</p>}
@@ -679,7 +679,7 @@ function Details({
       </section>
 
       <section className="p-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Lo que reunió el asistente")}</p>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Lo que reunió el asistente")}</p>
         {ai && Object.keys(ai).length > 0 ? (
           <dl className="space-y-1">
             {Object.entries(ai).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").map(([k, v]) => (
@@ -701,7 +701,7 @@ function Details({
       </section>
 
       <section className="p-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Solicitud")}</p>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Solicitud")}</p>
         {request ? (
           <div className="space-y-1">
             <div className="flex justify-between gap-3"><span className="text-ink-muted">{tr("Estado")}</span><Badge tone={request.assigned_contact_id ? "ok" : "warning"}>{request.assigned_contact_id ? tr("Asignada") : tr("Por asignar")}</Badge></div>
@@ -723,7 +723,7 @@ function Details({
       </section>
 
       <section className="p-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Archivos del chat")}</p>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Archivos del chat")}</p>
         {files.length ? (
           <ul className="space-y-1">
             {files.map((f) => (

@@ -6,7 +6,7 @@ export function BarcodeSvg({ value, height = 40, className }: { value: string; h
   try {
     data = barcodeBars(value);
   } catch {
-    return <span className="text-[10px]">{value}</span>;
+    return <span className="text-xs">{value}</span>;
   }
   return (
     <svg viewBox={`0 0 ${data.width} ${height}`} preserveAspectRatio="none" className={className} role="img" aria-label={`Código de barras ${value}`} shapeRendering="crispEdges">

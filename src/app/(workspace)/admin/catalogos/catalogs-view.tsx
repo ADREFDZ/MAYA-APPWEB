@@ -52,7 +52,7 @@ export function CatalogsView({
         <div key={table} style={{ animation: "maya-fade-up 220ms ease-out" }}>
           <h2 className="text-base font-medium text-(--ink)">{def.title}</h2>
           <p className="mt-0.5 text-xs text-(--ink-muted)">{def.description}</p>
-          {!canEdit && <p className="mt-1 text-[11px] text-(--ink-muted)">{tr("Solo lectura para tu rol.")}</p>}
+          {!canEdit && <p className="mt-1 text-xs text-(--ink-muted)">{tr("Solo lectura para tu rol.")}</p>}
         </div>
       </header>
       <div key={table} style={{ animation: "maya-fade-up 260ms ease-out" }}>

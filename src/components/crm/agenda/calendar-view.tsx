@@ -263,7 +263,7 @@ function TimeGrid({
             <div />
             {days.map((d) => (
               <div key={d} className={cn("border-l border-(--border-card) px-2 py-2 text-center", d === today && "bg-ok/5")}>
-                <p className={cn("text-[11px] font-medium uppercase tracking-wide", d === today ? "text-ok" : "text-(--ink-muted)")}>{fmt(d, { weekday: "short" })}</p>
+                <p className={cn("text-xs font-medium uppercase tracking-wide", d === today ? "text-ok" : "text-(--ink-muted)")}>{fmt(d, { weekday: "short" })}</p>
                 <p className={cn("mx-auto mt-0.5 flex size-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums", d === today ? "bg-ok text-white" : d < today ? "text-(--ink-muted)" : "text-(--ink)")}>
                   {fmt(d, { day: "numeric" })}
                 </p>
@@ -273,7 +273,7 @@ function TimeGrid({
 
           {/* Todo el día: sin hora y sin actividad agendada */}
           <div className={cn("grid border-b border-(--border-card)", wide && "max-h-36 overflow-y-auto")} style={{ gridTemplateColumns: cols }}>
-            <div className="px-2 py-2 text-right text-[10px] font-medium uppercase leading-tight tracking-wide text-(--ink-muted)">{tr("Sin hora")}</div>
+            <div className="px-2 py-2 text-right text-xs font-medium uppercase leading-tight tracking-wide text-(--ink-muted)">{tr("Sin hora")}</div>
             {days.map((d) => {
               const key = `${d}|all`;
               const list = items.filter((i) => i.due_date === d && !i.due_time);
@@ -299,7 +299,7 @@ function TimeGrid({
             <div className="grid" style={{ gridTemplateColumns: cols }}>
               <div>
                 {hours.map((h) => (
-                  <div key={h} className="relative pr-2 text-right text-[10px] tabular-nums text-(--ink-muted)" style={{ height: ROW }}>
+                  <div key={h} className="relative pr-2 text-right text-xs tabular-nums text-(--ink-muted)" style={{ height: ROW }}>
                     <span className="relative -top-1.5">{hhmm(h * 60)}</span>
                   </div>
                 ))}
@@ -327,7 +327,7 @@ function TimeGrid({
                             )}
                             style={{ height: ROW / 2 }}
                           >
-                            {d >= today && !drag && <span className="pointer-events-none absolute left-1.5 top-0.5 hidden text-[10px] font-medium text-(--ink-muted) group-hover/slot:block">+ {t}</span>}
+                            {d >= today && !drag && <span className="pointer-events-none absolute left-1.5 top-0.5 hidden text-xs font-medium text-(--ink-muted) group-hover/slot:block">+ {t}</span>}
                           </div>
                         );
                       }),
@@ -359,7 +359,7 @@ function TimeGrid({
           </div>
         </div>
       </div>
-      <p className="border-t border-(--border-card) bg-(--surface-canvas) px-3 py-1.5 text-[11px] text-(--ink-muted)">
+      <p className="border-t border-(--border-card) bg-(--surface-canvas) px-3 py-1.5 text-xs text-(--ink-muted)">
         Clic en un hueco para agendar · arrastra una actividad para cambiarla de día u hora · {hhmm(START_HOUR * 60)}–{hhmm(END_HOUR * 60)}
       </p>
     </div>
@@ -414,11 +414,11 @@ function EventChip({
     >
       <TaskIcon kind={item.kind} className="mt-px size-4 rounded" tone={false} />
       <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-[11px] font-medium leading-tight", overdue ? "text-danger" : "text-(--ink)")}>
+        <span className={cn("block truncate text-xs font-medium leading-tight", overdue ? "text-danger" : "text-(--ink)")}>
           {item.due_time && <span className="mr-1 tabular-nums">{item.due_time}</span>}
           {followup ? tr("Agendar seguimiento") : item.title}
         </span>
-        <span className="flex min-w-0 items-center gap-1 text-[10px] leading-tight text-(--ink-muted)">
+        <span className="flex min-w-0 items-center gap-1 text-xs leading-tight text-(--ink-muted)">
           <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: stage?.color }} />
           <span className="truncate">{item.record.name}</span>
         </span>
@@ -464,7 +464,7 @@ function MonthGrid({
     <div className="overflow-hidden rounded-2xl border border-(--border-card) bg-white">
       <div className="grid grid-cols-7 border-b border-(--border-card) bg-(--surface-canvas)">
         {weekdays.map((w) => (
-          <p key={w} className="px-2 py-2 text-center text-[11px] font-medium uppercase tracking-wide text-(--ink-muted)">{w}</p>
+          <p key={w} className="px-2 py-2 text-center text-xs font-medium uppercase tracking-wide text-(--ink-muted)">{w}</p>
         ))}
       </div>
       <div className="grid grid-cols-7">
@@ -513,7 +513,7 @@ function MonthGrid({
                   <EventChip key={i.id} item={i} today={today} onOpen={onOpen} onFollowup={onFollowup} onDragStart={() => setDrag({ id: i.id })} onDragEnd={() => { setDrag(null); setOver(null); }} />
                 ))}
                 {list.length > 3 && (
-                  <button type="button" onClick={() => onDay(d)} className="px-1 text-[11px] font-medium text-(--ink-muted) hover:text-(--ink)">
+                  <button type="button" onClick={() => onDay(d)} className="px-1 text-xs font-medium text-(--ink-muted) hover:text-(--ink)">
                     +{list.length - 3} más
                   </button>
                 )}
@@ -565,7 +565,7 @@ function SlotDialog({ slot, today, onClose, onCreated }: { slot: { date: string;
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 rounded-lg bg-(--surface-canvas) px-3 py-2 text-xs">
               <span className="min-w-0 truncate">
-                <span className="mr-1.5 rounded bg-white px-1 py-px text-[10px] font-medium uppercase">{record.kind === "deal" ? "Deal" : "Lead"}</span>
+                <span className="mr-1.5 rounded bg-white px-1 py-px text-xs font-medium uppercase">{record.kind === "deal" ? "Deal" : "Lead"}</span>
                 {record.name}
               </span>
               <button type="button" onClick={() => setRecord(null)} className="shrink-0 font-medium text-(--ink-muted) hover:text-(--ink)">
@@ -587,10 +587,10 @@ function SlotDialog({ slot, today, onClose, onCreated }: { slot: { date: string;
                   const st = stageOf(h.kind, h.stage);
                   return (
                     <button key={`${h.kind}:${h.id}`} type="button" onClick={() => setRecord(h)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-(--surface-canvas)">
-                      <span className="rounded bg-(--surface-subtle) px-1 py-px text-[10px] font-medium uppercase">{h.kind === "deal" ? "Deal" : "Lead"}</span>
+                      <span className="rounded bg-(--surface-subtle) px-1 py-px text-xs font-medium uppercase">{h.kind === "deal" ? "Deal" : "Lead"}</span>
                       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: st?.color }} />
                       <span className="min-w-0 flex-1 truncate text-(--ink)">{h.name}</span>
-                      <span className="shrink-0 text-[11px] text-(--ink-muted)">{st?.label}</span>
+                      <span className="shrink-0 text-xs text-(--ink-muted)">{st?.label}</span>
                     </button>
                   );
                 })}

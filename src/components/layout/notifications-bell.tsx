@@ -160,7 +160,7 @@ export function NotificationsBell({
           <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold !text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs font-semibold !text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -212,7 +212,7 @@ export function NotificationsBell({
                 )}
                 {groups.map(([label, list]) => (
                   <section key={label}>
-                    <h3 className="sticky top-0 z-[1] bg-white/95 px-5 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-wider text-(--ink-muted) backdrop-blur">{label}</h3>
+                    <h3 className="sticky top-0 z-[1] bg-white/95 px-5 pb-1.5 pt-4 text-xs font-medium uppercase tracking-wider text-(--ink-muted) backdrop-blur">{label}</h3>
                     <ul>
                       {list.map((n) => (
                         <NotificationRow
@@ -275,10 +275,10 @@ function NotificationRow({
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className={cn("truncate text-sm text-(--ink)", !n.read_at && "font-medium")}>{n.title}</span>
-          <span className="shrink-0 text-[11px] text-(--ink-muted)">{ago(n.created_at, tr, locale)}</span>
+          <span className="shrink-0 text-xs text-(--ink-muted)">{ago(n.created_at, tr, locale)}</span>
         </span>
         <span className="mt-0.5 line-clamp-2 block whitespace-pre-line text-xs leading-relaxed text-(--ink-muted)">{n.body}</span>
-        <span className="mt-1 block text-[11px] text-(--ink-muted)">
+        <span className="mt-1 block text-xs text-(--ink-muted)">
           {automated ? tr("Automatización") : actor ? tr("Por {name}", { name: actor }) : "MAYA Systems"}
           {n.entity ? ` · ${n.entity === "lead" ? "Lead" : "Deal"}` : ""}
         </span>
@@ -301,14 +301,14 @@ function NotificationRow({
         <button
           type="button"
           onClick={() => onRead(!n.read_at)}
-          className="rounded-full border border-(--border-card) bg-white px-2.5 py-1 text-[11px] text-(--ink-muted) shadow-xs hover:text-(--ink)"
+          className="rounded-full border border-(--border-card) bg-white px-2.5 py-1 text-xs text-(--ink-muted) shadow-xs hover:text-(--ink)"
         >
           {n.read_at ? tr("Marcar no leído") : tr("Marcar leído")}
         </button>
         <button
           type="button"
           onClick={() => onArchive(!n.archived_at)}
-          className="rounded-full border border-(--border-card) bg-white px-2.5 py-1 text-[11px] text-(--ink-muted) shadow-xs hover:text-(--ink)"
+          className="rounded-full border border-(--border-card) bg-white px-2.5 py-1 text-xs text-(--ink-muted) shadow-xs hover:text-(--ink)"
         >
           {n.archived_at ? tr("Desarchivar") : tr("Archivar")}
         </button>

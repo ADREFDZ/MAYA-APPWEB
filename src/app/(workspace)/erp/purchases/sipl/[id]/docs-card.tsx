@@ -200,7 +200,7 @@ export function SiplDocsCard(props: Props) {
     return (
       <div key={d.id} className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-xl bg-(--surface-subtle) py-1 pl-1.5 pr-1">
-          <span className="shrink-0 rounded-md bg-(--maya-neutral-black) px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white">{extOf(d.file_name).slice(0, 4) || "—"}</span>
+          <span className="shrink-0 rounded-md bg-(--maya-neutral-black) px-1.5 py-0.5 text-xs font-semibold uppercase text-white">{extOf(d.file_name).slice(0, 4) || "—"}</span>
           <button type="button" onClick={() => openDoc(d)} className="min-w-0 truncate text-sm text-(--ink) hover:underline" title={d.file_name}>{d.file_name}</button>
           <Popover label={tr("Opciones del archivo")} align="right" trigger={() => <span className="grid size-6 place-items-center rounded-full text-(--ink-muted) hover:bg-white">⋯</span>}>
             {(close) => (
@@ -225,13 +225,13 @@ export function SiplDocsCard(props: Props) {
     const missing = req && !list.length;
     return (
       <div key={key} className="grid gap-x-4 gap-y-2 border-t border-(--border-card) py-3 sm:grid-cols-[1.5rem_minmax(0,17rem)_minmax(0,1fr)_9rem_auto] sm:items-center">
-        <span className={cn("hidden size-5 place-items-center rounded-full text-[11px] font-bold sm:grid", list.length ? "bg-ok/15 text-ok" : missing ? "bg-warning/15 text-warning" : "bg-(--surface-subtle) text-(--ink-muted)")}>
+        <span className={cn("hidden size-5 place-items-center rounded-full text-xs font-bold sm:grid", list.length ? "bg-ok/15 text-ok" : missing ? "bg-warning/15 text-warning" : "bg-(--surface-subtle) text-(--ink-muted)")}>
           {list.length ? "✓" : missing ? "!" : "–"}
         </span>
         <div className="min-w-0">
           <p className="text-sm font-medium text-(--ink)">
             {label}
-            {prices && <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium text-(--ink-muted)">{tr("con precios")}</span>}
+            {prices && <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-muted)">{tr("con precios")}</span>}
           </p>
           <p className="text-xs text-(--ink-muted)">{sub}</p>
         </div>
@@ -563,7 +563,7 @@ export function ShipmentTimeline({ sipl, events, docs, types, people, userId }: 
                 {v ? fmtDate(v) : tr("pendiente")}
                 {k === "eta" && prevEta && v ? ` (${tr("antes {d}", { d: fmtDate(prevEta) })})` : ""}
               </p>
-              <p className="text-[11px] text-(--ink-muted)">{v ? sourceText(lastOf(k), k) : tl(KIND_HINT[k])}</p>
+              <p className="text-xs text-(--ink-muted)">{v ? sourceText(lastOf(k), k) : tl(KIND_HINT[k])}</p>
             </li>
           );
         })}
@@ -745,7 +745,7 @@ function PackingDialog({ doc, lines, canApply, onClose, onDone }: { doc: SiplDoc
                             )}
                             <td className="py-1 pr-1"><input aria-label={tr("Núm. proveedor")} className={inp} value={r.supplier_ref} maxLength={60} onChange={(e) => set(r.key, { supplier_ref: e.target.value })} /></td>
                             <td className="py-1 text-right whitespace-nowrap">
-                              {flag && <span className="mr-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] text-warning">{tr(flag as "Medida rara")}</span>}
+                              {flag && <span className="mr-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning">{tr(flag as "Medida rara")}</span>}
                               <button type="button" aria-label={tr("Quitar placa")} onClick={() => set(r.key, { out: true, line: OUT })} className="rounded-full px-1.5 text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">×</button>
                             </td>
                           </tr>

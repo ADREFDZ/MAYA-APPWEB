@@ -138,7 +138,7 @@ export function DashboardView({
       <Card title={tr("Desempeño por vendedor")} hint={tr("Pipeline y vencidos son de hoy; nuevos, ganado y tasa de cierre son del periodo.")}>
         <div className="-mx-5 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="text-[11px] font-medium text-(--ink-muted)">
+            <thead className="text-xs font-medium text-(--ink-muted)">
               <tr className="border-b border-(--border-card)">
                 <th className="px-5 py-2 font-medium">{tr("Vendedor")}</th>
                 <th className="px-3 py-2 text-right font-medium">{tr("Leads nuevos")}</th>
@@ -270,7 +270,7 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: s
     <div className="rounded-(--radius-card) border border-(--border-card) bg-white p-4 shadow-(--shadow-card)" style={{ animation: "maya-fade-up 260ms ease-out" }}>
       <p className="text-xs font-medium text-(--ink-muted)">{label}</p>
       <p className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums", value === "—" ? "text-(--ink-muted)/50" : tone === "ok" ? "text-ok" : "text-(--ink)")}>{value}</p>
-      <p className="mt-1 truncate text-[11px] text-(--ink-muted)">{sub}</p>
+      <p className="mt-1 truncate text-xs text-(--ink-muted)">{sub}</p>
     </div>
   );
 }
@@ -355,9 +355,9 @@ function ColumnChart({ rows, current }: { rows: { key: string; label: string; va
     <div className="mb-6 flex h-52 items-end gap-3 border-b border-(--border-card) pt-6">
       {rows.map((r) => (
         <div key={r.key} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-          <span className="pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-[11px] !text-white opacity-0 transition-opacity group-hover:opacity-100">{r.tip}</span>
+          <span className="pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-xs !text-white opacity-0 transition-opacity group-hover:opacity-100">{r.tip}</span>
           <div className={cn("w-full max-w-10 rounded-t-[4px] transition-all duration-500", r.key === current ? "bg-(--ink)" : "bg-(--ink)/45 group-hover:bg-(--ink)/70")} style={{ height: `${(r.value / max) * 100}%`, minHeight: r.value ? 4 : 0 }} />
-          <span className="absolute -bottom-5 text-[11px] capitalize text-(--ink-muted)">{r.label}</span>
+          <span className="absolute -bottom-5 text-xs capitalize text-(--ink-muted)">{r.label}</span>
         </div>
       ))}
     </div>
@@ -388,7 +388,7 @@ function ForecastChart({ rows }: { rows: { month: string; pedido: number; commit
             const t = total(r);
             return (
               <div key={r.month} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-                <span className="pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-[11px] !text-white opacity-0 transition-opacity group-hover:opacity-100">
+                <span className="pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-xs !text-white opacity-0 transition-opacity group-hover:opacity-100">
                   {money(t)}{r.pedido ? ` · Pedidos ${money(r.pedido)}` : ""} · C {money(r.commit)} · P {money(r.probable)}
                 </span>
                 <div className="flex w-full max-w-12 flex-col-reverse gap-[2px] transition-all duration-500" style={{ height: `${(t / max) * 100}%` }}>
@@ -402,7 +402,7 @@ function ForecastChart({ rows }: { rows: { month: string; pedido: number; commit
                     ) : null,
                   )}
                 </div>
-                <span className="absolute -bottom-5 text-[11px] capitalize text-(--ink-muted)">{monthLabel(r.month)}</span>
+                <span className="absolute -bottom-5 text-xs capitalize text-(--ink-muted)">{monthLabel(r.month)}</span>
               </div>
             );
           })}

@@ -179,7 +179,7 @@ export function EditableTable({
     <div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="border-b border-(--border-card) text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
+          <thead className="border-b border-(--border-card) text-xs font-medium text-(--ink-muted)">
             <tr>
               {columns.map((c) => (
                 <th key={c.key} className={cn("px-3 py-2.5", c.width)} title={c.hint}>

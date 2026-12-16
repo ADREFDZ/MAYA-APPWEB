@@ -111,7 +111,7 @@ export function AccountsView({ initial, usedBy, monthCount, canEdit }: { initial
                 <button type="button" onClick={() => setSelected(a.code)} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left">
                   <span className="w-28 shrink-0 tabular-nums text-ink" style={{ paddingLeft: a.depth * 16 }}>{a.code}</span>
                   <span className={`min-w-0 flex-1 truncate ${group ? "font-semibold" : ""} text-ink`}>
-                    {a.name}{a.currency_code !== "MXN" && <span className="ml-2 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-normal text-ink-muted">{a.currency_code}</span>}
+                    {a.name}{a.currency_code !== "MXN" && <span className="ml-2 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-normal text-ink-muted">{a.currency_code}</span>}
                   </span>
                   <span className="hidden w-28 shrink-0 text-xs text-ink-muted sm:block">{a.link_kind !== "ninguno" ? tl(AUX_LABEL[a.link_kind]) : tl(CLASS_LABEL[a.class])}</span>
                   <span className="hidden w-20 shrink-0 text-right text-xs text-ink-muted sm:block">{group ? tr("{n} cuentas", { n: kids.get(a.code) ?? 0 }) : ""}</span>

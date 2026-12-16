@@ -19,9 +19,9 @@
 - **Fondos:** `bg-canvas`, `bg-surface`, `bg-surface-subtle`, `bg-surface-inverse`.
 - **Texto:** `text-ink`, `text-ink-muted`, `text-ink-on-inverse`. (También funciona `text-(--ink)`; preferir la forma corta.)
 - **Bordes:** `border-card-border`, `border-control`.
-- **Radios:** `rounded-card` (24 px), `rounded-nested` (16 px), `rounded-control` (12 px), `rounded-pill`.
+- **Radios:** `rounded-card` (20 px), `rounded-nested` (14 px), `rounded-control` (10 px), `rounded-pill`. `rounded-lg`/`xl` = control y `rounded-2xl`/`3xl` = tarjeta (ADR-081).
 - **Sombras:** `shadow-sm`, `shadow-card`, `shadow-floating`.
-- **Texto:** `text-xs` (rótulos, ayudas), `text-sm` (tablas, formularios), `text-base` (títulos de tarjeta), `text-2xl` (cifras), `text-3xl` (título de página); `type-data` para el estilo DATA del manual; `tabular` para importes.
+- **Texto (escala cerrada, ADR-081):** `text-xs` 12 (rótulos, ayudas), `text-table` 13 (celdas), `text-sm` 14 (texto, formularios), `text-base`/`text-lg` 16 (títulos de tarjeta), `text-xl` 20 (secciones), `text-2xl`/`text-3xl` 28 (cifras y título de página). Nada de `text-[Npx]` en pantallas: ESLint lo rechaza; los impresos sí usan px. `tabular` para importes. Encabezados de tabla en minúsculas con peso 500.
 - **Pesos:** `font-normal`, `font-medium`. `font-semibold` y `font-bold` se muestran como Medium (Graphik se carga en 300/400/500; así no hay negritas falsas).
 
 ## 3. Reglas
@@ -30,7 +30,7 @@
 2. Estados (`ok`, `warning`, `danger`, `info`) solo para estados y siempre con texto.
 3. Nada de cifras de ejemplo en pantallas reales: todo número sale de la base de datos; lo que aún no existe se muestra como "—" y "Próximamente".
 4. Logotipo solo con `MayaLogo` (archivo oficial).
-5. Accesibilidad: foco visible, etiqueta en cada campo (`Field`), contraste AA.
+5. Accesibilidad: foco visible, etiqueta en cada campo (`Field`), contraste AA (texto secundario `#6B6964`, 4.9:1 sobre el fondo).
 
 ## 4. Cómo hacer cambios
 

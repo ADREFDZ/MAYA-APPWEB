@@ -39,7 +39,7 @@ export function TH({
     <th
       scope="col"
       className={cn(
-        "h-11 px-5 text-xs font-medium uppercase tracking-wider text-(--ink-muted) whitespace-nowrap",
+        "h-11 px-5 text-xs font-medium text-(--ink-muted) whitespace-nowrap",
         className,
       )}
       {...props}

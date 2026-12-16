@@ -143,7 +143,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photo} alt={p.name} className="size-28 rounded-2xl object-cover" />
                 </a>
-                <a href={productImageUrl(p.image_path, "original") ?? undefined} target="_blank" rel="noreferrer" className="block text-[11px] text-(--ink-muted) underline-offset-2 hover:underline">
+                <a href={productImageUrl(p.image_path, "original") ?? undefined} target="_blank" rel="noreferrer" className="block text-xs text-(--ink-muted) underline-offset-2 hover:underline">
                   {tr("Ver original")}
                 </a>
               </div>
@@ -282,7 +282,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
             <tbody>
               {shownUnits.map((u) => (
                 <TR key={u.id} className="cursor-pointer" onClick={() => router.push(`/erp/inventory/busqueda?placa=${u.id}`)}>
-                  <TD className="font-mono text-xs font-semibold">{u.serial}{u.is_remnant && <span className="ml-1.5 font-sans text-[10px] text-(--ink-muted)">{tr("Retazo")}</span>}</TD>
+                  <TD className="font-mono text-xs font-semibold">{u.serial}{u.is_remnant && <span className="ml-1.5 font-sans text-xs text-(--ink-muted)">{tr("Retazo")}</span>}</TD>
                   <TD className="font-mono text-xs">{u.barcode ?? "—"}</TD>
                   <TD className="text-sm">{u.block ?? "—"}</TD>
                   <TD className="text-sm">{u.bundle ?? "—"}</TD>

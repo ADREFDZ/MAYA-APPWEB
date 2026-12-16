@@ -90,7 +90,7 @@ export function Notice({
       </span>
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="text-sm font-medium text-(--ink)">{title}</p>
-        {children && <div className="mt-0.5 text-[13px] leading-relaxed text-(--ink-muted)">{children}</div>}
+        {children && <div className="mt-0.5 text-table leading-relaxed text-(--ink-muted)">{children}</div>}
         {progress && (
           <div className="mt-2 flex items-center gap-3">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--surface-subtle)" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>

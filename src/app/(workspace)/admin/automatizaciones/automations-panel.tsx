@@ -281,7 +281,7 @@ export function AutomationsPanel({
                 className="rounded-(--radius-nested) border border-(--border-card) bg-white p-5 text-left shadow-(--shadow-card) transition hover:-translate-y-0.5 hover:shadow-(--shadow-floating)"
               >
                 <div className="flex items-center gap-2">
-                  <Badge tone={t.kind === "lead" ? "info" : "inverse"} className="px-2 py-0 text-[10px]">
+                  <Badge tone={t.kind === "lead" ? "info" : "inverse"} className="px-2 py-0 text-xs">
                     {t.kind === "lead" ? "Leads" : "Deals"}
                   </Badge>
                   <span className="text-sm font-medium text-(--ink)">{t.name}</span>
@@ -310,7 +310,7 @@ export function AutomationsPanel({
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="bg-(--surface-canvas) text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
+              <thead className="bg-(--surface-canvas) text-xs font-medium uppercase tracking-wider text-(--ink-muted)">
                 <tr>
                   <th className="px-5 py-2.5">{tr("Fecha")}</th>
                   <th className="px-3 py-2.5">{tr("Automatización")}</th>
@@ -335,11 +335,11 @@ export function AutomationsPanel({
                     </td>
                     <td className="px-5 py-2.5">
                       {r.status === "ok" ? (
-                        <Badge tone="ok" className="px-2 py-0 text-[10px]">{tr("Correcta")}</Badge>
+                        <Badge tone="ok" className="px-2 py-0 text-xs">{tr("Correcta")}</Badge>
                       ) : (
                         <span title={r.error ?? ""} className="inline-flex items-center gap-1.5">
-                          <Badge tone="danger" className="px-2 py-0 text-[10px]">{tr("Error")}</Badge>
-                          <span className="max-w-[200px] truncate text-[11px] text-danger">{r.error}</span>
+                          <Badge tone="danger" className="px-2 py-0 text-xs">{tr("Error")}</Badge>
+                          <span className="max-w-[200px] truncate text-xs text-danger">{r.error}</span>
                         </span>
                       )}
                     </td>
@@ -428,8 +428,8 @@ function RuleCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium text-(--ink)">{rule.name}</h3>
-            {rule.is_system && <Badge tone="inverse" className="px-2 py-0 text-[10px]">{tr("Regla de la propuesta")}</Badge>}
-            <Badge tone="neutral" className="px-2 py-0 text-[10px]">{scheduled ? "Diaria" : "Al momento"}</Badge>
+            {rule.is_system && <Badge tone="inverse" className="px-2 py-0 text-xs">{tr("Regla de la propuesta")}</Badge>}
+            <Badge tone="neutral" className="px-2 py-0 text-xs">{scheduled ? "Diaria" : "Al momento"}</Badge>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-(--ink)">
             <Sentence d={d} />
@@ -795,7 +795,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
               </>
             )}
           </div>
-          {scheduled && <p className="text-[11px] text-(--ink-muted)">{tr("Se revisa todos los días a la 1:15 a. m. Cada registro se procesa una sola vez por ocasión. Los leads ya convertidos en Deal no se tocan.")}</p>}
+          {scheduled && <p className="text-xs text-(--ink-muted)">{tr("Se revisa todos los días a la 1:15 a. m. Cada registro se procesa una sola vez por ocasión. Los leads ya convertidos en Deal no se tocan.")}</p>}
         </fieldset>
 
         <fieldset className={section}>

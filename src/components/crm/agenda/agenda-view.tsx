@@ -228,7 +228,7 @@ export function AgendaView({
               <section key={b.key} style={{ animation: "maya-fade-up 240ms ease-out" }}>
                 <h2 className={cn("mb-2 flex items-center gap-2 text-sm font-semibold", TONE[b.key])}>
                   {tl(b.label)}
-                  <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium tabular-nums text-(--ink-muted)">{rows.length}</span>
+                  <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium tabular-nums text-(--ink-muted)">{rows.length}</span>
                 </h2>
                 <div className="divide-y divide-(--border-card) overflow-hidden rounded-xl border border-(--border-card) bg-white">
                   {rows.map((i) => (

@@ -127,7 +127,7 @@ function ProductPhoto({ product, className, small }: { product: ProductRow; clas
     return <img src={url} alt={product.name} loading="lazy" className={cn("object-cover", className)} />;
   }
   return (
-    <span className={cn("flex items-center justify-center text-center text-[10px] text-(--ink-muted)", className)} style={{ background: toneOf(product) }}>
+    <span className={cn("flex items-center justify-center text-center text-xs text-(--ink-muted)", className)} style={{ background: toneOf(product) }}>
       {small ? "" : "Sin foto"}
     </span>
   );
@@ -497,7 +497,7 @@ export function ProductsView({
                 </TD>
                 <TD className="font-mono text-xs text-(--ink-muted)">
                   {p.sku}
-                  {p.product_type === "placa" && <span className="ml-1.5 rounded bg-(--surface-subtle) px-1 font-sans text-[10px] text-(--ink-muted)" title={tr("Se controla por placa con número de serie")}>S</span>}
+                  {p.product_type === "placa" && <span className="ml-1.5 rounded bg-(--surface-subtle) px-1 font-sans text-xs text-(--ink-muted)" title={tr("Se controla por placa con número de serie")}>S</span>}
                 </TD>
                 <TD className="text-sm">{KIND_LABEL[p.stock_kind as Kind] ?? p.stock_kind}</TD>
                 <TD className="text-sm">{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type}</TD>

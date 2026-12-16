@@ -78,7 +78,7 @@ export default function EstilosPage() {
               <div className={`h-16 ${cls}`} />
               <div className="p-3">
                 <p className="text-xs font-medium text-ink">{name}</p>
-                <p className="text-[11px] text-ink-muted">{desc}</p>
+                <p className="text-xs text-ink-muted">{desc}</p>
               </div>
             </div>
           ))}
@@ -97,16 +97,14 @@ export default function EstilosPage() {
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="text-base font-medium text-ink">Tipografía Graphik</h2>
-        <p className="text-3xl font-medium tracking-tight">
-          Título de página — text-3xl
-        </p>
-        <p className="text-2xl font-medium">Cifra principal — $1,234,567.89</p>
-        <p className="text-base font-medium">
-          Título de tarjeta — text-base medium
-        </p>
-        <p className="text-sm">Texto de tabla y formulario — text-sm</p>
-        <p className="text-xs text-ink-muted">Rótulo y ayuda — text-xs</p>
+        <h2 className="text-base font-medium text-ink">Tipografía Graphik · 6 tamaños</h2>
+        <p className="text-xs text-ink-muted">No se usan tamaños sueltos (text-[11px]…): ESLint los rechaza. Los impresos sí usan px.</p>
+        <p className="text-3xl font-medium tracking-tight">Título de página y cifras — 28 · text-3xl / text-2xl</p>
+        <p className="text-xl font-medium">Título de sección — 20 · text-xl</p>
+        <p className="text-base font-medium">Título de tarjeta — 16 · text-base</p>
+        <p className="text-sm">Texto y formularios — 14 · text-sm</p>
+        <p className="text-table">Celdas de tabla — 13 · text-table</p>
+        <p className="text-xs text-ink-muted">Rótulos y ayudas — 12 · text-xs</p>
         <p className="type-data text-ink-muted">
           Dato del manual — Stone Imports • info@gpomaya.com
         </p>

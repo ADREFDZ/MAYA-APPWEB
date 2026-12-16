@@ -209,7 +209,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
           <header className="bg-(--surface-subtle) px-4 py-2.5 text-xs font-semibold text-(--ink)">{lineName.get(g.line)}</header>
           {g.blocks.map((b) => (
             <div key={b.block} className="border-t border-(--border-card) first:border-t-0">
-              <p className="px-4 pt-3 text-[11px] font-medium uppercase tracking-wide text-(--ink-muted)">Bloque {b.block} · {b.slabs.length} placas</p>
+              <p className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-(--ink-muted)">Bloque {b.block} · {b.slabs.length} placas</p>
               <ul className="divide-y divide-(--border-card)">
                 {b.slabs.map((u) => {
                   const c = checks[u.id];
@@ -257,7 +257,7 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
                         <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>{c?.notes ? "Nota ✓" : "Medir / nota"}</Button>
                       </div>
                       {c && (
-                        <p className="basis-full text-[11px] text-(--ink-muted)">
+                        <p className="basis-full text-xs text-(--ink-muted)">
                           {c.notes && <span className="text-(--ink)">{c.notes} · </span>}
                           {tl(RESULT_LABEL[c.result])} · {name(c.checked_by)}
                         </p>

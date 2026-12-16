@@ -262,7 +262,7 @@ export function Tooltip({ content, children, side = "top" }: { content: React.Re
           <div
             id={id}
             role="tooltip"
-            className="pointer-events-none fixed z-[95] max-w-64 rounded-lg bg-(--maya-neutral-black) px-2.5 py-1.5 text-[11px] leading-snug !text-white shadow-(--shadow-floating)"
+            className="pointer-events-none fixed z-[95] max-w-64 rounded-lg bg-(--maya-neutral-black) px-2.5 py-1.5 text-xs leading-snug !text-white shadow-(--shadow-floating)"
             style={{
               left: rect.left + rect.width / 2,
               top: side === "top" ? rect.top - 8 : rect.bottom + 8,

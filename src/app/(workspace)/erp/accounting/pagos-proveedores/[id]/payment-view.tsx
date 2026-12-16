@@ -77,7 +77,7 @@ export function PaymentView({ payment: p, canManage, people, userId }: { payment
         <Info label={tr("Aplicado a facturas")} value={money(applied, p.currency_code)} />
         <Info label={tr("Anticipo por aplicar")} value={money(unapplied, p.currency_code)} strong={unapplied > 0} />
         <div className="min-w-0">
-          <p className="text-[11px] text-(--ink-muted)">{tr("Ligado a")}</p>
+          <p className="text-xs text-(--ink-muted)">{tr("Ligado a")}</p>
           <p className="mt-0.5 font-medium text-(--ink)">
             {p.po_id ? <Link className="hover:underline" href={`/erp/purchases/ordenes/${p.po_id}`}>OC {p.purchase_orders?.folio}</Link> : p.sipl_id ? <Link className="hover:underline" href={`/erp/purchases/sipl/${p.sipl_id}`}>SIPL {p.supplier_invoices?.folio}</Link> : "—"}
           </p>
@@ -131,7 +131,7 @@ export function PaymentView({ payment: p, canManage, people, userId }: { payment
 function Info({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-(--ink-muted)">{label}</p>
+      <p className="text-xs text-(--ink-muted)">{label}</p>
       <p className={`mt-0.5 whitespace-pre-line font-medium ${strong ? "text-warning" : "text-(--ink)"}`}>{value}</p>
     </div>
   );

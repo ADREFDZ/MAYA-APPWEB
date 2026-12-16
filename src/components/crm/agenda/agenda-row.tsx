@@ -86,11 +86,11 @@ export function AgendaRow({
       )}
       <TaskIcon kind={item.kind} />
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-[13px] font-medium text-(--ink)", item.done_at && "line-through")}>{item.source === "followup" ? tr("Sin actividad agendada") : item.title}</p>
+        <p className={cn("truncate text-table font-medium text-(--ink)", item.done_at && "line-through")}>{item.source === "followup" ? tr("Sin actividad agendada") : item.title}</p>
         {showRecord ? (
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={href} className="flex min-w-0 items-center gap-1.5 text-[11px] text-(--ink-muted) hover:text-(--ink)">
-              <span className="rounded bg-(--surface-subtle) px-1 py-px text-[10px] font-medium uppercase">{item.record.kind === "deal" ? "Deal" : "Lead"}</span>
+            <Link href={href} className="flex min-w-0 items-center gap-1.5 text-xs text-(--ink-muted) hover:text-(--ink)">
+              <span className="rounded bg-(--surface-subtle) px-1 py-px text-xs font-medium uppercase">{item.record.kind === "deal" ? "Deal" : "Lead"}</span>
               <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: stage?.color }} />
               <span className="truncate">{item.record.name}</span>
             </Link>
@@ -100,7 +100,7 @@ export function AgendaRow({
           (item.doc || item.notes) && (
             <span className="mt-0.5 flex min-w-0 items-center gap-2">
               {item.doc && <DocChip doc={item.doc} auto={item.auto} className="shrink-0" />}
-              {item.notes && <span className="truncate text-[11px] text-(--ink-muted)">{item.notes}</span>}
+              {item.notes && <span className="truncate text-xs text-(--ink-muted)">{item.notes}</span>}
             </span>
           )
         )}
@@ -117,7 +117,7 @@ export function AgendaRow({
         )}
       >
         {relativeDue(item.due_date, today)}
-        {item.due_time && <span className="block text-[11px]">{item.due_time}</span>}
+        {item.due_time && <span className="block text-xs">{item.due_time}</span>}
       </span>
       {item.source === "followup" ? (
         <button type="button" onClick={() => onSchedule?.(item)} className="shrink-0 rounded-full bg-(--maya-neutral-black) px-3 py-1 text-xs font-medium !text-white hover:opacity-90">

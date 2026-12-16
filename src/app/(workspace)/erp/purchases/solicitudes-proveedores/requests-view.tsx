@@ -246,7 +246,7 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
       )}
 
       <section className="space-y-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Datos que reunió el asistente")}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Datos que reunió el asistente")}</p>
         {Object.keys(data).length === 0 && <p className="text-(--ink-muted)">—</p>}
         <dl className="space-y-1.5">
           {Object.entries(data)
@@ -258,7 +258,7 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
               <dd className="min-w-0 break-words text-(--ink)">
                 {/* Ligas y correos: texto plano, nunca enlace. Compras decide si los revisa. */}
                 <span className={UNVERIFIED_KEYS.has(k) ? "select-all font-mono text-xs" : undefined}>{v}</span>
-                {UNVERIFIED_KEYS.has(k) && <span className="ml-2 text-[11px] text-(--maya-status-warning)">{tr("sin verificar")}</span>}
+                {UNVERIFIED_KEYS.has(k) && <span className="ml-2 text-xs text-(--maya-status-warning)">{tr("sin verificar")}</span>}
               </dd>
             </div>
           ))}
@@ -267,13 +267,13 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
 
       {row.summary && (
         <section className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Resumen")}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Resumen")}</p>
           <p className="whitespace-pre-line text-(--ink)">{row.summary}</p>
         </section>
       )}
 
       <section className="space-y-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Archivos que mandó")}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Archivos que mandó")}</p>
         {files === null ? (
           <p className="text-(--ink-muted)">{tr("Cargando…")}</p>
         ) : files.length === 0 ? (
@@ -296,7 +296,7 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
       </section>
 
       <section className="space-y-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Seguimiento")}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-(--ink-muted)">{tr("Seguimiento")}</p>
         <div className="flex flex-wrap gap-2">
           {AREA_STATUS.map((s) => (
             <Button key={s} size="sm" variant={row.area_status === s ? "primary" : "secondary"} disabled={pending || row.area_status === s} onClick={() => setStatus(s)}>

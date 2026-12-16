@@ -71,11 +71,11 @@ export function DocChip({ doc, auto, className }: { doc: TaskDoc; auto?: boolean
         {DOC_ICON[doc.type]}
       </svg>
       <span className="truncate">{doc.label}</span>
-      {auto && <span className="rounded-full bg-white/80 px-1.5 text-[9px] font-semibold uppercase tracking-wide text-(--ink-muted)">auto</span>}
+      {auto && <span className="rounded-full bg-white/80 px-1.5 text-xs font-semibold uppercase tracking-wide text-(--ink-muted)">auto</span>}
     </>
   );
   const cls = cn(
-    "inline-flex max-w-full items-center gap-1 rounded-full border border-(--border-card) bg-(--surface-subtle) px-2 py-0.5 text-[11px] font-medium text-(--ink)",
+    "inline-flex max-w-full items-center gap-1 rounded-full border border-(--border-card) bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink)",
     href && "transition-colors hover:border-(--ink)/30 hover:bg-white",
     className,
   );
@@ -173,7 +173,7 @@ export function TaskComposer({
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title && <p className="text-xs font-medium text-(--ink)">{title}</p>}
           {doc && (
-            <span className="ml-auto flex items-center gap-1.5 text-[11px] text-(--ink-muted)">
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-(--ink-muted)">
               Ligada a <DocChip doc={doc} />
             </span>
           )}
@@ -213,7 +213,7 @@ export function TaskComposer({
       <div className="flex items-center gap-2">
         <Input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} aria-label={tr("Fecha")} className="h-9 w-40" required />
         <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={tr("Hora (opcional)")} className="h-9 w-28" step={900} />
-        <span className="text-[11px] text-(--ink-muted)">{tr("hora opcional")}</span>
+        <span className="text-xs text-(--ink-muted)">{tr("hora opcional")}</span>
       </div>
       <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tr("Nota (opcional)")} aria-label={tr("Nota")} maxLength={2000} />
       {error && <Alert tone="danger">{error}</Alert>}

@@ -8,9 +8,11 @@
    MAYA SYSTEMS — capa Tailwind (estilo "dashboard suave", nov 2026)
    Capas: primitivas → tokens semánticos → utilidades. Ver docs/14.
    - Colores: solo los de MAYA (se limpian los de Tailwind).
-   - Tamaños de texto: escala estándar de Tailwind (text-xs … text-3xl)
-     + estilos con nombre del design system (text-display, text-title…).
-   - Radios y sombras: definidos aquí, una sola vez.
+   - Tamaños de texto: escala cerrada de 6 tamaños (rediseño fase 1, ADR-081):
+     12 text-xs (rótulos, ayudas) · 13 text-table (tablas) · 14 text-sm (texto y formularios)
+     · 16 text-base (títulos de tarjeta) · 20 text-xl (secciones) · 28 text-2xl/3xl (cifras y título de página).
+     Nada de text-[Npx] en pantallas (lo revisa ESLint); los impresos sí los usan.
+   - Radios (control 10, tarjeta 20, píldora) y sombras (tarjeta, flotante): definidos aquí, una sola vez.
    ========================================================================= */
 
 @theme inline {
@@ -58,6 +60,17 @@
   --text-data: var(--type-data);
   --text-data--line-height: var(--leading-data);
 
+  /* Escala de texto cerrada: los nombres de Tailwind apuntan a los 6 tamaños de MAYA. */
+  --text-xs: 12px;     --text-xs--line-height: 16px;
+  --text-table: 13px;  --text-table--line-height: 18px;
+  --text-sm: 14px;     --text-sm--line-height: 20px;
+  --text-base: 16px;   --text-base--line-height: 24px;
+  --text-lg: 16px;     --text-lg--line-height: 24px;
+  --text-xl: 20px;     --text-xl--line-height: 28px;
+  --text-2xl: 28px;    --text-2xl--line-height: 34px;
+  --text-3xl: 28px;    --text-3xl--line-height: 34px;
+  --text-4xl: 28px;    --text-4xl--line-height: 34px;
+
   /* Medidas */
   --container-page: var(--container);
   --spacing-sidebar: var(--sidebar-width);
@@ -68,13 +81,18 @@
 /* Radios, sombras y pesos: valores reales aquí (generan rounded-card, shadow-card, etc.
    y las variables --radius-card, --shadow-card… que usan los componentes). */
 @theme {
-  --radius-card: 24px;     /* tarjetas principales y paneles */
-  --radius-nested: 16px;   /* bloques dentro de una tarjeta */
-  --radius-control: 12px;  /* campos de formulario */
+  --radius-card: 20px;     /* tarjetas principales y paneles */
+  --radius-nested: 14px;   /* bloques dentro de una tarjeta */
+  --radius-control: 10px;  /* campos de formulario */
   --radius-pill: 9999px;   /* botones, etiquetas, selectores */
+  /* Los nombres de Tailwind caen en los mismos radios: lg y xl = control, 2xl y 3xl = tarjeta. */
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 20px;
+  --radius-3xl: 20px;
 
-  --shadow-sm: 0 2px 8px rgba(37, 37, 37, 0.04);
-  --shadow-card: 0 4px 24px -2px rgba(37, 37, 37, 0.04), 0 2px 6px -1px rgba(37, 37, 37, 0.02);
+  --shadow-sm: 0 1px 2px rgba(26, 26, 26, 0.04), 0 8px 24px -12px rgba(26, 26, 26, 0.10);
+  --shadow-card: 0 1px 2px rgba(26, 26, 26, 0.04), 0 8px 24px -12px rgba(26, 26, 26, 0.10);
   --shadow-floating: 0 16px 36px -4px rgba(37, 37, 37, 0.08);
 
   /* Graphik cargada en 300, 400 y 500. Semibold y Bold usan Medium:

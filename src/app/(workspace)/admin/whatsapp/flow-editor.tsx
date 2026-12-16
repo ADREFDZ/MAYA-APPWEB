@@ -437,10 +437,10 @@ function PhonePreview({
   return (
     <div className="overflow-hidden rounded-card border border-card-border bg-surface shadow-card">
       <div className="flex items-center gap-3 border-b border-card-border px-4 py-3">
-        <span className="flex size-8 items-center justify-center rounded-full bg-surface-inverse text-[10px] font-medium text-ink-on-inverse">M</span>
+        <span className="flex size-8 items-center justify-center rounded-full bg-surface-inverse text-xs font-medium text-ink-on-inverse">M</span>
         <div>
           <div className="text-sm font-medium text-ink">MAYA Stone Imports</div>
-          <div className="text-[11px] text-ink-muted">{tr("Vista previa · toca una opción")}</div>
+          <div className="text-xs text-ink-muted">{tr("Vista previa · toca una opción")}</div>
         </div>
       </div>
       <div className="space-y-2 bg-surface-subtle p-4 text-sm">
@@ -458,7 +458,7 @@ function PhonePreview({
                   className={`block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-(--surface-subtle) ${selected?.id === o.id ? "bg-(--surface-subtle)" : ""}`}
                 >
                   <div className="text-sm text-ink">{o.title}</div>
-                  {o.description && <div className="text-[11px] text-ink-muted">{o.description}</div>}
+                  {o.description && <div className="text-xs text-ink-muted">{o.description}</div>}
                 </button>
               ))}
             </div>
@@ -488,14 +488,14 @@ function PhonePreview({
                 <Bubble from="client">León, Guanajuato</Bubble>
                 <PreviewQuestions questions={selected.questions} />
                 <Bubble>{closing || "—"}</Bubble>
-                <p className="pt-1 text-center text-[11px] text-ink-muted">{tr("Queda en «Solicitudes» con el vendedor sugerido de esa región.")}</p>
+                <p className="pt-1 text-center text-xs text-ink-muted">{tr("Queda en «Solicitudes» con el vendedor sugerido de esa región.")}</p>
               </>
             )}
             {selected.action === "registro" && (
-              <p className="pt-1 text-center text-[11px] text-ink-muted">Queda en «Solicitudes» para {contact?.area ?? tr("el área elegida")}.</p>
+              <p className="pt-1 text-center text-xs text-ink-muted">Queda en «Solicitudes» para {contact?.area ?? tr("el área elegida")}.</p>
             )}
             {selected.action === "chat" && (
-              <p className="pt-1 text-center text-[11px] text-ink-muted">{tr("Queda en «Solicitudes» y el bot deja de contestar.")}</p>
+              <p className="pt-1 text-center text-xs text-ink-muted">{tr("Queda en «Solicitudes» y el bot deja de contestar.")}</p>
             )}
           </>
         )}

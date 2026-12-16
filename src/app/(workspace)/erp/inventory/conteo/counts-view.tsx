@@ -93,7 +93,7 @@ export function CountsView({ counts, warehouses, products, people, canCount }: {
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-(--surface-subtle)" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={tr("Avance del conteo {folio}", { folio: c.folio })}>
                     <div className={cn("h-full rounded-full transition-[width]", c.status === "cerrado" ? "bg-ok" : "bg-(--ink)")} style={{ width: `${pct}%` }} />
                   </div>
-                  <p className="mt-1 text-[11px] text-(--ink-muted)">
+                  <p className="mt-1 text-xs text-(--ink-muted)">
                     {isOpen ? (left ? tr("Faltan {left} por escanear", { left }) : tr("Todas escaneadas: ya se puede cerrar")) : c.closed_at ? tr("Cerrado el {date}{closed_by}", { date: formatDate(c.closed_at), closed_by: c.closed_by && people[c.closed_by] ? tr(" por {name}", { name: people[c.closed_by] }) : "" }) : "—"}
                   </p>
                 </div>

@@ -8,8 +8,8 @@
   --type-display: 56px;   --leading-display: 60px;
   --type-title: 32px;     --leading-title: 38px;
   --type-highlight: 22px; --leading-highlight: 32px;
-  --type-body: 15px;      --leading-body: 24px;
-  --type-small: 13px;     --leading-small: 20px;
+  --type-body: 14px;      --leading-body: 22px;
+  --type-small: 13px;     --leading-small: 18px;
   --type-data: 11px;      --leading-data: 16px;  --tracking-data: 0.1em;
 }
 

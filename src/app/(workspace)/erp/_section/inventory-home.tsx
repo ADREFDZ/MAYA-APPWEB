@@ -149,14 +149,14 @@ function Card({ icon, title, href, big, bigLabel, links, emphasis }: { icon: Par
         {links.map((l) => (
           <li key={l.label}>
             {l.href ? (
-              <Link href={l.href} className="flex items-center justify-between gap-2 rounded-lg px-1 py-2 text-[13px] font-medium text-(--ink) transition-colors hover:bg-(--surface-subtle)">
+              <Link href={l.href} className="flex items-center justify-between gap-2 rounded-lg px-1 py-2 text-table font-medium text-(--ink) transition-colors hover:bg-(--surface-subtle)">
                 <span className="min-w-0 truncate">{l.label}</span>
                 {l.count !== undefined && l.count !== null && (
                   <span className={cn("shrink-0 tabular-nums text-xs", l.tone === "warning" ? "font-semibold text-warning" : "text-(--ink-muted)")}>{l.count}</span>
                 )}
               </Link>
             ) : (
-              <span className="flex cursor-default px-1 py-2 text-[13px] text-(--ink-muted)/50">{l.label}</span>
+              <span className="flex cursor-default px-1 py-2 text-table text-(--ink-muted)/50">{l.label}</span>
             )}
           </li>
         ))}

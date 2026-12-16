@@ -37,7 +37,7 @@ export function SpaceSidebar({ space, locale, allowItem, onCollapse }: { space: 
           const active = item.href === "/erp" ? pathname === "/erp" : pathname.startsWith(item.href);
           if (!item.ready) {
             return (
-              <div key={item.href} title={item.phase ? `${t(locale, "phase")} ${item.phase}` : t(locale, "soon")} className="flex cursor-default items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-(--ink-muted)/50">
+              <div key={item.href} title={item.phase ? `${t(locale, "phase")} ${item.phase}` : t(locale, "soon")} className="flex cursor-default items-center gap-2.5 rounded-xl px-3 py-2 text-table text-(--ink-muted)/50">
                 <Icon name={item.icon ?? "leads"} className="size-4" />
                 <span className="min-w-0 flex-1 truncate">{label(item)}</span>
               </div>
@@ -49,7 +49,7 @@ export function SpaceSidebar({ space, locale, allowItem, onCollapse }: { space: 
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors",
+                "relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-table font-medium transition-colors",
                 active ? "bg-(--surface-subtle) text-(--ink)" : "text-(--ink-muted) hover:bg-(--surface-canvas) hover:text-(--ink)",
               )}
             >
@@ -91,7 +91,7 @@ export function ErpSidebar({ screen, locale, can, onCollapse }: { screen: ErpScr
           const label = pick(tab, locale);
           if (!tab.href) {
             return (
-              <div key={tab.en} title={tab.phase ? `${t(locale, "phase")} ${tab.phase}` : t(locale, "soon")} className="flex cursor-default items-center rounded-xl px-3 py-2 text-[13px] text-(--ink-muted)/50">
+              <div key={tab.en} title={tab.phase ? `${t(locale, "phase")} ${tab.phase}` : t(locale, "soon")} className="flex cursor-default items-center rounded-xl px-3 py-2 text-table text-(--ink-muted)/50">
                 <span className="min-w-0 flex-1 truncate">{label}</span>
               </div>
             );
@@ -103,7 +103,7 @@ export function ErpSidebar({ screen, locale, can, onCollapse }: { screen: ErpScr
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center rounded-xl px-3 py-2 text-[13px] font-medium transition-colors",
+                "relative flex items-center rounded-xl px-3 py-2 text-table font-medium transition-colors",
                 active ? "bg-(--surface-subtle) text-(--ink)" : "text-(--ink-muted) hover:bg-(--surface-canvas) hover:text-(--ink)",
               )}
             >

@@ -156,7 +156,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
         <Info label={tr("ETA")} value={fmtDate(s.eta)} />
         <Info label={tr("Método · Incoterm")} value={[s.shipment_method && tl(SHIPMENT_METHOD_LABEL[s.shipment_method]), s.shipment_terms].filter(Boolean).join(" · ") || "—"} />
         <div className="min-w-0">
-          <p className="text-[11px] text-(--ink-muted)">{tr("Estado del viaje")}</p>
+          <p className="text-xs text-(--ink-muted)">{tr("Estado del viaje")}</p>
           {open && canPurchase ? (
             <Select aria-label={tr("Estado del viaje")} className="mt-0.5 h-9" value={transit} onChange={(e) => changeTransit(e.target.value as TransitStatus)}>
               {TRANSIT_STATUSES.map((t) => <option key={t} value={t}>{tl(TRANSIT_LABEL[t])}</option>)}
@@ -284,7 +284,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-(--ink-muted)">{label}</p>
+      <p className="text-xs text-(--ink-muted)">{label}</p>
       <p className="mt-0.5 whitespace-pre-line font-medium text-(--ink)">{value}</p>
     </div>
   );
@@ -292,7 +292,7 @@ function Info({ label, value }: { label: string; value: string }) {
 function Num({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11px] text-(--ink-muted)">{label}</dt>
+      <dt className="text-xs text-(--ink-muted)">{label}</dt>
       <dd className="font-medium tabular-nums text-(--ink)">{value}</dd>
     </div>
   );

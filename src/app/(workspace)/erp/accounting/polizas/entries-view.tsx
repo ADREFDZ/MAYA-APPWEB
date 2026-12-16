@@ -191,7 +191,7 @@ function EntryDrawer({ entry, names, canEdit, onClose, dateLabel, originLabel, o
       ) : undefined}>
       <div className="space-y-6 px-6 py-5">
         <section>
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Movimientos")}</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Movimientos")}</h3>
           {lines === null ? <Skeleton className="h-40 w-full rounded-xl" /> : (
             <table className="w-full text-sm">
               <thead><tr className="border-b border-card-border text-left text-xs text-ink-muted">
@@ -215,7 +215,7 @@ function EntryDrawer({ entry, names, canEdit, onClose, dateLabel, originLabel, o
         </section>
         {(href || entry.cfdi_uuid || entry.reverses_id || entry.reversed_by_id) && (
           <section>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{tr("Ligada a")}</h3>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Ligada a")}</h3>
             <div className="flex flex-wrap gap-2 text-xs">
               {href && <Link href={href} className="rounded-full border border-card-border px-3 py-1.5 hover:bg-(--surface-subtle)">{entry.source_label ?? tr("Documento")} ›</Link>}
               {entry.cfdi_uuid && <span className="rounded-full border border-card-border px-3 py-1.5">CFDI · {entry.cfdi_uuid.slice(0, 8)}…</span>}

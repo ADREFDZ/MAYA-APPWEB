@@ -231,7 +231,7 @@ export function CustomerDetail({
           <p className="text-sm font-semibold text-(--ink)">{tr("Saldo del cliente")}</p>
           <div className="space-y-1 text-(--ink-muted)">
             {["Corriente", "1 – 30", "31 – 60", "61 – 90", tr("Más de 90")].map((k) => <Row key={k} k={k} v="—" />)}
-            <p className="text-[11px]">{tr("La antigüedad de saldos llega con la facturación.")}</p>
+            <p className="text-xs">{tr("La antigüedad de saldos llega con la facturación.")}</p>
           </div>
           <div className="space-y-1 border-t border-(--border-card) pt-2">
             {balances.length ? (
@@ -307,14 +307,14 @@ function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dd className="font-semibold text-(--ink)">{value}</dd>
-      <dt className="text-[11px] uppercase tracking-wide text-(--ink-muted)">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-(--ink-muted)">{label}</dt>
     </div>
   );
 }
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="mb-1 rounded-md bg-(--surface-subtle) px-2 py-1 text-[11px] font-semibold text-(--ink)">{title}</p>
+      <p className="mb-1 rounded-md bg-(--surface-subtle) px-2 py-1 text-xs font-semibold text-(--ink)">{title}</p>
       <div className="px-2 text-(--ink)">{children}</div>
     </div>
   );

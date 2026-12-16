@@ -230,17 +230,17 @@ export function HoldsView({
                     <td className="px-4 py-3">
                       <span className="text-(--ink)">{r.customer_name}</span>
                       {r.project && <span className="block text-xs text-(--ink-muted)">{r.project}</span>}
-                      {r.notes && <span className="block max-w-xs truncate text-[11px] text-(--ink-muted)" title={r.notes}>{r.notes.split("\n").pop()}</span>}
+                      {r.notes && <span className="block max-w-xs truncate text-xs text-(--ink-muted)" title={r.notes}>{r.notes.split("\n").pop()}</span>}
                     </td>
                     <td className="px-4 py-3">{name(r.held_by)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{fmtDay(tsDay(r.created_at))}<span className="block text-[11px] text-(--ink-muted)">{tr("sin fecha límite")}</span></td>
+                    <td className="whitespace-nowrap px-4 py-3">{fmtDay(tsDay(r.created_at))}<span className="block text-xs text-(--ink-muted)">{tr("sin fecha límite")}</span></td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       {r.status === "liberado" ? (
                         <span className="text-xs text-(--ink-muted)">{r.released_at ? fmtDay(tsDay(r.released_at)) : ""}{r.released_by ? ` · ${name(r.released_by)}` : ""}{r.release_reason ? <span className="block max-w-[16rem] truncate" title={r.release_reason}>{r.release_reason}</span> : null}</span>
                       ) : canRelease(r) ? (
                         <Button size="sm" variant="secondary" disabled={pending} onClick={() => { setSelected(new Set([r.id])); setReleasing(true); }}>{tr("Liberar")}</Button>
                       ) : (
-                        <Badge tone="warning" className="px-2 py-0 text-[10px]">{tr("Apartada")}</Badge>
+                        <Badge tone="warning" className="px-2 py-0 text-xs">{tr("Apartada")}</Badge>
                       )}
                     </td>
                   </tr>
@@ -279,7 +279,7 @@ export function HoldsView({
                       {pend && s.alloc_hold_until ? (
                         <>
                           <span className={cn(d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink)")}>{fmtDay(s.alloc_hold_until)}</span>
-                          <span className={cn("block text-[11px]", d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink-muted)")}>
+                          <span className={cn("block text-xs", d !== null && d < 0 ? "text-danger" : d !== null && d <= 2 ? "text-warning" : "text-(--ink-muted)")}>
                             {d === null ? "" : d < 0 ? tr("venció hace {d} {días}", { d: -d, días: -d === 1 ? tr("día") : tr("días") }) : d === 0 ? "vence hoy" : d === 1 ? tr("vence mañana") : tr("{d} días", { d: d })}
                           </span>
                         </>

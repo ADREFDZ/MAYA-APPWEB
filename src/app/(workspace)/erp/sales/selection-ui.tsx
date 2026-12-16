@@ -39,7 +39,7 @@ export function SelectionUnits({ units }: { units: SelectionUnit[] }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={img} alt={g.product} className="size-16 shrink-0 rounded-xl object-cover" />
             ) : (
-              <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-(--surface-subtle) text-[10px] text-(--ink-muted)">MAYA</div>
+              <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-(--surface-subtle) text-xs text-(--ink-muted)">MAYA</div>
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-(--ink)">{g.product} <span className="font-normal text-(--ink-muted)">· {g.units.length} {g.units.length === 1 ? "placa" : "placas"} · {formatQty(qty, g.units[0]?.unit_code ?? "M2")}</span></p>

@@ -229,7 +229,7 @@ function UnitsTable({ rows, canSeeCosts, empty, extra }: { rows: SpsStockRow[]; 
               <TD className="font-mono text-xs">{r.serial}</TD>
               <TD>
                 <span className="text-(--ink)">{r.product_name}</span>
-                <span className="block font-mono text-[11px] text-(--ink-muted)">{r.sku}</span>
+                <span className="block font-mono text-xs text-(--ink-muted)">{r.sku}</span>
               </TD>
               <TD>{r.block ?? "—"}</TD>
               <TD>{r.bundle ?? "—"}</TD>

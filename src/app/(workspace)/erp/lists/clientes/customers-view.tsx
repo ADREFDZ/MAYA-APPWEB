@@ -142,8 +142,8 @@ export function CustomersView({
                   </Link>
                   {r.trade_name && r.trade_name !== r.legal_name && <span className="block text-(--ink-muted)">Razón social: {r.legal_name}</span>}
                   {contact && <span className="block text-(--ink-muted)">Contacto: {[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</span>}
-                  {r.sales_lock_note && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-[10px]">{tr("Ventas bloqueadas")}</Badge>}
-                  {r.credit_blocked && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-[10px]">{tr("Crédito retenido")}</Badge>}
+                  {r.sales_lock_note && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-xs">{tr("Ventas bloqueadas")}</Badge>}
+                  {r.credit_blocked && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-xs">{tr("Crédito retenido")}</Badge>}
                 </TD>
                 <TD className="text-xs">{r.account_types?.name ?? ""}</TD>
                 <TD className="max-w-56 text-xs">{addr.map((l) => <span key={l} className="block">{l}</span>)}</TD>

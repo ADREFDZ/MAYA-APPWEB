@@ -64,7 +64,7 @@ export function EmailLog({ rows }: { rows: EmailLogRow[] }) {
                   <td className="max-w-80 px-4 py-3 text-ink">{r.title}</td>
                   <td className="px-4 py-3">
                     <Badge tone={TONE[r.email_status]}>{tr(LABEL[r.email_status])}</Badge>
-                    {r.email_error && <p className="mt-1 max-w-56 break-words text-[11px] text-danger">{r.email_error}</p>}
+                    {r.email_error && <p className="mt-1 max-w-56 break-words text-xs text-danger">{r.email_error}</p>}
                   </td>
                 </tr>
               ))}

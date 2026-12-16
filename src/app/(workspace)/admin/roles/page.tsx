@@ -68,7 +68,7 @@ export default async function RolesPage() {
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-(--ink-muted)">{r.description}</span>
                   </span>
-                  {people.length ? <AvatarGroup names={people} max={3} size={24} /> : <span className="text-[11px] text-(--ink-muted)">{tr("Nadie")}</span>}
+                  {people.length ? <AvatarGroup names={people} max={3} size={24} /> : <span className="text-xs text-(--ink-muted)">{tr("Nadie")}</span>}
                 </div>
               );
             })}
@@ -97,7 +97,7 @@ async function RoleCard({ role, caps, people, technical, delay }: { role: Role; 
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {people.length ? <AvatarGroup names={people} max={4} size={26} /> : null}
-          <span className="text-[11px] text-(--ink-muted)">
+          <span className="text-xs text-(--ink-muted)">
             {people.length} {people.length === 1 ? "persona" : "personas"}
           </span>
         </div>
@@ -105,14 +105,14 @@ async function RoleCard({ role, caps, people, technical, delay }: { role: Role; 
       <div className="flex-1 space-y-4 px-5 py-4">
         {areas.map((area) => (
           <div key={area}>
-            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-(--ink-muted)">{area}</p>
+            <p className="mb-1.5 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{area}</p>
             <ul className="space-y-1">
               {caps
                 .filter((c) => c.area === area)
                 .map((c) => (
                   <li key={c.label} className="flex items-center justify-between gap-3 text-sm">
                     <span className={c.level === "no" ? "text-(--ink-muted)/70" : "text-(--ink)"}>{c.label}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith(tr("Ver")) || c.label.startsWith(tr("Editar")) ? LEVEL[c.level].label : c.level === "no" ? "No" : tr("Sí")}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith(tr("Ver")) || c.label.startsWith(tr("Editar")) ? LEVEL[c.level].label : c.level === "no" ? "No" : tr("Sí")}</span>
                   </li>
                 ))}
             </ul>
@@ -125,7 +125,7 @@ async function RoleCard({ role, caps, people, technical, delay }: { role: Role; 
           {technical.map((t) => (
             <li key={t.code} className="flex justify-between gap-3">
               <span className="text-(--ink)">{t.description ?? t.code}</span>
-              <code className="shrink-0 text-[10px] text-(--ink-muted)">{t.code}</code>
+              <code className="shrink-0 text-xs text-(--ink-muted)">{t.code}</code>
             </li>
           ))}
         </ul>

@@ -39,10 +39,10 @@ export function OptionsEditor({ list, title, usedIn, options }: { list: string; 
         {options.map((o, i) => (
           <li key={o.id} className={cn("flex items-center gap-2 px-4 py-2", !o.is_active && "opacity-50")}>
             <div className="flex flex-col">
-              <button type="button" aria-label={tr("Subir")} disabled={i === 0 || pending} onClick={() => move(i, -1)} className="text-[10px] text-(--ink-muted) hover:text-(--ink) disabled:opacity-30">
+              <button type="button" aria-label={tr("Subir")} disabled={i === 0 || pending} onClick={() => move(i, -1)} className="text-xs text-(--ink-muted) hover:text-(--ink) disabled:opacity-30">
                 ▲
               </button>
-              <button type="button" aria-label={tr("Bajar")} disabled={i === options.length - 1 || pending} onClick={() => move(i, 1)} className="text-[10px] text-(--ink-muted) hover:text-(--ink) disabled:opacity-30">
+              <button type="button" aria-label={tr("Bajar")} disabled={i === options.length - 1 || pending} onClick={() => move(i, 1)} className="text-xs text-(--ink-muted) hover:text-(--ink) disabled:opacity-30">
                 ▼
               </button>
             </div>

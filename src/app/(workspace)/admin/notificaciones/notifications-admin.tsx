@@ -124,7 +124,7 @@ export function NotificationsAdmin({ initial, recipients }: { initial: Row[]; re
                     {e.email ? (
                       <div className="flex flex-col items-start gap-1">
                         <Switch size="sm" label={`${tr("Correo")} · ${tl(e.label)}`} checked={r.email_enabled} onChange={(v) => save(e.key, { email_enabled: v })} />
-                        {e.hint && !r.email_enabled && <span className="text-[11px] text-ink-muted">{tl(e.hint)}</span>}
+                        {e.hint && !r.email_enabled && <span className="text-xs text-ink-muted">{tl(e.hint)}</span>}
                       </div>
                     ) : (
                       <span className="text-xs text-ink-muted">{tr("Solo campanita")}</span>
@@ -256,7 +256,7 @@ function RecipientsDrawer({
       <div className="space-y-7 px-6 py-6">
         {def.fixed && (
           <section className="space-y-2">
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">{tr("Siempre")}</h3>
+            <h3 className="text-xs font-medium uppercase tracking-wider text-ink-muted">{tr("Siempre")}</h3>
             <div className="rounded-card border border-card-border bg-(--surface-subtle) px-4 py-3">
               <p className="text-sm font-medium text-ink">{tl(def.fixed.label)}</p>
               <p className="text-xs text-ink-muted">{tl(def.fixed.description)}</p>
@@ -265,7 +265,7 @@ function RecipientsDrawer({
         )}
 
         <section className="space-y-3">
-          <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">{def.fixed ? tr("También avisar a") : tr("Avisar a")}</h3>
+          <h3 className="text-xs font-medium uppercase tracking-wider text-ink-muted">{def.fixed ? tr("También avisar a") : tr("Avisar a")}</h3>
           {x.roles.length + x.users.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {x.roles.map((c) => chip(`r-${c}`, tr("Rol"), roleName(c), () => setX((v) => ({ ...v, roles: v.roles.filter((r) => r !== c) }))))}
@@ -304,7 +304,7 @@ function RecipientsDrawer({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">{tr("Hoy le llegaría a")}</h3>
+          <h3 className="text-xs font-medium uppercase tracking-wider text-ink-muted">{tr("Hoy le llegaría a")}</h3>
           <ul className="divide-y divide-(--border-card)">
             {def.fixed && def.key !== "solicitud_area" && (
               <li className="flex items-center justify-between gap-3 py-2.5">

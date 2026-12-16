@@ -18,14 +18,14 @@ export function ToolLabel({ icon, children, active, count }: { icon: AnyIcon; ch
   return (
     <span
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] transition-colors",
+        "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-table transition-colors",
         active ? "bg-(--surface-subtle) text-(--ink)" : "text-(--ink) hover:bg-(--surface-canvas)",
       )}
     >
       <Icon name={icon} className="size-4 text-(--ink-muted)" />
       {children}
       {count ? (
-        <span key={count} className="rounded-full bg-(--maya-neutral-black) px-1.5 text-[10px] font-medium tabular-nums !text-white" style={{ animation: `maya-pop ${SPRING.bouncy.ms}ms ${SPRING.bouncy.ease}` }}>
+        <span key={count} className="rounded-full bg-(--maya-neutral-black) px-1.5 text-xs font-medium tabular-nums !text-white" style={{ animation: `maya-pop ${SPRING.bouncy.ms}ms ${SPRING.bouncy.ease}` }}>
           {count}
         </span>
       ) : null}
@@ -40,7 +40,7 @@ export function AddSplitButton({ noun, stages, onAdd }: { noun: string; stages: 
   if (stages.length === 0) return null;
   return (
     <span className="inline-flex h-8 overflow-hidden rounded-lg bg-(--maya-neutral-black) !text-white shadow-sm">
-      <button type="button" onClick={() => onAdd(stages[0].code)} className="flex items-center gap-1.5 px-3 text-[13px] font-medium transition-colors hover:bg-white/10">
+      <button type="button" onClick={() => onAdd(stages[0].code)} className="flex items-center gap-1.5 px-3 text-table font-medium transition-colors hover:bg-white/10">
         <Icon name="plus" className="size-3.5" />
         {tr("Agregar {noun}", { noun })}
       </button>
@@ -82,7 +82,7 @@ export function SearchToggle({ value, onChange, placeholder }: { value: string; 
       className={cn("relative inline-flex h-8 items-center overflow-hidden rounded-lg transition-colors", expanded ? "bg-white ring-1 ring-(--border-card)" : "hover:bg-(--surface-canvas)")}
       style={{ width: expanded ? 240 : 82, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
     >
-      <button type="button" onClick={() => setOpen(true)} aria-label={tr("Buscar")} tabIndex={expanded ? -1 : 0} className="flex h-8 shrink-0 items-center gap-1.5 pl-2.5 text-[13px] text-(--ink)">
+      <button type="button" onClick={() => setOpen(true)} aria-label={tr("Buscar")} tabIndex={expanded ? -1 : 0} className="flex h-8 shrink-0 items-center gap-1.5 pl-2.5 text-table text-(--ink)">
         <Icon name="search" className="size-4 text-(--ink-muted)" />
         {!expanded && tr("Buscar")}
       </button>
@@ -101,10 +101,10 @@ export function SearchToggle({ value, onChange, placeholder }: { value: string; 
         placeholder={placeholder}
         aria-label={tr("Buscar en el tablero")}
         tabIndex={expanded ? 0 : -1}
-        className={cn("h-8 min-w-0 flex-1 bg-transparent pl-2 pr-7 text-[13px] text-(--ink) outline-none placeholder:text-(--ink-muted)", !expanded && "pointer-events-none")}
+        className={cn("h-8 min-w-0 flex-1 bg-transparent pl-2 pr-7 text-table text-(--ink) outline-none placeholder:text-(--ink-muted)", !expanded && "pointer-events-none")}
       />
       {value && (
-        <button type="button" onClick={() => onChange("")} aria-label={tr("Limpiar búsqueda")} className="absolute right-1.5 flex size-5 items-center justify-center rounded-full bg-(--surface-subtle) text-[10px] text-(--ink-muted) hover:text-(--ink)">
+        <button type="button" onClick={() => onChange("")} aria-label={tr("Limpiar búsqueda")} className="absolute right-1.5 flex size-5 items-center justify-center rounded-full bg-(--surface-subtle) text-xs text-(--ink-muted) hover:text-(--ink)">
           ✕
         </button>
       )}
@@ -122,7 +122,7 @@ export function PersonFilter({ sellers, value, onChange }: { sellers: Seller[]; 
       className="w-64"
       trigger={() =>
         chosen ? (
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-(--surface-subtle) pl-1.5 pr-2.5 text-[13px] text-(--ink)">
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-(--surface-subtle) pl-1.5 pr-2.5 text-table text-(--ink)">
             <Avatar name={chosen.name} size={22} />
             {chosen.name.split(" ")[0]}
           </span>
@@ -173,7 +173,7 @@ export function FilterMenu({
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-xs text-(--ink)">
             <span>
               {tr("Solo con alertas")}
-              <span className="block text-[11px] text-(--ink-muted)">{tr("{n} con seguimiento vencido o para hoy", { n: alertCount })}</span>
+              <span className="block text-xs text-(--ink-muted)">{tr("{n} con seguimiento vencido o para hoy", { n: alertCount })}</span>
             </span>
             <Switch size="sm" checked={onlyAlerts} onChange={setOnlyAlerts} label={tr("Solo con alertas")} />
           </label>
@@ -188,7 +188,7 @@ export function FilterMenu({
                     type="button"
                     onClick={() => setOrigin(o.code)}
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
                       origin === o.code ? "border-(--maya-neutral-black) bg-(--maya-neutral-black) !text-white" : "border-(--border-card) text-(--ink-muted) hover:text-(--ink)",
                     )}
                   >

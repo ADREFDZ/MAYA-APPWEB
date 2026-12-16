@@ -233,7 +233,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people }:
                     <option value="">{tr("Sin tipo")}</option>
                     {data.expenseTypes.filter((x) => x.is_active || x.code === r.expense_type_code).map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
                   </Select>
-                  {t && <span className="mt-1 block text-[11px] text-(--ink-muted)">{t.at_cost ? tr(ALLOCATION_LABEL[t.allocation ?? "m2"]) : tr("No va al costo: se acredita")}</span>}
+                  {t && <span className="mt-1 block text-xs text-(--ink-muted)">{t.at_cost ? tr(ALLOCATION_LABEL[t.allocation ?? "m2"]) : tr("No va al costo: se acredita")}</span>}
                 </td>
                 <td className="px-2 py-1.5"><Input aria-label={tr("Cuenta")} list="bill-accounts" value={r.account_name} disabled={readOnly} onChange={(e) => setRow(i, { account_name: e.target.value })} /></td>
                 <td className="px-2 py-1.5"><Input aria-label={tr("Servicio")} value={r.service} disabled={readOnly} onChange={(e) => setRow(i, { service: e.target.value })} /></td>

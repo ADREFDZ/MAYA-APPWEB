@@ -430,7 +430,7 @@ export function QuoteEditor({
                   <tr key={i} className="align-top">
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
-                        <Badge className="shrink-0 px-2 py-0 text-[10px]">{tl(LINE_KIND_LABEL[l.line_kind])}</Badge>
+                        <Badge className="shrink-0 px-2 py-0 text-xs">{tl(LINE_KIND_LABEL[l.line_kind])}</Badge>
                         <Input aria-label={tr("Descripción")} value={l.description} disabled={!editable} onChange={(e) => setLine(i, { description: e.target.value })} className="h-8 text-sm" />
                       </div>
                       <p className="mt-1 text-xs text-(--ink-muted)">
@@ -625,7 +625,7 @@ function SlabPicker({ line, editable, userId, onClose, onDone }: { line: QuoteLi
                   onChange={(e) => setSel((x) => { const n = new Set(x); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n; })}
                 />
                 <span className="font-mono text-xs">{s.serial}</span>
-                {s.status === "apartada" && <Badge tone="warning" className="px-2 py-0 text-[10px]">Tu apartado · {s.hold_customer ?? "—"}</Badge>}
+                {s.status === "apartada" && <Badge tone="warning" className="px-2 py-0 text-xs">Tu apartado · {s.hold_customer ?? "—"}</Badge>}
                 <span className="text-xs text-(--ink-muted)">{[s.block && `Bloque ${s.block}`, s.bundle && `Bundle ${s.bundle}`, s.location_code].filter(Boolean).join(" · ")}</span>
                 <span className="ml-auto text-xs tabular-nums">{formatDims(s.length_cm, s.width_cm)} · {formatQty(s.qty_on_hand, line.unit_code)}</span>
               </label>

@@ -163,7 +163,7 @@ function RailItem({ space, label, href, active }: { space: Space; label: string;
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-medium transition-colors",
+        "group flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-xs font-medium transition-colors",
         active ? "text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)",
       )}
     >
@@ -217,7 +217,7 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
             <Avatar name={user.name || user.email} size={36} />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-(--ink)">{user.name || user.email}</p>
-              <p className="truncate text-[11px] text-(--ink-muted)">{user.email}</p>
+              <p className="truncate text-xs text-(--ink-muted)">{user.email}</p>
             </div>
           </div>
           {user.roles.length > 0 && <MenuLabel>{user.roles.join(" · ")}</MenuLabel>}
@@ -287,7 +287,7 @@ function MobileLink({ href, active, icon, label }: { href: string; active: boole
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={cn("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-medium transition-colors", active ? "bg-(--maya-neutral-black) !text-white" : "text-(--ink-muted)")}
+      className={cn("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-xs font-medium transition-colors", active ? "bg-(--maya-neutral-black) !text-white" : "text-(--ink-muted)")}
     >
       <Icon name={icon} className="size-[18px]" />
       <span className="max-w-full truncate">{label}</span>

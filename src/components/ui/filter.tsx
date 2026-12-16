@@ -52,14 +52,14 @@ export function FacetList({
           <button
             type="button"
             onClick={onClear}
-            className="rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-[10px] font-medium tabular-nums !text-white transition-opacity hover:opacity-80"
+            className="rounded-full bg-(--maya-neutral-black) px-2 py-0.5 text-xs font-medium tabular-nums !text-white transition-opacity hover:opacity-80"
             style={{ animation: `maya-pop ${SPRING.bouncy.ms}ms ${SPRING.bouncy.ease}` }}
             title={tr("Quitar este filtro")}
           >
             {active} ✕
           </button>
         ) : (
-          <span className="text-[10px] tabular-nums text-(--ink-muted)">{options.length}</span>
+          <span className="text-xs tabular-nums text-(--ink-muted)">{options.length}</span>
         )}
       </div>
       {options.length > searchAfter && (
@@ -74,7 +74,7 @@ export function FacetList({
         </div>
       )}
       <div className="overflow-y-auto overscroll-contain px-1.5 pb-1.5" style={{ maxHeight }}>
-        {shown.length === 0 && <p className="px-2 py-3 text-center text-[11px] text-(--ink-muted)">{tr("Sin resultados")}</p>}
+        {shown.length === 0 && <p className="px-2 py-3 text-center text-xs text-(--ink-muted)">{tr("Sin resultados")}</p>}
         {shown.map((o) => {
           const on = selected.includes(o.value);
           return (
@@ -98,7 +98,7 @@ export function FacetList({
               </span>
               {o.leading ?? (o.color ? <span className="size-2 shrink-0 rounded-full" style={{ background: o.color }} /> : null)}
               <span className={cn("min-w-0 flex-1 truncate", on && "font-medium")}>{o.label}</span>
-              <span className="shrink-0 text-[11px] tabular-nums text-(--ink-muted)">{o.count}</span>
+              <span className="shrink-0 text-xs tabular-nums text-(--ink-muted)">{o.count}</span>
             </button>
           );
         })}
@@ -111,7 +111,7 @@ export function FacetList({
 export function FilterChip({ label, value, onRemove }: { label: string; value: string; onRemove: () => void }) {
   return (
     <span
-      className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-(--border-card) bg-white pl-3 pr-1 text-[11px] text-(--ink)"
+      className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-(--border-card) bg-white pl-3 pr-1 text-xs text-(--ink)"
       style={{ animation: `maya-pop ${SPRING.snappy.ms}ms ${SPRING.snappy.ease}` }}
     >
       <span className="shrink-0 text-(--ink-muted)">{label}:</span>

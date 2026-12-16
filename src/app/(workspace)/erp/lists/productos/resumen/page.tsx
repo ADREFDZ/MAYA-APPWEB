@@ -124,7 +124,7 @@ function Breakdown({ title, children }: { title: string; children: React.ReactNo
 }
 
 function Row({ label, n, href, strong, indent }: { label: string; n: number; href?: string; strong?: boolean; indent?: boolean }) {
-  const cls = cn("flex items-center justify-between gap-2 py-1.5 text-[13px]", indent && "pl-4", strong ? "font-medium text-(--ink)" : "text-(--ink)");
+  const cls = cn("flex items-center justify-between gap-2 py-1.5 text-table", indent && "pl-4", strong ? "font-medium text-(--ink)" : "text-(--ink)");
   const inner = (
     <>
       <span className="min-w-0 truncate">{label}</span>

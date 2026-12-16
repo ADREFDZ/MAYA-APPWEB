@@ -184,7 +184,7 @@ export function RecordDrawer({
             <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
               {detailFields.map((f) => (
                 <div key={f.key} className="min-w-0">
-                  <dt className="px-2 pt-2 text-[11px] font-medium text-(--ink-muted)">
+                  <dt className="px-2 pt-2 text-xs font-medium text-(--ink-muted)">
                     {L(f.label)}
                     {f.key === "value_mxn" || f.key === "amount_paid" ? tr(" (MXN sin IVA)") : ""}
                   </dt>
@@ -249,7 +249,7 @@ export function RecordDrawer({
               />
               {error && <Alert tone="danger" className="p-2 text-xs">{error}</Alert>}
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-(--ink-muted)">
+                <p className="text-xs text-(--ink-muted)">
                   {type === "intento" ? tr("Mueve el próximo seguimiento según la etapa.") : type === "respuesta" ? tr("Si estaba sin respuesta, avanza la etapa.") : ""}
                 </p>
                 <Button type="submit" size="sm" disabled={pending}>
@@ -288,7 +288,7 @@ export function RecordDrawer({
                     />
                     <div className="min-w-0 text-xs">
                       <p className="text-(--ink)">
-                        <Badge className="mr-1.5 px-2 py-0 text-[10px]">{KIND_LABEL[a.kind] ? tr(KIND_LABEL[a.kind]) : a.kind}</Badge>
+                        <Badge className="mr-1.5 px-2 py-0 text-xs">{KIND_LABEL[a.kind] ? tr(KIND_LABEL[a.kind]) : a.kind}</Badge>
                         {a.channel && <span className="mr-1 text-(--ink-muted)">{L(ACTIVITY_CHANNELS.find((c) => c.code === a.channel)?.label ?? "")}</span>}
                         {a.kind === "etapa" ? stageText(stages, a.content, L) : a.content}
                         {a.kind === "documento" && ERP_ENABLED && docHref(a.ref_type, a.ref_id) && (
@@ -297,7 +297,7 @@ export function RecordDrawer({
                           </Link>
                         )}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-(--ink-muted)">
+                      <p className="mt-0.5 text-xs text-(--ink-muted)">
                         {new Date(a.created_at).toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "short" })}
                         {a.author ? ` · ${a.author}` : a.kind === "sistema" || a.kind === "documento" ? ` · ${tr("Automático")}` : ""}
                       </p>
@@ -325,7 +325,7 @@ function DealValueNote({ row }: { row: Row }) {
   const locale = useLocale();
   const source = String(row.value_source ?? "manual");
   if (source === "manual") {
-    return <p className="mt-2 px-2 text-[11px] text-(--ink-muted)">{tr("Valor estimado por la vendedora. Se llena solo al enviar una cotización.")}</p>;
+    return <p className="mt-2 px-2 text-xs text-(--ink-muted)">{tr("Valor estimado por la vendedora. Se llena solo al enviar una cotización.")}</p>;
   }
   const ref = String(row.value_ref ?? "");
   const href = row.value_order_id
@@ -335,7 +335,7 @@ function DealValueNote({ row }: { row: Row }) {
       : null;
   const usd = row.value_currency === "USD";
   return (
-    <div className="mt-2 space-y-0.5 rounded-(--radius-nested) bg-(--surface-subtle) px-3 py-2 text-[11px] text-(--ink-muted)">
+    <div className="mt-2 space-y-0.5 rounded-(--radius-nested) bg-(--surface-subtle) px-3 py-2 text-xs text-(--ink-muted)">
       <p>
         {tr("Bloqueado · viene de")}{" "}
         {ERP_ENABLED && href ? (

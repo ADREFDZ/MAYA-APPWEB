@@ -118,7 +118,7 @@ export function OrdersView({
                 <TD className="max-w-56 text-xs">
                   {r.accounts?.trade_name || r.accounts?.legal_name || "—"}
                   {r.accounts?.customer_number && <span className="text-(--ink-muted)"> ({r.accounts.customer_number})</span>}
-                  {r.accounts?.credit_blocked && <Badge tone="danger" className="ml-1 px-1.5 py-0 text-[10px]">{tr("Crédito retenido")}</Badge>}
+                  {r.accounts?.credit_blocked && <Badge tone="danger" className="ml-1 px-1.5 py-0 text-xs">{tr("Crédito retenido")}</Badge>}
                 </TD>
                 <TD className="text-xs">{r.warehouse_id ? (warehouses[r.warehouse_id] ?? "—") : "—"}</TD>
                 <TD className="text-xs">

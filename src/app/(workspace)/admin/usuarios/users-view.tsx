@@ -94,7 +94,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
       <section className="rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-(--ink)">{tr("Personas por rol")}</h2>
-          <span className="flex items-center gap-3 text-[11px] text-(--ink-muted)">
+          <span className="flex items-center gap-3 text-xs text-(--ink-muted)">
             <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-(--ink)/70" /> {tr("Reales")}</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm border border-dashed border-(--ink)/50" /> {tr("Prueba")}</span>
           </span>
@@ -166,13 +166,13 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                         {u.name}
                         {!u.isTest && (
                           <span
-                            className={u.mfa ? "rounded-full border border-ok/30 bg-ok/10 px-1.5 py-px text-[10px] font-medium text-ok" : "rounded-full border border-(--border-card) px-1.5 py-px text-[10px] font-medium text-(--ink-muted)"}
+                            className={u.mfa ? "rounded-full border border-ok/30 bg-ok/10 px-1.5 py-px text-xs font-medium text-ok" : "rounded-full border border-(--border-card) px-1.5 py-px text-xs font-medium text-(--ink-muted)"}
                             title={u.mfa ? tr("Verificación en dos pasos activada") : tr("Sin verificación en dos pasos")}
                           >
                             {u.mfa ? tr("2 pasos") : tr("Sin 2 pasos")}
                           </span>
                         )}
-                        {u.isTest && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning no-underline">{tr("Prueba")}</span>}
+                        {u.isTest && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-xs font-medium text-warning no-underline">{tr("Prueba")}</span>}
                       </span>
                       <span className="block text-xs text-(--ink-muted)">{u.email}</span>
                     </span>
@@ -184,14 +184,14 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                       u.roles.map((r) => (
                         <span
                           key={r.code}
-                          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                          className="rounded-full px-2 py-0.5 text-xs font-medium"
                           style={{ backgroundColor: `color-mix(in srgb, ${roleColor(r.code)} 13%, white)`, color: `color-mix(in srgb, ${roleColor(r.code)} 85%, black)` }}
                         >
                           {r.name}
                         </span>
                       ))
                     ) : (
-                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger">{tr("Sin rol")}</span>
+                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">{tr("Sin rol")}</span>
                     )}
                   </span>
                 </TD>
@@ -201,7 +201,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
                       u.teams.map((id) => {
                         const t = teamBy.get(id);
                         return t ? (
-                          <span key={id} className="flex items-center gap-1 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] text-(--ink)">
+                          <span key={id} className="flex items-center gap-1 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs text-(--ink)">
                             <span className="size-1.5 rounded-full" style={{ backgroundColor: t.color }} />
                             {t.name}
                           </span>

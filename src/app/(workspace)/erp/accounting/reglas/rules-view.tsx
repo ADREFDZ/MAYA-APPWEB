@@ -79,7 +79,7 @@ export function RulesView({ rules, lines, accounts, strict, canEdit, initialCode
             if (!list.length) return null;
             return (
               <div key={g} className="mb-1">
-                <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{tl(GROUP_LABEL[g])}</p>
+                <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tl(GROUP_LABEL[g])}</p>
                 {list.map((r) => (
                   <button key={r.code} type="button" onClick={() => void pick(r.code)} aria-current={r.code === selected ? "true" : undefined}
                     title={tl(STATUS_LABEL[r.status])}
@@ -93,7 +93,7 @@ export function RulesView({ rules, lines, accounts, strict, canEdit, initialCode
               </div>
             );
           })}
-          <p className="flex flex-wrap gap-x-3 gap-y-1 px-3 pb-2 pt-3 text-[11px] text-ink-muted">
+          <p className="flex flex-wrap gap-x-3 gap-y-1 px-3 pb-2 pt-3 text-xs text-ink-muted">
             {(["validada", "por_validar", "sin_regla"] as RuleStatus[]).map((s) => <span key={s} className="inline-flex items-center gap-1.5"><span className={`size-2 rounded-full ${DOT[s]}`} />{tl(STATUS_LABEL[s])}</span>)}
           </p>
         </nav>
@@ -149,7 +149,7 @@ function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleR
     const total = side === "cargo" ? preview.debit : preview.credit;
     return (
       <div className="flex flex-col overflow-hidden rounded-2xl border border-card-border">
-        <div className="flex items-center justify-between border-b border-card-border bg-(--surface-subtle)/50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+        <div className="flex items-center justify-between border-b border-card-border bg-(--surface-subtle)/50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
           <span>{side === "cargo" ? tr("Cargos") : tr("Abonos")}</span><span>{tr("Ejemplo")}</span>
         </div>
         <div className="flex-1">

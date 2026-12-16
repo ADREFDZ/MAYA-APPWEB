@@ -166,7 +166,7 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
             <label className="flex cursor-pointer items-center gap-2.5 text-xs text-(--ink)">
               <Switch size="sm" checked={filters.onlyAlerts} onChange={(v) => onChange({ ...filters, onlyAlerts: v })} label={tr("Solo con alertas")} />
               {tr("Solo con alertas")}
-              <span className="rounded-full bg-(--surface-subtle) px-1.5 text-[10px] tabular-nums text-(--ink-muted)">{ctx.alertCount}</span>
+              <span className="rounded-full bg-(--surface-subtle) px-1.5 text-xs tabular-nums text-(--ink-muted)">{ctx.alertCount}</span>
             </label>
             <div className="ml-auto flex items-center gap-2">
               <button
@@ -272,7 +272,7 @@ function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filte
         const choices = field ? choicesFor(ctx, field) : null;
         return (
           <div key={rule.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-(--border-card) bg-white p-2.5" style={{ animation: "maya-fade-up 200ms ease-out" }}>
-            <span className={cn("w-14 shrink-0 rounded-full px-2 py-1 text-center text-[11px] font-medium", i === 0 ? "text-(--ink-muted)" : "bg-(--surface-subtle) text-(--ink)")}>{i === 0 ? tr("Dónde") : tr("y")}</span>
+            <span className={cn("w-14 shrink-0 rounded-full px-2 py-1 text-center text-xs font-medium", i === 0 ? "text-(--ink-muted)" : "bg-(--surface-subtle) text-(--ink)")}>{i === 0 ? tr("Dónde") : tr("y")}</span>
             <Combobox
               className="min-w-0 flex-1 basis-36"
               label={tr("Columna")}

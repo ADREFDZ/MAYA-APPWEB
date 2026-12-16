@@ -22,6 +22,20 @@ const eslintConfig = [
       "supabase/functions/*/index.ts",
     ],
   },
+  // Sistema de diseño (docs/14, ADR-081): escala de texto cerrada y colores solo por token.
+  // Los impresos (carta) sí usan tamaños en px.
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/app/(print)/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Literal[value=/text-\\[\\d/]", message: "Usa la escala de texto (text-xs, text-table, text-sm, text-base, text-xl, text-2xl), no text-[Npx]." },
+        { selector: "TemplateElement[value.raw=/text-\\[\\d/]", message: "Usa la escala de texto (text-xs, text-table, text-sm, text-base, text-xl, text-2xl), no text-[Npx]." },
+        { selector: "Literal[value=/-\\[#[0-9a-fA-F]{3,8}\\]/]", message: "Colores solo con tokens de MAYA, no hex." },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;

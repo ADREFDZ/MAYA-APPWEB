@@ -76,7 +76,7 @@ export function DocNextStep({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-(--ink)">{tr("Próximo paso")}</h2>
-          <p className="text-[11px] text-(--ink-muted)">
+          <p className="text-xs text-(--ink-muted)">
             Se agenda en el deal{dealCode ? ` ${dealCode}` : ""} y aparece en la Agenda, ligado a este documento.
           </p>
         </div>
@@ -112,8 +112,8 @@ export function DocNextStep({
 
             {open.length === 0 && !composing && (
               <div className="rounded-xl border border-dashed border-(--border-card) bg-(--surface-canvas) p-4">
-                <p className="text-[13px] font-medium text-(--ink)">¿Qué sigue con {doc.label.toLowerCase().startsWith("cotiz") ? "esta" : "este"} {doc.label}?</p>
-                <p className="mt-0.5 text-[11px] text-(--ink-muted)">
+                <p className="text-table font-medium text-(--ink)">¿Qué sigue con {doc.label.toLowerCase().startsWith("cotiz") ? "esta" : "este"} {doc.label}?</p>
+                <p className="mt-0.5 text-xs text-(--ink-muted)">
                   {canEdit ? tr("Elige un atajo o agenda otra actividad. Un clic y solo eliges la fecha.") : tr("Sin actividades agendadas para este documento.")}
                 </p>
                 {canEdit && <SuggestionChips suggestions={suggestions} onPick={(s) => startWith(s)} onOther={() => startWith()} />}
@@ -143,7 +143,7 @@ export function DocNextStep({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-(--ink-muted)">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-(--ink-muted)">
               {done.length > 0 ? (
                 <button type="button" onClick={() => setShowDone((s) => !s)} className="font-medium hover:text-(--ink)">
                   {showDone ? tr("Ocultar hechas ({n})", { n: done.length }) : tr("Ver hechas ({n})", { n: done.length })}
@@ -185,7 +185,7 @@ function SuggestionChips({
   const tr = useTr(CRM_AGENDA);
   return (
     <div className={cn("flex flex-wrap gap-2", compact ? "" : "mt-3")}>
-      {compact && <span className="self-center text-[11px] font-medium text-(--ink-muted)">{tr("Atajos:")}</span>}
+      {compact && <span className="self-center text-xs font-medium text-(--ink-muted)">{tr("Atajos:")}</span>}
       {suggestions.map((s) => (
         <button
           key={s.title}

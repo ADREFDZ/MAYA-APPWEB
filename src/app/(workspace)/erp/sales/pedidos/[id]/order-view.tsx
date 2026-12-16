@@ -440,7 +440,7 @@ export function OrderView({
         {/* Facturar a + vendedores */}
         <div className="space-y-2 text-sm">
           <div className="rounded-xl bg-(--surface-subtle) px-3 py-2">
-            <p className="text-[11px] text-(--ink-muted)">Facturar a{order.accounts?.customer_number ? ` · ${order.accounts.customer_number}` : ""}</p>
+            <p className="text-xs text-(--ink-muted)">Facturar a{order.accounts?.customer_number ? ` · ${order.accounts.customer_number}` : ""}</p>
             <Link href={`/erp/lists/clientes/${order.account_id}`} className="font-semibold text-(--ink) hover:underline">{customer}</Link>
           </div>
           <dl className="space-y-1 text-xs">
@@ -490,7 +490,7 @@ export function OrderView({
             </>
           ) : (
             <div className="rounded-xl border border-(--border-card) px-3 py-2">
-              <p className="text-[11px] text-(--ink-muted)">{order.fulfillment_type === "recoge" ? tr("Recoge el cliente") : "Enviar a"}</p>
+              <p className="text-xs text-(--ink-muted)">{order.fulfillment_type === "recoge" ? tr("Recoge el cliente") : "Enviar a"}</p>
               <p className="font-medium text-(--ink)">{tl(FULFILLMENT_LABEL[order.fulfillment_type])}</p>
               {order.fulfillment_type !== "recoge" && <p className="mt-1 whitespace-pre-line text-xs text-(--ink)">{order.ship_to ?? tr("Sin dirección de entrega")}</p>}
             </div>
@@ -769,7 +769,7 @@ export function OrderView({
 function Info({ label, edit, children }: { label: string; edit?: React.ReactNode | false; children?: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-(--ink-muted)">{label}</dt>
+      <dt className="text-xs text-(--ink-muted)">{label}</dt>
       <dd className="mt-0.5 font-medium text-(--ink)">{edit || children}</dd>
     </div>
   );
@@ -836,7 +836,7 @@ function LinesTab({
                   <td className="px-3 py-2">
                     <span className="font-medium text-(--ink)">{l.description}</span>
                     {l.line_kind === "piedra" && <span className="text-(--ink-muted)"> ({act.length})</span>}
-                    {l.line_kind === "sobre_pedido" && <Badge tone="warning" className="ml-2 px-2 py-0 text-[10px]">{tr("Por comprar")}</Badge>}
+                    {l.line_kind === "sobre_pedido" && <Badge tone="warning" className="ml-2 px-2 py-0 text-xs">{tr("Por comprar")}</Badge>}
                     {Number(l.discount_pct) > 0 && <span className="block text-xs text-(--ink-muted)">Descuento {Number(l.discount_pct)}%</span>}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs">{l.products?.sku ?? ""}</td>
@@ -953,7 +953,7 @@ function SlabTable({ allocations, slabs, unit, selectable, selected, setSelected
                   {a.status === "activa" ? <input type="checkbox" aria-label={`Seleccionar ${s?.serial ?? "placa"}`} checked={selected.has(a.id)} onChange={(e) => setSelected((x) => { const n = new Set(x); if (e.target.checked) n.add(a.id); else n.delete(a.id); return n; })} /> : null}
                 </td>
               )}
-              <td className="px-2 py-1 font-mono">{s?.serial ?? "—"}{a.status === "entregada" && <span className="ml-1 font-sans text-[10px] text-(--ink-muted)">entregada</span>}</td>
+              <td className="px-2 py-1 font-mono">{s?.serial ?? "—"}{a.status === "entregada" && <span className="ml-1 font-sans text-xs text-(--ink-muted)">entregada</span>}</td>
               <td className="px-2 py-1 font-mono">{s?.barcode ?? ""}</td>
               <td className="px-2 py-1">{s?.block ?? ""}</td>
               <td className="px-2 py-1">{s?.bundle ?? ""}</td>
@@ -1106,7 +1106,7 @@ function AllocateDialog({ line, already, pending, onClose, onSave }: { line: Ord
                 <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => setSel((x) => { const n = new Set(x); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n; })} />
                 <span className="font-mono text-xs">{s.serial}</span>
                 <span className="text-xs text-(--ink-muted)">{[s.block && `Bloque ${s.block}`, s.bundle && `Bundle ${s.bundle}`, s.location_code].filter(Boolean).join(" · ")}</span>
-                {s.status === "apartada" && <Badge tone="warning" className="px-2 py-0 text-[10px]">Apartada · {s.hold_customer ?? "—"}</Badge>}
+                {s.status === "apartada" && <Badge tone="warning" className="px-2 py-0 text-xs">Apartada · {s.hold_customer ?? "—"}</Badge>}
                 <span className="ml-auto text-xs tabular-nums">{formatDims(s.length_cm, s.width_cm)} · {formatQty(s.qty_on_hand, line.unit_code)}</span>
               </label>
             </li>

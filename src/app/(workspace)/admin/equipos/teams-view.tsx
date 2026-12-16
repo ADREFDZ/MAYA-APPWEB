@@ -54,7 +54,7 @@ export function TeamsView({ teams: initial, people, missing }: { teams: Team[]; 
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-base font-semibold text-(--ink)">
                     {t.name}
-                    {t.is_system && <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium text-(--ink-muted)">{tr("Del sistema")}</span>}
+                    {t.is_system && <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-muted)">{tr("Del sistema")}</span>}
                   </p>
                   <p className="mt-1 line-clamp-2 text-xs text-(--ink-muted)">{t.description || tr("Sin descripción")}</p>
                 </div>
@@ -63,7 +63,7 @@ export function TeamsView({ teams: initial, people, missing }: { teams: Team[]; 
               <div className="mt-5 flex items-center justify-between gap-3">
                 {names.length ? <AvatarGroup names={names} max={6} size={28} /> : <span className="text-xs text-(--ink-muted)">{tr("Sin integrantes")}</span>}
                 {leader && (
-                  <span className="flex items-center gap-1.5 text-[11px] text-(--ink-muted)">
+                  <span className="flex items-center gap-1.5 text-xs text-(--ink-muted)">
                     {tr("Líder")} <Avatar name={leader.name} size={20} />
                   </span>
                 )}
@@ -239,7 +239,7 @@ function TeamDrawer({
                           {p.name}
                           {p.isTest && <TestBadge />}
                         </span>
-                        <span className="block truncate text-[11px] text-(--ink-muted)">{p.roles.join(", ") || "Sin rol"}</span>
+                        <span className="block truncate text-xs text-(--ink-muted)">{p.roles.join(", ") || "Sin rol"}</span>
                       </span>
                       {team.code === "vendedores" && (
                         <Select
@@ -282,7 +282,7 @@ function TeamDrawer({
                           {p.name}
                           {p.isTest && <TestBadge />}
                         </span>
-                        <span className="block truncate text-[11px] text-(--ink-muted)">{p.roles.join(", ") || p.email}</span>
+                        <span className="block truncate text-xs text-(--ink-muted)">{p.roles.join(", ") || p.email}</span>
                       </span>
                       <span className="text-xs font-medium text-(--ink)">{tr("+ Agregar")}</span>
                     </button>
@@ -300,5 +300,5 @@ function TeamDrawer({
 
 export function TestBadge() {
   const tr = useTr(ADMIN);
-  return <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning">{tr("Prueba")}</span>;
+  return <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 py-px text-xs font-medium text-warning">{tr("Prueba")}</span>;
 }

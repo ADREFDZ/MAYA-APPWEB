@@ -294,13 +294,13 @@ export function MenuItem({
     >
       {icon && <span className="flex size-4 shrink-0 items-center justify-center text-(--ink-muted)">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {hint && <span className="shrink-0 text-[10px] text-(--ink-muted)">{hint}</span>}
+      {hint && <span className="shrink-0 text-xs text-(--ink-muted)">{hint}</span>}
     </button>
   );
 }
 
 export function MenuLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-(--ink-muted)">{children}</p>;
+  return <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-(--ink-muted)">{children}</p>;
 }
 
 export function MenuSeparator() {

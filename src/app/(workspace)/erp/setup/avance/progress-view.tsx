@@ -121,7 +121,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                   String(p.n) === phase ? "border-(--maya-neutral-black)/30 bg-(--surface-canvas)" : "border-(--border-card) bg-white hover:bg-(--surface-canvas)",
                 )}
               >
-                <p className="text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">Fase {p.n}</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">Fase {p.n}</p>
                 <p className="mt-0.5 line-clamp-2 min-h-8 text-xs font-medium leading-tight text-(--ink)">{tl(p.name)}</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-(--surface-subtle)">
                   <div
@@ -129,7 +129,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                     style={{ width: `${Math.max(p.pct * 100, p.pct > 0 ? 4 : 0)}%`, animation: `maya-grow-x 700ms cubic-bezier(0.2,0.8,0.2,1) ${i * 60}ms both`, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }}
                   />
                 </div>
-                <p className="mt-1 text-[10px] tabular-nums text-(--ink-muted)">{Math.round(p.pct * 100)}%</p>
+                <p className="mt-1 text-xs tabular-nums text-(--ink-muted)">{Math.round(p.pct * 100)}%</p>
               </button>
             </li>
           ))}
@@ -181,7 +181,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                     <p className="text-sm font-medium text-(--ink)">{c.label}</p>
                     <p className="text-xs text-(--ink-muted)">{c.description}</p>
                   </div>
-                  <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-[11px] text-(--ink-muted)">{c.area}</span>
+                  <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-xs text-(--ink-muted)">{c.area}</span>
                   <span className="w-20 text-right text-xs text-(--ink-muted)">Meta {c.target}</span>
                   <span className="w-40 text-right text-xs font-medium text-(--ink-muted)">{c.is_enabled && c.last_total ? tr("{last_value} de {last_total}", { last_value: c.last_value ?? 0, last_total: c.last_total }) : tr("Se enciende en la Fase 6")}</span>
                 </li>
@@ -201,7 +201,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                       <p className="text-sm font-medium text-(--ink)">{t.name}</p>
                       <p className="text-xs text-(--ink-muted)">SPS: «{t.spsReport}»</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-ok/15 px-2.5 py-1 text-[11px] font-medium text-ok">{tr("Lista · sin importar")}</span>
+                    <span className="shrink-0 rounded-full bg-ok/15 px-2.5 py-1 text-xs font-medium text-ok">{tr("Lista · sin importar")}</span>
                   </div>
                   <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
                     {[
@@ -210,7 +210,7 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                       ["Revisiones", t.checks],
                     ].map(([l, v]) => (
                       <div key={l as string} className="rounded-xl bg-(--surface-canvas) px-2 py-2">
-                        <dt className="text-[10px] text-(--ink-muted)">{l}</dt>
+                        <dt className="text-xs text-(--ink-muted)">{l}</dt>
                         <dd className="text-base font-medium tabular-nums text-(--ink)">{v}</dd>
                       </div>
                     ))}
@@ -233,7 +233,7 @@ function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; ind
   const done = m.items.filter((i) => i.done).length;
   const pct = moduleProgress(m);
   const pill = (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium", st.cls)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium", st.cls)}>
       <span className={cn("size-1.5 rounded-full", st.dot)} />
       {tl(st.label)}
     </span>
@@ -266,7 +266,7 @@ function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; ind
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--surface-subtle)">
           <div className={cn("h-full rounded-full", pct >= 1 ? "bg-ok" : "bg-(--maya-neutral-black)")} style={{ width: `${pct * 100}%`, transition: `width ${SPRING.smooth.ms}ms ${SPRING.smooth.ease}` }} />
         </div>
-        <span className="text-[11px] tabular-nums text-(--ink-muted)">
+        <span className="text-xs tabular-nums text-(--ink-muted)">
           {done}/{m.items.length}
         </span>
       </div>

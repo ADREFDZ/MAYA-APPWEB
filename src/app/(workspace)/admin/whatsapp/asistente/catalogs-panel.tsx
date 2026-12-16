@@ -95,7 +95,7 @@ export function CatalogsPanel({ rows, onChange }: { rows: CatalogRow[]; onChange
                 {r.is_active ? <Badge tone="ok">{tr("Activo")}</Badge> : <Badge>{tr("Inactivo")}</Badge>}
               </div>
               <p className="line-clamp-2 text-xs text-(--ink-muted)">{r.description || tr("Sin descripción")}</p>
-              <p className="truncate font-mono text-[11px] text-(--ink-muted)">{r.file_name} {sizeLabel(r.file_size) && `· ${sizeLabel(r.file_size)}`}</p>
+              <p className="truncate font-mono text-xs text-(--ink-muted)">{r.file_name} {sizeLabel(r.file_size) && `· ${sizeLabel(r.file_size)}`}</p>
             </Card>
           ))}
         </div>

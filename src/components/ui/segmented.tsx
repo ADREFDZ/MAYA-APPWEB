@@ -91,7 +91,7 @@ export function SegmentedControl<T extends string>({
             }}
             className={cn(
               "relative z-[1] shrink-0 whitespace-nowrap font-medium transition-colors duration-200 disabled:opacity-40",
-              line ? "rounded-lg px-3 pb-2.5 pt-1.5 text-[13px] hover:bg-(--surface-canvas)" : cn("rounded-full", size === "sm" ? "px-3 py-1 text-[11px]" : "px-4 py-1.5 text-xs"),
+              line ? "rounded-lg px-3 pb-2.5 pt-1.5 text-table hover:bg-(--surface-canvas)" : cn("rounded-full", size === "sm" ? "px-3 py-1 text-xs" : "px-4 py-1.5 text-xs"),
               active ? (solid ? "!text-white" : "text-(--ink)") : "text-(--ink-muted) hover:text-(--ink)",
             )}
           >

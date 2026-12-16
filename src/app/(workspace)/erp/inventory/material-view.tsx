@@ -333,8 +333,8 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
                     <span className="font-medium text-(--ink)">{m.first.product_name}</span>
                     <span className="text-xs text-(--ink-muted)">{tl(PRODUCT_TYPE_LABEL[m.first.product_type as ProductType]) ?? m.first.product_type}{m.info && m.info.stock_kind !== "existencia" ? ` · ${tl(STOCK_KIND_LABEL[m.info.stock_kind as StockKind]) ?? m.info.stock_kind}` : ""}</span>
                   </span>
-                  <span className="block truncate font-mono text-[11px] text-(--ink-muted)">{facts}</span>
-                  {aliases.length > 0 && <span className="block truncate text-[11px] text-(--ink-muted)">También: {aliases.join(", ")}</span>}
+                  <span className="block truncate font-mono text-xs text-(--ink-muted)">{facts}</span>
+                  {aliases.length > 0 && <span className="block truncate text-xs text-(--ink-muted)">También: {aliases.join(", ")}</span>}
                   <SegmentBar
                     className="mt-2 max-w-md"
                     segments={[
@@ -348,7 +348,7 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
                 </span>
                 <span className="hidden text-right sm:block">
                   <span className="block text-lg font-medium tabular-nums text-(--ink)">{formatQty(m.disp.qty, unit)}</span>
-                  <span className="block text-[11px] text-(--ink-muted)">disponible</span>
+                  <span className="block text-xs text-(--ink-muted)">disponible</span>
                 </span>
                 <svg className={cn("size-4 shrink-0 text-(--ink-muted) transition-transform", open && "rotate-180")} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
@@ -549,13 +549,13 @@ function SlabCard({
           <span className="font-mono text-sm font-medium text-(--ink)">{u.serial}</span>
           <span className="text-sm tabular-nums text-(--ink)">{formatQty(slabQty(u), u.unit_code)}</span>
         </span>
-        <span className="block truncate text-[11px] text-(--ink-muted)">{[dims, u.barcode, u.supplier_ref && `Prov. ${u.supplier_ref}`].filter(Boolean).join(" · ") || "—"}</span>
+        <span className="block truncate text-xs text-(--ink-muted)">{[dims, u.barcode, u.supplier_ref && `Prov. ${u.supplier_ref}`].filter(Boolean).join(" · ") || "—"}</span>
         <span className="mt-2 flex flex-wrap items-center gap-1">
           <StatePill row={u} state={state} userId={userId} people={people} today={today} />
           {u.condition_status !== "buena" && !(state === "transito" && u.condition_status === "pendiente_inspeccion") && (
-            <Badge tone={CONDITION_TONE[u.condition_status]} className="px-2 py-0 text-[10px]">{tl(CONDITION_LABEL[u.condition_status])}</Badge>
+            <Badge tone={CONDITION_TONE[u.condition_status]} className="px-2 py-0 text-xs">{tl(CONDITION_LABEL[u.condition_status])}</Badge>
           )}
-          {u.is_remnant && <Badge tone="neutral" className="px-2 py-0 text-[10px]">{tr("Remanente")}</Badge>}
+          {u.is_remnant && <Badge tone="neutral" className="px-2 py-0 text-xs">{tr("Remanente")}</Badge>}
         </span>
       </button>
     </div>
@@ -564,7 +564,7 @@ function SlabCard({
 
 function StatePill({ row: u, state, userId, people, today }: { row: StockRow; state: SlabState; userId: string; people: Record<string, string>; today: string }) {
   const tr = useTr(ERP_INVENTORY);
-  const cls = "px-2 py-0 text-[10px] max-w-full truncate";
+  const cls = "px-2 py-0 text-xs max-w-full truncate";
   if (state === "transito") return <Badge tone="info" className={cls}>{tr("En tránsito")}</Badge>;
   if (state === "apartada") {
     const who = u.hold_by === userId ? tr("tú") : firstName(u.hold_by ? people[u.hold_by] : undefined);
@@ -670,7 +670,7 @@ function QuotePickDialog({ units, onClose }: { units: StockRow[]; onClose: () =>
                 <button type="button" onClick={() => go(x.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-(--surface-subtle)">
                   <span className="font-mono text-xs font-medium">{x.folio}</span>
                   <span className="min-w-0 flex-1 truncate">{x.accounts?.trade_name || x.accounts?.legal_name || "—"}{x.deals ? <span className="text-(--ink-muted)"> · {x.deals.code} {x.deals.name}</span> : null}</span>
-                  <Badge tone={x.status === "borrador" ? "neutral" : "info"} className="px-2 py-0 text-[10px]">{QUOTE_STATUS[x.status] ?? x.status}</Badge>
+                  <Badge tone={x.status === "borrador" ? "neutral" : "info"} className="px-2 py-0 text-xs">{QUOTE_STATUS[x.status] ?? x.status}</Badge>
                 </button>
               </li>
             ))}

@@ -40,7 +40,7 @@ export function PublicSignForm({ token, sheet }: {
         </div>
         <SelectionUnits units={sheet.units} />
         <p className="rounded-xl bg-(--surface-subtle) px-3 py-2 text-sm text-(--ink)">{sheet.terms}</p>
-        <p className="break-all text-[11px] text-(--ink-muted)">Huella del documento: <span className="font-mono">{done.doc_hash}</span></p>
+        <p className="break-all text-xs text-(--ink-muted)">Huella del documento: <span className="font-mono">{done.doc_hash}</span></p>
         <div className="flex justify-center print:hidden">
           <Button variant="secondary" onClick={() => window.print()}>Guardar o imprimir</Button>
         </div>

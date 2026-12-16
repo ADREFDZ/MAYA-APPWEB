@@ -239,7 +239,7 @@ export function EmptyState({
         )}
       </span>
       <p className={cn("font-medium text-(--ink)", compact ? "mt-2 text-xs" : "mt-3 text-sm")}>{title}</p>
-      {description && <p className={cn("max-w-sm text-(--ink-muted)", compact ? "mt-0.5 text-[11px]" : "mt-1 text-xs")}>{description}</p>}
+      {description && <p className={cn("max-w-sm text-(--ink-muted)", compact ? "mt-0.5 text-xs" : "mt-1 text-xs")}>{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -292,7 +292,7 @@ export function StatFilter({
     >
       <span className={cn("text-xs font-medium", t.text)}>{label}</span>
       <span className={cn("mt-0.5 text-2xl font-medium tabular-nums tracking-tight", t.text)}>{value}</span>
-      {hint && <span className={cn("mt-0.5 truncate text-[11px] opacity-90", t.text)}>{hint}</span>}
+      {hint && <span className={cn("mt-0.5 truncate text-xs opacity-90", t.text)}>{hint}</span>}
     </button>
   );
 }

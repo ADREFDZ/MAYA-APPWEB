@@ -277,7 +277,7 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
         ) : field.key === "next_follow_up" ? (
           <FollowUpChip date={value as string | null} today={ctx.today} state={fu} canEdit={!readOnly} />
         ) : field.type === "bool" ? (
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", value ? "bg-ok/10 text-ok" : "bg-(--surface-subtle) text-(--ink-muted)")}>{text}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", value ? "bg-ok/10 text-ok" : "bg-(--surface-subtle) text-(--ink-muted)")}>{text}</span>
         ) : (
           <span className="truncate">{text}</span>
         )}
@@ -355,12 +355,12 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
             <span className="text-(--ink-muted)/60">—</span>
           ) : (
             selected.slice(0, 2).map((s) => (
-              <span key={s} className="truncate rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[11px] text-(--ink)">
+              <span key={s} className="truncate rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs text-(--ink)">
                 {s}
               </span>
             ))
           )}
-          {selected.length > 2 && <span className="text-[11px] text-(--ink-muted)">+{selected.length - 2}</span>}
+          {selected.length > 2 && <span className="text-xs text-(--ink-muted)">+{selected.length - 2}</span>}
         </span>
       )}
     >
@@ -379,7 +379,7 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
             >
               <span
                 className={cn(
-                  "flex size-4 items-center justify-center border text-[10px]",
+                  "flex size-4 items-center justify-center border text-xs",
                   field.multiple ? "rounded" : "rounded-full",
                   selected.includes(o) ? "border-(--maya-neutral-black) bg-(--maya-neutral-black) !text-white" : "border-(--maya-border-soft)",
                 )}
@@ -470,7 +470,7 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
               <button type="button" onClick={() => open(f)} className="min-w-0 flex-1 truncate text-left text-xs text-(--ink) underline-offset-2 hover:underline">
                 {f.name}
               </button>
-              <span className="shrink-0 text-[10px] text-(--ink-muted)">{Math.max(1, Math.round(f.size / 1024))} KB</span>
+              <span className="shrink-0 text-xs text-(--ink-muted)">{Math.max(1, Math.round(f.size / 1024))} KB</span>
               <button type="button" onClick={() => remove(f)} aria-label={`Quitar ${f.name}`} className="shrink-0 text-xs text-(--ink-muted) opacity-0 hover:text-danger group-hover/file:opacity-100">
                 ✕
               </button>
@@ -505,7 +505,7 @@ function FollowUpChip({ date, today, state, canEdit }: { date: string | null; to
   const locale = useLocale();
   if (state === "none" || !date) {
     return canEdit ? (
-      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-(--border-card) px-2 py-0.5 text-[11px] text-(--ink-muted) opacity-70 transition-opacity group-hover/cell:opacity-100">
+      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-(--border-card) px-2 py-0.5 text-xs text-(--ink-muted) opacity-70 transition-opacity group-hover/cell:opacity-100">
         <svg className="size-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M10 4v12M4 10h12" strokeLinecap="round" /></svg>
         {tr("Agendar")}
       </span>
@@ -519,7 +519,7 @@ function FollowUpChip({ date, today, state, canEdit }: { date: string | null; to
     <span
       title={date}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
         state === "overdue" && "bg-danger/10 text-danger",
         state === "today" && "bg-ok/10 text-ok",
         state === "upcoming" && "bg-(--surface-subtle) text-(--ink)",
@@ -534,10 +534,10 @@ function FollowUpChip({ date, today, state, canEdit }: { date: string | null; to
 
 /** Etiqueta de color como las de Monday (texto blanco u oscuro según el fondo). */
 export function OptionTag({ label, color, className }: { label: string; color: string | null; className?: string }) {
-  if (!color) return <span className={cn("truncate rounded-md bg-(--surface-subtle) px-2 py-1 text-[11px] font-medium text-(--ink)", className)}>{label}</span>;
+  if (!color) return <span className={cn("truncate rounded-md bg-(--surface-subtle) px-2 py-1 text-xs font-medium text-(--ink)", className)}>{label}</span>;
   return (
     <span
-      className={cn("block w-full truncate rounded-md px-2 py-1 text-center text-[11px] font-medium", className)}
+      className={cn("block w-full truncate rounded-md px-2 py-1 text-center text-xs font-medium", className)}
       style={{ backgroundColor: color, color: isLight(color) ? "#1F1F1F" : "#FFFFFF" }}
     >
       {label}

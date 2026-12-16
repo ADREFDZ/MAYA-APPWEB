@@ -149,7 +149,7 @@ function ProgressBar({ k, p }: { k: GoalKey; p: Progress }) {
         <div className={cn("h-full rounded-full transition-[width] duration-500", TONE[p.status])} style={{ width: `${pct}%` }} />
         {marker !== null && marker > 0 && marker < 100 && <span className="absolute top-0 h-full w-px bg-(--ink)/40" style={{ left: `${marker}%` }} aria-hidden />}
       </div>
-      <p className="text-[11px] tabular-nums text-ink-muted">
+      <p className="text-xs tabular-nums text-ink-muted">
         {p.goal === null ? (
           <>{tr("Lleva {v}", { v: fmt(k, p.actual) })}</>
         ) : (

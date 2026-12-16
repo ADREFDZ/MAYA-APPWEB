@@ -344,7 +344,7 @@ async function ForToday({ tr, alerts, title, names }: { tr: T; alerts: AlertRow[
                     {names && a.owner_id ? ` · ${names[a.owner_id] ?? ""}` : ""}
                   </span>
                 </span>
-                <span className="shrink-0 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[10px] font-medium text-(--ink-muted)">{a.entity === "lead" ? "Lead" : "Deal"}</span>
+                <span className="shrink-0 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-muted)">{a.entity === "lead" ? "Lead" : "Deal"}</span>
               </Link>
             </li>
           ))}
@@ -373,7 +373,7 @@ async function SellerTable({ tr, locale, sellers, leads, deals, alerts, month }:
     <Card tr={tr} title={tr("Equipo de ventas")} subtitle={unassigned ? tr("{n} leads activos sin vendedor", { n: unassigned }) : tr("Montos sin IVA")}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="text-[10px] font-medium uppercase tracking-wider text-(--ink-muted)">
+          <thead className="text-xs font-medium uppercase tracking-wider text-(--ink-muted)">
             <tr className="border-b border-(--border-card)">
               <th className="px-5 py-2.5">{tr("Vendedor")}</th>
               <th className="px-3 py-2.5 text-right">Leads</th>
@@ -498,7 +498,7 @@ async function OperationsHome({ tr, persona }: { tr: T; persona: Persona }) {
   const ops = OPS[persona] ?? OPS.general;
   return (
     <section className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-6 shadow-(--shadow-card)">
-      <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-[11px] font-medium text-(--ink-muted)">{tr("Siguiente fase · ERP")}</span>
+      <span className="rounded-full bg-(--surface-subtle) px-2.5 py-1 text-xs font-medium text-(--ink-muted)">{tr("Siguiente fase · ERP")}</span>
       <h2 className="mt-3 text-base font-medium text-(--ink)">{tr("Tu inicio de {area}", { area: tr(ops.title) })}</h2>
       <p className="mt-1 text-sm text-(--ink-muted)">{tr("Cuando el ERP esté listo, aquí verás:")}</p>
       <ul className="mt-4 space-y-2">

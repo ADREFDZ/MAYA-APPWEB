@@ -46,7 +46,7 @@ export function MetricsPanel({ m, budget }: { m: LiveMetrics; budget: number }) 
             {m.daily.map((d) => (
               <div key={d.day} className="group relative flex-1">
                 <div className="w-full rounded-t bg-(--maya-neutral-black)/70 transition-colors group-hover:bg-(--maya-neutral-black)" style={{ height: `${Math.max(2, (d.cost / maxDay) * 120)}px` }} />
-                <span className="pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-[11px] text-white group-hover:block">
+                <span className="pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-(--maya-neutral-black) px-2 py-1 text-xs text-white group-hover:block">
                   {d.day.slice(5)} · {usd(d.cost)} · {d.replies} resp.
                 </span>
               </div>

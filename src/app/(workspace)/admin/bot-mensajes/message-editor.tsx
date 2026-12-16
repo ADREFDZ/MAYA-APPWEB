@@ -140,7 +140,7 @@ export function MessageEditor({ message }: { message: EditableMessage }) {
 
         {/* Vista previa estilo WhatsApp */}
         <div className="rounded-b-(--radius-card) border-t border-(--border-card) bg-(--surface-subtle) p-5 lg:rounded-r-(--radius-card) lg:rounded-bl-none lg:border-l lg:border-t-0">
-          <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Vista previa")}</p>
+          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{tr("Vista previa")}</p>
           <div className={active ? "" : "opacity-50"}>
             <div className="max-w-[260px] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-sm leading-relaxed text-(--ink) shadow-sm">
               <p className="whitespace-pre-line break-words">{preview(body) || "—"}</p>

@@ -45,7 +45,7 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-2.5 text-sm text-ink">
-      <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold !text-white", ok ? "bg-(--maya-status-ok)" : "bg-(--maya-status-warning)")} aria-hidden>
+      <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold !text-white", ok ? "bg-(--maya-status-ok)" : "bg-(--maya-status-warning)")} aria-hidden>
         {ok ? "✓" : "!"}
       </span>
       {children}
