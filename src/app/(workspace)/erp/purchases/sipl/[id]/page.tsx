@@ -9,7 +9,6 @@ import { ReconCard } from "./recon-card";
 import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, type DocType, type Recon, type SiplDoc } from "../../shared";
 import { canManagePayments, canReadPayments, type DocPayments } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

@@ -7,7 +7,6 @@ import { PoEditor } from "../po-editor";
 import { PoView, type LineProgress } from "./po-view";
 import { PAYMENT_SELECT, canManagePayments, canReadPayments, type PaymentRow } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

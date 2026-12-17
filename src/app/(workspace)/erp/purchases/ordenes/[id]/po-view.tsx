@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, ButtonLink, Dialog, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, ButtonLink, buttonClasses, cn, DataTable, Dialog, DocColumn, DocColumns, DocField, DocSub, Field, Input, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, Select, SlabStrip, Textarea, Timeline, Totals, useToast, type DataColumn, type TimelineItem } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { useRealtime } from "@/lib/realtime";
-import { BackLink } from "@/components/layout/back-link";
 import { formatQty } from "@/lib/erp/inventory";
 import { money } from "../../../sales/shared";
 import { approvePo, closePo, createSipl, rejectPo, withdrawPo } from "../../actions";
@@ -22,6 +22,8 @@ import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import { dateFormat } from "@/lib/i18n/format";
 
 export type LineProgress = { billed: number; received: number };
+/** Tarjeta del documento (mismo molde que el pedido). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
 const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /** Orden de compra emitida: renglones con su avance, sus SIPL y las acciones de Compras (nueva SIPL, cerrar, cancelar). */
@@ -65,138 +67,270 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
       else router.refresh();
     });
 
+  const showAdvances = !!advances && po.status !== "borrador" && po.status !== "por_autorizar" && po.status !== "cancelada";
+  const canCancel = canEdit && po.status !== "cerrada" && po.status !== "cancelada" && !live.length;
+  const canClose = canEdit && (open || po.status === "recibida");
+  const productLines = lines.filter((l) => l.line_kind === "producto");
+  const ordered = productLines.reduce((s, l) => s + Number(l.qty), 0);
+  const received = productLines.reduce((s, l) => s + Math.min(Number(l.qty), progress[l.id]?.received ?? 0), 0);
+  const receivedPct = ordered > 0 ? (received / ordered) * 100 : 0;
+  const rate = po.currency_code === "MXN" ? 1 : Number(po.exchange_rate ?? 0);
+  // Lo recibido solo tiene sentido ya emitida.
+  const showReceived = ordered > 0 && ["emitida", "parcial", "recibida", "cerrada"].includes(po.status);
+
+  // Avance de la OC en «la placa»: autorizar → emitir → factura del proveedor → recibir → cerrar.
+  const steps = [tr("Por autorizar"), tr("Emitida"), tr("Con factura (SIPL)"), tr("Recibida"), tr("Cerrada")];
+  const step = po.status === "cancelada" ? null
+    : po.status === "borrador" || po.status === "por_autorizar" ? 0
+    : po.status === "emitida" ? (live.length ? 2 : 1)
+    : po.status === "parcial" ? 3
+    : po.status === "recibida" ? 4
+    : 5;
+
+  /** El botón negro: lo que sigue con la OC, si quien ve puede hacerlo. */
+  const primary = (() => {
+    if (po.status === "por_autorizar") return canApprove ? <Button disabled={pending} onClick={() => setDialog("approve")}>{tr("Autorizar OC")}</Button> : null;
+    if (open && canEdit) return <Button onClick={() => setDialog("sipl")}>{tr("Agregar factura / packing list")}</Button>;
+    if (po.status === "recibida" && canEdit) return <Button onClick={() => setDialog("close")}>{tr("Cerrar OC")}</Button>;
+    return null;
+  })();
+  const menuClose = canClose && po.status !== "recibida";
+  const menuAdvance = canPay && open;
+  const menuWithdraw = canEdit && po.status === "por_autorizar";
+  const hasMenu = menuClose || canCancel || menuAdvance || menuWithdraw || (po.status === "por_autorizar" && canApprove);
+
+  const activity = (() => {
+    const ev: (TimelineItem & { t: number })[] = [];
+    const push = (date: string, it: Omit<TimelineItem, "when">) => ev.push({ ...it, when: whenFmt.format(new Date(date)), t: Date.parse(date) });
+    const who = (id: string | null) => (id ? name(id) : undefined);
+    push(po.created_at, { key: "new", icon: "document", title: tr("OC capturada"), sub: who(po.created_by) });
+    if (po.approval_requested_at) push(po.approval_requested_at, { key: "req", icon: "shield", tone: "warning", title: tr("Se pidió autorización"), sub: [approverName(po.approval_role), who(po.approval_requested_by)].filter(Boolean).join(" · ") });
+    if (po.rejected_at) push(po.rejected_at, { key: "rej", icon: "shield", tone: "danger", title: tr("OC rechazada"), sub: [who(po.rejected_by), po.reject_reason].filter(Boolean).join(" · ") });
+    if (po.approved_at) push(po.approved_at, { key: "ok", icon: "shield", tone: "ok", title: tr("OC autorizada"), sub: [who(po.approved_by), po.approval_comment ? `«${po.approval_comment}»` : null].filter(Boolean).join(" · ") });
+    if (po.issued_at) push(po.issued_at, { key: "iss", icon: "ship", tone: "info", title: tr("OC emitida"), sub: who(po.issued_by) });
+    if (po.closed_at) push(po.closed_at, { key: "close", icon: "document", tone: po.status === "cancelada" ? "danger" : "neutral", title: po.status === "cancelada" ? tr("OC cancelada") : tr("OC cerrada"), sub: po.close_reason ?? undefined });
+    return ev
+      .sort((a, b) => b.t - a.t)
+      .map((e) => {
+        const it: TimelineItem & { t?: number } = { ...e };
+        delete it.t;
+        return it;
+      });
+  })();
+
+  const columns: DataColumn<PoLine>[] = [
+    {
+      key: "producto",
+      header: tr("Producto"),
+      card: "title",
+      cell: (l) => (
+        <span className="block min-w-0">
+          <span className="block font-medium text-(--ink)">{l.description}</span>
+          <span className="block text-xs font-normal text-(--ink-muted)">
+            {[l.products?.sku ?? (l.line_kind === "cargo" ? tr("Cargo") : null), l.purchase_requisitions ? reqLabel(l.purchase_requisitions) : null, l.eta ? tr("ETA {date}", { date: fmtDate(l.eta) }) : null].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+      ),
+    },
+    { key: "qty", header: tr("Cantidad"), align: "right", card: "sub", className: "whitespace-nowrap", cell: (l) => formatQty(l.qty, l.unit_code) },
+    { key: "billed", header: tr("En SIPL"), align: "right", className: "whitespace-nowrap", cell: (l) => { const v = progress[l.id]?.billed ?? 0; return v ? formatQty(v, l.unit_code) : <span className="text-(--ink-muted)">—</span>; } },
+    {
+      key: "received",
+      header: tr("Recibido"),
+      align: "right",
+      card: "meta",
+      className: "whitespace-nowrap",
+      cell: (l) => {
+        const v = progress[l.id]?.received ?? 0;
+        if (l.line_kind !== "producto") return <span className="text-(--ink-muted)">—</span>;
+        const bal = Math.max(0, Number(l.qty) - v);
+        return (
+          <span>
+            <span className="md:hidden">{tr("Recibido")} </span>
+            {v ? formatQty(v, l.unit_code) : "0"}
+            {bal > 0.0001 && <span className="block text-xs text-(--ink-muted)">{tr("faltan {qty}", { qty: formatQty(bal, l.unit_code) })}</span>}
+          </span>
+        );
+      },
+    },
+    ...(showCosts
+      ? [
+          {
+            key: "total",
+            header: tr("Importe"),
+            align: "right" as const,
+            card: "amount" as const,
+            className: "whitespace-nowrap",
+            cell: (l: PoLine) => (
+              <span>
+                {money(l.line_total, po.currency_code)}
+                <span className="block text-xs font-normal text-(--ink-muted)">{tr("{cost} c/u", { cost: money(l.unit_cost, po.currency_code) })}</span>
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/purchases/ordenes" fallbackLabel="Órdenes de compra" />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-[22rem]">
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            {tr("Orden de compra")} <span className="font-mono">{po.folio}</span>
-            {po.ship_to?.code && <span className="text-(--ink-muted)"> @ {po.ship_to.code}</span>}
-          </h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">
-            Capturada por {name(po.created_by)} el {whenFmt.format(new Date(po.created_at))}
-            {po.issued_at && <> · emitida por {name(po.issued_by)} el {whenFmt.format(new Date(po.issued_at))}</>}
-            {po.approved_at && <> · autorizada por {name(po.approved_by)} el {whenFmt.format(new Date(po.approved_at))}{po.approval_comment ? ` («${po.approval_comment}»)` : ""}</>}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <Badge tone={PO_STATUS_TONE[po.status]}>{tl(PO_STATUS_LABEL[po.status])}</Badge>
-          <a href={`/imprimir/oc/${po.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
-          {canEdit && open && <Button size="sm" onClick={() => setDialog("sipl")}>{tr("Agregar factura / packing list")}</Button>}
-          {canEdit && open && <Button size="sm" variant="secondary" onClick={() => setDialog("close")}>{tr("Cerrar OC")}</Button>}
-          {canEdit && po.status !== "cerrada" && po.status !== "cancelada" && !live.length && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{tr("Cancelar")}</Button>}
-          {canEdit && po.status === "recibida" && <Button size="sm" variant="secondary" onClick={() => setDialog("close")}>{tr("Cerrar OC")}</Button>}
-        </div>
-      </div>
+      <PageHeader
+        title={<>{tr("Orden de compra")} <span className="tabular-nums">{po.folio}</span></>}
+        status={<Badge tone={PO_STATUS_TONE[po.status]}>{tl(PO_STATUS_LABEL[po.status])}</Badge>}
+        lead={[supplierName(po.accounts), po.supplier_so ? tr("SO {so}", { so: po.supplier_so }) : null, po.ship_to ? tr("a {code}", { code: po.ship_to.code }) : null].filter(Boolean).join(" · ")}
+        actions={
+          <>
+            <a href={`/imprimir/oc/${po.id}`} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary" })}>
+              <Icon name="print" className="size-4" />
+              {tr("Imprimir")}
+            </a>
+            {hasMenu && (
+              <MoreMenu label={tr("Más acciones de la OC")}>
+                {() => (
+                  <>
+                    {po.status === "por_autorizar" && canApprove && <MenuItem onClick={() => setDialog("reject")}>{tr("Rechazar")}</MenuItem>}
+                    {menuWithdraw && <MenuItem onClick={() => run(() => withdrawPo(po.id), tr("La OC regresó a borrador"))} disabled={pending}>{tr("Regresar a borrador")}</MenuItem>}
+                    {menuAdvance && <MenuItem onClick={() => router.push(`/erp/accounting/pagos-proveedores/nuevo?proveedor=${po.supplier_id}&oc=${po.id}`)}>{tr("Registrar anticipo")}</MenuItem>}
+                    {menuClose && <MenuItem onClick={() => setDialog("close")}>{tr("Cerrar OC")}</MenuItem>}
+                    {canCancel && (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem tone="danger" onClick={() => setDialog("cancel")}>{tr("Cancelar OC")}</MenuItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </MoreMenu>
+            )}
+            {primary && <div className="max-sm:order-first max-sm:w-full max-sm:[&>*]:w-full">{primary}</div>}
+          </>
+        }
+      />
 
-      {po.status === "por_autorizar" && (
-        <ApprovalCard po={po} requestedBy={name(po.approval_requested_by)} showCosts={showCosts} canApprove={canApprove} canEdit={canEdit} pending={pending}
-          onApprove={() => setDialog("approve")} onReject={() => setDialog("reject")}
-          onWithdraw={() => run(() => withdrawPo(po.id), tr("La OC regresó a borrador"))} />
-      )}
-      {stale && <Alert tone="info">{tr("Otra persona actualizó esta OC; ya ves la versión más reciente.")}</Alert>}
-      {(po.status === "cerrada" || po.status === "cancelada") && <Alert tone={po.status === "cancelada" ? "danger" : "info"}>{po.status === "cancelada" ? "Cancelada" : "Cerrada"}{po.close_reason ? `: ${po.close_reason}` : "."}</Alert>}
+      {step !== null && <SlabStrip steps={steps} current={step} label={step >= steps.length ? tr("OC cerrada") : `${tr("Paso")} ${step + 1}/${steps.length} · ${steps[step]}`} />}
 
-      <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Info label={tr("Proveedor")} value={`${supplierName(po.accounts)}${po.accounts?.phone_e164 ? `\n${po.accounts.phone_e164}` : ""}`} />
-        <Info label={tr("SO del proveedor")} value={po.supplier_so ?? "—"} />
-        <Info label={tr("Embarque solicitado")} value={fmtDate(po.requested_ship_date)} />
-        <Info label={tr("Enviar a")} value={po.ship_to ? `${po.ship_to.code} · ${po.ship_to.name}` : "—"} />
-        <Info label={tr("Moneda")} value={po.currency_code + (po.exchange_rate ? ` · TC ${Number(po.exchange_rate).toFixed(4)}` : "")} />
-        <Info label={tr("Condiciones de pago")} value={po.payment_terms_text ?? "—"} />
-        <Info label={tr("Notas para el proveedor")} value={po.notes ?? "—"} />
-        <Info label={tr("Notas internas")} value={po.internal_notes ?? "—"} />
-      </section>
-
-      {/* Renglones */}
-      <section className="overflow-x-auto rounded-2xl border border-(--border-card)">
-        <table className="w-full min-w-[860px] text-xs">
-          <thead className="bg-(--surface-subtle) text-(--ink-muted)">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium">{tr("Producto")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("ETA")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("En SIPL")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Recibido")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Saldo")}</th>
-              {showCosts && <th className="px-3 py-2 text-right font-medium">{tr("Costo unitario")}</th>}
-              {showCosts && <th className="px-3 py-2 text-right font-medium">{tr("Importe")}</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-(--border-card)">
-            {lines.map((l) => {
-              const pr = progress[l.id] ?? { billed: 0, received: 0 };
-              const bal = Math.max(0, Number(l.qty) - pr.received);
-              return (
-                <tr key={l.id}>
-                  <td className="px-3 py-2">
-                    <span className="font-medium text-(--ink)">{l.description}</span>
-                    <span className="block text-(--ink-muted)">{l.products?.sku ? <span className="font-mono">{l.products.sku}</span> : l.line_kind === "cargo" ? "Cargo" : ""}</span>
-                    {l.purchase_requisitions && <span className="block text-(--ink-muted)">{reqLabel(l.purchase_requisitions)}</span>}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2">{l.eta ? fmtDate(l.eta) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{pr.billed ? formatQty(pr.billed, l.unit_code) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{pr.received ? formatQty(pr.received, l.unit_code) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{l.line_kind === "producto" ? formatQty(bal, l.unit_code) : ""}</td>
-                  {showCosts && <td className="px-3 py-2 text-right tabular-nums">{money(l.unit_cost, po.currency_code)}</td>}
-                  {showCosts && <td className="px-3 py-2 text-right tabular-nums">{money(l.line_total, po.currency_code)}</td>}
-                </tr>
-              );
-            })}
-          </tbody>
-          {showCosts && (
-            <tfoot className="text-(--ink)">
-              <tr className="border-t border-(--border-card)"><td colSpan={7} className="px-3 py-1.5 text-right text-(--ink-muted)">{tr("Subtotal")}</td><td className="px-3 py-1.5 text-right tabular-nums">{money(po.subtotal, po.currency_code)}</td></tr>
-              <tr><td colSpan={7} className="px-3 py-1.5 text-right text-(--ink-muted)">{tr("Impuesto")}</td><td className="px-3 py-1.5 text-right tabular-nums">{money(po.tax_total, po.currency_code)}</td></tr>
-              <tr className="font-semibold"><td colSpan={7} className="px-3 py-1.5 text-right">{tr("Total")}</td><td className="px-3 py-1.5 text-right tabular-nums">{money(po.total, po.currency_code)}</td></tr>
-            </tfoot>
-          )}
-        </table>
-      </section>
-
-      {advances && po.status !== "borrador" && po.status !== "por_autorizar" && po.status !== "cancelada" && <AdvancesCard po={po} payments={advances} canPay={canPay} />}
-
-      {/* SIPL */}
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-(--ink)">{tr("Facturas del proveedor y packing lists")}</h2>
-        {sipls.length ? (
-          <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
-            <table className="w-full min-w-[640px] text-xs">
-              <thead className="bg-(--surface-subtle) text-(--ink-muted)">
-                <tr>
-                  <th className="px-3 py-2 text-left font-medium">{tr("SIPL")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Contenedor")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Viaje")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("ETA")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Estado")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-(--border-card)">
-                {sipls.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-3 py-2 font-mono font-semibold"><Link href={`/erp/purchases/sipl/${s.id}`} className="hover:underline">{s.folio}</Link></td>
-                    <td className="px-3 py-2">{s.container_number ?? "—"}</td>
-                    <td className="px-3 py-2">{s.status === "capturada" ? tl(TRANSIT_LABEL[s.transit_status]) : ""}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{fmtDate(s.eta)}</td>
-                    <td className="px-3 py-2"><Badge tone={SIPL_STATUS_TONE[s.status]}>{tl(SIPL_STATUS_LABEL[s.status])}</Badge></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="text-xs text-(--ink-muted)">{tr("Aún no hay SIPL. Cuando el proveedor mande su factura y packing list, agrégalos aquí.")}</p>
+      <NoticeStack max={1}>
+        {po.status === "cancelada" && <Notice tone="danger" title={tr("OC cancelada")}>{po.close_reason ?? tr("Ya no espera material.")}</Notice>}
+        {po.status === "cerrada" && <Notice tone="info" title={tr("OC cerrada")}>{po.close_reason ?? tr("Ya no espera material.")}</Notice>}
+        {po.status === "por_autorizar" && (
+          <Notice
+            tone="warning"
+            title={tr("Esperando autorización")}
+            action={canApprove ? <Button size="sm" variant="secondary" disabled={pending} onClick={() => setDialog("reject")}>{tr("Rechazar")}</Button> : canEdit ? <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => withdrawPo(po.id), tr("La OC regresó a borrador"))}>{tr("Regresar a borrador")}</Button> : undefined}
+          >
+            {tr("Por el monto, la autoriza {role}.", { role: approverName(po.approval_role) })}{" "}
+            {po.approval_requested_at && tr("Pidió {name} el {date}", { name: name(po.approval_requested_by), date: whenFmt.format(new Date(po.approval_requested_at)) })}
+            {!canApprove && <span className="block">{tr("Mientras espera no se edita. Si hay que corregirla, regrésala a borrador.")}</span>}
+          </Notice>
         )}
-      </section>
+        {stale && (
+          <Notice tone="info" title={tr("Otra persona actualizó esta OC")} onDismiss={() => setStale(false)}>
+            {tr("Ya ves la versión más reciente.")}
+          </Notice>
+        )}
+      </NoticeStack>
+
+      <DocColumns>
+        <DocColumn>
+          <section className={cn(CARD, "max-lg:order-1")}>
+            <h2 className="px-5 pb-1 pt-4 text-base font-medium text-(--ink)">{tr("Datos de la OC")}</h2>
+            <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <DocField label={tr("Proveedor")}>
+                {supplierName(po.accounts)}
+                <DocSub>{po.accounts?.phone_e164 ?? null}</DocSub>
+              </DocField>
+              <DocField label={tr("Embarque")}>
+                {po.ship_to ? `${po.ship_to.code} · ${po.ship_to.name}` : "—"}
+                <DocSub>{po.requested_ship_date ? tr("Embarque solicitado {date}", { date: fmtDate(po.requested_ship_date) }) : null}</DocSub>
+              </DocField>
+              <DocField label={tr("Condiciones")}>
+                {po.payment_terms_text ?? po.currency_code}
+                <DocSub>{[po.payment_terms_text ? po.currency_code : null, po.exchange_rate && po.currency_code !== "MXN" ? `TC ${Number(po.exchange_rate).toFixed(4)}` : null, po.supplier_so ? tr("SO del proveedor {so}", { so: po.supplier_so }) : null].filter(Boolean).join(" · ") || null}</DocSub>
+              </DocField>
+              {(po.notes || po.internal_notes) && (
+                <DocField label={tr("Notas")}>
+                  <span className="whitespace-pre-line text-table font-normal">{po.notes ?? ""}</span>
+                  <DocSub>{po.internal_notes ? tr("Internas: {text}", { text: po.internal_notes }) : null}</DocSub>
+                </DocField>
+              )}
+            </dl>
+          </section>
+
+          <div className="min-w-0 space-y-5 max-lg:order-3">
+            <section className={CARD}>
+              <header className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+                <h2 className="text-base font-medium text-(--ink)">{tr("Renglones")}</h2>
+                {showReceived && <span className="text-xs text-(--ink-muted)">{tr("Recibido {pct}%", { pct: Math.round(receivedPct) })}</span>}
+              </header>
+              <div className="px-3 pb-3 md:px-0 md:pb-0">
+                <DataTable rows={lines} columns={columns} rowKey={(l) => l.id} className="md:[&>div]:rounded-none md:[&>div]:border-x-0 md:[&>div]:border-b-0 md:[&>div]:shadow-none" />
+              </div>
+            </section>
+
+            {/* Facturas del proveedor y packing lists (SIPL) */}
+            <section className={CARD}>
+              <header className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-4">
+                <div className="min-w-0">
+                  <h2 className="text-base font-medium text-(--ink)">{tr("Facturas y packing lists")}</h2>
+                  <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("Cada factura del proveedor con su embarque (SIPL).")}</p>
+                </div>
+              </header>
+              {sipls.length ? (
+                <ul className="divide-y divide-(--border-card) border-t border-(--border-card)">
+                  {sipls.map((s) => (
+                    <li key={s.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5", s.status === "cancelada" && "opacity-60")}>
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/erp/purchases/sipl/${s.id}`} className="text-table font-medium text-(--ink) hover:underline">{tr("SIPL {folio}", { folio: s.folio })}</Link>
+                        <p className="mt-0.5 text-xs text-(--ink-muted)">
+                          {[s.container_number ? tr("Contenedor {n}", { n: s.container_number }) : null, s.status === "capturada" ? tl(TRANSIT_LABEL[s.transit_status]) : null, s.eta ? tr("ETA {date}", { date: fmtDate(s.eta) }) : null].filter(Boolean).join(" · ") || "—"}
+                        </p>
+                      </div>
+                      <Badge tone={SIPL_STATUS_TONE[s.status]}>{tl(SIPL_STATUS_LABEL[s.status])}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-5 pb-5 pt-1 text-table text-(--ink-muted)">{tr("Aún no hay SIPL. Cuando el proveedor mande su factura y packing list, agrégalos aquí.")}</p>
+              )}
+            </section>
+
+            {showAdvances && <AdvancesCard po={po} payments={advances!} canPay={canPay} />}
+          </div>
+        </DocColumn>
+
+        <DocColumn>
+          <aside className={cn(CARD, "p-5 max-lg:order-2")}>
+            <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Resumen")}</h2>
+            <Totals
+              rows={[
+                ...(showCosts
+                  ? [
+                      { key: "sub", label: tr("Subtotal"), value: money(po.subtotal, po.currency_code) },
+                      { key: "tax", label: tr("Impuesto"), value: money(po.tax_total, po.currency_code) },
+                      { key: "tot", label: `${tr("Total")} ${po.currency_code}`, value: money(po.total, po.currency_code), kind: "total" as const },
+                      ...(po.currency_code !== "MXN" && rate > 0 ? [{ key: "mxn", label: tr("En pesos (TC {rate})", { rate: rate.toFixed(4) }), value: money(Math.round(po.total * rate * 100) / 100, "MXN"), kind: "muted" as const }] : []),
+                    ]
+                  : []),
+                { key: "sipl", label: tr("Facturas (SIPL)"), value: String(live.length) },
+                ...(showReceived ? [{ key: "rec", label: tr("Recibido"), value: `${Math.round(receivedPct)}%` }] : []),
+              ]}
+              meter={showReceived ? { pct: receivedPct, label: tr("Recibido"), tone: receivedPct >= 99.99 ? "ok" : "ink", hint: receivedPct >= 99.99 ? tr("Todo recibido.") : tr("Lo recibido de los productos de la OC.") } : undefined}
+            />
+          </aside>
+
+          <aside className={cn(CARD, "p-5 max-lg:order-4")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Actividad")}</h2>
+            <Timeline items={activity} moreLabel={tr("Ver todo ({n})", { n: activity.length })} lessLabel={tr("Ver menos")} empty={tr("Sin actividad todavía.")} />
+          </aside>
+        </DocColumn>
+      </DocColumns>
 
       {dialog === "sipl" && (
         <SiplDialog po={po} lines={lines} progress={progress} pending={pending} showCosts={showCosts} onClose={() => setDialog(null)}
           onSave={(v) => run(() => createSipl(po.id, v), tr("SIPL creada: ahora captura el packing list"), (id) => `/erp/purchases/sipl/${id}`)} />
       )}
       {dialog === "close" && (
-        <ReasonDialog title={tr("Cerrar OC {folio}", { folio: po.folio })} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia; lo que falte vuelve a su requisición como «por comprar».")} confirm={tr("Cerrar OC")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), "OC cerrada")} />
+        <ReasonDialog title={tr("Cerrar OC {folio}", { folio: po.folio })} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia; lo que falte vuelve a su requisición como «por comprar».")} confirm={tr("Cerrar OC")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), tr("OC cerrada"))} />
       )}
       {dialog === "approve" && (
         <ReasonDialog title={tr("Autorizar OC {folio}", { folio: po.folio })} description={tr("Queda emitida y Compras ya puede mandarla al proveedor.")} confirm={tr("Autorizar OC")} label={tr("Comentario (opcional)")} optional pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => approvePo(po.id, t), tr("OC autorizada"))} />
@@ -205,17 +339,8 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
         <ReasonDialog title={tr("Rechazar OC {folio}", { folio: po.folio })} description={tr("Regresa a borrador con tu comentario para que Compras la corrija.")} confirm={tr("Rechazar")} label={tr("¿Por qué se rechaza?")} danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => rejectPo(po.id, t), tr("OC rechazada"))} />
       )}
       {dialog === "cancel" && (
-        <ReasonDialog title={tr("Cancelar OC {folio}", { folio: po.folio })} description={tr("Solo se cancela si no tiene SIPL.")} confirm={tr("Cancelar OC")} danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, true, t), "OC cancelada")} />
+        <ReasonDialog title={tr("Cancelar OC {folio}", { folio: po.folio })} description={tr("Solo se cancela si no tiene SIPL.")} confirm={tr("Cancelar OC")} danger pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, true, t), tr("OC cancelada"))} />
       )}
-    </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-(--ink-muted)">{label}</p>
-      <p className="mt-0.5 whitespace-pre-line font-medium text-(--ink)">{value}</p>
     </div>
   );
 }
@@ -315,39 +440,6 @@ function ReasonDialog({ title, description, confirm, danger, label, optional, pe
   );
 }
 
-/** OC por autorizar: monto, quién la autoriza (según los rangos) y las acciones. */
-function ApprovalCard({ po, requestedBy, showCosts, canApprove, canEdit, pending, onApprove, onReject, onWithdraw }: {
-  po: PoRow; requestedBy: string; showCosts: boolean; canApprove: boolean; canEdit: boolean; pending: boolean; onApprove: () => void; onReject: () => void; onWithdraw: () => void;
-}) {
-  const tr = useTr(ERP_PURCHASES);
-  const rate = po.currency_code === "MXN" ? 1 : Number(po.exchange_rate ?? 0);
-  const mxn = Math.round(po.total * rate * 100) / 100;
-  return (
-    <section className="space-y-3 rounded-2xl border border-warning/25 bg-warning/10 p-4 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="font-semibold text-(--ink)">{tr("Esperando autorización")}</p>
-          <p className="text-(--ink-muted)">
-            {tr("Por el monto, la autoriza {role}.", { role: approverName(po.approval_role) })} {po.approval_requested_at && tr("Pidió {name} el {date}", { name: requestedBy, date: whenFmt.format(new Date(po.approval_requested_at)) })}
-          </p>
-          {showCosts && (
-            <p className="text-(--ink)">
-              {tr("Total")} <span className="font-semibold tabular-nums">{money(po.total, po.currency_code)}</span>
-              {po.currency_code !== "MXN" && <> · {tr("equivale a")} <span className="font-semibold tabular-nums">{money(mxn, "MXN")}</span> <span className="text-(--ink-muted)">(TC {rate.toFixed(4)})</span></>}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canEdit && <Button size="sm" variant="ghost" disabled={pending} onClick={onWithdraw}>{tr("Regresar a borrador")}</Button>}
-          {canApprove && <Button size="sm" variant="secondary" disabled={pending} onClick={onReject}>{tr("Rechazar")}</Button>}
-          {canApprove && <Button size="sm" disabled={pending} onClick={onApprove}>{tr("Autorizar OC")}</Button>}
-        </div>
-      </div>
-      {!canApprove && <p className="text-xs text-(--ink-muted)">{tr("Mientras espera no se edita. Si hay que corregirla, regrésala a borrador.")}</p>}
-    </section>
-  );
-}
-
 /** Anticipos al proveedor ligados a esta OC: anticipado, aplicado a sus facturas y por aplicar. */
 function AdvancesCard({ po, payments, canPay }: { po: PoRow; payments: PaymentRow[]; canPay: boolean }) {
   const tr = useTr(ERP_PURCHASES);
@@ -359,11 +451,11 @@ function AdvancesCard({ po, payments, canPay }: { po: PoRow; payments: PaymentRo
     byCur.set(p.currency_code, { paid: x.paid + Number(p.amount), applied: x.applied + t.applied, pending: x.pending + t.unapplied });
   }
   return (
-    <section className="space-y-3 rounded-2xl border border-(--border-card) p-4 text-sm">
+    <section className={cn(CARD, "space-y-3 px-5 pb-5 pt-4 text-sm")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-(--ink)">{tr("Anticipos al proveedor")}</h2>
-          <p className="mt-1 text-xs text-(--ink-muted)">{tr("Se registra el pago hecho en el banco y se aplica cuando llega la factura del proveedor (SIPL).")}</p>
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-(--ink)">{tr("Anticipos al proveedor")}</h2>
+          <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("Se registra el pago hecho en el banco y se aplica cuando llega la factura del proveedor (SIPL).")}</p>
         </div>
         {canPay && (po.status === "emitida" || po.status === "parcial") && (
           <ButtonLink size="sm" variant="secondary" href={`/erp/accounting/pagos-proveedores/nuevo?proveedor=${po.supplier_id}&oc=${po.id}`}>{tr("+ Registrar anticipo")}</ButtonLink>
