@@ -37,8 +37,6 @@ export type NavItem = {
   /** Fase del ERP en la que llega (se muestra en lugar de «Próximo»). */
   phase?: number;
   mobileLabel?: string;
-  /** false: no es la pantalla a la que se llega al tocar el espacio en el riel (p. ej. el mapa del CRM). */
-  landing?: false;
   icon?: IconName;
   /** Texto corto para las tarjetas del panel de administración. */
   description?: string;
@@ -68,7 +66,7 @@ export const SPACES: Space[] = [
     icon: "crm",
     match: ["/crm/inicio", "/crm/tablero", "/crm/leads", "/crm/deals", "/crm/seguimiento", "/crm/cuentas", "/crm/duplicados", "/crm/metas"],
     items: [
-      { href: "/crm/inicio", label: "Inicio del CRM", labelEn: "CRM Home", ready: true, icon: "home", landing: false },
+      { href: "/crm/inicio", label: "Inicio del CRM", labelEn: "CRM Home", ready: true, icon: "home" },
       { href: "/crm/tablero", label: "Tablero", labelEn: "Dashboard", ready: true, icon: "chart", mobileLabel: "Tablero", permission: "crm.config.manage" },
       { href: "/crm/leads", label: "Leads", ready: true, icon: "leads", mobileLabel: "Leads" },
       { href: "/crm/deals", label: "Deals", ready: true, icon: "deals", mobileLabel: "Deals" },

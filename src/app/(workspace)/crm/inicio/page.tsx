@@ -15,8 +15,7 @@ const ITEMS: NavItem[] = SPACES.flatMap((s) => s.items);
 
 /**
  * Inicio del CRM (ADR-090): el mismo mapa-menú que el Inicio del ERP. Entrada (WhatsApp) → Leads → Deals →
- * Ventas del ERP; Gerencia a la derecha solo para quien la administra. Al tocar CRM en el riel se sigue
- * llegando a Leads; este mapa es «Inicio del CRM» en el menú.
+ * Ventas del ERP; Gerencia a la derecha solo para quien la administra. Es a donde lleva CRM en el riel.
  */
 export default async function CrmHome() {
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);

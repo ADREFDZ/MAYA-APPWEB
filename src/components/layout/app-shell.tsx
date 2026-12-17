@@ -86,7 +86,7 @@ export function AppShell({
       key: s.key,
       icon: s.icon,
       label: s.key === "inicio" ? t(locale, "home") : s.label,
-      href: s.key === "inicio" ? "/" : s.key === "erp" ? "/erp" : (s.items.find((i) => i.ready && i.landing !== false && access.allowItem(i))?.href ?? "/"),
+      href: s.key === "inicio" ? "/" : s.key === "erp" ? "/erp" : (s.items.find((i) => i.ready && access.allowItem(i))?.href ?? "/"),
     })),
   ];
   const sectionTitle = current === "admin" ? t(locale, "admin") : current === "inicio" ? "" : ((locale === "en" ? SPACES.find((s) => s.key === current)?.titleEn : undefined) ?? SPACES.find((s) => s.key === current)?.title ?? "");
