@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, EmptyRow, SearchInput, SegmentedControl, Table, TD, TH, THead, TR, useToast } from "@/components/ui";
+import { Badge, Button, ButtonLink, DataTable, DocColumn, DocColumns, DocField, DocSub, MenuItem, MoreMenu, PageHeader, SearchInput, SegmentedControl, Totals, cn, useToast, type DataColumn } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { OriginMap } from "@/components/erp/origin-map";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { formatDate } from "@/lib/crm/config";
@@ -55,21 +56,36 @@ export type DetailData = {
   costs: { currency: string; avgLanded: number | null; lastLanded: number | null; avgFob: number | null; lastFob: number | null } | null;
 };
 type Perms = { canManage: boolean; canSeePrices: boolean; canSeeInventory: boolean; canSeeSales: boolean; canSeePurchases: boolean; canSeeCosts: boolean };
-type Tab = "inventario" | "especiales" | "apartadas" | "cotizaciones" | "pedidos" | "oc" | "transito" | "info";
-
-const thickness = (mm: number | null) => (mm ? (Number(mm) % 10 === 0 ? `${Number(mm) / 10} cm` : `${Number(mm)} mm`) : "—");
+const thickness = (mm: number | null) => (mm ? (Number(mm) % 10 === 0 ? `${Number(mm) / 10} cm` : `${Number(mm)} mm`) : null);
 const LIST_LABEL: Record<string, string> = { lista: "Precio de lista" };
+/** Tarjeta del documento (mismo molde que el pedido). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
+const LINK = "font-medium text-(--ink) hover:underline";
+/** Placas que se ven de entrada; «Ver todas» muestra el resto. */
+const FIRST_UNITS = 10;
 
-/** Una fila «etiqueta: valor» como los atributos de vItem en SPS. */
-function Attr({ label, children }: { label: string; children: React.ReactNode }) {
+type Unit = DetailData["units"][number];
+type Move = "cotizaciones" | "pedidos" | "apartadas" | "compras" | "transito" | "especiales";
+
+/** Un renglón de «Movimiento del material»: qué es, con quién, cuánto y su estado. */
+function MoveRow({ href, title, sub, right, badge }: { href?: string; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; badge?: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-(--border-card) py-1.5 text-sm last:border-0">
-      <dt className="text-(--ink-muted)">{label}</dt>
-      <dd className="text-right font-medium text-(--ink)">{children || "—"}</dd>
-    </div>
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-table">{href ? <Link href={href} className={LINK}>{title}</Link> : <span className="font-medium text-(--ink)">{title}</span>}</p>
+        {sub && <p className="mt-0.5 text-xs text-(--ink-muted)">{sub}</p>}
+      </div>
+      {right && <span className="shrink-0 text-table tabular-nums text-(--ink)">{right}</span>}
+      {badge}
+    </li>
   );
 }
 
+/**
+ * Ficha del producto con el molde de documento (ADR-103): datos del material con su foto, las placas en bodega,
+ * el movimiento del material (cotizaciones, pedidos, apartadas, compras, tránsito y precios especiales) y, a la
+ * derecha, existencia, precio y resurtido. Cada parte aparece según los permisos.
+ */
 export function ProductDetail({ initial, units, currencies, skuCodes, perms }: { initial: DetailData; units: { value: string; label: string }[]; currencies: string[]; skuCodes: SkuCode[]; perms: Perms }) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
@@ -79,8 +95,8 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
   const [override, setOverride] = useState<ProductRow | null>(null);
   const p = override && override.updated_at >= d.product.updated_at ? override : d.product;
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<Tab>(perms.canSeeInventory ? "inventario" : perms.canSeePrices ? "especiales" : "info");
   const [unitQuery, setUnitQuery] = useState("");
+  const [allUnits, setAllUnits] = useState(false);
   const unit = UNIT_SHORT[p.unit_code] ?? p.unit_code.toLowerCase();
   const isSlab = p.product_type === "placa";
   const photo = productImageUrl(p.image_path);
@@ -88,385 +104,341 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
   const onHand = d.units.filter((u) => u.logistics_status === "recibida");
   const transitUnits = d.units.filter((u) => u.logistics_status === "en_transito");
   const allocated = d.units.filter((u) => u.status === "asignada");
-  const sum = (list: typeof d.units) => list.reduce((a, u) => a + Number(u.qty_on_hand ?? 0), 0);
-  const balance = {
-    inStock: { n: onHand.length, q: sum(onHand) },
-    available: { n: onHand.filter((u) => u.status === "disponible").length, q: sum(onHand.filter((u) => u.status === "disponible")) },
-    held: { n: onHand.filter((u) => u.status === "apartada").length, q: sum(onHand.filter((u) => u.status === "apartada")) },
-    allocated: { n: allocated.length, q: sum(allocated) },
-    // Lo que viene en camino: las placas del packing list si ya se capturaron; si no, lo facturado en las SIPL sin recibir.
-    transit: { n: transitUnits.length, q: transitUnits.length ? sum(transitUnits) : d.sipl.reduce((a, s) => a + Number(s.billed_qty ?? 0), 0) },
-    onPo: d.pos.reduce((a, l) => a + Number(l.qty ?? 0), 0),
-  };
+  const sum = (list: Unit[]) => list.reduce((a, u) => a + Number(u.qty_on_hand ?? 0), 0);
+  const available = onHand.filter((u) => u.status === "disponible");
+  const held = onHand.filter((u) => u.status === "apartada");
+  // Lo que viene en camino: las placas del packing list si ya se capturaron; si no, lo facturado en las SIPL sin recibir.
+  const transitQty = transitUnits.length ? sum(transitUnits) : d.sipl.reduce((a, s) => a + Number(s.billed_qty ?? 0), 0);
+  const onPo = d.pos.reduce((a, l) => a + Number(l.qty ?? 0), 0);
 
   const shownUnits = useMemo(() => {
     const q = unitQuery.trim().toLowerCase();
-    const list = d.units.filter((u) => u.logistics_status === "recibida").sort((a, b) => a.serial.localeCompare(b.serial, "es", { numeric: true }));
-    return q ? list.filter((u) => [u.serial, u.barcode, u.block, u.bundle, u.supplier_ref, u.location_code, u.hold_customer].some((v) => v?.toLowerCase().includes(q))) : list;
-  }, [d.units, unitQuery]);
+    const list = [...onHand].sort((a, b) => a.serial.localeCompare(b.serial, "es", { numeric: true }));
+    return q ? list.filter((u) => [u.serial, u.barcode, u.block, u.bundle, u.supplier_ref, u.location_code, u.hold_customer, u.alloc_order_folio].some((v) => v?.toLowerCase().includes(q))) : list;
+  }, [onHand, unitQuery]);
+  const visibleUnits = allUnits || unitQuery.trim() ? shownUnits : shownUnits.slice(0, FIRST_UNITS);
+  const labelsHref = unitQuery.trim() && shownUnits.length <= 300 ? `/imprimir/etiquetas?placas=${shownUnits.map((u) => u.id).join(",")}` : `/imprimir/etiquetas?producto=${p.id}`;
 
-  const tabs: { value: Tab; label: string }[] = [
-    ...(perms.canSeeInventory ? [{ value: "inventario" as Tab, label: `Inventario · ${onHand.length}` }] : []),
-    ...(perms.canSeePrices ? [{ value: "especiales" as Tab, label: `Precios especiales · ${d.customerPrices.length}` }] : []),
-    ...(perms.canSeeInventory ? [{ value: "apartadas" as Tab, label: `Apartadas y asignadas · ${d.holds.length + allocated.length}` }] : []),
-    ...(perms.canSeeSales ? [{ value: "cotizaciones" as Tab, label: `Cotizaciones · ${d.quotes.length}` }, { value: "pedidos" as Tab, label: `Pedidos abiertos · ${d.orders.length}` }] : []),
-    ...(perms.canSeePurchases ? [{ value: "oc" as Tab, label: `OC abiertas · ${d.pos.length}` }] : []),
-    ...(perms.canSeeInventory || perms.canSeePurchases ? [{ value: "transito" as Tab, label: tr("En tránsito · {sipl}", { sipl: transitUnits.length + d.sipl.length }) }] : []),
-    { value: "info", label: "Info" },
+  const moves: { value: Move; label: string; count: number }[] = [
+    ...(perms.canSeeSales ? [{ value: "cotizaciones" as Move, label: tr("Cotizaciones"), count: d.quotes.length }, { value: "pedidos" as Move, label: tr("Pedidos"), count: d.orders.length }] : []),
+    ...(perms.canSeeInventory ? [{ value: "apartadas" as Move, label: tr("Apartadas"), count: d.holds.length + allocated.length }] : []),
+    ...(perms.canSeePurchases ? [{ value: "compras" as Move, label: tr("Compras"), count: d.pos.length }] : []),
+    ...(perms.canSeeInventory || perms.canSeePurchases ? [{ value: "transito" as Move, label: tr("En tránsito"), count: d.sipl.length + transitUnits.length }] : []),
+    ...(perms.canSeePrices ? [{ value: "especiales" as Move, label: tr("Precios especiales"), count: d.customerPrices.length }] : []),
   ];
+  const [move, setMove] = useState<Move | null>(() => (moves.find((m) => m.count > 0) ?? moves[0])?.value ?? null);
 
   const topics = ["erp:catalog", ...(perms.canSeeInventory ? ["erp:inventory"] : []), ...(perms.canSeeSales ? ["erp:quotes:all", "erp:orders:all"] : []), ...(perms.canSeePurchases ? ["erp:purchasing:all"] : [])];
+  const qtyN = (q: number, n?: number) => (!q && !n ? "—" : `${formatQty(q, p.unit_code)}${n != null ? ` · ${n}` : ""}`);
+
+  const unitColumns: DataColumn<Unit>[] = [
+    {
+      key: "serie",
+      header: tr("Serie"),
+      card: "title",
+      cell: (u) => (
+        <span className="block">
+          <span className="font-mono text-xs font-semibold text-(--ink)">{u.serial}</span>
+          {u.is_remnant && <span className="ml-1.5 text-xs text-(--ink-muted)">{tr("Retazo")}</span>}
+          {u.barcode && <span className="block font-mono text-xs text-(--ink-muted)">{u.barcode}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "bloque",
+      header: tr("Bloque · bundle"),
+      card: "sub",
+      cell: (u) => (
+        <span className="block">
+          {[u.block, u.bundle].filter(Boolean).join(" · ") || "—"}
+          {(u.supplier_ref || u.supplier_barcode) && <span className="block text-xs text-(--ink-muted)">{tr("Proveedor: {ref}", { ref: u.supplier_ref ?? u.supplier_barcode ?? "" })}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "cantidad",
+      header: tr("Cantidad"),
+      align: "right",
+      card: "amount",
+      cell: (u) => {
+        const l = u.length_cm ?? u.rec_length_cm ?? u.pl_length_cm;
+        const w = u.width_cm ?? u.rec_width_cm ?? u.pl_width_cm;
+        return (
+          <span className="block whitespace-nowrap">
+            {formatQty(u.qty_on_hand, u.unit_code)}
+            {isSlab && l && w ? <span className="block text-xs font-normal text-(--ink-muted)">{formatDims(l, w)}</span> : null}
+          </span>
+        );
+      },
+    },
+    {
+      key: "estado",
+      header: tr("Estado"),
+      card: "status",
+      cell: (u) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={STOCK_STATUS_TONE[u.status]}>{tl(STOCK_STATUS_LABEL[u.status])}</Badge>
+          {u.condition_status !== "buena" && <Badge tone={CONDITION_TONE[u.condition_status]}>{tl(CONDITION_LABEL[u.condition_status])}</Badge>}
+          {(u.hold_customer || u.alloc_order_folio) && (
+            <span className="block w-full text-xs text-(--ink-muted)">{u.hold_customer ?? tr("Pedido {alloc_order_folio}", { alloc_order_folio: u.alloc_order_folio ?? "" })}</span>
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  const facts: [string, React.ReactNode, React.ReactNode?][] = [
+    [tr("Tipo / Forma"), tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type],
+    [tr("Categoría"), p.category, p.material],
+    [tr("Grupo / Serie"), p.collection],
+    [tr("Acabado"), p.finish],
+    [tr("Espesor"), thickness(p.thickness_mm)],
+    [tr("Color base"), p.color],
+    [tr("Medida típica"), p.default_length_cm && p.default_width_cm ? formatDims(p.default_length_cm, p.default_width_cm) : null],
+    [tr("Se vende por"), isSlab ? tr("Placa completa, en m²") : `${p.unit_code} (${unit})`],
+    [tr("Origen"), p.origin],
+    ...(p.weight_kg ? ([[tr("Peso"), `${p.weight_kg} kg`]] as [string, React.ReactNode][]) : []),
+  ];
 
   return (
     <div className="space-y-5">
       <LiveRefresh topics={topics} />
-      {/* Encabezado como vItem: tipo de producto y acciones */}
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex items-center gap-3 text-sm">
-          <Link href="/erp/lists/productos" className="text-(--ink-muted) hover:text-(--ink)">{tr("← Productos")}</Link>
-          <span className="text-(--ink-muted)">/</span>
-          <span className="font-medium text-(--ink)">{p.stock_kind === "existencia" ? tr("Producto de stock") : p.stock_kind === "sobre_pedido" ? "Producto sobre pedido" : "Insumo"}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => window.print()}>{tr("Imprimir")}</Button>
-          <Button size="sm" variant={perms.canManage ? "primary" : "secondary"} onClick={() => setEditing(true)}>{perms.canManage ? tr("Editar") : tr("Ver ficha completa")}</Button>
-        </div>
-      </div>
+      <PageHeader
+        title={p.name}
+        status={!p.is_active ? <Badge>{tr("Inactivo")}</Badge> : undefined}
+        lead={
+          <>
+            <span className="font-mono text-xs">{p.sku}</span>
+            {" · "}
+            {tl(STOCK_KIND_LABEL[p.stock_kind as StockKind]) ?? p.stock_kind}
+            {isSlab && <> · {tr("por placa (serie)")}</>}
+            {p.aliases?.length ? <> · AKA {p.aliases.join(", ")}</> : null}
+            {p.legacy_sku ? <> · {tr("SKU anterior {sku}", { sku: p.legacy_sku })}</> : null}
+          </>
+        }
+        actions={
+          <>
+            <MoreMenu label={tr("Más acciones del producto")}>
+              {(close) => (
+                <>
+                  <MenuItem onClick={() => { close(); window.print(); }}>{tr("Imprimir la ficha")}</MenuItem>
+                  {perms.canSeeInventory && onHand.length > 0 && <MenuItem onClick={() => { close(); window.open(`/imprimir/etiquetas?producto=${p.id}`, "_blank", "noopener"); }}>{tr("Imprimir etiquetas")}</MenuItem>}
+                  {perms.canSeePrices && <MenuItem onClick={() => { close(); router.push("/erp/lists/productos/precios-cliente"); }}>{tr("Precios por cliente")}</MenuItem>}
+                </>
+              )}
+            </MoreMenu>
+            <Button variant={perms.canManage ? "primary" : "secondary"} onClick={() => setEditing(true)}>{perms.canManage ? tr("Editar") : tr("Ver ficha completa")}</Button>
+          </>
+        }
+      />
 
-      <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr_1fr]">
-        {/* Foto, nombre y atributos */}
-        <Card className="space-y-4 p-5">
-          <div className="flex gap-4">
-            {photo ? (
-              <div className="shrink-0 space-y-1 text-center">
-                <a href={productImageUrl(p.image_path, "lg") ?? undefined} target="_blank" rel="noreferrer" title={tr("Ver en grande")}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo} alt={p.name} className="size-28 rounded-2xl object-cover" />
-                </a>
-                <a href={productImageUrl(p.image_path, "original") ?? undefined} target="_blank" rel="noreferrer" className="block text-xs text-(--ink-muted) underline-offset-2 hover:underline">
-                  {tr("Ver original")}
-                </a>
-              </div>
-            ) : (
-              <span className="flex size-28 shrink-0 items-center justify-center rounded-2xl bg-(--surface-subtle) text-xs text-(--ink-muted)">{tr("Sin foto")}</span>
-            )}
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold text-(--ink)">{p.name}</h1>
-              <p className="mt-1 font-mono text-xs text-(--ink-muted)">SKU: {p.sku}{p.legacy_sku ? ` · Anterior: ${p.legacy_sku}` : ""}</p>
-              {p.aliases?.length ? <p className="mt-1 text-xs text-(--ink-muted)">Nombre alterno: {p.aliases.join(", ")}</p> : null}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {p.is_active ? <Badge tone="ok">{tr("Activo")}</Badge> : <Badge>{tr("Inactivo")}</Badge>}
-                <Badge tone="info">{tl(STOCK_KIND_LABEL[p.stock_kind as StockKind]) ?? p.stock_kind}</Badge>
-                {isSlab && <Badge title={tr("Se controla por placa con número de serie")}>{tr("Serializado")}</Badge>}
-              </div>
-            </div>
-          </div>
-          <dl>
-            <Attr label={tr("Tipo / Forma")}>{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type}</Attr>
-            <Attr label={tr("Categoría")}>{p.category}</Attr>
-            <Attr label={tr("Subcategoría")}>{p.material}</Attr>
-            <Attr label={tr("Grupo / Serie")}>{p.collection}</Attr>
-            <Attr label={tr("Acabado")}>{p.finish}</Attr>
-            <Attr label={tr("Espesor")}>{thickness(p.thickness_mm)}</Attr>
-            <Attr label={tr("Color base")}>{p.color}</Attr>
-            <Attr label={tr("Medida típica")}>{p.default_length_cm && p.default_width_cm ? formatDims(p.default_length_cm, p.default_width_cm) : "—"}</Attr>
-            {p.weight_kg ? <Attr label={tr("Peso")}>{`${p.weight_kg} kg`}</Attr> : null}
-          </dl>
-        </Card>
-
-        {/* Precios, costos, reorden y unidades */}
-        <Card className="space-y-4 p-5">
-          {perms.canSeePrices && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Precios de venta")}</h2>
-              <dl>
-                {d.prices.length ? d.prices.map((x) => (
-                  <Attr key={x.id} label={tl(LIST_LABEL[x.price_list]) ?? x.price_list}>{`${formatMoney(x.price, x.currency_code)} / ${UNIT_SHORT[x.unit_code] ?? x.unit_code}`}</Attr>
-                )) : <p className="text-sm text-(--ink-muted)">{tr("Sin precio de lista.")}</p>}
-              </dl>
-            </section>
-          )}
-          {perms.canSeeCosts && d.costs && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Costos")} <span className="font-normal text-(--ink-muted)">(por {unit})</span></h2>
-              <dl>
-                <Attr label={tr("Costo aterrizado promedio")}>{d.costs.avgLanded != null ? formatMoney(d.costs.avgLanded, d.costs.currency) : "—"}</Attr>
-                <Attr label={tr("Último costo aterrizado")}>{d.costs.lastLanded != null ? formatMoney(d.costs.lastLanded, d.costs.currency) : "—"}</Attr>
-                <Attr label={tr("Costo FOB promedio")}>{d.costs.avgFob != null ? formatMoney(d.costs.avgFob, d.costs.currency) : "—"}</Attr>
-                <Attr label={tr("Último costo FOB")}>{d.costs.lastFob != null ? formatMoney(d.costs.lastFob, d.costs.currency) : "—"}</Attr>
-              </dl>
-            </section>
-          )}
-          <section>
-            <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Resurtido")}</h2>
-            <dl>
-              <Attr label={tr("Proveedor preferido")}>{p.sps_supplier_name}</Attr>
-              <Attr label={tr("Mínimo para resurtir")}>{p.reorder_min_qty ? formatQty(p.reorder_min_qty, p.unit_code) : "—"}</Attr>
-            </dl>
-          </section>
-          <section>
-            <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Unidades")}</h2>
-            <dl>
-              <Attr label={tr("Unidad base")}>{`${p.unit_code} (${unit})`}</Attr>
-              <Attr label={tr("Se vende por")}>{isSlab ? tr("Placa completa, medida en m²") : unit}</Attr>
-            </dl>
-          </section>
-        </Card>
-
-        {/* Origen y saldo de inventario */}
-        <Card className="space-y-4 p-5">
-          <section>
-            <h2 className="mb-2 text-sm font-semibold text-(--ink)">{tr("Origen")}</h2>
-            {p.origin ? <OriginMap origin={p.origin} className="h-40 w-full overflow-hidden rounded-xl" /> : <p className="text-sm text-(--ink-muted)">{tr("Sin país de origen.")}</p>}
-          </section>
-          {perms.canSeeInventory && p.stock_kind !== "sobre_pedido" && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-(--ink)">{tr("Saldo de inventario")}</h2>
-              <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-sm">
-                <span />
-                <span className="text-right text-xs font-medium text-(--ink-muted)">{isSlab ? tr("Placas") : "Piezas"}</span>
-                <span className="text-right text-xs font-medium text-(--ink-muted)">{unit}</span>
-                {([
-                  ["En bodega", balance.inStock],
-                  ["Disponible", balance.available],
-                  ["Apartada", balance.held],
-                  ["Asignada a pedido", balance.allocated],
-                  [tr("En tránsito"), balance.transit],
-                ] as const).map(([label, v]) => (
-                  <div key={label} className="contents">
-                    <span className="border-b border-(--border-card) py-1.5 text-(--ink-muted)">{label}</span>
-                    <span className="border-b border-(--border-card) py-1.5 text-right tabular-nums">{v.n}</span>
-                    <span className="whitespace-nowrap border-b border-(--border-card) py-1.5 text-right font-medium tabular-nums">{formatQty(v.q, p.unit_code)}</span>
-                  </div>
-                ))}
-                {perms.canSeePurchases && (
-                  <div className="contents">
-                    <span className="py-1.5 text-(--ink-muted)">{tr("En OC sin embarcar")}</span>
-                    <span className="py-1.5 text-right text-(--ink-muted)">—</span>
-                    <span className="whitespace-nowrap py-1.5 text-right font-medium tabular-nums">{formatQty(balance.onPo, p.unit_code)}</span>
-                  </div>
+      <DocColumns>
+        <DocColumn>
+          {/* Datos del material */}
+          <section className={cn(CARD, "p-5 max-lg:order-1")}>
+            <div className="flex flex-col gap-5 sm:flex-row">
+              <div className="flex shrink-0 flex-col items-center gap-1.5">
+                {photo ? (
+                  <>
+                    <a href={productImageUrl(p.image_path, "lg") ?? undefined} target="_blank" rel="noreferrer" title={tr("Ver en grande")} className="block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo} alt={p.name} className="h-48 w-full rounded-2xl object-cover sm:size-44" />
+                    </a>
+                    <a href={productImageUrl(p.image_path, "original") ?? undefined} target="_blank" rel="noreferrer" className="text-xs font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">
+                      {tr("Ver original")}
+                    </a>
+                  </>
+                ) : (
+                  <span className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-2xl bg-(--surface-subtle) text-xs text-(--ink-muted) sm:size-44 sm:gap-2">
+                    <Icon name="image" className="size-6" />
+                    {tr("Sin foto")}
+                    {perms.canManage && <button type="button" onClick={() => setEditing(true)} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">{tr("Agregar foto")}</button>}
+                  </span>
                 )}
               </div>
+              <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-4 @container sm:grid-cols-3">
+                {facts.map(([label, value, sub]) => (
+                  <DocField key={label} label={label}>
+                    {value || <span className="font-normal text-(--ink-muted)">—</span>}
+                    {sub ? <DocSub>{sub}</DocSub> : null}
+                  </DocField>
+                ))}
+              </dl>
+            </div>
+            {(p.notes || p.source) && (
+              <div className="mt-5 space-y-1 border-t border-(--border-card) pt-4 text-xs text-(--ink-muted)">
+                {p.notes && <p className="whitespace-pre-line text-table text-(--ink)">{p.notes}</p>}
+                <p>{[p.source === "sps" ? tr("Importado de SPS") : p.source === "manual" ? tr("Captura manual") : p.source, tr("modificado el {date}", { date: formatDate(p.updated_at) })].filter(Boolean).join(" · ")}</p>
+              </div>
+            )}
+          </section>
+
+          {/* Placas en bodega */}
+          {perms.canSeeInventory && p.stock_kind !== "sobre_pedido" && (
+            <section className={cn(CARD, "max-lg:order-3")}>
+              <header className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
+                <h2 className="text-base font-medium text-(--ink)">
+                  {isSlab ? tr("Placas en bodega") : tr("Existencia en bodega")} <span className="text-sm font-normal tabular-nums text-(--ink-muted)">{onHand.length}</span>
+                </h2>
+                {onHand.length > 0 && (
+                  <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
+                    <div className="w-full sm:w-56"><SearchInput value={unitQuery} onChange={(e) => setUnitQuery(e.target.value)} placeholder={tr("Serie, bloque, bundle…")} aria-label={tr("Buscar placas")} /></div>
+                    <ButtonLink href={labelsHref} target="_blank" rel="noreferrer" variant="secondary" size="sm">
+                      <Icon name="print" className="size-4" />
+                      {tr("Imprimir etiquetas")}
+                    </ButtonLink>
+                  </div>
+                )}
+              </header>
+              <DataTable
+                rows={visibleUnits}
+                columns={unitColumns}
+                rowKey={(u) => u.id}
+                href={(u) => `/erp/inventory/busqueda?placa=${u.id}`}
+                className="[&>div:first-child]:rounded-none [&>div:first-child]:border-x-0 [&>div:first-child]:border-b-0 [&>div:first-child]:shadow-none max-md:px-3 max-md:pb-3"
+                empty={<p className="px-5 pb-5 text-table text-(--ink-muted)">{onHand.length ? tr("Ninguna placa coincide.") : tr("No hay existencia de este producto.")}</p>}
+              />
+              {!unitQuery.trim() && shownUnits.length > FIRST_UNITS && (
+                <p className="border-t border-(--border-card) px-5 py-3 text-xs text-(--ink-muted) print:hidden">
+                  {allUnits ? tr("{n} placas", { n: shownUnits.length }) : tr("{shown} de {n}", { shown: FIRST_UNITS, n: shownUnits.length })}
+                  {" · "}
+                  <button type="button" onClick={() => setAllUnits((v) => !v)} className={LINK}>{allUnits ? tr("Ver menos") : tr("Ver todas")}</button>
+                </p>
+              )}
             </section>
           )}
-        </Card>
-      </div>
 
-      {/* Pestañas (Inventory, Special Pricing, Allocated, Quotes, Open SOs, Open POs, In Transit, Info) */}
-      <div className="overflow-x-auto print:hidden">
-        <SegmentedControl label={tr("Sección")} size="sm" value={tab} onChange={setTab} options={tabs} />
-      </div>
-
-      {tab === "inventario" && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SearchInput value={unitQuery} onChange={(e) => setUnitQuery(e.target.value)} placeholder={tr("Buscar serie, código, bloque, bundle, ubicación o cliente…")} aria-label={tr("Buscar placas")} className="max-w-md" />
-            {shownUnits.length > 0 && (
-              <a
-                href={unitQuery.trim() && shownUnits.length <= 300 ? `/imprimir/etiquetas?placas=${shownUnits.map((u) => u.id).join(",")}` : `/imprimir/etiquetas?producto=${p.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full border border-(--border-card) bg-white px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)"
-              >
-                Imprimir etiquetas ({unitQuery.trim() && shownUnits.length <= 300 ? shownUnits.length : onHand.length})
-              </a>
-            )}
-          </div>
-          <Table>
-            <THead>
-              <tr>
-                <TH>{tr("Serie")}</TH><TH>{tr("Código de barras")}</TH><TH>{tr("Bloque")}</TH><TH>{tr("Bundle")}</TH><TH>{tr("Núm. proveedor")}</TH><TH>{tr("Ubicación")}</TH>
-                <TH className="text-right">{tr("Cantidad")}</TH><TH>{tr("Estado")}</TH><TH>{tr("Condición")}</TH>
-              </tr>
-            </THead>
-            <tbody>
-              {shownUnits.map((u) => (
-                <TR key={u.id} className="cursor-pointer" onClick={() => router.push(`/erp/inventory/busqueda?placa=${u.id}`)}>
-                  <TD className="font-mono text-xs font-semibold">{u.serial}{u.is_remnant && <span className="ml-1.5 font-sans text-xs text-(--ink-muted)">{tr("Retazo")}</span>}</TD>
-                  <TD className="font-mono text-xs">{u.barcode ?? "—"}</TD>
-                  <TD className="text-sm">{u.block ?? "—"}</TD>
-                  <TD className="text-sm">{u.bundle ?? "—"}</TD>
-                  <TD className="text-sm">{u.supplier_ref ?? u.supplier_barcode ?? "—"}</TD>
-                  <TD className="text-sm">{[u.warehouse_code, u.location_code].filter(Boolean).join(" · ") || "—"}</TD>
-                  <TD className="whitespace-nowrap text-right text-sm tabular-nums">
-                    {isSlab && (u.length_cm ?? u.rec_length_cm ?? u.pl_length_cm) ? <span className="text-(--ink-muted)">{formatDims(u.length_cm ?? u.rec_length_cm ?? u.pl_length_cm, u.width_cm ?? u.rec_width_cm ?? u.pl_width_cm)} = </span> : null}
-                    {formatQty(u.qty_on_hand, u.unit_code)}
-                  </TD>
-                  <TD>
-                    <Badge tone={STOCK_STATUS_TONE[u.status]}>{tl(STOCK_STATUS_LABEL[u.status])}</Badge>
-                    {u.hold_customer && <span className="block text-xs text-(--ink-muted)">{u.hold_customer}</span>}
-                  </TD>
-                  <TD><Badge tone={CONDITION_TONE[u.condition_status]}>{tl(CONDITION_LABEL[u.condition_status])}</Badge></TD>
-                </TR>
-              ))}
-              {!shownUnits.length && <EmptyRow colSpan={9}>{onHand.length ? "Ninguna placa coincide." : tr("No hay existencia de este producto.")}</EmptyRow>}
-            </tbody>
-          </Table>
-        </section>
-      )}
-
-      {tab === "especiales" && (
-        <Table>
-          <THead><tr><TH>{tr("Cliente")}</TH><TH className="text-right">{tr("Precio")}</TH><TH>{tr("Vigencia")}</TH><TH>{tr("Notas")}</TH></tr></THead>
-          <tbody>
-            {d.customerPrices.map((c) => (
-              <TR key={c.id}>
-                <TD className="text-sm font-medium">{accName(c.accounts)}</TD>
-                <TD className="whitespace-nowrap text-right tabular-nums">{formatMoney(c.price, c.currency_code)} / {UNIT_SHORT[c.unit_code] ?? c.unit_code}</TD>
-                <TD className="text-sm">{c.valid_from ? formatDate(c.valid_from) : "—"} – {c.valid_to ? formatDate(c.valid_to) : tr("sin fin")}</TD>
-                <TD className="text-sm text-(--ink-muted)">{c.notes ?? ""}</TD>
-              </TR>
-            ))}
-            {!d.customerPrices.length && <EmptyRow colSpan={4}>{tr("Sin precios especiales. Se dan de alta en Precios por cliente.")}</EmptyRow>}
-          </tbody>
-        </Table>
-      )}
-
-      {tab === "apartadas" && (
-        <div className="space-y-4">
-          <Table>
-            <THead><tr><TH>{tr("Serie")}</TH><TH>{tr("Bloque / Bundle")}</TH><TH>{tr("Apartada para")}</TH><TH>{tr("Obra")}</TH><TH>{tr("Desde")}</TH></tr></THead>
-            <tbody>
-              {d.holds.map((h) => (
-                <TR key={h.id}>
-                  <TD className="font-mono text-xs"><Link href={`/erp/inventory/busqueda?placa=${h.stock_unit_id}`} className="hover:underline">{h.stock_units?.serial ?? "—"}</Link></TD>
-                  <TD className="text-sm">{[h.stock_units?.block, h.stock_units?.bundle].filter(Boolean).join(" / ") || "—"}</TD>
-                  <TD className="text-sm font-medium">{h.customer_name}</TD>
-                  <TD className="text-sm">{h.project ?? "—"}</TD>
-                  <TD className="text-sm">{formatDate(h.created_at)}</TD>
-                </TR>
-              ))}
-              {!d.holds.length && <EmptyRow colSpan={5}>{tr("No hay placas apartadas.")}</EmptyRow>}
-            </tbody>
-          </Table>
-          <Table>
-            <THead><tr><TH>{tr("Serie")}</TH><TH>{tr("Bloque / Bundle")}</TH><TH className="text-right">{tr("Cantidad")}</TH><TH>{tr("Pedido")}</TH></tr></THead>
-            <tbody>
-              {allocated.map((u) => (
-                <TR key={u.id}>
-                  <TD className="font-mono text-xs">{u.serial}</TD>
-                  <TD className="text-sm">{[u.block, u.bundle].filter(Boolean).join(" / ") || "—"}</TD>
-                  <TD className="text-right tabular-nums">{formatQty(u.qty_on_hand, u.unit_code)}</TD>
-                  <TD className="text-sm">{u.alloc_order_id ? <Link href={`/erp/sales/pedidos/${u.alloc_order_id}`} className="hover:underline">{u.alloc_order_folio ? tr("Pedido {alloc_order_folio}", { alloc_order_folio: u.alloc_order_folio }) : tr("Ver pedido")}</Link> : "—"}</TD>
-                </TR>
-              ))}
-              {!allocated.length && <EmptyRow colSpan={4}>{tr("No hay placas asignadas a pedidos.")}</EmptyRow>}
-            </tbody>
-          </Table>
-        </div>
-      )}
-
-      {tab === "cotizaciones" && (
-        <Table>
-          <THead><tr><TH>{tr("Cotización")}</TH><TH>{tr("Fecha")}</TH><TH>{tr("Cliente")}</TH><TH>{tr("Obra")}</TH><TH>{tr("Estado")}</TH><TH>{tr("Vence")}</TH><TH className="text-right">{tr("Cantidad")}</TH><TH className="text-right">{tr("Precio")}</TH><TH className="text-right">{tr("Importe")}</TH></tr></THead>
-          <tbody>
-            {d.quotes.map((l) => (
-              <TR key={l.id}>
-                <TD className="font-mono text-xs"><Link href={`/erp/sales/cotizaciones/${l.quotes.id}`} className="hover:underline">{l.quotes.folio}</Link></TD>
-                <TD className="text-sm">{formatDate(l.quotes.created_at)}</TD>
-                <TD className="text-sm font-medium">{accName(l.quotes.accounts)}</TD>
-                <TD className="text-sm">{l.quotes.project_name ?? "—"}</TD>
-                <TD><Badge tone="info">{tl(QUOTE_STATUS_LABEL[l.quotes.status]) ?? l.quotes.status}</Badge></TD>
-                <TD className="text-sm">{formatDate(l.quotes.expiry_date)}</TD>
-                <TD className="text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</TD>
-                <TD className="text-right tabular-nums">{formatMoney(l.unit_price, l.quotes.currency_code)}</TD>
-                <TD className="text-right tabular-nums">{formatMoney(l.line_total, l.quotes.currency_code)}</TD>
-              </TR>
-            ))}
-            {!d.quotes.length && <EmptyRow colSpan={9}>{tr("Ninguna cotización abierta incluye este producto.")}</EmptyRow>}
-          </tbody>
-        </Table>
-      )}
-
-      {tab === "pedidos" && (
-        <Table>
-          <THead><tr><TH>{tr("Pedido")}</TH><TH>{tr("Fecha")}</TH><TH>{tr("Cliente")}</TH><TH>{tr("Obra")}</TH><TH>{tr("Estado")}</TH><TH className="text-right">{tr("Cantidad")}</TH><TH className="text-right">{tr("Precio")}</TH><TH className="text-right">{tr("Importe")}</TH></tr></THead>
-          <tbody>
-            {d.orders.map((l) => (
-              <TR key={l.id}>
-                <TD className="font-mono text-xs"><Link href={`/erp/sales/pedidos/${l.sales_orders.id}`} className="hover:underline">{l.sales_orders.folio}</Link></TD>
-                <TD className="text-sm">{formatDate(l.sales_orders.created_at)}</TD>
-                <TD className="text-sm font-medium">{accName(l.sales_orders.accounts)}</TD>
-                <TD className="text-sm">{l.sales_orders.project_name ?? "—"}</TD>
-                <TD><Badge tone="info">{tl(ORDER_STATUS_LABEL[l.sales_orders.status]) ?? l.sales_orders.status}</Badge></TD>
-                <TD className="text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</TD>
-                <TD className="text-right tabular-nums">{formatMoney(l.unit_price, l.sales_orders.currency_code)}</TD>
-                <TD className="text-right tabular-nums">{formatMoney(l.line_total, l.sales_orders.currency_code)}</TD>
-              </TR>
-            ))}
-            {!d.orders.length && <EmptyRow colSpan={8}>{tr("Ningún pedido abierto incluye este producto.")}</EmptyRow>}
-          </tbody>
-        </Table>
-      )}
-
-      {tab === "oc" && (
-        <Table>
-          <THead><tr><TH>{tr("OC")}</TH><TH>{tr("Fecha")}</TH><TH>{tr("Proveedor")}</TH><TH>{tr("Estado")}</TH><TH>{tr("Embarque solicitado")}</TH><TH>{tr("ETA")}</TH><TH className="text-right">{tr("Cantidad")}</TH></tr></THead>
-          <tbody>
-            {d.pos.map((l) => (
-              <TR key={l.id}>
-                <TD className="font-mono text-xs"><Link href={`/erp/purchases/ordenes/${l.purchase_orders.id}`} className="hover:underline">{l.purchase_orders.folio}</Link></TD>
-                <TD className="text-sm">{formatDate(l.purchase_orders.created_at)}</TD>
-                <TD className="text-sm font-medium">{accName(l.purchase_orders.accounts)}</TD>
-                <TD><Badge tone="info">{tl(PO_STATUS_LABEL[l.purchase_orders.status]) ?? l.purchase_orders.status}</Badge></TD>
-                <TD className="text-sm">{formatDate(l.purchase_orders.requested_ship_date)}</TD>
-                <TD className="text-sm">{formatDate(l.eta)}</TD>
-                <TD className="text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</TD>
-              </TR>
-            ))}
-            {!d.pos.length && <EmptyRow colSpan={7}>{tr("Ninguna orden de compra abierta incluye este producto.")}</EmptyRow>}
-          </tbody>
-        </Table>
-      )}
-
-      {tab === "transito" && (
-        <div className="space-y-4">
-          <Table>
-            <THead><tr><TH>{tr("SIPL")}</TH><TH>{tr("Proveedor")}</TH><TH>{tr("Factura")}</TH><TH>{tr("Contenedor")}</TH><TH>{tr("Estado del envío")}</TH><TH>{tr("ETA")}</TH><TH className="text-right">{tr("Facturado")}</TH></tr></THead>
-            <tbody>
-              {d.sipl.map((s) => (
-                <TR key={s.id}>
-                  <TD className="font-mono text-xs"><Link href={`/erp/purchases/sipl/${s.supplier_invoices.id}`} className="hover:underline">{s.supplier_invoices.folio}</Link></TD>
-                  <TD className="text-sm font-medium">{accName(s.supplier_invoices.accounts)}</TD>
-                  <TD className="text-sm">{s.supplier_invoices.invoice_number ?? "—"}</TD>
-                  <TD className="font-mono text-xs">{s.supplier_invoices.container_number ?? "—"}</TD>
-                  <TD><Badge tone="info">{tl(TRANSIT_LABEL[s.supplier_invoices.transit_status]) ?? s.supplier_invoices.transit_status}</Badge></TD>
-                  <TD className="text-sm">{formatDate(s.supplier_invoices.eta)}</TD>
-                  <TD className="text-right tabular-nums">{formatQty(s.billed_qty, s.unit_code)}</TD>
-                </TR>
-              ))}
-              {!d.sipl.length && <EmptyRow colSpan={7}>{tr("Nada en camino para este producto.")}</EmptyRow>}
-            </tbody>
-          </Table>
-          {transitUnits.length > 0 && (
-            <Table>
-              <THead><tr><TH>{tr("Serie")}</TH><TH>{tr("Bloque")}</TH><TH>{tr("Bundle")}</TH><TH className="text-right">{tr("Cantidad (packing list)")}</TH></tr></THead>
-              <tbody>
-                {transitUnits.map((u) => (
-                  <TR key={u.id}>
-                    <TD className="font-mono text-xs">{u.serial}</TD>
-                    <TD className="text-sm">{u.block ?? "—"}</TD>
-                    <TD className="text-sm">{u.bundle ?? "—"}</TD>
-                    <TD className="text-right tabular-nums">{formatQty(u.qty_on_hand, u.unit_code)}</TD>
-                  </TR>
-                ))}
-              </tbody>
-            </Table>
+          {/* Movimiento del material */}
+          {moves.length > 0 && move && (
+            <section className={cn(CARD, "max-lg:order-4")}>
+              <header className="space-y-3 px-5 pb-2 pt-4">
+                <h2 className="text-base font-medium text-(--ink)">{tr("Movimiento del material")}</h2>
+                <div className="overflow-x-auto print:hidden">
+                  <SegmentedControl<Move> label={tr("Movimiento del material")} size="sm" value={move} onChange={setMove} options={moves.map((m) => ({ value: m.value, label: m.label, count: m.count }))} />
+                </div>
+              </header>
+              <ul className="divide-y divide-(--border-card) border-t border-(--border-card)">
+                {move === "cotizaciones" &&
+                  (d.quotes.length ? d.quotes.map((l) => (
+                    <MoveRow key={l.id} href={`/erp/sales/cotizaciones/${l.quotes.id}`} title={<>{tr("Cotización {folio}", { folio: l.quotes.folio })} · {accName(l.quotes.accounts)}</>}
+                      sub={[l.quotes.project_name, `${formatQty(l.qty, l.unit_code)} × ${formatMoney(l.unit_price, l.quotes.currency_code)}`, l.quotes.expiry_date ? tr("vence {date}", { date: formatDate(l.quotes.expiry_date) }) : null].filter(Boolean).join(" · ")}
+                      right={formatMoney(l.line_total, l.quotes.currency_code)} badge={<Badge tone="info">{tl(QUOTE_STATUS_LABEL[l.quotes.status]) ?? l.quotes.status}</Badge>} />
+                  )) : <Empty>{tr("Ninguna cotización abierta incluye este producto.")}</Empty>)}
+                {move === "pedidos" &&
+                  (d.orders.length ? d.orders.map((l) => (
+                    <MoveRow key={l.id} href={`/erp/sales/pedidos/${l.sales_orders.id}`} title={<>{tr("Pedido {folio}", { folio: l.sales_orders.folio })} · {accName(l.sales_orders.accounts)}</>}
+                      sub={[l.sales_orders.project_name, `${formatQty(l.qty, l.unit_code)} × ${formatMoney(l.unit_price, l.sales_orders.currency_code)}`, formatDate(l.sales_orders.created_at)].filter(Boolean).join(" · ")}
+                      right={formatMoney(l.line_total, l.sales_orders.currency_code)} badge={<Badge tone="info">{tl(ORDER_STATUS_LABEL[l.sales_orders.status]) ?? l.sales_orders.status}</Badge>} />
+                  )) : <Empty>{tr("Ningún pedido abierto incluye este producto.")}</Empty>)}
+                {move === "apartadas" &&
+                  (d.holds.length + allocated.length ? (
+                    <>
+                      {d.holds.map((h) => (
+                        <MoveRow key={h.id} href={`/erp/inventory/busqueda?placa=${h.stock_unit_id}`} title={<>{h.stock_units?.serial ?? "—"} · {h.customer_name}</>}
+                          sub={[[h.stock_units?.block, h.stock_units?.bundle].filter(Boolean).join(" · "), h.project, tr("desde el {date}", { date: formatDate(h.created_at) })].filter(Boolean).join(" · ")}
+                          badge={<Badge tone={STOCK_STATUS_TONE.apartada}>{tl(STOCK_STATUS_LABEL.apartada)}</Badge>} />
+                      ))}
+                      {allocated.map((u) => (
+                        <MoveRow key={u.id} href={u.alloc_order_id ? `/erp/sales/pedidos/${u.alloc_order_id}` : undefined} title={<>{u.serial} · {u.alloc_order_folio ? tr("Pedido {alloc_order_folio}", { alloc_order_folio: u.alloc_order_folio }) : tr("Ver pedido")}</>}
+                          sub={[u.block, u.bundle].filter(Boolean).join(" · ") || undefined} right={formatQty(u.qty_on_hand, u.unit_code)}
+                          badge={<Badge tone={STOCK_STATUS_TONE.asignada}>{tl(STOCK_STATUS_LABEL.asignada)}</Badge>} />
+                      ))}
+                    </>
+                  ) : <Empty>{tr("No hay placas apartadas ni asignadas a pedidos.")}</Empty>)}
+                {move === "compras" &&
+                  (d.pos.length ? d.pos.map((l) => (
+                    <MoveRow key={l.id} href={`/erp/purchases/ordenes/${l.purchase_orders.id}`} title={<>{tr("OC {folio}", { folio: l.purchase_orders.folio })} · {accName(l.purchase_orders.accounts)}</>}
+                      sub={[formatDate(l.purchase_orders.created_at), l.purchase_orders.requested_ship_date ? tr("embarque {date}", { date: formatDate(l.purchase_orders.requested_ship_date) }) : null, l.eta ? tr("ETA {date}", { date: formatDate(l.eta) }) : null].filter(Boolean).join(" · ")}
+                      right={formatQty(l.qty, l.unit_code)} badge={<Badge tone="info">{tl(PO_STATUS_LABEL[l.purchase_orders.status]) ?? l.purchase_orders.status}</Badge>} />
+                  )) : <Empty>{tr("Ninguna orden de compra abierta incluye este producto.")}</Empty>)}
+                {move === "transito" &&
+                  (d.sipl.length + transitUnits.length ? (
+                    <>
+                      {d.sipl.map((s) => (
+                        <MoveRow key={s.id} href={`/erp/purchases/sipl/${s.supplier_invoices.id}`} title={<>{tr("SIPL {folio}", { folio: s.supplier_invoices.folio })} · {accName(s.supplier_invoices.accounts)}</>}
+                          sub={[s.supplier_invoices.invoice_number ? tr("Factura {n}", { n: s.supplier_invoices.invoice_number }) : null, s.supplier_invoices.container_number, s.supplier_invoices.eta ? tr("ETA {date}", { date: formatDate(s.supplier_invoices.eta) }) : null].filter(Boolean).join(" · ")}
+                          right={formatQty(s.billed_qty, s.unit_code)} badge={<Badge tone="info">{tl(TRANSIT_LABEL[s.supplier_invoices.transit_status]) ?? s.supplier_invoices.transit_status}</Badge>} />
+                      ))}
+                      {transitUnits.length > 0 && (
+                        <MoveRow title={transitUnits.length === 1 ? tr("1 placa del packing list") : tr("{n} placas del packing list", { n: transitUnits.length })}
+                          sub={transitUnits.slice(0, 6).map((u) => u.serial).join(", ") + (transitUnits.length > 6 ? "…" : "")} right={formatQty(sum(transitUnits), p.unit_code)} />
+                      )}
+                    </>
+                  ) : <Empty>{tr("Nada en camino para este producto.")}</Empty>)}
+                {move === "especiales" &&
+                  (d.customerPrices.length ? d.customerPrices.map((c) => (
+                    <MoveRow key={c.id} title={accName(c.accounts)}
+                      sub={[`${c.valid_from ? formatDate(c.valid_from) : "—"} – ${c.valid_to ? formatDate(c.valid_to) : tr("sin fin")}`, c.notes].filter(Boolean).join(" · ")}
+                      right={`${formatMoney(c.price, c.currency_code)} / ${UNIT_SHORT[c.unit_code] ?? c.unit_code}`} />
+                  )) : <Empty>{tr("Sin precios especiales. Se dan de alta en Precios por cliente.")}</Empty>)}
+              </ul>
+            </section>
           )}
-        </div>
-      )}
+        </DocColumn>
 
-      {tab === "info" && (
-        <Card className="p-5">
-          <dl className="grid gap-x-8 sm:grid-cols-2">
-            <Attr label={tr("SKU")}>{p.sku}</Attr>
-            <Attr label={tr("SKU anterior (SPS)")}>{p.legacy_sku}</Attr>
-            <Attr label={tr("Origen del registro")}>{p.source === "sps" ? tr("Importado de SPS") : p.source === "manual" ? "Captura manual" : p.source}</Attr>
-            <Attr label={tr("Última modificación")}>{formatDate(p.updated_at)}</Attr>
-            <Attr label={tr("Notas")}>{p.notes}</Attr>
-          </dl>
-        </Card>
-      )}
+        <DocColumn sticky>
+          {perms.canSeeInventory && (
+            <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-2")}>
+              <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Existencia")}</h2>
+              {p.stock_kind === "sobre_pedido" ? (
+                <>
+                  <p className="text-table text-(--ink-muted)">{tr("Producto sobre pedido: se compra cuando se vende.")}</p>
+                  {(transitQty > 0 || onPo > 0) && (
+                    <Totals className="mt-3" rows={[
+                      { key: "tr", label: tr("En tránsito"), value: qtyN(transitQty) },
+                      ...(perms.canSeePurchases ? [{ key: "po", label: tr("En OC sin embarcar"), value: qtyN(onPo) }] : []),
+                    ]} />
+                  )}
+                </>
+              ) : (
+                <Totals
+                  rows={[
+                    { key: "in", label: tr("En bodega"), value: qtyN(sum(onHand), onHand.length), kind: "total" },
+                    { key: "av", label: tr("Disponible"), value: qtyN(sum(available), available.length) },
+                    { key: "he", label: tr("Apartada"), value: qtyN(sum(held), held.length) },
+                    { key: "al", label: tr("En pedido"), value: qtyN(sum(allocated), allocated.length) },
+                    { key: "tr", label: tr("En tránsito"), value: qtyN(transitQty, transitUnits.length || undefined) },
+                    ...(perms.canSeePurchases ? [{ key: "po", label: tr("En OC sin embarcar"), value: qtyN(onPo) }] : []),
+                  ]}
+                  meter={onHand.length ? { pct: (sum(available) / Math.max(sum(onHand), 0.0001)) * 100, label: tr("Libre para vender"), tone: "ok", hint: tr("{pct}% de lo que hay en bodega está libre para vender.", { pct: Math.round((sum(available) / Math.max(sum(onHand), 0.0001)) * 100) }) } : undefined}
+                />
+              )}
+            </section>
+          )}
+
+          {perms.canSeePrices && (
+            <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-5")}>
+              <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Precio")}</h2>
+              <Totals rows={[
+                ...(d.prices.length
+                  ? d.prices.map((x, i) => ({ key: x.id, label: tl(LIST_LABEL[x.price_list]) ?? x.price_list, value: `${formatMoney(x.price, x.currency_code)} / ${UNIT_SHORT[x.unit_code] ?? x.unit_code}`, kind: i === 0 ? ("total" as const) : undefined }))
+                  : [{ key: "none", label: tr("Precio de lista"), value: tr("Sin precio"), kind: "muted" as const }]),
+                { key: "esp", label: tr("Precios especiales"), value: !d.customerPrices.length ? tr("Ninguno") : d.customerPrices.length === 1 ? tr("1 cliente") : tr("{n} clientes", { n: d.customerPrices.length }) },
+              ]} />
+              {perms.canSeeCosts && d.costs && (
+                <>
+                  <p className="mb-2 mt-4 text-xs text-(--ink-muted)">{tr("Costo por {unit} · solo con permiso de ver costos", { unit })}</p>
+                  <Totals rows={[
+                    { key: "al", label: tr("Aterrizado promedio"), value: d.costs.avgLanded != null ? formatMoney(d.costs.avgLanded, d.costs.currency) : "—" },
+                    { key: "ll", label: tr("Último aterrizado"), value: d.costs.lastLanded != null ? formatMoney(d.costs.lastLanded, d.costs.currency) : "—" },
+                    { key: "af", label: tr("FOB promedio"), value: d.costs.avgFob != null ? formatMoney(d.costs.avgFob, d.costs.currency) : "—" },
+                    { key: "lf", label: tr("Último FOB"), value: d.costs.lastFob != null ? formatMoney(d.costs.lastFob, d.costs.currency) : "—" },
+                  ]} />
+                </>
+              )}
+            </section>
+          )}
+
+          <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-6")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Resurtido")}</h2>
+            <Totals rows={[
+              { key: "sup", label: tr("Proveedor preferido"), value: p.sps_supplier_name || "—" },
+              { key: "min", label: tr("Mínimo para resurtir"), value: p.reorder_min_qty ? formatQty(p.reorder_min_qty, p.unit_code) : "—" },
+            ]} />
+            {p.origin && <OriginMap origin={p.origin} className="mt-4 h-36 w-full overflow-hidden rounded-xl" />}
+          </section>
+        </DocColumn>
+      </DocColumns>
 
       {editing && (
         <ProductDialog
@@ -483,7 +455,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
           onSaved={(row) => {
             setOverride(row);
             setEditing(false);
-            toast.ok("Producto guardado");
+            toast.ok(tr("Producto guardado"));
             router.refresh();
           }}
           onPrice={() => router.refresh()}
@@ -491,4 +463,8 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
       )}
     </div>
   );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <li className="px-5 py-4 text-table text-(--ink-muted)">{children}</li>;
 }
