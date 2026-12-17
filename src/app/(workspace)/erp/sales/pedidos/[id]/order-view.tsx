@@ -432,6 +432,7 @@ export function OrderView({
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/sales/pedidos", label: tr("Pedidos de venta") }}
         title={<>{tr("Pedido")} <span className="tabular-nums">{order.folio}</span></>}
         status={<Badge tone={ORDER_STATUS_TONE[order.status]}>{tl(ORDER_STATUS_LABEL[order.status])}</Badge>}
         lead={

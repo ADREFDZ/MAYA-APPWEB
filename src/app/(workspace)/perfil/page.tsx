@@ -9,7 +9,7 @@ import { LanguageSwitch, PasswordDialogButton, SectionNav, SoundToggle } from ".
 import { getTr } from "@/lib/i18n/server";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
 import { dateFormat } from "@/lib/i18n/format";
-import { cn } from "@/components/ui";
+import { BackLink, cn } from "@/components/ui";
 
 export async function generateMetadata() {
   return { title: (await getTr(PROFILE))("Mi perfil") };
@@ -96,6 +96,7 @@ export default async function PerfilPage() {
 
   return (
     <div className="space-y-6">
+      <BackLink fallback="/" fallbackLabel={tr("Inicio")} className="mb-0" />
       {/* Encabezado */}
       <div className="flex flex-col gap-5 rounded-(--radius-card) border border-(--border-card) bg-white p-6 shadow-(--shadow-card) sm:flex-row sm:items-center">
         <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-surface-inverse text-xl font-medium text-ink-on-inverse sm:size-18" aria-hidden>

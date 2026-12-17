@@ -26,6 +26,7 @@ export async function NewAccountPage({ space }: { space: "erp" | "crm" }) {
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/lists/clientes", label: space === "crm" ? tr("Cuentas") : tr("Clientes") }}
         title={space === "crm" ? tr("Nueva cuenta") : tr("Nuevo cliente")}
         lead={space === "crm" ? tr("Un solo registro por empresa o persona, aunque compre en varias monedas. Solo el nombre es obligatorio.") : tr("Solo el nombre es obligatorio; los datos fiscales hacen falta para facturar.")}
       />

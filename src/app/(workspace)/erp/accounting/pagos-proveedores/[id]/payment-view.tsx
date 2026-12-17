@@ -63,6 +63,7 @@ export function PaymentView({ payment: p, canManage, people, userId }: { payment
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/accounting/pagos-proveedores", label: tr("Pagos a proveedores") }}
         title={<>{tr("Pago a proveedor")} <span className="tabular-nums">{p.folio}</span></>}
         status={<Badge tone={live ? (unapplied > 0 ? "warning" : "ok") : "danger"}>{live ? (unapplied > 0 ? tr("Con anticipo por aplicar") : tr("Aplicado")) : tr("Cancelado")}</Badge>}
         lead={<>{supplierName(p.accounts)} · {fmtDate(p.paid_on)}{linked && <> · {linked}</>}</>}

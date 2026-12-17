@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, cn, Dialog, Field, FieldError, Input, SegmentBar, Select, StatFilter, Textarea, useToast } from "@/components/ui";
-import { BackLink } from "@/components/layout/back-link";
+import { BackLink } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { RESULT_LABEL, byBlock, findByScan, receiptSummary, sampleIds, type CheckResult, type ReceivingRules } from "@/lib/erp/receiving";

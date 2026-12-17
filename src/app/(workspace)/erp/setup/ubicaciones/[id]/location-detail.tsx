@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Badge, Button, EmptyRow, MayaLogo, SegmentedControl, Table, TD, TH, THead, TR } from "@/components/ui";
-import { BackLink } from "@/components/layout/back-link";
+import { BackLink } from "@/components/ui";
 import { ScopedLink } from "@/components/layout/scoped-link";
 import { KIND_LABEL, LocationDialog, RacksEditor, type Location, type Rack, type Warehouse } from "../locations-view";
 import { useTr } from "@/lib/i18n/client";

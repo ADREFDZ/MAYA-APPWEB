@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Alert, Button, Combobox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
-import { BackLink } from "@/components/layout/back-link";
+import { BackLink } from "@/components/ui";
 import { UNIT_SHORT } from "@/lib/erp/inventory";
 import { money } from "../../sales/shared";
 import { issuePo, savePo } from "../actions";

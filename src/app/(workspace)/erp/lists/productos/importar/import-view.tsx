@@ -1,6 +1,6 @@
 "use client";
 
-import { BackButton } from "@/components/layout/back-link";
+import { BackButton } from "@/components/ui";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Badge, Button, EmptyRow, SegmentedControl, Table, TD, TH, THead, TR, useToast } from "@/components/ui";

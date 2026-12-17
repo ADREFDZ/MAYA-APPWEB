@@ -214,6 +214,7 @@ export function CustomerDetail({
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/lists/clientes", label: pathname.startsWith("/crm") ? tr("Cuentas") : tr("Clientes") }}
         title={<>{display}{c.customer_number != null && <span className="ml-2 align-baseline text-base font-normal tabular-nums text-(--ink-muted)">{c.customer_number}</span>}</>}
         status={
           !c.is_active || c.is_specifier || c.is_supplier || !c.is_customer ? (

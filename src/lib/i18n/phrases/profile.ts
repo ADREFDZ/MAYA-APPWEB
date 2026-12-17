@@ -192,4 +192,5 @@ export const PROFILE = definePhrases({
   "Úsalo pronto.": "Use it soon.",
   "Mantén para quitar": "Hold to remove",
   "Quitado": "Removed",
+  "Inicio": "Home",
 });

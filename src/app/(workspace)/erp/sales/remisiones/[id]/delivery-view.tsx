@@ -231,6 +231,7 @@ export function DeliveryView({
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/sales/remisiones", label: tr("Remisiones") }}
         title={<>{docName} <span className="tabular-nums">{d.folio}</span></>}
         status={<Badge tone={DELIVERY_STATUS_TONE[d.status]}>{tl(DELIVERY_STATUS_LABEL[d.status])}</Badge>}
         lead={

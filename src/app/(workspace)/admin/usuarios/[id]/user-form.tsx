@@ -1,6 +1,6 @@
 "use client";
 
-import { BackButton } from "@/components/layout/back-link";
+import { BackButton } from "@/components/ui";
 import { useActionState } from "react";
 import { Alert, Button, Checkbox, Field, Input, Panel, PanelHeader, Select } from "@/components/ui";
 import { updateUser, type UserFormState } from "./actions";

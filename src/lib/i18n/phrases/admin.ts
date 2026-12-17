@@ -257,4 +257,5 @@ export const ADMIN = definePhrases({
   "Cerrar": "Close",
   "Borrado": "Deleted",
   "Mantén para borrar": "Hold to delete",
+  "Configuración": "Settings",
 });

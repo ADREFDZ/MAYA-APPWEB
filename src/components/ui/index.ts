@@ -44,3 +44,4 @@ export { EditableTable, type EditableColumn } from "./editable-table";
 export { Notice, NoticeStack, type NoticeTone } from "./notice";
 export { SignaturePad } from "./signature-pad";
 export { usePager, PagerFooter } from "./pager";
+export { BackButton, BackLink } from "./back-link";

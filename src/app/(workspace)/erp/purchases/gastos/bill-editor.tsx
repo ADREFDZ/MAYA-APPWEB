@@ -164,6 +164,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people, r
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/purchases/gastos", label: tr("Facturas de fletes") }}
         title={bill ? <>{tr("Factura")} <span className="tabular-nums">{bill.invoice_number || tr("sin número")}</span></> : tr("Nueva factura de flete")}
         status={bill && (cancelled ? <Badge tone="danger">{tr("Cancelada")}</Badge> : f.hold_payment ? <Badge tone="warning">{tr("Pago retenido")}</Badge> : null)}
         lead={bill ? <>{supplierName(bill.accounts)} · {tr("Transacción {folio}", { folio: bill.folio })} · {fmtDate(bill.invoice_date)}</> : tr("Flete, maniobras o servicios de un proveedor. Ligada a una SIPL, entra al costo de sus placas.")}

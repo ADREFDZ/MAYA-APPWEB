@@ -111,6 +111,7 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/purchases/sipl", label: tr("Facturas y packing lists") }}
         title={<>{tr("SIPL")} <span className="tabular-nums">{s.folio}</span></>}
         status={<Badge tone={SIPL_STATUS_TONE[s.status]}>{tl(SIPL_STATUS_LABEL[s.status])}</Badge>}
         lead={

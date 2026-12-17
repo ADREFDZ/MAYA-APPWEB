@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Card, Checkbox, Combobox, Dialog, EmptyRow, Field, Input, SegmentedControl, Table, TD, TH, THead, TR, Textarea, cn, useToast } from "@/components/ui";
-import { BackLink } from "@/components/layout/back-link";
+import { BackLink } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { formatDate } from "@/lib/crm/config";
 import { STOCK_STATUS_LABEL, formatQty, type StockStatus } from "@/lib/erp/inventory";

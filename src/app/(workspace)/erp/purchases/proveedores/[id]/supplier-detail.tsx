@@ -136,6 +136,7 @@ export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payab
     <div className="space-y-5">
       <LiveRefresh topics={["erp:purchasing:all"]} />
       <PageHeader
+        back={{ href: "/erp/purchases/proveedores", label: tr("Proveedores") }}
         title={<>{name}<span className="ml-2 align-baseline font-mono text-base font-normal text-(--ink-muted)">{s.code}</span></>}
         status={!s.is_active ? <Badge tone="neutral">{tr("Inactivo")}</Badge> : undefined}
         lead={lead}

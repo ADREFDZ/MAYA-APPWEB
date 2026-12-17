@@ -41,4 +41,5 @@ export const UI = definePhrases({
   "{from} – {to} de {n}": "{from} – {to} of {n}",
   "Anterior": "Previous",
   "Siguiente": "Next",
+  "Volver": "Back",
 });

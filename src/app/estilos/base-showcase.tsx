@@ -77,10 +77,10 @@ export function BaseShowcase() {
     <div className="space-y-5">
       <h2 className="text-xl font-medium text-(--ink)">Componentes base (rediseño, ADR-084)</h2>
 
-      <Block n={1} title="Encabezado de página" note="Título, cuántos hay, una línea de ayuda y las acciones; en documentos, estado junto al folio.">
+      <Block n={1} title="Encabezado de página" note="Título, cuántos hay, una línea de ayuda y las acciones; en documentos, estado junto al folio y «← Volver» arriba (back): regresa a donde venía la persona o, si llegó directo, a la lista.">
         <div className="space-y-6 rounded-[14px] bg-(--surface-canvas) p-5">
           <PageHeader title="Pedidos" count={12} lead="Se crean al aceptar una cotización." actions={<><Button variant="secondary">Exportar</Button><Button>Ir a cotizaciones</Button></>} />
-          <PageHeader eyebrow="Pedido · 14 dic 2026" title="PED-EJEMPLO-1" status={<Badge tone="warning">Esperando anticipo</Badge>} lead="Constructora de ejemplo · Obra Torre B" actions={<Button>Registrar anticipo</Button>} />
+          <PageHeader back={{ href: "/erp/sales/pedidos", label: "Pedidos de venta" }} eyebrow="Pedido · 14 dic 2026" title="PED-EJEMPLO-1" status={<Badge tone="warning">Esperando anticipo</Badge>} lead="Constructora de ejemplo · Obra Torre B" actions={<Button>Registrar anticipo</Button>} />
         </div>
       </Block>
 

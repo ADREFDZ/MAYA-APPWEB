@@ -1,4 +1,5 @@
 import { cn } from "./cn";
+import { BackLink } from "./back-link";
 
 /** Tarjeta redondeada estilo dashboard SaaS moderno con elevación suave */
 export function Card({
@@ -92,6 +93,7 @@ export function PageHeader({
   lead,
   description,
   actions,
+  back,
   className,
 }: {
   eyebrow?: React.ReactNode;
@@ -105,11 +107,14 @@ export function PageHeader({
   /** Explicación larga: se ve en el ícono «i». */
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /** «← Volver» arriba del título: regresa a donde venía la persona o, si llegó directo, a `href` («← label»). */
+  back?: { href: string; label: string };
   className?: string;
 }) {
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-2 sm:flex-nowrap", className)}>
       <div className="min-w-0">
+        {back && <BackLink fallback={back.href} fallbackLabel={back.label} className="block w-max" />}
         {eyebrow && <p className="mb-1 text-table text-(--ink-muted)">{eyebrow}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1 className="min-w-0 text-2xl font-medium tracking-tight text-(--ink) sm:text-3xl">

@@ -4,7 +4,6 @@ import { getCurrentUser } from "@/lib/session";
 import type { Location, Rack, Warehouse } from "../locations-view";
 import { LocationDetail } from "./location-detail";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

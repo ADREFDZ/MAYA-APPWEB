@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
-import { BackLink } from "@/components/layout/back-link";
+import { BackLink } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getTr } from "@/lib/i18n/server";

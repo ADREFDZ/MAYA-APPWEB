@@ -30,7 +30,7 @@ export default async function EditarClientePage({ params }: { params: Promise<{ 
   const list = (addresses.data ?? []) as Address[];
   return (
     <div className="space-y-5">
-      <PageHeader title={tr("Editar cliente")} lead={c.trade_name || c.legal_name} />
+      <PageHeader back={{ href: `/erp/lists/clientes/${c.id}`, label: c.trade_name || c.legal_name }} title={tr("Editar cliente")} lead={c.trade_name || c.legal_name} />
       <CustomerForm
         initial={c}
         billing={pickAddress(list, "fiscal")}

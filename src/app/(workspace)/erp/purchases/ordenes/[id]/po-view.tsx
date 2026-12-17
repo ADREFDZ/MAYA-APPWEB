@@ -175,6 +175,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/purchases/ordenes", label: tr("Órdenes de compra") }}
         title={<>{tr("Orden de compra")} <span className="tabular-nums">{po.folio}</span></>}
         status={<Badge tone={PO_STATUS_TONE[po.status]}>{tl(PO_STATUS_LABEL[po.status])}</Badge>}
         lead={[supplierName(po.accounts), po.supplier_so ? tr("SO {so}", { so: po.supplier_so }) : null, po.ship_to ? tr("a {code}", { code: po.ship_to.code }) : null].filter(Boolean).join(" · ")}

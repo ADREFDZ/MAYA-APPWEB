@@ -204,6 +204,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
     <div className="space-y-5">
       <LiveRefresh topics={topics} />
       <PageHeader
+        back={{ href: "/erp/lists/productos", label: tr("Productos") }}
         title={p.name}
         status={!p.is_active ? <Badge>{tr("Inactivo")}</Badge> : undefined}
         lead={

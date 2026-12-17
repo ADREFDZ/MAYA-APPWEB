@@ -295,6 +295,7 @@ export function QuoteEditor({
   return (
     <div className="space-y-5">
       <PageHeader
+        back={{ href: "/erp/sales/cotizaciones", label: tr("Cotizaciones") }}
         title={<>{tr("Cotización")} <span className="tabular-nums">{quote.folio}</span></>}
         status={<Badge tone={QUOTE_STATUS_TONE[quote.status]}>{tl(QUOTE_STATUS_LABEL[quote.status])}</Badge>}
         lead={
