@@ -3,9 +3,8 @@
 import { DuplicateHint } from "@/components/crm/duplicate-hint";
 import { usePathname, useRouter } from "next/navigation";
 import { scopeHref } from "@/lib/space-routes";
-import { useState, useTransition } from "react";
-import { Alert, Button, Checkbox, Combobox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
-import { BackButton } from "@/components/layout/back-link";
+import { useMemo, useState, useTransition } from "react";
+import { Checkbox, Combobox, DocColumn, DocColumns, Field, Input, Notice, SaveBar, Select, Textarea, cn, useToast } from "@/components/ui";
 import { SEGMENT_LABEL, PROJECT_TYPE_LABEL, FULFILLMENT_LABEL } from "../../sales/orders-shared";
 import { saveCustomer } from "./actions";
 import { DOC_DELIVERY_LABEL, PRICE_LEVELS, TAX_EXEMPT_LABEL, type Address, type CustomerRow } from "./shared";
@@ -18,9 +17,15 @@ const emptyAddr: Addr = { street: "", ext_number: "", int_number: "", neighborho
 const toAddr = (a: Address | null | undefined): Addr => (a ? { street: a.street ?? "", ext_number: a.ext_number ?? "", int_number: a.int_number ?? "", neighborhood: a.neighborhood ?? "", city: a.city ?? "", state: a.state ?? "", postal_code: a.postal_code ?? "" } : { ...emptyAddr });
 const s = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 
+/** Tarjeta del formulario (mismo molde que los documentos). */
+const CARD = "min-w-0 scroll-mt-6 rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)";
+const sameAddr = (a: Addr, b: Addr) => (Object.keys(a) as (keyof Addr)[]).every((k) => a[k].trim() === b[k].trim());
+const emptyAddrValue = (a: Addr) => Object.values(a).every((x) => !x.trim());
+
 /**
- * Alta y edición de cliente con las secciones de «New Customer» de SPS: identidad, contacto, facturación y envío,
- * ubicación, ventas, controles, crédito (solo Crédito y cobranza) e instrucciones.
+ * Alta y edición de cliente con el molde de documento (ADR-105): tarjetas Cliente, Contacto, Facturación (datos
+ * fiscales y dirección; envío igual o distinto), Ventas, Controles, Crédito (solo Crédito y cobranza) y Notas; a la
+ * derecha «Antes de guardar» dice qué falta. Guardar con la barra de cambios.
  */
 export function CustomerForm({
   initial,
@@ -80,6 +85,10 @@ export function CustomerForm({
   });
   const [bill, setBill] = useState<Addr>(toAddr(billing));
   const [ship, setShip] = useState<Addr>(toAddr(shipping));
+  // Envío igual que facturación: sin dirección de envío, o la misma.
+  const [sameShip, setSameShip] = useState(() => !shipping || emptyAddrValue(toAddr(shipping)) || sameAddr(toAddr(shipping), toAddr(billing)));
+  const [start0] = useState(() => JSON.stringify({ v, credit, bill, ship, sameShip }));
+  const dirty = useMemo(() => JSON.stringify({ v, credit, bill, ship, sameShip }) !== start0, [v, credit, bill, ship, sameShip, start0]);
 
   const t = (k: keyof typeof v) => ({ value: v[k] as string, onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
   const c = (k: keyof typeof v) => ({ checked: v[k] as boolean, onChange: (e: { target: { checked: boolean } }) => setV((x) => ({ ...x, [k]: e.target.checked })) });
@@ -88,201 +97,256 @@ export function CustomerForm({
   const submit = () =>
     start(async () => {
       setError(null);
-      const r = await saveCustomer(i?.id ?? null, { ...v, billing: bill, shipping: ship, credit: canCredit ? { ...credit } : null });
-      if (!r.ok) return void setError(r.error);
+      const r = await saveCustomer(i?.id ?? null, { ...v, billing: bill, shipping: sameShip ? bill : ship, credit: canCredit ? { ...credit } : null });
+      if (!r.ok) {
+        setError(r.error);
+        return void toast.error(r.error);
+      }
       toast.ok(i ? tr("Cliente actualizado") : tr("Cliente dado de alta"));
       // Se queda en el espacio desde el que se editó (CRM → /crm/cuentas, ERP → /erp/lists/clientes).
       router.push(scopeHref(`/erp/lists/clientes/${r.data!.id}`, pathname));
       router.refresh();
     });
 
+  const discard = () => {
+    if (!i) return router.push(scopeHref("/erp/lists/clientes", pathname));
+    const s0 = JSON.parse(start0) as { v: typeof v; credit: typeof credit; bill: Addr; ship: Addr; sameShip: boolean };
+    setV(s0.v);
+    setCredit(s0.credit);
+    setBill(s0.bill);
+    setShip(s0.ship);
+    setSameShip(s0.sameShip);
+    setError(null);
+  };
+
+  const hasContact = !!(v.phone_e164.trim() || v.mobile.trim() || v.email.trim());
+  const fiscalOk = v.is_generic || !!(v.rfc.trim() && v.tax_regime.trim() && v.fiscal_postal_code.trim());
+  const checks: { ok: boolean; label: string; hint?: string }[] = [
+    { ok: !!v.legal_name.trim(), label: tr("Nombre (obligatorio)") },
+    { ok: !!(v.owner_id && v.payment_terms_code), label: tr("Vendedor y condiciones") },
+    { ok: hasContact, label: tr("Teléfono o correo") },
+    { ok: fiscalOk, label: tr("RFC, régimen y CP fiscal"), hint: fiscalOk ? undefined : tr("Se puede guardar sin ellos; para facturar hacen falta.") },
+  ];
+
   return (
     <form
-      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      {/* Identidad */}
-      <Section title={tr("Cliente")}>
-        <Field label={tr("Nombre o razón social *")} htmlFor="c-legal" className="lg:col-span-2"><Input id="c-legal" required maxLength={200} {...t("legal_name")} /></Field>
-        <Field label={tr("Nombre impreso / comercial (DBA)")} htmlFor="c-trade"><Input id="c-trade" maxLength={200} {...t("trade_name")} /></Field>
-        <Field label={tr("Número de cliente")} htmlFor="c-num" hint={tr("Lo asigna el sistema.")}><Input id="c-num" disabled value={i?.customer_number ? String(i.customer_number) : "Nuevo"} /></Field>
-        <Field label={tr("Tipo de cliente")} htmlFor="c-type">
-          <Select id="c-type" {...t("account_type_id")}>
-            <option value="">—</option>
-            {types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Persona")} htmlFor="c-kind">
-          <Select id="c-kind" {...t("kind")}><option value="empresa">{tr("Moral (empresa)")}</option><option value="persona">{tr("Física")}</option></Select>
-        </Field>
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-(--ink)">{tr("Cliente padre")}</p>
-          <Combobox label={tr("Cliente padre")} searchable allowClear placeholder="—" value={v.parent_account_id || null} onChange={(x) => setV((y) => ({ ...y, parent_account_id: x ?? "" }))} options={parents.filter((p) => p.id !== i?.id).map((p) => ({ value: p.id, label: p.name }))} />
-        </div>
-        <Field label={tr("Referido por")} htmlFor="c-ref"><Input id="c-ref" maxLength={200} {...t("referred_by")} /></Field>
-      </Section>
+      <DocColumns>
+        <DocColumn>
+          {/* Cliente */}
+          <Section title={tr("Cliente")} className="max-lg:order-1">
+            <Field label={tr("Nombre o razón social *")} htmlFor="c-legal" className="sm:col-span-2"><Input id="c-legal" required maxLength={200} {...t("legal_name")} /></Field>
+            <Field label={tr("Nombre comercial")} htmlFor="c-trade" hint={tr("El que se ve en listas y documentos.")}><Input id="c-trade" maxLength={200} {...t("trade_name")} /></Field>
+            <Field label={tr("Tipo de cliente")} htmlFor="c-type">
+              <Select id="c-type" {...t("account_type_id")}>
+                <option value="">—</option>
+                {types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Persona")} htmlFor="c-kind">
+              <Select id="c-kind" {...t("kind")}><option value="empresa">{tr("Moral (empresa)")}</option><option value="persona">{tr("Física")}</option></Select>
+            </Field>
+            <Field label={tr("Número de cliente")} htmlFor="c-num" hint={tr("Lo asigna el sistema.")}><Input id="c-num" disabled value={i?.customer_number ? String(i.customer_number) : tr("Nuevo")} /></Field>
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-(--ink-muted)">{tr("Cliente padre")}</p>
+              <Combobox label={tr("Cliente padre")} searchable allowClear placeholder="—" value={v.parent_account_id || null} onChange={(x) => setV((y) => ({ ...y, parent_account_id: x ?? "" }))} options={parents.filter((p) => p.id !== i?.id).map((p) => ({ value: p.id, label: p.name }))} />
+            </div>
+            <Field label={tr("Referido por")} htmlFor="c-ref"><Input id="c-ref" maxLength={200} {...t("referred_by")} /></Field>
+            <Field label={tr("¿Cómo nos conoció?")} htmlFor="c-src"><Input id="c-src" maxLength={120} {...t("lead_source")} /></Field>
+          </Section>
 
-      {/* Contacto */}
-      <Section title={tr("Datos de contacto")}>
-        <Field label={tr("Teléfono principal")} htmlFor="c-ph" hint={tr("10 dígitos o +código.")}><Input id="c-ph" inputMode="tel" {...t("phone_e164")} /></Field>
-        <Field label={tr("Teléfono secundario")} htmlFor="c-ph2"><Input id="c-ph2" inputMode="tel" maxLength={30} {...t("phone_secondary")} /></Field>
-        <Field label={tr("Celular")} htmlFor="c-mob"><Input id="c-mob" inputMode="tel" maxLength={30} {...t("mobile")} /></Field>
-        <Field label={tr("Correo")} htmlFor="c-mail"><Input id="c-mail" type="email" {...t("email")} /></Field>
-        <Field label={tr("Correo de contabilidad")} htmlFor="c-amail"><Input id="c-amail" type="email" {...t("accounting_email")} /></Field>
-        <Field label={tr("Sitio web")} htmlFor="c-web"><Input id="c-web" maxLength={200} {...t("website")} /></Field>
-      </Section>
+          {/* Contacto */}
+          <Section title={tr("Contacto")} className="max-lg:order-3">
+            <Field label={tr("Teléfono principal")} htmlFor="c-ph" hint={tr("10 dígitos o +código.")}><Input id="c-ph" inputMode="tel" {...t("phone_e164")} /></Field>
+            <Field label={tr("Teléfono secundario")} htmlFor="c-ph2"><Input id="c-ph2" inputMode="tel" maxLength={30} {...t("phone_secondary")} /></Field>
+            <Field label={tr("Celular")} htmlFor="c-mob"><Input id="c-mob" inputMode="tel" maxLength={30} {...t("mobile")} /></Field>
+            <Field label={tr("Correo")} htmlFor="c-mail"><Input id="c-mail" type="email" {...t("email")} /></Field>
+            <Field label={tr("Correo de contabilidad")} htmlFor="c-amail" hint={tr("Para enviar facturas.")}><Input id="c-amail" type="email" {...t("accounting_email")} /></Field>
+            <Field label={tr("Sitio web")} htmlFor="c-web"><Input id="c-web" maxLength={200} {...t("website")} /></Field>
+          </Section>
 
-      {/* Direcciones */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section title={tr("Dirección de facturación")} cols="sm:grid-cols-2">
-          <AddressFields id="b" value={bill} onChange={setBill} />
-          <Field label={tr("RFC")} htmlFor="c-rfc"><Input id="c-rfc" maxLength={15} className="uppercase" {...t("rfc")} /></Field>
-          <Field label={tr("Régimen fiscal")} htmlFor="c-reg" hint={tr("Clave SAT de 3 dígitos (601, 612…).")}><Input id="c-reg" maxLength={3} inputMode="numeric" {...t("tax_regime")} /></Field>
-          <Field label={tr("Uso de CFDI")} htmlFor="c-cfdi" hint="G01, G03, P01…"><Input id="c-cfdi" maxLength={4} className="uppercase" {...t("cfdi_use")} /></Field>
-          <Field label={tr("CP fiscal")} htmlFor="c-cpf"><Input id="c-cpf" maxLength={5} inputMode="numeric" {...t("fiscal_postal_code")} /></Field>
-        </Section>
-        <Section
-          title={tr("Dirección de envío")}
-          cols="sm:grid-cols-2"
-          action={<button type="button" className="text-xs font-medium text-(--ink) underline" onClick={() => setShip({ ...bill })}>{tr("Copiar la de facturación")}</button>}
-        >
-          <AddressFields id="s" value={ship} onChange={setShip} />
-        </Section>
-      </div>
+          {/* Facturación */}
+          <Section id="facturacion" title={tr("Facturación")} note={tr("Lo pide el SAT para timbrar")} className="max-lg:order-4">
+            <Field label={tr("RFC")} htmlFor="c-rfc"><Input id="c-rfc" maxLength={15} className="uppercase" {...t("rfc")} /></Field>
+            <Field label={tr("Régimen fiscal")} htmlFor="c-reg" hint={tr("Clave SAT de 3 dígitos (601, 612…).")}><Input id="c-reg" maxLength={3} inputMode="numeric" {...t("tax_regime")} /></Field>
+            <Field label={tr("Uso de CFDI")} htmlFor="c-cfdi" hint="G01, G03, P01…"><Input id="c-cfdi" maxLength={4} className="uppercase" {...t("cfdi_use")} /></Field>
+            <Field label={tr("CP fiscal")} htmlFor="c-cpf"><Input id="c-cpf" maxLength={5} inputMode="numeric" {...t("fiscal_postal_code")} /></Field>
+            <p className="pt-2 text-table font-medium text-(--ink) sm:col-span-2 lg:col-span-3">{tr("Dirección fiscal")}</p>
+            <AddressFields id="b" value={bill} onChange={setBill} />
+            <div className="sm:col-span-2 lg:col-span-3">
+              <Checkbox label={tr("Enviar a la misma dirección")} checked={sameShip} onChange={(e) => setSameShip(e.target.checked)} />
+            </div>
+            {!sameShip && (
+              <>
+                <p className="pt-2 text-table font-medium text-(--ink) sm:col-span-2 lg:col-span-3">{tr("Dirección de envío")}</p>
+                <AddressFields id="s" value={ship} onChange={setShip} />
+              </>
+            )}
+          </Section>
 
-      {/* Ubicación y ventas */}
-      <Section title={tr("Ubicación y ventas")}>
-        <Field label={tr("Ubicación")} htmlFor="c-br">
-          <Select id="c-br" {...t("branch_id")}>
-            <option value="">—</option>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Vendedor 1")} htmlFor="c-own" hint={canReassign ? undefined : "Solo Gerencia reasigna clientes."}>
-          <Select id="c-own" disabled={!canReassign && !!i} {...t("owner_id")}>
-            {/* Si el vendedor actual no está en el equipo de ventas (p. ej. administración), se muestra igual para no reasignar sin querer. */}
-            {!sellers.some((x) => x.id === v.owner_id) && (people ?? []).filter((x) => x.id === v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Vendedor 2")} htmlFor="c-own2">
-          <Select id="c-own2" {...t("secondary_owner_id")}>
-            <option value="">—</option>
-            {sellers.filter((x) => x.id !== v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Project manager")} htmlFor="c-pm">
-          <Select id="c-pm" {...t("project_manager_id")}>
-            <option value="">—</option>
-            {/* Si el vendedor actual no está en el equipo de ventas (p. ej. administración), se muestra igual para no reasignar sin querer. */}
-            {!sellers.some((x) => x.id === v.owner_id) && (people ?? []).filter((x) => x.id === v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Nivel de precio")} htmlFor="c-pl">
-          <Select id="c-pl" {...t("price_level")}>{Object.entries(PRICE_LEVELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-        </Field>
-        <Field label={tr("Condiciones de pago")} htmlFor="c-terms">
-          <Select id="c-terms" {...t("payment_terms_code")}>
-            <option value="">—</option>
-            {terms.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("IVA")} htmlFor="c-tax">
-          <Select id="c-tax" {...t("tax_code")}>{taxes.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</Select>
-        </Field>
-        <Field label={tr("Moneda")} htmlFor="c-cur">
-          <Select id="c-cur" {...t("preferred_currency")}><option value="MXN">{tr("MXN")}</option><option value="USD">{tr("USD")}</option><option value="EUR">{tr("EUR")}</option></Select>
-        </Field>
-        <Field label={tr("Segmento")} htmlFor="c-seg">
-          <Select id="c-seg" {...t("end_use_segment")}>
-            <option value="">—</option>
-            {Object.entries(SEGMENT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Tipo de proyecto")} htmlFor="c-pt">
-          <Select id="c-pt" {...t("default_project_type")}>{Object.entries(PROJECT_TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-        </Field>
-        <Field label={tr("Forma de entrega por omisión")} htmlFor="c-ful">
-          <Select id="c-ful" {...t("default_fulfillment")}>{Object.entries(FULFILLMENT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-        </Field>
-        <Field label={tr("¿Cómo nos conoció?")} htmlFor="c-src"><Input id="c-src" maxLength={120} {...t("lead_source")} /></Field>
-        <div className="flex flex-col justify-end gap-2 sm:col-span-2">
-          <div className="flex flex-wrap gap-4">
-            <Checkbox label={tr("Exento de IVA")} {...c("tax_exempt")} />
-            <Checkbox label={tr("Cliente en varias ubicaciones")} {...c("is_multi_location")} />
-            <Checkbox label={tr("Cliente genérico (venta al público)")} {...c("is_generic")} />
-          </div>
-          {v.tax_exempt && (
-            <Select aria-label={tr("Motivo de exención")} {...t("tax_exempt_reason")}>
-              <option value="">{tr("Motivo de exención…")}</option>
-              {Object.entries(TAX_EXEMPT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </Select>
+          {/* Ventas */}
+          <Section title={tr("Ventas")} className="max-lg:order-5">
+            <Field label={tr("Vendedor 1")} htmlFor="c-own" hint={canReassign || !i ? undefined : tr("Solo Gerencia reasigna clientes.")}>
+              <Select id="c-own" disabled={!canReassign && !!i} {...t("owner_id")}>
+                {/* Si el vendedor actual no está en el equipo de ventas (p. ej. administración), se muestra igual para no reasignar sin querer. */}
+                {!sellers.some((x) => x.id === v.owner_id) && (people ?? []).filter((x) => x.id === v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Vendedor 2")} htmlFor="c-own2">
+              <Select id="c-own2" {...t("secondary_owner_id")}>
+                <option value="">—</option>
+                {sellers.filter((x) => x.id !== v.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Project manager")} htmlFor="c-pm">
+              <Select id="c-pm" {...t("project_manager_id")}>
+                <option value="">—</option>
+                {!sellers.some((x) => x.id === v.project_manager_id) && (people ?? []).filter((x) => x.id === v.project_manager_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Ubicación")} htmlFor="c-br">
+              <Select id="c-br" {...t("branch_id")}>
+                <option value="">—</option>
+                {branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Nivel de precio")} htmlFor="c-pl">
+              <Select id="c-pl" {...t("price_level")}>{Object.entries(PRICE_LEVELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+            </Field>
+            <Field label={tr("Condiciones de pago")} htmlFor="c-terms">
+              <Select id="c-terms" {...t("payment_terms_code")}>
+                <option value="">—</option>
+                {terms.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Moneda")} htmlFor="c-cur">
+              <Select id="c-cur" {...t("preferred_currency")}><option value="MXN">{tr("MXN")}</option><option value="USD">{tr("USD")}</option><option value="EUR">{tr("EUR")}</option></Select>
+            </Field>
+            <Field label={tr("IVA")} htmlFor="c-tax">
+              <Select id="c-tax" {...t("tax_code")}>{taxes.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</Select>
+            </Field>
+            <Field label={tr("Segmento")} htmlFor="c-seg">
+              <Select id="c-seg" {...t("end_use_segment")}>
+                <option value="">—</option>
+                {Object.entries(SEGMENT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Tipo de proyecto")} htmlFor="c-pt">
+              <Select id="c-pt" {...t("default_project_type")}>{Object.entries(PROJECT_TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+            </Field>
+            <Field label={tr("Forma de entrega por omisión")} htmlFor="c-ful">
+              <Select id="c-ful" {...t("default_fulfillment")}>{Object.entries(FULFILLMENT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+            </Field>
+            <div className="flex flex-col gap-2 sm:col-span-2 lg:col-span-3">
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <Checkbox label={tr("Exento de IVA")} {...c("tax_exempt")} />
+                <Checkbox label={tr("Cliente en varias ubicaciones")} {...c("is_multi_location")} />
+                <Checkbox label={tr("Cliente genérico (venta al público)")} {...c("is_generic")} />
+              </div>
+              {v.tax_exempt && (
+                <Select aria-label={tr("Motivo de exención")} className="sm:max-w-xs" {...t("tax_exempt_reason")}>
+                  <option value="">{tr("Motivo de exención…")}</option>
+                  {Object.entries(TAX_EXEMPT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </Select>
+              )}
+            </div>
+          </Section>
+
+          {/* Controles */}
+          <Section title={tr("Documentos y controles")} className="max-lg:order-6">
+            <Field label={tr("Enviar documentos por")} htmlFor="c-doc">
+              <Select id="c-doc" {...t("doc_delivery")}>
+                <option value="">—</option>
+                {Object.entries(DOC_DELIVERY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("Cliente desde")} htmlFor="c-since"><Input id="c-since" type="date" {...t("customer_since")} /></Field>
+            <div className="flex flex-col justify-center gap-2 sm:col-span-2 lg:col-span-3">
+              <Checkbox label={tr("OC obligatoria: se necesita la orden de compra del cliente para cada pedido")} {...c("po_required")} />
+              <Checkbox label={tr("Aplicar cargos moratorios por pagos tardíos")} {...c("finance_charges")} />
+            </div>
+            <Field label={tr("Nota de alerta en ventas")} htmlFor="c-alert" hint={tr("Aparece en cotizaciones y pedidos de este cliente.")} className="sm:col-span-2 lg:col-span-3">
+              <Input id="c-alert" maxLength={500} {...t("sales_alert_note")} />
+            </Field>
+          </Section>
+
+          {/* Crédito: solo Crédito y cobranza */}
+          {canCredit && (
+            <Section title={tr("Crédito")} className="max-lg:order-7">
+              <Field label={tr("Límite de crédito")} htmlFor="cr-lim"><Input id="cr-lim" type="number" min="0" step="0.01" {...cr("credit_limit")} /></Field>
+              <Field label={tr("Moneda del crédito")} htmlFor="cr-cur">
+                <Select id="cr-cur" {...cr("credit_currency")}><option value="MXN">{tr("MXN")}</option><option value="USD">{tr("USD")}</option><option value="EUR">{tr("EUR")}</option></Select>
+              </Field>
+              <Field label={tr("Días de crédito")} htmlFor="cr-days"><Input id="cr-days" type="number" min="0" max="365" {...cr("credit_days")} /></Field>
+              <Field label={tr("Días de gracia (candado de vencidos)")} htmlFor="cr-hold"><Input id="cr-hold" type="number" min="0" max="365" {...cr("hold_days")} /></Field>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2 lg:col-span-3">
+                <Checkbox label={tr("Crédito retenido")} checked={credit.credit_blocked} onChange={(e) => setCredit((x) => ({ ...x, credit_blocked: e.target.checked }))} />
+                <Checkbox label={tr("Exento del candado de crédito")} checked={credit.credit_lock_exempt} onChange={(e) => setCredit((x) => ({ ...x, credit_lock_exempt: e.target.checked }))} />
+              </div>
+              <Field label={tr("Nota de bloqueo de ventas")} htmlFor="cr-lock" hint={tr("Se muestra en rojo en cotizaciones y pedidos.")} className="sm:col-span-2 lg:col-span-3"><Input id="cr-lock" maxLength={500} {...cr("sales_lock_note")} /></Field>
+              <Field label={tr("Notas de cobranza")} htmlFor="cr-col" className="sm:col-span-2 lg:col-span-3"><Input id="cr-col" maxLength={1000} {...cr("collection_notes")} /></Field>
+            </Section>
           )}
-        </div>
-      </Section>
 
-      {/* Controles */}
-      <Section title={tr("Controles")}>
-        <Field label={tr("Enviar documentos por")} htmlFor="c-doc">
-          <Select id="c-doc" {...t("doc_delivery")}>
-            <option value="">—</option>
-            {Object.entries(DOC_DELIVERY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Cliente desde")} htmlFor="c-since"><Input id="c-since" type="date" {...t("customer_since")} /></Field>
-        <div className="flex flex-col justify-center gap-2 sm:col-span-2">
-          <Checkbox label={tr("OC obligatoria: se necesita la orden de compra del cliente para cada pedido")} {...c("po_required")} />
-          <Checkbox label={tr("Aplicar cargos moratorios por pagos tardíos")} {...c("finance_charges")} />
-        </div>
-        <Field label={tr("Nota de alerta en ventas")} htmlFor="c-alert" hint={tr("Aparece en cotizaciones y pedidos de este cliente.")} className="sm:col-span-2 lg:col-span-4">
-          <Input id="c-alert" maxLength={500} {...t("sales_alert_note")} />
-        </Field>
-      </Section>
+          <Section title={tr("Instrucciones y notas")} cols="sm:grid-cols-2" className="max-lg:order-8">
+            <Field label={tr("Instrucciones especiales / de entrega")} htmlFor="c-del"><Textarea id="c-del" rows={3} maxLength={1000} {...t("delivery_instructions")} /></Field>
+            <Field label={tr("Notas generales")} htmlFor="c-notes"><Textarea id="c-notes" rows={3} maxLength={4000} {...t("notes")} /></Field>
+          </Section>
 
-      {/* Crédito */}
-      <Section title={tr("Crédito")} note={canCredit ? undefined : tr("Solo Crédito y cobranza cambia estos datos.")}>
-        <Field label={tr("Límite de crédito")} htmlFor="cr-lim"><Input id="cr-lim" type="number" min="0" step="0.01" disabled={!canCredit} {...cr("credit_limit")} /></Field>
-        <Field label={tr("Moneda del crédito")} htmlFor="cr-cur">
-          <Select id="cr-cur" disabled={!canCredit} {...cr("credit_currency")}><option value="MXN">{tr("MXN")}</option><option value="USD">{tr("USD")}</option><option value="EUR">{tr("EUR")}</option></Select>
-        </Field>
-        <Field label={tr("Días de crédito")} htmlFor="cr-days"><Input id="cr-days" type="number" min="0" max="365" disabled={!canCredit} {...cr("credit_days")} /></Field>
-        <Field label={tr("Días de gracia (candado de vencidos)")} htmlFor="cr-hold"><Input id="cr-hold" type="number" min="0" max="365" disabled={!canCredit} {...cr("hold_days")} /></Field>
-        <div className="flex flex-wrap gap-4 sm:col-span-2 lg:col-span-4">
-          <Checkbox label={tr("Crédito retenido")} disabled={!canCredit} checked={credit.credit_blocked} onChange={(e) => setCredit((x) => ({ ...x, credit_blocked: e.target.checked }))} />
-          <Checkbox label={tr("Exento del candado de crédito")} disabled={!canCredit} checked={credit.credit_lock_exempt} onChange={(e) => setCredit((x) => ({ ...x, credit_lock_exempt: e.target.checked }))} />
-        </div>
-        <Field label={tr("Nota de bloqueo de ventas")} htmlFor="cr-lock" hint={tr("Se muestra en rojo en cotizaciones y pedidos.")} className="sm:col-span-2"><Input id="cr-lock" maxLength={500} disabled={!canCredit} {...cr("sales_lock_note")} /></Field>
-        <Field label={tr("Notas de cobranza")} htmlFor="cr-col" className="sm:col-span-2"><Input id="cr-col" maxLength={1000} disabled={!canCredit} {...cr("collection_notes")} /></Field>
-      </Section>
+          <div className="space-y-3 max-lg:order-9">
+            <DuplicateHint rfc={v.rfc} email={v.email} phone={v.phone_e164 || v.mobile} excludeId={i?.id} />
+            {error && <Notice tone="danger" title={tr("No se pudo guardar")}>{error}</Notice>}
+          </div>
+        </DocColumn>
 
-      <Section title={tr("Instrucciones y notas")} cols="sm:grid-cols-2">
-        <Field label={tr("Instrucciones especiales / de entrega")} htmlFor="c-del"><Textarea id="c-del" rows={3} maxLength={1000} {...t("delivery_instructions")} /></Field>
-        <Field label={tr("Notas generales")} htmlFor="c-notes"><Textarea id="c-notes" rows={3} maxLength={4000} {...t("notes")} /></Field>
-      </Section>
+        <DocColumn sticky>
+          <section className={cn(CARD, "max-lg:order-2")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Antes de guardar")}</h2>
+            <ul className="space-y-2.5">
+              {checks.map((x) => (
+                <li key={x.label} className="flex gap-2.5 text-table">
+                  {x.ok ? (
+                    <svg aria-hidden viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                  ) : (
+                    <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded-full border-2 border-warning" />
+                  )}
+                  <span className="min-w-0">
+                    <span className={x.ok ? "text-(--ink)" : "font-medium text-(--ink)"}>{x.label}</span>
+                    <span className="sr-only">{x.ok ? tr("listo") : tr("pendiente")}</span>
+                    {x.hint && <span className="mt-0.5 block text-xs text-(--ink-muted)">{x.hint}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {!canCredit && (
+            <section className={cn(CARD, "max-lg:order-10")}>
+              <h2 className="mb-1 text-base font-medium text-(--ink)">{tr("Crédito")}</h2>
+              <p className="text-table text-(--ink-muted)">{tr("Límite, días y retenciones: solo Crédito y cobranza los cambia.")}</p>
+            </section>
+          )}
+        </DocColumn>
+      </DocColumns>
 
-      <DuplicateHint rfc={v.rfc} email={v.email} phone={v.phone_e164 || v.mobile} excludeId={i?.id} />
-      {error && <Alert tone="danger">{error}</Alert>}
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <BackButton fallback={scopeHref(i ? `/erp/lists/clientes/${i.id}` : "/erp/lists/clientes", pathname)}>{tr("Cancelar")}</BackButton>
-        <Button type="submit" disabled={pending}>{pending ? "Guardando…" : i ? tr("Guardar cambios") : tr("Dar de alta")}</Button>
-      </div>
+      <SaveBar changes={dirty} saving={pending} onSave={submit} onDiscard={discard} saveLabel={i ? tr("Guardar cambios") : tr("Dar de alta")} />
     </form>
   );
 }
 
-function Section({ title, children, cols = "sm:grid-cols-2 lg:grid-cols-4", action, note }: { title: string; children: React.ReactNode; cols?: string; action?: React.ReactNode; note?: string }) {
+function Section({ id, title, children, cols = "sm:grid-cols-2 lg:grid-cols-3", note, className }: { id?: string; title: string; children: React.ReactNode; cols?: string; note?: string; className?: string }) {
   return (
-    <section className="rounded-2xl border border-(--border-card) p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-(--ink)">{title}</h2>
-        {action}
+    <section id={id} className={cn(CARD, className)}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-medium text-(--ink)">{title}</h2>
         {note && <p className="text-xs text-(--ink-muted)">{note}</p>}
       </div>
-      <div className={`grid gap-3 ${cols}`}>{children}</div>
+      <div className={cn("grid gap-4", cols)}>{children}</div>
     </section>
   );
 }

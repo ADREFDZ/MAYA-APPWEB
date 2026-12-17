@@ -20,7 +20,7 @@ export default async function NuevoClientePage() {
   const opts = await loadCustomerFormOptions();
   return (
     <div className="space-y-5">
-      <PageHeader title={tr("Nuevo cliente")} />
+      <PageHeader title={tr("Nuevo cliente")} lead={tr("Solo el nombre es obligatorio; los datos fiscales hacen falta para facturar.")} />
       <CustomerForm
         initial={null}
         billing={null}

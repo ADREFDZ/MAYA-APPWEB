@@ -80,7 +80,7 @@ export function Notice({
   return (
     <div
       role={t.role}
-      className={cn("flex items-start gap-3 rounded-xl border border-(--border-card) bg-white px-4 py-3 shadow-xs", className)}
+      className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-(--border-card) bg-white px-4 py-3 shadow-xs", className)}
       style={{ animation: "maya-fade-up 200ms ease-out" }}
     >
       <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", t.icon)}>
@@ -88,7 +88,7 @@ export function Notice({
           {ICON[progress ? "progress" : tone]}
         </svg>
       </span>
-      <div className="min-w-0 flex-1 pt-0.5">
+      <div className="min-w-[12rem] flex-1 pt-0.5">
         <p className="text-sm font-medium text-(--ink)">{title}</p>
         {children && <div className="mt-0.5 text-table leading-relaxed text-(--ink-muted)">{children}</div>}
         {progress && (
@@ -100,7 +100,8 @@ export function Notice({
           </div>
         )}
       </div>
-      {action && <div className="flex shrink-0 items-center gap-2 self-center">{action}</div>}
+      {/* En celular el botón baja a su propia línea, alineado con el texto. */}
+      {action && <div className="flex shrink-0 items-center gap-2 self-center max-sm:w-full max-sm:pl-11">{action}</div>}
       {onDismiss && tone === "info" && (
         <button
           type="button"

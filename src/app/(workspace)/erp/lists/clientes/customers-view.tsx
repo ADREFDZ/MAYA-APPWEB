@@ -1,44 +1,80 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Badge, ButtonLink, Checkbox, EmptyRow, Input, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Avatar,
+  Badge,
+  Button,
+  ButtonLink,
+  DataTable,
+  Drawer,
+  EmptyState,
+  FilterSelect,
+  MenuItem,
+  MoreMenu,
+  PageHeader,
+  SearchInput,
+  ViewTabs,
+  cn,
+  filterPillClasses,
+  useListView,
+  type DataColumn,
+  type FacetOption,
+  type ListView,
+} from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { CUSTOMER_LIST_SELECT, PRICE_LEVELS, customerName, formatAddress, missingFiscal, pickAddress, type CustomerListRow } from "./shared";
+import { CUSTOMER_LIST_SELECT, customerName, missingFiscal, pickAddress, type CustomerListRow } from "./shared";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** 50 por página, como Productos y SPS. */
+const PAGE = 50;
+const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+type View = "activos" | "mios" | "inactivos";
+type Missing = "" | "fiscales" | "contacto" | "direccion";
+type Filters = { type: string; seller: string; branch: string; missing: Missing };
+const NO_FILTERS: Filters = { type: "", seller: "", branch: "", missing: "" };
 
-/** Lista de clientes como «Customers» de SPS: filtros arriba, barra A–Z y las mismas columnas. */
+const activeContact = (r: CustomerListRow) => (r.contacts ?? []).find((c) => c.is_primary && c.is_active) ?? (r.contacts ?? []).find((c) => c.is_active);
+const mainAddress = (r: CustomerListRow) => pickAddress(r.addresses, "fiscal") ?? pickAddress(r.addresses, "entrega");
+const cityOf = (r: CustomerListRow) => {
+  const a = mainAddress(r);
+  return a ? [a.city, a.state].filter(Boolean).join(", ") : "";
+};
+
+/**
+ * Clientes con el molde «Lista» (ADR-105): pestañas Activos / Míos / Inactivos, buscador (nombre, número, contacto,
+ * RFC, teléfono, correo o dirección), filtros en píldora y 6 columnas; en celular, tarjetas. Tiempo real fila por fila.
+ */
 export function CustomersView({
   initialRows,
-  types,
-  branches,
   people,
   terms,
   userId,
   topic,
   canCreate,
-  initialFiscal = false,
+  initialMissing = "",
+  loadError,
 }: {
   initialRows: CustomerListRow[];
-  types: { id: string; name: string }[];
-  branches: { id: string; code: string }[];
   people: Record<string, string>;
   terms: Record<string, string>;
   userId: string;
   topic: string;
   canCreate: boolean;
-  /** Solo los que no tienen datos para facturar (llega del Resumen de Catálogos). */
-  initialFiscal?: boolean;
+  /** Llega del Resumen de Catálogos (?falta=fiscales). */
+  initialMissing?: Missing;
+  loadError?: boolean;
 }) {
   const tr = useTr(ERP_LISTS);
   const [rows, setRows] = useState(initialRows);
-  const [f, setF] = useState({ name: "", type: "", address: "", phone: "", branch: "", status: "activos", letter: "", fiscal: initialFiscal });
-  const [flash, setFlash] = useState<Set<string>>(new Set());
-  const set = (k: Exclude<keyof typeof f, "fiscal">) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<Filters>({ ...NO_FILTERS, missing: initialMissing });
+  const [page, setPage] = useState(0);
+  const [panel, setPanel] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   // Tiempo real fila por fila (ADR-026).
   useRealtime<Record<string, unknown>>(
@@ -46,9 +82,9 @@ export function CustomersView({
     async ({ record }) => {
       if (!record?.id) return;
       const { data } = await realtimeClient().from("accounts").select(CUSTOMER_LIST_SELECT).eq("id", record.id as string).maybeSingle();
-      if (!data) return;
+      if (!data) return void setRows((l) => l.filter((r) => r.id !== record.id));
       const row = data as unknown as CustomerListRow;
-      if (!row.is_customer) return;
+      if (!row.is_customer) return void setRows((l) => l.filter((r) => r.id !== row.id));
       setRows((list) => {
         const i = list.findIndex((r) => r.id === row.id);
         if (i < 0) return [...list, row].sort((a, b) => a.legal_name.localeCompare(b.legal_name, "es"));
@@ -56,7 +92,7 @@ export function CustomersView({
         next[i] = row;
         return next;
       });
-      setFlash((s) => new Set(s).add(row.id));
+      setFlash(row.id);
     },
     {
       onResync: async () => {
@@ -66,117 +102,191 @@ export function CustomersView({
     },
   );
 
+  const mine = (r: CustomerListRow) => r.owner_id === userId || r.secondary_owner_id === userId;
+  const views: ListView<View, CustomerListRow>[] = [
+    { value: "activos", label: tr("Activos"), test: (r) => r.is_active },
+    { value: "mios", label: tr("Míos"), params: { vista: "mios" }, test: (r) => r.is_active && mine(r) },
+    { value: "inactivos", label: tr("Inactivos"), params: { vista: "inactivos" }, test: (r) => !r.is_active },
+  ];
+  const { view, setView, counts, inView } = useListView(views, "activos", rows);
+
+  const seller = (r: CustomerListRow) => (r.owner_id ? (r.owner_id === userId ? tr("Tú") : (people[r.owner_id] ?? null)) : null);
+  const facet = (r: CustomerListRow, k: Exclude<keyof Filters, "missing">) => (k === "type" ? r.account_types?.name : k === "seller" ? seller(r) : r.branches?.code) ?? null;
+  const lacks = (r: CustomerListRow, m: Exclude<Missing, "">) => (m === "fiscales" ? missingFiscal(r) : m === "contacto" ? !activeContact(r) && !r.phone_e164 && !r.mobile && !r.email : !mainAddress(r));
+
   const visible = useMemo(() => {
-    const qn = norm(f.name), qa = norm(f.address), qp = norm(f.phone).replace(/\s/g, "");
+    const q = norm(query.trim());
+    const qd = q.replace(/\D/g, "");
     return rows.filter((r) => {
-      if (f.status === "activos" && !r.is_active) return false;
-      if (f.status === "inactivos" && r.is_active) return false;
-      if (f.type && r.account_type_id !== f.type) return false;
-      if (f.branch && r.branch_id !== f.branch) return false;
-      if (f.fiscal && !missingFiscal(r)) return false;
-      if (f.letter && !norm(customerName(r)).startsWith(f.letter.toLowerCase())) return false;
-      if (qn) {
-        const contact = (r.contacts ?? []).map((c) => `${c.first_name} ${c.last_name ?? ""}`).join(" ");
-        if (![r.legal_name, r.trade_name, r.code, String(r.customer_number ?? ""), contact].some((v) => norm(v).includes(qn))) return false;
-      }
-      if (qa && !(r.addresses ?? []).some((a) => norm(formatAddress(a).join(" ")).includes(qa))) return false;
-      if (qp && ![r.phone_e164, r.mobile, r.email].some((v) => norm(v).replace(/\s/g, "").includes(qp))) return false;
-      return true;
+      if (!inView(r)) return false;
+      for (const k of ["type", "seller", "branch"] as const) if (filters[k] && facet(r, k) !== filters[k]) return false;
+      if (filters.missing && !lacks(r, filters.missing)) return false;
+      if (!q) return true;
+      const contacts = (r.contacts ?? []).map((c) => `${c.first_name} ${c.last_name ?? ""}`).join(" ");
+      const addr = (r.addresses ?? []).map((a) => [a.street, a.neighborhood, a.city, a.state, a.postal_code].join(" ")).join(" ");
+      if ([r.legal_name, r.trade_name, r.code, String(r.customer_number ?? ""), r.rfc, r.email, contacts, addr].some((v) => norm(v).includes(q))) return true;
+      return qd.length >= 4 && [r.phone_e164, r.mobile].some((v) => (v ?? "").replace(/\D/g, "").includes(qd));
     });
-  }, [rows, f]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- facet/lacks dependen de people y userId, que no cambian
+  }, [rows, inView, filters, query]);
+  useEffect(() => setPage(0), [query, filters, view]);
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE));
+  const current = Math.min(page, pages - 1);
+  const shown = visible.slice(current * PAGE, current * PAGE + PAGE);
+  const goPage = (n: number) => { setPage(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+
+  const options = (k: Exclude<keyof Filters, "missing">): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = facet(r, k);
+      if (inView(r) && v) m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es")).map(([v, n]) => ({ value: v, label: v, count: n }));
+  };
+  const missingOptions: FacetOption[] = (["fiscales", "contacto", "direccion"] as const).map((m) => ({
+    value: m,
+    label: m === "fiscales" ? tr("Datos fiscales") : m === "contacto" ? tr("Contacto") : tr("Dirección"),
+    count: rows.filter((r) => inView(r) && lacks(r, m)).length,
+  }));
+  const setFilter = <K extends keyof Filters>(k: K, v: Filters[K]) => setFilters((f) => ({ ...f, [k]: v }));
+  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const anyFilter = !!(query.trim() || activeFilters);
+  const clearAll = () => { setQuery(""); setFilters(NO_FILTERS); };
+
+  const alerts = (r: CustomerListRow) => (
+    <>
+      {r.sales_lock_note && <Badge tone="danger">{tr("Ventas bloqueadas")}</Badge>}
+      {r.credit_blocked && <Badge tone="danger">{tr("Crédito retenido")}</Badge>}
+      {missingFiscal(r) && <Badge tone="warning">{tr("Sin datos fiscales")}</Badge>}
+    </>
+  );
+  const hasAlerts = (r: CustomerListRow) => !!(r.sales_lock_note || r.credit_blocked || missingFiscal(r));
+  const conditions = (r: CustomerListRow) => `${r.payment_terms_code ? (terms[r.payment_terms_code] ?? r.payment_terms_code) : tr("Sin condiciones")} · ${r.preferred_currency}`;
+
+  const columns: DataColumn<CustomerListRow>[] = [
+    {
+      key: "cliente",
+      header: tr("Cliente"),
+      card: "title",
+      className: "min-w-64",
+      cell: (r) => {
+        const c = activeContact(r);
+        return (
+          <span className="flex min-w-0 items-center gap-3">
+            <Avatar name={customerName(r)} size={36} className="max-md:hidden" />
+            <span className="block min-w-0">
+              <span className="block font-medium text-(--ink)">{customerName(r)}</span>
+              <span className="block text-xs text-(--ink-muted) max-md:hidden">
+                {r.customer_number != null && <span className="font-mono">{r.customer_number} · </span>}
+                {c ? [c.first_name, c.last_name].filter(Boolean).join(" ") : tr("Sin contacto")}
+              </span>
+            </span>
+          </span>
+        );
+      },
+    },
+    { key: "m-tipo", header: "", className: "hidden", card: "sub", cell: (r) => [r.account_types?.name, seller(r)].filter(Boolean).join(" · ") || tr("Sin tipo") },
+    { key: "m-cond", header: "", className: "hidden", card: "sub", cell: (r) => [conditions(r), cityOf(r)].filter(Boolean).join(" · ") },
+    { key: "tipo", header: tr("Tipo"), className: "text-(--ink-muted)", cell: (r) => r.account_types?.name ?? "—" },
+    { key: "vendedor", header: tr("Vendedor"), className: "whitespace-nowrap", cell: (r) => seller(r) ?? <span className="text-(--ink-muted)">{tr("Sin vendedor")}</span> },
+    { key: "condiciones", header: tr("Condiciones"), className: "min-w-40", cell: conditions },
+    { key: "ciudad", header: tr("Ciudad"), className: "min-w-36 text-(--ink-muted)", cell: (r) => cityOf(r) || "—" },
+    {
+      key: "avisos",
+      header: tr("Avisos"),
+      card: "status",
+      cell: (r) => (hasAlerts(r) ? <span className="flex flex-wrap gap-1 whitespace-nowrap">{alerts(r)}</span> : <span className="text-(--ink-muted) max-md:hidden">—</span>),
+    },
+  ];
+
+  const exportCsv = () => {
+    const head = [tr("Número"), tr("Cliente"), tr("Razón social"), "RFC", tr("Tipo"), tr("Vendedor"), tr("Condiciones"), tr("Ciudad"), tr("Teléfono"), tr("Correo"), tr("Estado")];
+    const body = visible.map((r) => [r.customer_number ?? "", customerName(r), r.legal_name, r.rfc ?? "", r.account_types?.name ?? "", seller(r) ?? "", conditions(r), cityOf(r), r.phone_e164 ?? r.mobile ?? "", r.email ?? "", r.is_active ? tr("Activo") : tr("Inactivo")]);
+    const csv = [head, ...body].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `clientes-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const filterSelects = (
+    <>
+      <FilterSelect label={tr("Tipo")} value={filters.type} options={options("type")} onChange={(v) => setFilter("type", v)} />
+      <FilterSelect label={tr("Vendedor")} value={filters.seller} options={options("seller")} onChange={(v) => setFilter("seller", v)} />
+      <FilterSelect label={tr("Ubicación")} value={filters.branch} options={options("branch")} onChange={(v) => setFilter("branch", v)} />
+      <FilterSelect label={tr("Le falta")} value={filters.missing} options={missingOptions} onChange={(v) => setFilter("missing", v as Missing)} />
+    </>
+  );
 
   return (
-    <div className="space-y-4">
-      {/* Filtros como SPS */}
-      <section className="grid gap-3 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_0.8fr_0.8fr_auto]">
-        <Input aria-label={tr("Nombre, código o contacto")} placeholder={tr("Nombre / DBA / número / contacto")} value={f.name} onChange={set("name")} />
-        <Select aria-label={tr("Tipo de cliente")} value={f.type} onChange={set("type")}>
-          <option value="">{tr("Tipo de cliente")}</option>
-          {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </Select>
-        <Input aria-label={tr("Dirección")} placeholder={tr("Dirección o ciudad")} value={f.address} onChange={set("address")} />
-        <Input aria-label={tr("Teléfono o correo")} placeholder={tr("Teléfono / correo")} value={f.phone} onChange={set("phone")} />
-        <Select aria-label={tr("Ubicación")} value={f.branch} onChange={set("branch")}>
-          <option value="">{tr("Ubicación")}</option>
-          {branches.map((b) => <option key={b.id} value={b.id}>{b.code}</option>)}
-        </Select>
-        <Select aria-label={tr("Estado")} value={f.status} onChange={set("status")}>
-          <option value="activos">{tr("Activos")}</option>
-          <option value="inactivos">{tr("Inactivos")}</option>
-          <option value="todos">{tr("Todos")}</option>
-        </Select>
-        {canCreate && <ButtonLink href="/erp/lists/clientes/nueva" variant="primary">{tr("+ Nuevo cliente")}</ButtonLink>}
-      </section>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Clientes")}
+        count={counts[view]}
+        lead={tr("Cada cuenta con su vendedor, sus condiciones y lo que le falta para facturar.")}
+        actions={
+          <>
+            <MoreMenu label={tr("Más acciones de clientes")}>
+              {(close) => (
+                <>
+                  <div className="sm:hidden"><MenuItem onClick={() => { close(); exportCsv(); }} disabled={!visible.length}>{tr("Exportar a Excel")}</MenuItem></div>
+                  <MenuItem onClick={() => { close(); window.print(); }}>{tr("Imprimir la lista")}</MenuItem>
+                </>
+              )}
+            </MoreMenu>
+            <Button variant="secondary" className="max-sm:hidden" onClick={exportCsv} disabled={!visible.length}>{tr("Exportar a Excel")}</Button>
+            {canCreate && <ButtonLink href="/erp/lists/clientes/nueva"><Icon name="plus" className="size-4" />{tr("Nuevo cliente")}</ButtonLink>}
+          </>
+        }
+      />
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar los clientes.")} description={tr("Si acabas de actualizar el sistema, revisa que se hayan corrido las migraciones.")} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-0.5" role="group" aria-label={tr("Inicial")}>
-          {LETTERS.map((l) => (
-            <button key={l} type="button" onClick={() => setF((x) => ({ ...x, letter: x.letter === l ? "" : l }))} className={cn("size-7 rounded-md text-xs", f.letter === l ? "bg-(--ink) text-white" : "text-(--ink-muted) hover:bg-(--surface-subtle)")}>
-              {l}
-            </button>
-          ))}
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de clientes")} className="print:hidden" />
+
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="min-w-0 flex-1 sm:w-80 sm:flex-none">
+          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Nombre, contacto, RFC o teléfono…")} aria-label={tr("Buscar clientes")} />
         </div>
-        <div className="flex items-center gap-4">
-          <Checkbox label={tr("Sin datos fiscales")} checked={f.fiscal} onChange={(e) => setF((x) => ({ ...x, fiscal: e.target.checked }))} />
-          <p className="text-sm text-(--ink-muted)">Clientes: {visible.length} de {rows.length}</p>
-        </div>
+        <div className="hidden sm:contents">{filterSelects}</div>
+        <button type="button" className={cn(filterPillClasses(activeFilters > 0), "sm:hidden")} onClick={() => setPanel(true)} aria-haspopup="dialog">
+          <Icon name="filter" className="size-3.5" />
+          {activeFilters ? tr("Filtros · {n}", { n: activeFilters }) : tr("Filtros")}
+        </button>
+        {anyFilter && <Button variant="ghost" size="sm" className="max-sm:hidden" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
       </div>
 
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Nombre")}</TH>
-            <TH>{tr("Tipo")}</TH>
-            <TH>{tr("Dirección")}</TH>
-            <TH>{tr("Teléfonos")}</TH>
-            <TH>{tr("Ubicación")}</TH>
-            <TH>{tr("Vendedor")}</TH>
-            <TH>{tr("Nivel de precio")}</TH>
-            <TH>{tr("Condiciones / IVA")}</TH>
-            <TH>{tr("Referido por")}</TH>
-            <TH>{tr("Estado")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.map((r) => {
-            const addr = formatAddress(pickAddress(r.addresses, "fiscal") ?? pickAddress(r.addresses, "entrega"));
-            const contact = (r.contacts ?? []).find((c) => c.is_primary && c.is_active) ?? (r.contacts ?? []).find((c) => c.is_active);
-            return (
-              <TR key={r.id} className={cn("align-top", flash.has(r.id) && "maya-row-flash")} onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}>
-                <TD className="max-w-64 text-xs">
-                  <Link href={`/erp/lists/clientes/${r.id}`} className="font-semibold text-(--ink) hover:underline">
-                    {customerName(r)}{r.customer_number ? ` (${r.customer_number})` : ""}
-                  </Link>
-                  {r.trade_name && r.trade_name !== r.legal_name && <span className="block text-(--ink-muted)">Razón social: {r.legal_name}</span>}
-                  {contact && <span className="block text-(--ink-muted)">Contacto: {[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</span>}
-                  {r.sales_lock_note && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-xs">{tr("Ventas bloqueadas")}</Badge>}
-                  {r.credit_blocked && <Badge tone="danger" className="mt-1 px-1.5 py-0 text-xs">{tr("Crédito retenido")}</Badge>}
-                </TD>
-                <TD className="text-xs">{r.account_types?.name ?? ""}</TD>
-                <TD className="max-w-56 text-xs">{addr.map((l) => <span key={l} className="block">{l}</span>)}</TD>
-                <TD className="text-xs">
-                  {r.phone_e164 && <span className="block">T: {r.phone_e164}</span>}
-                  {r.mobile && <span className="block">C: {r.mobile}</span>}
-                  {r.email && <span className="block truncate text-(--ink-muted)">{r.email}</span>}
-                </TD>
-                <TD className="text-xs">{r.branches?.code ?? ""}</TD>
-                <TD className="text-xs">
-                  <span className="block">{r.owner_id ? (r.owner_id === userId ? tr("Tú") : (people[r.owner_id] ?? "—")) : "—"}</span>
-                  {r.secondary_owner_id && <span className="block text-(--ink-muted)">{people[r.secondary_owner_id] ?? "—"}</span>}
-                </TD>
-                <TD className="text-xs">{PRICE_LEVELS[r.price_level] ?? r.price_level}</TD>
-                <TD className="text-xs">
-                  <span className="block">{r.payment_terms_code ? (terms[r.payment_terms_code] ?? r.payment_terms_code) : "—"}</span>
-                  <span className="block text-(--ink-muted)">{r.tax_code ?? "IVA16"} · {r.preferred_currency}</span>
-                </TD>
-                <TD className="text-xs">{r.referred_by ?? ""}</TD>
-                <TD><Badge tone={r.is_active ? "ok" : "neutral"}>{r.is_active ? "Activo" : "Inactivo"}</Badge></TD>
-              </TR>
-            );
-          })}
-          {!visible.length && <EmptyRow colSpan={10}>{rows.length ? tr("Nada coincide con los filtros.") : tr("Aún no hay clientes.")}</EmptyRow>}
-        </tbody>
-      </Table>
+      <DataTable
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        href={(r) => `/erp/lists/clientes/${r.id}`}
+        rowClassName={(r) => cn(flash === r.id && "maya-row-flash", !r.is_active && "opacity-60")}
+        empty={
+          rows.length ? (
+            <EmptyState variant="search" compact title={tr("Ningún cliente coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay clientes")} description={canCreate ? tr("Da de alta el primero con «Nuevo cliente».") : undefined} />
+          )
+        }
+        footer={
+          <span className="flex flex-wrap items-center gap-3 print:hidden">
+            <span className="tabular-nums">{tr("{from} – {to} de {n}", { from: current * PAGE + 1, to: Math.min((current + 1) * PAGE, visible.length), n: visible.length })}</span>
+            {pages > 1 && (
+              <span className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => goPage(current - 1)}>{tr("Anterior")}</Button>
+                <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => goPage(current + 1)}>{tr("Siguiente")}</Button>
+              </span>
+            )}
+          </span>
+        }
+      />
+
+      <Drawer open={panel} onClose={() => setPanel(false)} label={tr("Filtros")} title={tr("Filtros")} width="max-w-md"
+        footer={<div className="flex justify-between gap-2"><Button variant="ghost" onClick={clearAll}>{tr("Limpiar filtros")}</Button><Button onClick={() => setPanel(false)}>{tr("Ver {n} clientes", { n: visible.length })}</Button></div>}>
+        <div className="flex flex-wrap gap-2">{filterSelects}</div>
+      </Drawer>
     </div>
   );
 }

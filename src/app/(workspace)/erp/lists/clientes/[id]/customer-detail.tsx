@@ -2,18 +2,43 @@
 
 import { DuplicateHint } from "@/components/crm/duplicate-hint";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Field, Input, cn, useToast } from "@/components/ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  ButtonLink,
+  DocColumn,
+  DocColumns,
+  DocField,
+  DocSub,
+  Drawer,
+  EmptyLine,
+  Field,
+  Input,
+  MenuItem,
+  MoreMenu,
+  Notice,
+  NoticeStack,
+  PageHeader,
+  SegmentedControl,
+  Timeline,
+  Totals,
+  cn,
+  useConfirm,
+  useToast,
+  type TotalRow,
+} from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
-import { BackLink } from "@/components/layout/back-link";
-import { formatDims, formatQty } from "@/lib/erp/inventory";
+import { scopeHref } from "@/lib/space-routes";
+import { formatDims, formatQty, UNIT_SHORT } from "@/lib/erp/inventory";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "../../../sales/shared";
 import { FULFILLMENT_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PROJECT_TYPE_LABEL, SEGMENT_LABEL, orderBalance, type OrderRow } from "../../../sales/orders-shared";
 import { addContact, addCustomerNote } from "../actions";
-import { AccountActions } from "@/components/crm/account-actions";
+import { deleteAccount, setAccountActive } from "@/app/(workspace)/crm/account-actions";
 import { ContactEditButton } from "@/components/crm/contact-edit";
-import { DOC_DELIVERY_LABEL, PRICE_LEVELS, formatAddress, pickAddress, type Address, type CustomerRow } from "../shared";
+import { DOC_DELIVERY_LABEL, PRICE_LEVELS, formatAddress, missingFiscal, pickAddress, type Address, type CustomerRow } from "../shared";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
@@ -27,13 +52,38 @@ export type DealRow = { id: string; code: string; name: string; stage: string; v
 export type SpecialPrice = { id: string; currency_code: string; unit_code: string; price: number; valid_from: string; valid_to: string | null; products: { sku: string; name: string } | null };
 export type AllocatedRow = { id: string; order_id: string; folio: string; serial: string; product_name: string; sku: string; length_cm: number | null; width_cm: number | null; qty_on_hand: number; unit_code: string; location_code: string | null };
 
-const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const noteFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
-const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
+const dateFmt = dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const monthFmt = dateFormat({ month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const noteFmt = dateFormat({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+const asDate = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d);
+const fmtDate = (d: string) => dateFmt.format(asDate(d)).replace(".", "");
 const STAGE: Record<string, string> = { cotizacion_solicitada: "Cot. solicitada", cotizacion_enviada: "Cot. enviada", en_negociacion: "En negociación", en_pausa: "En pausa", ganada: "Ganado", perdida: "Perdido" };
+const STAGE_TONE: Record<string, "info" | "warning" | "ok" | "neutral" | "danger"> = { cotizacion_solicitada: "neutral", cotizacion_enviada: "info", en_negociacion: "warning", en_pausa: "neutral", ganada: "ok", perdida: "danger" };
+/** Tarjeta del documento (mismo molde que el pedido y la ficha del producto). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
+const LINK = "font-medium text-(--ink) hover:underline";
 
-type Tab = "contactos" | "precios" | "asignado" | "oportunidades" | "cotizaciones" | "pedidos";
+type Move = "oportunidades" | "cotizaciones" | "pedidos" | "asignado" | "precios";
 
+/** Un renglón de «Movimiento del cliente»: qué es, cuánto y su estado. */
+function MoveRow({ href, title, sub, right, badge }: { href?: string; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; badge?: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-table">{href ? <Link href={href} className={LINK}>{title}</Link> : <span className="font-medium text-(--ink)">{title}</span>}</p>
+        {sub && <p className="mt-0.5 text-xs text-(--ink-muted)">{sub}</p>}
+      </div>
+      {right && <span className="shrink-0 text-table tabular-nums text-(--ink)">{right}</span>}
+      {badge}
+    </li>
+  );
+}
+
+/**
+ * Ficha del cliente con el molde de documento (ADR-105): un aviso a la vez; a la izquierda datos con direcciones,
+ * contactos, el movimiento del cliente y notas internas; a la derecha, fijos, saldo, crédito (con permiso) y
+ * documentos. Reemplaza la cabecera, los bloques y las pestañas copiadas de SPS.
+ */
 export function CustomerDetail({
   customer: c,
   addresses,
@@ -47,6 +97,7 @@ export function CustomerDetail({
   allocated,
   people,
   terms,
+  taxes,
   parent,
   userId,
   accountsTopic,
@@ -68,6 +119,8 @@ export function CustomerDetail({
   allocated: AllocatedRow[];
   people: Record<string, string>;
   terms: Record<string, string>;
+  /** Nombre de cada clave de IVA (IVA16 → «IVA 16%»). */
+  taxes: Record<string, string>;
   parent: { id: string; name: string } | null;
   userId: string;
   accountsTopic: string;
@@ -80,18 +133,23 @@ export function CustomerDetail({
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
+  const confirm = useConfirm();
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, start] = useTransition();
-  const [tab, setTab] = useState<Tab>("contactos");
+  const [move, setMove] = useState<Move>("oportunidades");
   const [note, setNote] = useState("");
+  const [adding, setAdding] = useState(false);
   const [stale, setStale] = useState(false);
   const own = useRef(0);
-  const name = (id: string | null) => (!id ? "—" : id === userId ? tr("Tú") : (people[id] ?? "—"));
+  const name = (id: string | null) => (!id ? null : id === userId ? tr("Tú") : (people[id] ?? null));
+  const display = c.trade_name || c.legal_name;
   const bill = pickAddress(addresses, "fiscal");
   const ship = pickAddress(addresses, "entrega");
-  const primary = contacts.find((x) => x.is_primary) ?? contacts[0];
   const openOrders = orders.filter((o) => ["por_confirmar", "confirmado"].includes(o.status));
   const lastOrder = balances.map((b) => b.last_order_at).filter(Boolean).sort().at(-1) ?? null;
+  const editHref = scopeHref(`/erp/lists/clientes/${c.id}/editar`, pathname);
+  const noFiscal = missingFiscal(c);
 
   // Tiempo real: cambios de la cuenta y notas nuevas de esta ficha.
   useRealtime<Record<string, unknown>>(
@@ -114,266 +172,307 @@ export function CustomerDetail({
       router.refresh();
     });
 
-  const tabs: [Tab, string, number][] = [
-    ["contactos", "Contactos", contacts.length],
-    ["precios", "Precios especiales", special.length],
-    ["asignado", "Asignado", allocated.length],
-    ["oportunidades", "Oportunidades", deals.length],
-    ["cotizaciones", "Cotizaciones", quotes.length],
-    ["pedidos", "Pedidos abiertos", openOrders.length],
+  const archive = async () => {
+    const ok = await confirm(
+      c.is_active
+        ? { title: tr("¿Archivar a {name}?", { name: display }), body: tr("Deja de aparecer en los buscadores. Conserva todo su historial y se puede reactivar."), confirmLabel: tr("Archivar"), tone: "warning" }
+        : { title: tr("¿Reactivar a {name}?", { name: display }), body: tr("Vuelve a aparecer en los buscadores."), confirmLabel: tr("Reactivar"), tone: "neutral" },
+    );
+    if (ok) run(() => setAccountActive(c.id, !c.is_active), c.is_active ? tr("Cliente archivado") : tr("Cliente reactivado"));
+  };
+  const remove = async () => {
+    const ok = await confirm({ title: tr("¿Eliminar a {name}?", { name: display }), body: tr("Solo se puede si no tiene cotizaciones, pedidos ni movimientos. No se puede deshacer."), confirmLabel: tr("Eliminar cliente"), tone: "danger" });
+    if (!ok) return;
+    start(async () => {
+      const r = await deleteAccount(c.id);
+      if (!r.ok) return void toast.error(r.error);
+      toast.ok(tr("Cliente eliminado"));
+      router.push(scopeHref("/erp/lists/clientes", pathname));
+    });
+  };
+
+  const lead = [c.account_types?.name, c.trade_name && c.trade_name !== c.legal_name ? tr("Razón social: {name}", { name: c.legal_name }) : null, c.customer_since ? tr("cliente desde {date}", { date: monthFmt.format(asDate(c.customer_since)).replace(".", "") }) : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  const moves: { value: Move; label: string; count: number }[] = [
+    { value: "oportunidades", label: tr("Oportunidades"), count: deals.length },
+    { value: "cotizaciones", label: tr("Cotizaciones"), count: quotes.length },
+    { value: "pedidos", label: tr("Pedidos abiertos"), count: openOrders.length },
+    { value: "asignado", label: tr("Placas asignadas"), count: allocated.length },
+    { value: "precios", label: tr("Precios especiales"), count: special.length },
   ];
+
+  const balanceRows: TotalRow[] = balances.flatMap((b) => [
+    { key: `o${b.currency_code}`, label: tr("Pedidos abiertos ({n})", { n: b.open_orders }), value: money(b.open_orders_total, b.currency_code) },
+    { key: `d${b.currency_code}`, label: tr("Anticipos"), value: money(b.deposits, b.currency_code), kind: "ok" as const },
+    { key: `s${b.currency_code}`, label: balances.length > 1 ? tr("Saldo de pedidos {cur}", { cur: b.currency_code }) : tr("Saldo de pedidos"), value: money(b.open_balance, b.currency_code), kind: "total" as const },
+  ]);
+  const single = balances.length === 1 ? balances[0] : null;
+  const paidPct = single && single.open_orders_total > 0 ? ((single.open_orders_total - single.open_balance) / single.open_orders_total) * 100 : null;
 
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/lists/clientes" fallbackLabel="Clientes" />
+      <PageHeader
+        title={<>{display}{c.customer_number != null && <span className="ml-2 align-baseline text-base font-normal tabular-nums text-(--ink-muted)">{c.customer_number}</span>}</>}
+        status={!c.is_active ? <Badge tone="neutral">{tr("Archivado")}</Badge> : undefined}
+        lead={lead || undefined}
+        actions={
+          <>
+            {(canArchive || canDelete) && (
+              <MoreMenu label={tr("Más acciones del cliente")}>
+                {(close) => (
+                  <>
+                    <MenuItem onClick={() => { close(); router.push("/erp/lists/productos/precios-cliente"); }}>{tr("Precios por cliente")}</MenuItem>
+                    {canArchive && <MenuItem onClick={() => { close(); void archive(); }}>{c.is_active ? tr("Archivar") : tr("Reactivar")}</MenuItem>}
+                    {canDelete && <MenuItem onClick={() => { close(); void remove(); }}>{tr("Eliminar cliente")}</MenuItem>}
+                  </>
+                )}
+              </MoreMenu>
+            )}
+            {canEdit && <ButtonLink href={editHref}>{tr("Editar")}</ButtonLink>}
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-(--ink-muted)">{tr("Ficha del cliente")}</p>
-        <div className="flex flex-wrap gap-2">
-          {!c.is_active && <Badge tone="warning">{tr("Archivado")}</Badge>}
-          {/* Editar, eliminar (solo sin historia) y archivar (solo gerencia/admin) — ADR-059 */}
-          <AccountActions accountId={c.id} name={c.trade_name || c.legal_name} isActive={c.is_active} canEdit={canEdit} canDelete={canDelete} canArchive={canArchive} />
-        </div>
-      </div>
+      <NoticeStack max={1}>
+        {c.sales_lock_note && <Notice tone="danger" title={tr("Ventas bloqueadas")}>{c.sales_lock_note}</Notice>}
+        {c.credit_blocked && <Notice tone="danger" title={tr("Crédito retenido")}>{tr("Revisa con Crédito y cobranza antes de venderle a crédito.")}</Notice>}
+        {stale && <Notice tone="info" title={tr("Otra persona actualizó este cliente")} onDismiss={() => setStale(false)}>{tr("Ya ves la versión más reciente.")}</Notice>}
+        {c.sales_alert_note && <Notice tone="warning" title={tr("Nota para ventas")}>{c.sales_alert_note}</Notice>}
+        {noFiscal && (
+          <Notice tone="warning" title={tr("Faltan datos para facturar")} action={canEdit ? <ButtonLink href={`${editHref}#facturacion`} variant="secondary" size="sm">{tr("Completar datos fiscales")}</ButtonLink> : undefined}>
+            {tr("Sin RFC, régimen fiscal y código postal fiscal no se puede timbrar la factura de sus pedidos.")}
+          </Notice>
+        )}
+        {!c.is_active && <Notice tone="info" title={tr("Cliente archivado")}>{tr("No aparece en los buscadores; su historial se conserva.")}</Notice>}
+      </NoticeStack>
 
-      {stale && <Alert tone="info">{tr("Otra persona actualizó este cliente; ya ves la versión más reciente.")}</Alert>}
-      {c.sales_lock_note && <Alert tone="danger">Ventas bloqueadas: {c.sales_lock_note}</Alert>}
-      {c.credit_blocked && <Alert tone="danger">{tr("Crédito retenido. Revisa con Crédito y cobranza antes de vender a crédito.")}</Alert>}
-      {c.sales_alert_note && <Alert tone="warning">{c.sales_alert_note}</Alert>}
-      {!c.is_active && <Alert tone="info">{tr("Cliente inactivo.")}</Alert>}
-
-      <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
-        <div className="space-y-5">
-          {/* Cabecera como SPS */}
-          <section className="rounded-2xl border border-(--border-card) p-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-(--ink)">
-              {c.trade_name || c.legal_name}
-              {c.customer_number && <span className="ml-2 font-mono text-lg text-(--ink-muted)">({c.customer_number})</span>}
-            </h1>
-            {c.trade_name && c.trade_name !== c.legal_name && <p className="text-xs text-(--ink-muted)">NOMBRE IMPRESO: {c.legal_name}</p>}
-            {parent && <p className="text-xs text-(--ink-muted)">{tr("Cliente padre:")} <Link href={`/erp/lists/clientes/${parent.id}`} className="underline">{parent.name}</Link></p>}
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-              <Fact label={tr("Nivel de precio")} value={PRICE_LEVELS[c.price_level] ?? c.price_level} />
-              <Fact label={tr("Ubicación")} value={c.branches?.code ?? "—"} />
-              <Fact label={tr("Tipo")} value={c.account_types?.name ?? "—"} />
-              <Fact label={tr("Días de gracia")} value={String(c.hold_days)} />
-              <Fact label={tr("Condiciones de pago")} value={c.payment_terms_code ? (terms[c.payment_terms_code] ?? c.payment_terms_code) : "—"} />
-              <Fact label={tr("IVA")} value={c.tax_exempt ? "Exento" : (c.tax_code ?? "IVA16")} />
+      <DocColumns>
+        <DocColumn>
+          {/* Datos del cliente */}
+          <section className={cn(CARD, "p-5 max-lg:order-1")}>
+            <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Datos del cliente")}</h2>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @container sm:grid-cols-3">
+              <DocField label={tr("Vendedor")}>
+                {name(c.owner_id) ?? <span className="font-normal text-(--ink-muted)">{tr("Sin vendedor")}</span>}
+                <DocSub>{[name(c.secondary_owner_id) && tr("Apoyo: {name}", { name: name(c.secondary_owner_id)! }), name(c.project_manager_id) && tr("PM: {name}", { name: name(c.project_manager_id)! })].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
+              <DocField label={tr("Condiciones de pago")}>
+                {c.payment_terms_code ? (terms[c.payment_terms_code] ?? c.payment_terms_code) : <span className="font-normal text-(--ink-muted)">—</span>}
+                <DocSub>{[c.preferred_currency, c.tax_exempt ? tr("Exento de IVA") : (taxes[c.tax_code ?? "IVA16"] ?? c.tax_code ?? "IVA16")].join(" · ")}</DocSub>
+              </DocField>
+              <DocField label={tr("Nivel de precio")}>
+                {PRICE_LEVELS[c.price_level] ?? c.price_level}
+                <DocSub>{special.length ? (special.length === 1 ? tr("1 precio especial") : tr("{n} precios especiales", { n: special.length })) : null}</DocSub>
+              </DocField>
+              <DocField label={tr("Datos fiscales")}>
+                {c.rfc ?? <span className="font-normal text-(--ink-muted)">{tr("Sin RFC")}</span>}
+                <DocSub>{[c.kind === "persona" ? tr("Persona física") : c.kind === "empresa" ? tr("Persona moral") : null, c.tax_regime && tr("Régimen {code}", { code: c.tax_regime }), c.cfdi_use, c.fiscal_postal_code && tr("CP {cp}", { cp: c.fiscal_postal_code })].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
+              <DocField label={tr("Segmento")}>
+                {c.end_use_segment ? tl(SEGMENT_LABEL[c.end_use_segment]) : <span className="font-normal text-(--ink-muted)">—</span>}
+                <DocSub>{[tl(PROJECT_TYPE_LABEL[c.default_project_type]), tl(FULFILLMENT_LABEL[c.default_fulfillment])].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
+              <DocField label={tr("Ubicación")}>
+                {c.branches?.code ?? <span className="font-normal text-(--ink-muted)">—</span>}
+                <DocSub>{[c.referred_by && tr("Referido por {name}", { name: c.referred_by }), parent && tr("Cliente padre: {name}", { name: parent.name })].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
             </dl>
+            <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-(--border-card) pt-5 sm:grid-cols-2">
+              <AddressField label={tr("Facturar a")} lines={formatAddress(bill)} empty={tr("Sin dirección fiscal")} />
+              <AddressField label={tr("Enviar a")} lines={ship ? formatAddress(ship) : []} empty={bill ? tr("Igual que facturación") : tr("Sin dirección de envío")} />
+            </dl>
+            {(c.phone_e164 || c.mobile || c.email || c.delivery_instructions) && (
+              <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-(--border-card) pt-5 sm:grid-cols-2">
+                {(c.phone_e164 || c.mobile || c.email) && (
+                  <DocField label={tr("Teléfono y correo")}>
+                    <span className="font-normal">{[c.phone_e164, c.mobile].filter(Boolean).join(" · ") || "—"}</span>
+                    <DocSub>{c.email}</DocSub>
+                  </DocField>
+                )}
+                {c.delivery_instructions && <DocField label={tr("Instrucciones de entrega")}><span className="font-normal">{c.delivery_instructions}</span></DocField>}
+              </dl>
+            )}
           </section>
 
-          {/* Direcciones, contacto, ventas, contabilidad */}
-          <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
-            <Block title={tr("Dirección")}>
-              <p className="text-(--ink-muted)">{tr("Facturar a:")}</p>
-              {formatAddress(bill).map((l) => <p key={`b${l}`}>{l}</p>)}
-              {!bill && <p>—</p>}
-              <p className="mt-2 text-(--ink-muted)">{tr("Enviar a:")}</p>
-              {formatAddress(ship).map((l) => <p key={`s${l}`}>{l}</p>)}
-              {!ship && <p>—</p>}
-            </Block>
-            <Block title={tr("Contacto")}>
-              {primary ? (
-                <>
-                  <p className="font-medium">{[primary.first_name, primary.last_name].filter(Boolean).join(" ")}</p>
-                  {primary.job_title && <p className="text-(--ink-muted)">{primary.job_title}</p>}
-                  {primary.phone_e164 && <p>{primary.phone_e164}</p>}
-                  {primary.email && <p className="truncate">{primary.email}</p>}
-                </>
-              ) : (
-                <p>—</p>
-              )}
-              <div className="mt-2 space-y-0.5">
-                {c.phone_e164 && <p>T: {c.phone_e164}</p>}
-                {c.mobile && <p>C: {c.mobile}</p>}
-                {c.email && <p className="truncate">{c.email}</p>}
+          {/* Contactos */}
+          <section className={cn(CARD, "max-lg:order-3")}>
+            <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+              <h2 className="text-base font-medium text-(--ink)">{tr("Contactos")} <span className="ml-1 text-table font-normal text-(--ink-muted)">{contacts.length || ""}</span></h2>
+              {canAddContact && <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>{tr("Agregar contacto")}</Button>}
+            </div>
+            {contacts.length ? (
+              <ul className="divide-y divide-(--border-card)">
+                {contacts.map((x) => {
+                  const full = [x.first_name, x.last_name].filter(Boolean).join(" ");
+                  return (
+                    <li key={x.id} className="flex items-center gap-3 px-5 py-3">
+                      <Avatar name={full} size={36} />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2 text-table font-medium text-(--ink)">{full}{x.is_primary && <Badge>{tr("Principal")}</Badge>}</p>
+                        <p className="mt-0.5 text-xs text-(--ink-muted)">{[x.job_title, x.phone_e164 ?? x.whatsapp_e164, x.email].filter(Boolean).join(" · ") || tr("Sin teléfono ni correo")}</p>
+                      </div>
+                      {canEdit && <ContactEditButton contactId={x.id} canArchive={canArchive} />}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="px-5 pb-5 pt-2"><EmptyLine>{tr("Sin contactos todavía.")}</EmptyLine></div>
+            )}
+          </section>
+
+          {/* Movimiento del cliente */}
+          <section className={cn(CARD, "max-lg:order-4")}>
+            <div className="space-y-3 px-5 pt-4">
+              <h2 className="text-base font-medium text-(--ink)">{tr("Movimiento del cliente")}</h2>
+              <div className="overflow-x-auto pb-1">
+                <SegmentedControl<Move> label={tr("Movimiento del cliente")} size="sm" value={move} onChange={setMove} options={moves.map((m) => ({ value: m.value, label: m.label, count: m.count }))} />
               </div>
-            </Block>
-            <Block title={tr("Ventas")}>
-              <Row k="Vendedor 1" v={name(c.owner_id)} />
-              <Row k="Vendedor 2" v={name(c.secondary_owner_id)} />
-              <Row k="Project manager" v={name(c.project_manager_id)} />
-              <Row k={tr("Cliente desde")} v={c.customer_since ? fmtDate(c.customer_since) : "—"} />
-              <Row k="Segmento" v={c.end_use_segment ? tl(SEGMENT_LABEL[c.end_use_segment]) : "—"} />
-              <Row k="Proyecto" v={tl(PROJECT_TYPE_LABEL[c.default_project_type])} />
-              <Row k="Entrega" v={tl(FULFILLMENT_LABEL[c.default_fulfillment])} />
-              {c.referred_by && <Row k={tr("Referido por")} v={c.referred_by} />}
-            </Block>
-            <Block title={tr("Contabilidad")}>
-              <Row k="Cargos moratorios" v={c.finance_charges ? tr("Sí") : "No"} />
-              <Row k="Moneda" v={c.preferred_currency} />
-              <Row k="RFC" v={c.rfc ?? "—"} />
-              <Row k={tr("Régimen / uso CFDI")} v={[c.tax_regime, c.cfdi_use].filter(Boolean).join(" · ") || "—"} />
-              <Row k="OC obligatoria" v={c.po_required ? tr("Sí") : "No"} />
-              <Row k={tr("Documentos por")} v={c.doc_delivery ? tl(DOC_DELIVERY_LABEL[c.doc_delivery]) : "—"} />
-              <p className="mt-1 text-(--ink-muted)">{lastOrder ? `Último pedido: ${fmtDate(lastOrder)}` : tr("Sin pedidos todavía.")}</p>
-            </Block>
+            </div>
+            <ul className="divide-y divide-(--border-card) pb-2">
+              {move === "oportunidades" && deals.map((d) => (
+                <MoveRow key={d.id} href={`/crm/deals?deal=${d.id}`} title={<>{d.name} · <span className="font-mono text-xs">{d.code}</span></>}
+                  sub={[d.value_mxn ? money(d.value_mxn, "MXN") : d.value_usd ? money(d.value_usd, "USD") : null, name(d.owner_id), tr("actualizado {date}", { date: fmtDate(d.updated_at) })].filter(Boolean).join(" · ")}
+                  badge={<Badge tone={STAGE_TONE[d.stage] ?? "neutral"}>{tl(STAGE[d.stage] ?? d.stage)}</Badge>} />
+              ))}
+              {move === "cotizaciones" && quotes.map((q) => (
+                <MoveRow key={q.id} href={`/erp/sales/cotizaciones/${q.id}`} title={<>{tr("Cotización {folio}", { folio: q.folio })}{q.deals?.name ? ` · ${q.deals.name}` : ""}</>}
+                  sub={fmtDate(q.created_at)} right={money(q.total, q.currency_code)} badge={<Badge tone={QUOTE_STATUS_TONE[q.status]}>{tl(QUOTE_STATUS_LABEL[q.status])}</Badge>} />
+              ))}
+              {move === "pedidos" && openOrders.map((o) => (
+                <MoveRow key={o.id} href={`/erp/sales/pedidos/${o.id}`} title={<>{tr("Pedido {folio}", { folio: o.folio })}{o.project_name ? ` · ${o.project_name}` : ""}</>}
+                  sub={[tl(FULFILLMENT_LABEL[o.fulfillment_type]), tr("saldo {amount}", { amount: money(orderBalance(o), o.currency_code) }), fmtDate(o.created_at)].join(" · ")}
+                  right={money(o.total, o.currency_code)} badge={<Badge tone={ORDER_STATUS_TONE[o.status]}>{tl(ORDER_STATUS_LABEL[o.status])}</Badge>} />
+              ))}
+              {move === "asignado" && allocated.map((a) => (
+                <MoveRow key={a.id} href={`/erp/sales/pedidos/${a.order_id}`} title={<><span className="font-mono">{a.serial}</span> · {a.product_name}</>}
+                  sub={[tr("Pedido {folio}", { folio: a.folio }), formatDims(a.length_cm, a.width_cm), a.location_code].filter(Boolean).join(" · ")} right={formatQty(a.qty_on_hand, a.unit_code)} />
+              ))}
+              {move === "precios" && special.map((s) => (
+                <MoveRow key={s.id} title={<>{s.products?.name ?? "—"} · <span className="font-mono text-xs">{s.products?.sku}</span></>}
+                  sub={`${fmtDate(s.valid_from)} – ${s.valid_to ? fmtDate(s.valid_to) : tr("sin fin")}`}
+                  right={<>{money(s.price, s.currency_code)} <span className="text-xs text-(--ink-muted)">/ {UNIT_SHORT[s.unit_code] ?? s.unit_code}</span></>} />
+              ))}
+            </ul>
+            {!moves.find((m) => m.value === move)?.count && (
+              <div className="px-5 pb-5">
+                <EmptyLine>
+                  {move === "oportunidades" ? tr("Sin oportunidades.") : move === "cotizaciones" ? tr("Sin cotizaciones. Se crean desde el deal.") : move === "pedidos" ? tr("Sin pedidos abiertos.") : move === "asignado" ? tr("Sin placas asignadas.") : tr("Sin precios especiales.")}
+                </EmptyLine>
+              </div>
+            )}
+            {move === "pedidos" && orders.length > openOrders.length && <p className="px-5 pb-4 text-xs text-(--ink-muted)">{tr("{n} pedidos cerrados o cancelados.", { n: orders.length - openOrders.length })}</p>}
           </section>
 
           {/* Notas internas */}
-          <section className="space-y-2 rounded-2xl border border-(--border-card) p-4">
-            <p className="text-xs font-medium text-(--ink-muted)">{tr("Notas internas")}</p>
-            {notes.length > 0 && (
-              <ul className="space-y-1 rounded-xl bg-warning/5 px-3 py-2 text-xs">
-                {notes.map((n) => <li key={n.id}><span className="text-(--ink-muted)">{name(n.created_by)} {noteFmt.format(new Date(n.created_at))}:</span> {n.body}</li>)}
-              </ul>
-            )}
-            <div className="flex gap-2">
-              <Input aria-label={tr("Agregar nota interna")} placeholder={tr("Agregar nota interna…")} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-sm" />
-              <Button size="sm" variant="secondary" disabled={pending || !note.trim()} onClick={() => run(() => addCustomerNote(c.id, note), "Nota agregada", () => setNote(""))}>{tr("Guardar")}</Button>
-            </div>
-            {c.delivery_instructions && <p className="text-xs"><span className="text-(--ink-muted)">{tr("Instrucciones de entrega:")}</span> {c.delivery_instructions}</p>}
+          <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-5")}>
+            <h2 className="mb-2 text-base font-medium text-(--ink)">{tr("Notas internas")}</h2>
+            <Timeline
+              items={[...notes].reverse().map((n) => ({ key: n.id, icon: "document" as const, title: n.body, sub: name(n.created_by) ?? undefined, when: noteFmt.format(new Date(n.created_at)).replace(".", "") }))}
+              moreLabel={tr("Ver todas")}
+              lessLabel={tr("Ver menos")}
+            />
+            <form
+              className="mt-3 flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (note.trim()) run(() => addCustomerNote(c.id, note), tr("Nota agregada"), () => setNote(""));
+              }}
+            >
+              <Input aria-label={tr("Agregar nota interna")} placeholder={tr("Agregar nota interna…")} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="h-10" />
+              <Button type="submit" variant="secondary" disabled={pending || !note.trim()}>{tr("Guardar")}</Button>
+            </form>
           </section>
-        </div>
+        </DocColumn>
 
-        {/* Saldo del cliente */}
-        <aside className="h-fit space-y-2 rounded-2xl border border-(--border-card) bg-(--surface-subtle) p-4 text-xs">
-          <p className="text-sm font-semibold text-(--ink)">{tr("Saldo del cliente")}</p>
-          <div className="space-y-1 text-(--ink-muted)">
-            {["Corriente", "1 – 30", "31 – 60", "61 – 90", tr("Más de 90")].map((k) => <Row key={k} k={k} v="—" />)}
-            <p className="text-xs">{tr("La antigüedad de saldos llega con la facturación.")}</p>
-          </div>
-          <div className="space-y-1 border-t border-(--border-card) pt-2">
-            {balances.length ? (
-              balances.map((b) => (
-                <div key={b.currency_code} className="space-y-1">
-                  <Row k={`Pedidos abiertos (${b.open_orders})`} v={money(b.open_orders_total, b.currency_code)} />
-                  <Row k={tr("Anticipos del cliente")} v={money(b.deposits, b.currency_code)} />
-                  <Row k={tr("Saldo de pedidos")} v={money(b.open_balance, b.currency_code)} strong />
-                </div>
-              ))
+        <DocColumn sticky>
+          <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-2")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Saldo")}</h2>
+            {balanceRows.length ? (
+              <Totals rows={balanceRows} meter={paidPct !== null ? { pct: paidPct, label: tr("Lo cobrado de sus pedidos abiertos"), hint: tr("Antigüedad de saldos: llega con la facturación.") } : undefined} />
             ) : (
-              <Row k="Pedidos abiertos" v="—" />
+              <p className="text-table text-(--ink-muted)">{tr("Sin pedidos abiertos.")}</p>
             )}
-          </div>
+            {paidPct === null && <p className="mt-3 text-xs text-(--ink-muted)">{tr("Antigüedad de saldos: llega con la facturación.")}</p>}
+          </section>
+
           {canSeeCredit && (
-            <div className="space-y-1 border-t border-(--border-card) pt-2">
-              <Row k={tr("Límite de crédito")} v={c.credit_limit ? money(c.credit_limit, c.credit_currency ?? "MXN") : tr("Sin crédito")} />
-              <Row k={tr("Días de crédito")} v={String(c.credit_days)} />
-              <Row k={tr("Crédito disponible")} v="—" />
-              {c.credit_lock_exempt && <p className="text-(--ink-muted)">{tr("Exento del candado de crédito.")}</p>}
-              {c.collection_notes && <p><span className="text-(--ink-muted)">{tr("Cobranza:")}</span> {c.collection_notes}</p>}
-            </div>
+            <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-6")}>
+              <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Crédito")}</h2>
+              <Totals rows={[
+                { key: "l", label: tr("Límite"), value: c.credit_limit ? money(c.credit_limit, c.credit_currency ?? "MXN") : tr("Sin crédito") },
+                { key: "d", label: tr("Días de crédito"), value: String(c.credit_days) },
+                { key: "g", label: tr("Días de gracia"), value: String(c.hold_days) },
+                { key: "a", label: tr("Disponible"), value: "—" },
+              ]} />
+              {(c.credit_lock_exempt || c.collection_notes) && (
+                <div className="mt-3 space-y-1 text-xs text-(--ink-muted)">
+                  {c.credit_lock_exempt && <p>{tr("Exento del candado de crédito.")}</p>}
+                  {c.collection_notes && <p><span className="font-medium text-(--ink)">{tr("Cobranza:")}</span> {c.collection_notes}</p>}
+                </div>
+              )}
+            </section>
           )}
-        </aside>
-      </div>
 
-      {/* Pestañas como SPS */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap gap-1 border-b border-(--border-card)" role="tablist">
-          {tabs.map(([k, label, n]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("-mb-px rounded-t-lg border border-b-0 px-3 py-1.5 text-sm", tab === k ? "border-(--border-card) bg-white font-medium text-(--ink)" : "border-transparent text-(--ink-muted) hover:text-(--ink)")}>
-              {label}{n ? ` (${n})` : ""}
-            </button>
-          ))}
-          {["Cuentas por cobrar", "Recibos", "Remisiones", "Facturas", "Archivos"].map((l) => <span key={l} className="px-3 py-1.5 text-sm text-(--ink-muted)/60" title={tr("Próximamente")}>{l}</span>)}
-        </div>
+          <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-7")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Documentos")}</h2>
+            <Totals rows={[
+              { key: "oc", label: tr("OC obligatoria"), value: c.po_required ? tr("Sí") : tr("No") },
+              { key: "doc", label: tr("Enviar documentos por"), value: c.doc_delivery ? tl(DOC_DELIVERY_LABEL[c.doc_delivery]) : "—" },
+              { key: "mor", label: tr("Cargos moratorios"), value: c.finance_charges ? tr("Sí") : tr("No") },
+              { key: "last", label: tr("Último pedido"), value: lastOrder ? fmtDate(lastOrder) : tr("Sin pedidos") },
+            ]} />
+          </section>
+        </DocColumn>
+      </DocColumns>
 
-        {tab === "contactos" && <ContactsTab accountId={c.id} contacts={contacts} canAdd={canAddContact} canEdit={canEdit} canArchive={canArchive} pending={pending} run={run} />}
-        {tab === "precios" && (
-          <Grid head={["SKU", "Producto", "Precio", "Unidad", "Vigencia"]} empty="Sin precios especiales." rows={special.map((s) => [
-            <span key="a" className="font-mono">{s.products?.sku ?? ""}</span>, s.products?.name ?? "", money(s.price, s.currency_code), s.unit_code, `${fmtDate(s.valid_from)}${s.valid_to ? ` – ${fmtDate(s.valid_to)}` : ""}`,
-          ])} footer={<Link href="/erp/lists/productos/precios-cliente" className="text-xs underline">{tr("Administrar precios por cliente")}</Link>} />
-        )}
-        {tab === "asignado" && (
-          <Grid head={[tr("Pedido"), "Serie", "Producto", "Medidas · cantidad", "Rack"]} empty="Sin placas asignadas." rows={allocated.map((a) => [
-            <Link key="a" href={`/erp/sales/pedidos/${a.order_id}`} className="font-mono underline">{a.folio}</Link>, <span key="b" className="font-mono">{a.serial}</span>, a.product_name, `${formatDims(a.length_cm, a.width_cm)} = ${formatQty(a.qty_on_hand, a.unit_code)}`, a.location_code ?? "",
-          ])} />
-        )}
-        {tab === "oportunidades" && (
-          <Grid head={["Deal", "Nombre", "Etapa", "Valor s/IVA", "Vendedor", "Actualizado"]} empty="Sin oportunidades." rows={deals.map((d) => [
-            <Link key="a" href={`/crm/deals?deal=${d.id}`} className="font-mono underline">{d.code}</Link>, d.name, STAGE[d.stage] ?? d.stage,
-            d.value_mxn ? money(d.value_mxn, "MXN") : d.value_usd ? money(d.value_usd, "USD") : "—", name(d.owner_id), fmtDate(d.updated_at),
-          ])} />
-        )}
-        {tab === "cotizaciones" && (
-          <Grid head={["Folio", "Deal", "Total", "Estado", "Fecha"]} empty={tr("Sin cotizaciones. Se crean desde el deal.")} rows={quotes.map((q) => [
-            <Link key="a" href={`/erp/sales/cotizaciones/${q.id}`} className="font-mono underline">{q.folio}</Link>, q.deals?.name ?? "—", money(q.total, q.currency_code),
-            <Badge key="b" tone={QUOTE_STATUS_TONE[q.status]}>{tl(QUOTE_STATUS_LABEL[q.status])}</Badge>, fmtDate(q.created_at),
-          ])} />
-        )}
-        {tab === "pedidos" && (
-          <Grid head={[tr("Pedido"), "Obra", "Tipo", "Total", "Saldo", "Estado", "Fecha"]} empty="Sin pedidos abiertos." rows={openOrders.map((o) => [
-            <Link key="a" href={`/erp/sales/pedidos/${o.id}`} className="font-mono underline">{o.folio}</Link>, o.project_name ?? "—", tl(FULFILLMENT_LABEL[o.fulfillment_type]), money(o.total, o.currency_code), money(orderBalance(o), o.currency_code),
-            <Badge key="b" tone={ORDER_STATUS_TONE[o.status]}>{tl(ORDER_STATUS_LABEL[o.status])}</Badge>, fmtDate(o.created_at),
-          ])} footer={orders.length > openOrders.length ? <span className="text-xs text-(--ink-muted)">{orders.length - openOrders.length} pedidos cerrados o cancelados.</span> : undefined} />
-        )}
-      </section>
+      <Drawer open={adding} onClose={() => setAdding(false)} label={tr("Agregar contacto")} title={tr("Agregar contacto")} width="max-w-md">
+        <ContactForm accountId={c.id} pending={pending} run={run} onDone={() => setAdding(false)} />
+      </Drawer>
     </div>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function AddressField({ label, lines, empty }: { label: string; lines: string[]; empty: string }) {
   return (
-    <div>
-      <dd className="font-semibold text-(--ink)">{value}</dd>
-      <dt className="text-xs uppercase tracking-wide text-(--ink-muted)">{label}</dt>
-    </div>
-  );
-}
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-0.5">
-      <p className="mb-1 rounded-md bg-(--surface-subtle) px-2 py-1 text-xs font-semibold text-(--ink)">{title}</p>
-      <div className="px-2 text-(--ink)">{children}</div>
-    </div>
-  );
-}
-function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
-  return (
-    <div className={cn("flex justify-between gap-2", strong && "font-semibold text-(--ink)")}>
-      <span className="text-(--ink-muted)">{k}</span>
-      <span className="text-right tabular-nums">{v}</span>
-    </div>
-  );
-}
-function Grid({ head, rows, empty, footer }: { head: string[]; rows: React.ReactNode[][]; empty: string; footer?: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
-        <table className="w-full min-w-[640px] text-xs">
-          <thead className="bg-(--surface-subtle) text-(--ink-muted)">
-            <tr>{head.map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-(--border-card)">
-            {rows.map((r, i) => <tr key={i}>{r.map((cell, j) => <td key={j} className="px-3 py-2">{cell}</td>)}</tr>)}
-            {!rows.length && <tr><td colSpan={head.length} className="px-3 py-6 text-center text-(--ink-muted)">{empty}</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {footer}
-    </div>
+    <DocField label={label}>
+      {lines.length ? (
+        <>
+          <span className="font-normal">{lines[0]}</span>
+          <DocSub>{lines.slice(1).join(" · ")}</DocSub>
+        </>
+      ) : (
+        <span className="font-normal text-(--ink-muted)">{empty}</span>
+      )}
+    </DocField>
   );
 }
 
-function ContactsTab({ accountId, contacts, canAdd, canEdit, canArchive, pending, run }: { accountId: string; contacts: Contact[]; canAdd: boolean; canEdit: boolean; canArchive: boolean; pending: boolean; run: (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string, after?: () => void) => void }) {
+function ContactForm({ accountId, pending, run, onDone }: { accountId: string; pending: boolean; run: (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string, after?: () => void) => void; onDone: () => void }) {
   const tr = useTr(ERP_LISTS);
   const empty = { first_name: "", last_name: "", job_title: "", email: "", phone_e164: "" };
   const [v, setV] = useState(empty);
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-      <Grid head={["Nombre", "Puesto", tr("Teléfono"), "Correo", ""]} empty="Sin contactos." rows={contacts.map((x) => [
-        <span key="a" className="font-medium">{[x.first_name, x.last_name].filter(Boolean).join(" ")}</span>, x.job_title ?? "", x.phone_e164 ?? x.whatsapp_e164 ?? "", x.email ?? "", <span key="b" className="flex items-center justify-end gap-2">{x.is_primary && <Badge>{tr("Principal")}</Badge>}{canEdit && <ContactEditButton contactId={x.id} canArchive={canArchive} />}</span>,
-      ])} />
-      {canAdd && (
-        <form
-          className="space-y-2 rounded-2xl border border-(--border-card) p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(() => addContact(accountId, v), "Contacto agregado", () => setV(empty));
-          }}
-        >
-          <p className="text-sm font-semibold text-(--ink)">{tr("Agregar contacto")}</p>
-          <Field label={tr("Nombre *")} htmlFor="ct-fn"><Input id="ct-fn" required maxLength={100} {...f("first_name")} /></Field>
-          <Field label={tr("Apellidos")} htmlFor="ct-ln"><Input id="ct-ln" maxLength={100} {...f("last_name")} /></Field>
-          <Field label={tr("Puesto")} htmlFor="ct-jt"><Input id="ct-jt" maxLength={100} {...f("job_title")} /></Field>
-          <Field label={tr("Teléfono / WhatsApp")} htmlFor="ct-ph"><Input id="ct-ph" inputMode="tel" {...f("phone_e164")} /></Field>
-          <Field label={tr("Correo")} htmlFor="ct-em"><Input id="ct-em" type="email" {...f("email")} /></Field>
-          <DuplicateHint phone={v.phone_e164} email={v.email} />
-          <Button type="submit" size="sm" disabled={pending || !v.first_name.trim()}>{tr("Agregar")}</Button>
-        </form>
-      )}
-    </div>
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => addContact(accountId, v), tr("Contacto agregado"), () => { setV(empty); onDone(); });
+      }}
+    >
+      <Field label={tr("Nombre *")} htmlFor="ct-fn"><Input id="ct-fn" required maxLength={100} {...f("first_name")} /></Field>
+      <Field label={tr("Apellidos")} htmlFor="ct-ln"><Input id="ct-ln" maxLength={100} {...f("last_name")} /></Field>
+      <Field label={tr("Puesto")} htmlFor="ct-jt"><Input id="ct-jt" maxLength={100} {...f("job_title")} /></Field>
+      <Field label={tr("Teléfono / WhatsApp")} htmlFor="ct-ph"><Input id="ct-ph" inputMode="tel" {...f("phone_e164")} /></Field>
+      <Field label={tr("Correo")} htmlFor="ct-em"><Input id="ct-em" type="email" {...f("email")} /></Field>
+      <DuplicateHint phone={v.phone_e164} email={v.email} />
+      <div className="flex justify-end gap-2 pt-2">
+        <Button type="button" variant="ghost" onClick={onDone}>{tr("Cancelar")}</Button>
+        <Button type="submit" disabled={pending || !v.first_name.trim()}>{tr("Agregar contacto")}</Button>
+      </div>
+    </form>
   );
 }

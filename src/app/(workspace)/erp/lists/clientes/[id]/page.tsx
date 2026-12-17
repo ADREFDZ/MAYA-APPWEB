@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTr(TITLES))("Cliente") };
 }
 
-/** Customer Detail de SPS: cabecera, direcciones, ventas, contabilidad, saldo a la derecha, notas y pestañas. */
+/** Ficha del cliente (Customer Detail de SPS) con el molde de documento (ADR-105). */
 export default async function ClientePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -27,7 +27,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
   const c = data as unknown as CustomerRow;
 
   const canOrders = ["erp.orders.read", "erp.orders.manage", "crm.deals.read", "crm.deals.read_own", "finance.receivables.manage"].some((x) => p.has(x));
-  const [addresses, contacts, notes, balances, deals, quotes, orders, special, allocs, people, terms, parent] = await Promise.all([
+  const [addresses, contacts, notes, balances, deals, quotes, orders, special, allocs, people, terms, parent, taxes] = await Promise.all([
     supabase.from("addresses").select("id, kind, label, street, ext_number, int_number, neighborhood, city, state, postal_code, country, is_default, is_active").eq("account_id", id).eq("is_active", true),
     supabase.from("contacts").select("id, first_name, last_name, job_title, email, phone_e164, whatsapp_e164, is_primary").eq("account_id", id).eq("is_active", true).order("is_primary", { ascending: false }),
     supabase.from("account_notes").select("id, body, created_at, created_by").eq("account_id", id).order("created_at"),
@@ -42,6 +42,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
     supabase.rpc("crm_people"),
     supabase.from("payment_terms").select("code, name"),
     c.parent_account_id ? supabase.from("accounts").select("id, legal_name, trade_name").eq("id", c.parent_account_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("tax_rates").select("code, name"),
   ]);
 
   // Placas asignadas a pedidos de este cliente (pestaña «Asignado» de SPS).
@@ -70,6 +71,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
       allocated={allocated}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
       terms={Object.fromEntries(((terms.data ?? []) as { code: string; name: string }[]).map((t) => [t.code, t.name]))}
+      taxes={Object.fromEntries(((taxes.data ?? []) as { code: string; name: string }[]).map((t) => [t.code, t.name]))}
       parent={parentRow ? { id: parentRow.id, name: parentRow.trade_name || parentRow.legal_name } : null}
       userId={user.id}
       accountsTopic={p.has("crm.accounts.read_all") ? "crm:accounts:all" : `crm:accounts:owner:${user.id}`}
