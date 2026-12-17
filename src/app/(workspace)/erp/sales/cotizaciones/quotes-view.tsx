@@ -138,7 +138,7 @@ export function QuotesView({ initialRows, people, userId, topic, params, loadErr
       cell: (r) => (
         <span className="whitespace-nowrap">
           {money(r.total, r.currency_code)}
-          {r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}
+          
         </span>
       ),
     },

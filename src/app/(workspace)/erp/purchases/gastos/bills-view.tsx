@@ -124,7 +124,7 @@ export function BillsView({ rows, canCreate }: { rows: BillRow[]; canCreate: boo
       cell: (r) => (
         <span className="block">
           {money(r.total, r.currency_code)}
-          {r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}
+          
           {r.currency_code !== "MXN" && <span className="block text-xs font-normal text-(--ink-muted) max-md:hidden">{money(Number(r.total) * Number(r.exchange_rate), "MXN")}</span>}
         </span>
       ),

@@ -164,7 +164,7 @@ export function SiplListView({ initialRows, params, showCosts, initialTotals, in
     },
     { key: "docs", header: tr("Documentos"), card: "meta", className: "whitespace-nowrap", cell: (r) => <DocsChip s={docs[r.id]} row={r} /> },
     ...(showCosts
-      ? [{ key: "importe", header: tr("Importe"), align: "right" as const, card: "amount" as const, className: "whitespace-nowrap", cell: (r: SiplRow) => (totals[r.id] !== undefined ? <>{money(totals[r.id], r.currency_code)}{r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}</> : <span className="text-(--ink-muted)">—</span>) }]
+      ? [{ key: "importe", header: tr("Importe"), align: "right" as const, card: "amount" as const, className: "whitespace-nowrap", cell: (r: SiplRow) => (totals[r.id] !== undefined ? <>{money(totals[r.id], r.currency_code)}</> : <span className="text-(--ink-muted)">—</span>) }]
       : []),
     {
       key: "estado",

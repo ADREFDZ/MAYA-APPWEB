@@ -186,7 +186,7 @@ export function OrdersView({
       cell: (r) => (
         <span className="whitespace-nowrap">
           {money(r.total, r.currency_code)}
-          {r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}
+          
         </span>
       ),
     },
@@ -262,7 +262,7 @@ export function OrdersView({
           <PagerFooter {...footer}>
             {sums.map(([cur, s]) => (
               <span key={cur} className="tabular-nums">
-                {tr("Total")} {money(s.total, cur)} {cur !== "MXN" && cur} · {tr("Saldo")} <span className="font-medium text-(--ink)">{money(s.balance, cur)}</span> {cur !== "MXN" && cur}
+                {tr("Total")} {money(s.total, cur)} · {tr("Saldo")} <span className="font-medium text-(--ink)">{money(s.balance, cur)}</span>
               </span>
             ))}
           </PagerFooter>

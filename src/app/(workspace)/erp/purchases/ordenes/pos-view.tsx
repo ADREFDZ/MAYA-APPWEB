@@ -161,7 +161,7 @@ export function PosView({ initialRows, params, showCosts, initialTotals, canCrea
       },
     },
     ...(showCosts
-      ? [{ key: "total", header: tr("Total"), align: "right" as const, card: "amount" as const, className: "whitespace-nowrap", cell: (r: PoRow) => (totals[r.id] !== undefined ? <>{money(totals[r.id], r.currency_code)}{r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}</> : <span className="text-(--ink-muted)">—</span>) }]
+      ? [{ key: "total", header: tr("Total"), align: "right" as const, card: "amount" as const, className: "whitespace-nowrap", cell: (r: PoRow) => (totals[r.id] !== undefined ? <>{money(totals[r.id], r.currency_code)}</> : <span className="text-(--ink-muted)">—</span>) }]
       : []),
     { key: "estado", header: tr("Estado"), card: "status", cell: (r) => <Badge tone={PO_STATUS_TONE[r.status]}>{tl(PO_STATUS_LABEL[r.status])}</Badge> },
   ];
