@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { ActionList, Alert, AnimatedNumber, Badge, ColumnChart, EmptyLine, Kpi, KpiRow, ListRow, Meter, PageHeader, SectionCard, SlabStrip, type ActionItem as Action, type BlockTone as Tone } from "@/components/ui";
-import { Icon } from "@/components/layout/icons";
+import { ActionList, Alert, AnimatedNumber, Badge, ButtonLink, ColumnChart, EmptyLine, Kpi, KpiRow, ListRow, Meter, PageHeader, SectionCard, SlabStrip, type ActionItem as Action, type BlockTone as Tone } from "@/components/ui";
 import { spaceAccess } from "@/config/navigation";
 import { ERP_ENABLED } from "@/config/features";
 import { DEAL_STAGES, LEAD_STAGES, todayInMexico } from "@/lib/crm/config";
@@ -327,11 +325,9 @@ export default async function Home() {
         {realtime}
         <Greeting date={dateLine} hello={first ? tr("Hola, {name}", { name: first }) : tr("Hola")} lead={tr("Este mes: {sold} vendido · {rec} por cobrar.", { sold: money(sales?.sold.mxn ?? 0), rec: money(sales?.receivable.mxn ?? 0) })} noRole={user.roles.length === 0} tr={tr} />
         {waR && waWaiting > 0 && (
-          <Link href="/whatsapp" className="maya-stagger flex items-center gap-3 rounded-[16px] border border-warning/30 bg-warning/10 px-4 py-3 text-table text-(--ink) transition-colors hover:bg-warning/15">
-            <Icon name="whatsapp" className="size-4" />
-            <span className="flex-1 font-medium">{tr(waWaiting === 1 ? "1 conversación de WhatsApp espera a una persona" : "{n} conversaciones de WhatsApp esperan a una persona", { n: waWaiting })}</span>
-            <span className="text-xs font-medium">{tr("Abrir Bandeja")}</span>
-          </Link>
+          <Alert tone="warning" className="maya-stagger" action={<ButtonLink href="/whatsapp" size="sm" variant="secondary">{tr("Abrir Bandeja")}</ButtonLink>}>
+            <span className="font-medium">{tr(waWaiting === 1 ? "1 conversación de WhatsApp espera a una persona" : "{n} conversaciones de WhatsApp esperan a una persona", { n: waWaiting })}</span>
+          </Alert>
         )}
         <KpiRow>
           <Kpi href="/crm/tablero" label={tr("Vendido")} value={m(sales?.sold.mxn ?? 0)} context={tr("Este mes · sin IVA")} />
@@ -486,27 +482,6 @@ function Greeting({ date, hello, lead, noRole, tr }: { date: string; hello: stri
       <PageHeader eyebrow={date} title={hello} lead={lead} />
       {noRole && <Alert tone="warning">{tr("Tu usuario todavía no tiene un rol. Pide a un administrador que te lo asigne en Administración → Usuarios y permisos.")}</Alert>}
     </>
-  );
-}
-
-const GOAL_LABEL: Record<GoalKey, "Vendido" | "Cotizaciones enviadas" | "Leads atendidos"> = { sold_mxn: "Vendido", quotes_sent: "Cotizaciones enviadas", leads_attended: "Leads atendidos" };
-
-function GoalBars({ tr, items, money }: { tr: T; items: { key: GoalKey; p: Progress }[]; money: (n: number) => string }) {
-  const show = (k: GoalKey, v: number) => (k === "sold_mxn" ? money(v) : String(Math.round(v)));
-  return (
-    <div>
-      {items.map(({ key, p }, i) => (
-        <Meter
-          key={key}
-          label={tr(GOAL_LABEL[key])}
-          value={`${show(key, p.actual)} / ${show(key, p.goal ?? 0)}`}
-          pct={p.pct ?? 0}
-          tone={p.status === "cumplida" ? "ok" : p.status === "atrasada" ? "warning" : key === "sold_mxn" ? "ink" : "info"}
-          delay={200 + i * 70}
-          hint={p.status === "cumplida" ? tr("¡Meta cumplida!") : p.status === "atrasada" ? tr("Faltan {v} · vas abajo del ritmo", { v: show(key, Math.max(0, (p.goal ?? 0) - p.actual)) }) : tr("Faltan {v} · vas en ritmo", { v: show(key, Math.max(0, (p.goal ?? 0) - p.actual)) })}
-        />
-      ))}
-    </div>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Dialog, Field, Input, SegmentBar, Select, StatFilter, Textarea, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, Dialog, Field, FieldError, Input, SegmentBar, Select, StatFilter, Textarea, useToast } from "@/components/ui";
 import { BackLink } from "@/components/layout/back-link";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
@@ -392,7 +392,7 @@ function EditDialog({ slab, unit, check, suggested, onClose, onSave }: {
         <Field label={tr("Nota")} htmlFor="ed-notes" hint={result === "danada" ? tr("Describe el daño (esquina rota, fisura…). Queda en la ficha de la placa.") : result === "falta" ? tr("Se manda a Compras para el reclamo.") : undefined}>
           <Textarea id="ed-notes" rows={2} maxLength={500} value={v.notes} onChange={(e) => setV((x) => ({ ...x, notes: e.target.value }))} />
         </Field>
-        {bad && <p className="text-xs text-danger">{tr("Revisa la medida: largo y ancho deben ser mayores a 0.")}</p>}
+        {bad && <FieldError className="mt-0">{tr("Revisa la medida: largo y ancho deben ser mayores a 0.")}</FieldError>}
       </div>
     </Dialog>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, Card, Drawer, EmptyState, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { AI_LIMITS, KNOWLEDGE_CATEGORIES } from "@/lib/validation/bot-ai";
 import { saveKnowledge, setGapStatus } from "./actions";
 import type { GapRow, KnowledgeRow } from "./types";
@@ -102,7 +102,7 @@ export function GapsPanel({ rows, onKnowledge, onChange }: { rows: GapRow[]; onK
           }
         >
           <div className="space-y-4 px-6 py-5">
-            {error && <p className="rounded-xl bg-danger/5 px-3 py-2 text-xs text-danger">{error}</p>}
+            {error && <Alert tone="danger">{error}</Alert>}
             <p className="rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs text-(--ink)">Pregunta: «{draft.group.question}»</p>
             <Field label={tr("Categoría")} htmlFor="gap-cat">
               <Select id="gap-cat" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>

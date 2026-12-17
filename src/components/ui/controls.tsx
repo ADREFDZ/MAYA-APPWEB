@@ -139,6 +139,8 @@ export function HoldButton({
   doneLabel = "Listo",
   className,
   disabled,
+  icon = false,
+  label,
 }: {
   children: React.ReactNode;
   onConfirm: () => void;
@@ -147,6 +149,9 @@ export function HoldButton({
   doneLabel?: React.ReactNode;
   className?: string;
   disabled?: boolean;
+  /** Botón redondo con solo un ícono (quitar una foto o un archivo). Pide `label` para lectores de pantalla. */
+  icon?: boolean;
+  label?: string;
 }) {
   const tr = useTr(UI);
   const [holding, setHolding] = useState(false);
@@ -181,10 +186,13 @@ export function HoldButton({
       onPointerCancel={stop}
       onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !e.repeat && start()}
       onKeyUp={stop}
-      aria-label={typeof children === "string" ? tr("{children} (mantén presionado)", { children: children }) : undefined}
+      onContextMenu={(e) => e.preventDefault()}
+      aria-label={label ? tr("{children} (mantén presionado)", { children: label }) : typeof children === "string" ? tr("{children} (mantén presionado)", { children: children }) : undefined}
       title={tr("Mantén presionado para confirmar")}
+      style={{ touchAction: "manipulation", WebkitTouchCallout: "none" }}
       className={cn(
-        "relative inline-flex h-8 select-none items-center justify-center overflow-hidden rounded-full border px-4 text-xs font-medium transition-transform active:scale-[0.97] disabled:opacity-40",
+        "relative inline-flex select-none items-center justify-center overflow-hidden rounded-full border font-medium transition-transform active:scale-[0.97] disabled:opacity-40",
+        icon ? "size-7 bg-white text-xs" : "h-8 px-4 text-xs",
         danger ? "border-danger/40 text-danger" : "border-(--border-card) text-(--ink)",
         className,
       )}
@@ -203,7 +211,7 @@ export function HoldButton({
             <path d="M5 10.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="16" style={{ animation: "maya-draw 260ms ease-out both" }} />
           </svg>
         )}
-        {done ? doneLabel : holding ? "Sigue presionando…" : children}
+        {icon ? (done ? null : children) : done ? doneLabel : holding ? tr("Sigue presionando…") : children}
       </span>
       <style>{`@keyframes maya-draw{from{stroke-dashoffset:16}to{stroke-dashoffset:0}}`}</style>
     </button>

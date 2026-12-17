@@ -4,7 +4,7 @@ import { colMax } from "@/lib/crm/display";
 
 import { useState } from "react";
 import { ToolLabel } from "./board-toolbar";
-import { Button, cn, useConfirm } from "@/components/ui";
+import { Button, cn, HoldButton, useConfirm } from "@/components/ui";
 import type { StageDef } from "@/lib/crm/config";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
@@ -173,7 +173,6 @@ export function ColumnHeader({
 }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
-  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [editingOptions, setEditingOptions] = useState(false);
   const [over, setOver] = useState(false);
@@ -257,20 +256,11 @@ export function ColumnHeader({
                     <MenuDivider />
                     <MenuItem onClick={() => (close(), onHide())}>{tr("Ocultar en todo el tablero")}</MenuItem>
                     <MenuDivider />
-                    <MenuItem
-                      tone="danger"
-                      onClick={() => {
-                        close();
-                        void confirm({
-                          title: tr("¿Eliminar «{name}»?", { name: L(column.label) }),
-                          body: tr("La columna se va a la papelera por 30 días. Ahí puedes restaurarla con todos sus datos."),
-                          confirmLabel: tr("Eliminar"),
-                          tone: "danger",
-                        }).then((ok) => ok && onRemove());
-                      }}
-                    >
-                      {tr("Eliminar columna")}
-                    </MenuItem>
+                    <div className="p-1">
+                      <HoldButton className="w-full" onConfirm={() => (close(), onRemove())} doneLabel={tr("A la papelera")}>
+                        {tr("Mantén para eliminar la columna")}
+                      </HoldButton>
+                    </div>
                   </>
                 )}
               </Popover>
@@ -435,22 +425,9 @@ export function ColumnsPanel({
                   <button type="button" onClick={() => onRestore(t.key)} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-(--ink) hover:bg-white">
                     {tr("Restaurar")}
                   </button>
-                  <button
-                    type="button"
-                    aria-label={tr("Eliminar definitivamente {name}", { name: L(t.label) })}
-                    title={tr("Eliminar definitivamente")}
-                    onClick={() => {
-                      void confirm({
-                        title: tr("¿Eliminar «{name}» definitivamente?", { name: L(t.label) }),
-                        body: tr("Ya no se podrá restaurar desde la papelera."),
-                        confirmLabel: tr("Eliminar definitivamente"),
-                        tone: "danger",
-                      }).then((ok) => ok && onPurge(t.key));
-                    }}
-                    className="shrink-0 rounded-full px-1.5 py-0.5 text-danger hover:bg-white"
-                  >
+                  <HoldButton icon label={tr("Eliminar definitivamente {name}", { name: L(t.label) })} onConfirm={() => onPurge(t.key)} className="shrink-0">
                     ✕
-                  </button>
+                  </HoldButton>
                 </div>
               );
             })

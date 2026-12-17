@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Badge, Button, Card, Drawer, EmptyState, Field, HoldButton, Input, Switch, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, HoldButton, Input, Switch, Textarea, useToast } from "@/components/ui";
 import { realtimeClient } from "@/lib/realtime";
 import { deleteCatalog, saveCatalog } from "./actions";
 import type { CatalogRow } from "./types";
@@ -119,7 +119,7 @@ export function CatalogsPanel({ rows, onChange }: { rows: CatalogRow[]; onChange
           }
         >
           <div className="space-y-4 px-6 py-5">
-            {error && <p className="rounded-xl bg-danger/5 px-3 py-2 text-xs text-danger">{error}</p>}
+            {error && <Alert tone="danger">{error}</Alert>}
             <Field label={tr("Archivo PDF")} htmlFor="cat-file" hint={tr("Hasta 50 MB. Se guarda en un espacio privado de MAYA Systems.")}>
               <div className="flex flex-wrap items-center gap-2">
                 <input ref={input} id="cat-file" type="file" accept="application/pdf" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />

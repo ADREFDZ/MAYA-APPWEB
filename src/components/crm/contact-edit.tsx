@@ -6,7 +6,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Button, Dialog, Field, Input, useConfirm, useToast } from "@/components/ui";
+import { Alert, Button, Dialog, Field, HoldButton, Input, useToast } from "@/components/ui";
 import { deleteContact, getContact, setContactActive, updateContact, type ContactForm } from "@/app/(workspace)/crm/account-actions";
 import { useTr } from "@/lib/i18n/client";
 import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
@@ -27,7 +27,6 @@ export function ContactEditButton({
   const tr = useTr(CRM_ACCOUNTS);
   const router = useRouter();
   const toast = useToast();
-  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<ContactForm | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,13 +61,6 @@ export function ContactEditButton({
     });
 
   const remove = async () => {
-    const ok = await confirm({
-      title: tr("¿Eliminar este contacto?"),
-      body: tr("Solo se puede si no está en ningún deal, cotización, pedido ni conversación de WhatsApp. No se puede deshacer."),
-      confirmLabel: tr("Eliminar"),
-      tone: "danger",
-    });
-    if (!ok) return;
     start(async () => {
       const r = await deleteContact(contactId);
       if (!r.ok) return void setError(r.error);
@@ -97,7 +89,7 @@ export function ContactEditButton({
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
-              <Button size="sm" variant="danger" disabled={pending || !form} onClick={remove}>{tr("Eliminar")}</Button>
+              <HoldButton disabled={pending || !form} onConfirm={remove} doneLabel={tr("Eliminado")}>{tr("Mantén para eliminar")}</HoldButton>
               {canArchive && form && (
                 <Button size="sm" variant="ghost" disabled={pending} onClick={toggle}>{form.is_active ? tr("Archivar") : tr("Reactivar")}</Button>
               )}
@@ -120,7 +112,7 @@ export function ContactEditButton({
             {!form.is_active && <p className="text-xs text-warning sm:col-span-2">{tr("Este contacto está archivado.")}</p>}
           </div>
         )}
-        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+        {error && <Alert tone="danger" className="mt-3">{error}</Alert>}
       </Dialog>
     </>
   );

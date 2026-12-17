@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button, EmptyState, InfoHint, Kpi, KpiRow, PageHeader, SegmentedControl, SlabStrip, cn, useConfirm } from "@/components/ui";
+import { Button, cn, EmptyState, HoldButton, InfoHint, Kpi, KpiRow, PageHeader, SegmentedControl, SlabStrip } from "@/components/ui";
 import { STALE_DAYS, colMax, daysBetween, followBucket, leadTitle, type FollowBucket } from "@/lib/crm/display";
 import { FollowView } from "./follow-view";
 import { AvatarGroup } from "@/components/ui/display";
@@ -102,7 +102,6 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
   }, [openId]);
   const [dialog, setDialog] = useState<StageRequest | null>(null);
   const [dealsVersion, setDealsVersion] = useState(0);
-  const confirm = useConfirm();
   const [quick, setQuick] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState<string | null>(null);
   const [dragCol, setDragCol] = useState<string | null>(null);
@@ -437,12 +436,8 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
     },
   });
 
-  async function remove(row: Row, confirmed = false) {
-    if (
-      !confirmed &&
-      !(await confirm({ title: tr("¿Eliminar «{name}»?", { name: String(row.name) }), body: tr("Se borra con su historial y no se puede deshacer."), confirmLabel: tr("Eliminar"), tone: "danger" }))
-    )
-      return;
+  // Se borra con «mantén presionado» (menú de la fila o detalle), sin otra confirmación.
+  async function remove(row: Row) {
     const snapshot = rows;
     setRows((prev) => prev.filter((r) => r.id !== row.id));
     if (openId === row.id) setOpenId(null);
@@ -812,7 +807,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
               onConvert={(r) => setDialog({ type: "convert", row: r })}
               dealsVersion={dealsVersion}
               onActivity={() => router.refresh()}
-              onDelete={canDelete(row) ? () => remove(row, true) : undefined}
+              onDelete={canDelete(row) ? () => remove(row) : undefined}
               sales={kind === "deal" ? { userId: currentUserId, canSeeAll, canQuote: canQuote ?? false } : undefined}
             />
           )}
@@ -864,7 +859,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
           onConvert={(row) => setDialog({ type: "convert", row })}
           dealsVersion={dealsVersion}
           onActivity={() => router.refresh()}
-          onDelete={canDelete(openRow) ? () => remove(openRow, true) : undefined}
+          onDelete={canDelete(openRow) ? () => remove(openRow) : undefined}
           sales={kind === "deal" ? { userId: currentUserId, canSeeAll, canQuote: canQuote ?? false } : undefined}
         />
       )}
@@ -1037,9 +1032,11 @@ function RowMenu({
           <MenuItem onClick={() => (close(), onOpen())}>{tr("Abrir detalle")}</MenuItem>
           {canConvert && <MenuItem onClick={() => (close(), onConvert())}>{tr("+ Nuevo deal")}</MenuItem>}
           {canDelete && (
-            <MenuItem tone="danger" onClick={() => (close(), onDelete())}>
-              {tr("Eliminar")}
-            </MenuItem>
+            <div className="p-1">
+              <HoldButton className="w-full" onConfirm={() => (close(), onDelete())} doneLabel={tr("Eliminado")}>
+                {tr("Mantén para eliminar")}
+              </HoldButton>
+            </div>
           )}
         </>
       )}

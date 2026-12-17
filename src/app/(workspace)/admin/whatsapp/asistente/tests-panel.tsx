@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Badge, Button, Card, Drawer, EmptyState, Field, HoldButton, Input, Select, Switch, Textarea, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, cn, Drawer, EmptyState, Field, FieldError, HoldButton, Input, Select, Switch, Textarea, useToast } from "@/components/ui";
 import { formatTranscript, parseTranscript, toList } from "@/lib/validation/bot-ai";
 import { deleteExample, runTest, saveExample } from "./actions";
 import type { ExampleRow, Expectations } from "./types";
@@ -174,7 +174,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
                 <button type="button" onClick={() => open(r)} className="min-w-0 flex-1 text-left">
                   <p className="truncate text-sm font-medium text-(--ink) hover:underline">{r.title}</p>
                   <p className="truncate text-xs text-(--ink-muted)">{describe(r.expectations).map((d) => tl(d)).join(" · ") || tr("Sin expectativas")}</p>
-                  {res && !res.ok && <p className="mt-0.5 text-xs text-danger">{res.problems.join(" · ")}</p>}
+                  {res && !res.ok && <FieldError className="mt-0.5">{res.problems.join(" · ")}</FieldError>}
                 </button>
                 {res && (
                   <Button variant="ghost" size="sm" onClick={() => setDetail(r)}>
@@ -204,7 +204,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
                 </div>
               ))}
             </div>
-            {!detail.last_result.ok && <p className="text-sm text-danger">{detail.last_result.problems.join(" · ")}</p>}
+            {!detail.last_result.ok && <Alert tone="danger">{detail.last_result.problems.join(" · ")}</Alert>}
           </div>
         )}
       </Drawer>
@@ -268,7 +268,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
               <span className="text-sm text-(--ink)">{tr("Incluir en «Probar todas»")}</span>
               <Switch checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} label={tr("Incluir en «Probar todas»")} />
             </div>
-            {error && <p className="text-sm text-danger">{error}</p>}
+            {error && <Alert tone="danger">{error}</Alert>}
           </div>
         )}
       </Drawer>

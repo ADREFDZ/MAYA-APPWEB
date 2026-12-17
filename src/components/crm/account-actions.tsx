@@ -6,7 +6,7 @@
  */
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { Button, ButtonLink, useConfirm, useToast } from "@/components/ui";
+import { Button, ButtonLink, HoldButton, useConfirm, useToast } from "@/components/ui";
 import { scopeHref } from "@/lib/space-routes";
 import { deleteAccount, setAccountActive } from "@/app/(workspace)/crm/account-actions";
 import { useTr } from "@/lib/i18n/client";
@@ -36,13 +36,6 @@ export function AccountActions({
   const base = scopeHref("/crm/cuentas", pathname);
 
   const remove = async () => {
-    const ok = await confirm({
-      title: tr("¿Eliminar «{name}»?", { name }),
-      body: tr("Solo se puede si no tiene deals, cotizaciones, pedidos ni otros movimientos. Se borran también sus direcciones, notas y contactos sin historial. No se puede deshacer."),
-      confirmLabel: tr("Eliminar"),
-      tone: "danger",
-    });
-    if (!ok) return;
     start(async () => {
       const r = await deleteAccount(accountId);
       if (!r.ok) return void toast.error(r.error);
@@ -73,7 +66,7 @@ export function AccountActions({
         <Button size="sm" variant="ghost" disabled={pending} onClick={toggle}>{isActive ? tr("Archivar") : tr("Reactivar")}</Button>
       )}
       {canDelete && (
-        <Button size="sm" variant="danger" disabled={pending} onClick={remove}>{tr("Eliminar")}</Button>
+        <HoldButton disabled={pending} onConfirm={remove} doneLabel={tr("Eliminada")}>{tr("Mantén para eliminar")}</HoldButton>
       )}
     </div>
   );

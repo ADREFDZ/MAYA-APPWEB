@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { cn, useConfirm, useToast } from "@/components/ui";
+import { cn, HoldButton, useToast } from "@/components/ui";
 import { makeCopy } from "@/lib/erp/image-optimize";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { useTr } from "@/lib/i18n/client";
@@ -26,7 +26,6 @@ export function DeliveryPhotos({ deliveryId, kind, photos, canAdd, canRemove, cl
 }) {
   const tr = useTr(ERP_SALES);
   const toast = useToast();
-  const confirm = useConfirm();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(0);
@@ -57,7 +56,6 @@ export function DeliveryPhotos({ deliveryId, kind, photos, canAdd, canRemove, cl
   }
 
   async function remove(p: DeliveryPhoto) {
-    if (!(await confirm({ title: tr("¿Quitar esta foto?"), body: tr("Se borra de la remisión."), confirmLabel: tr("Quitar"), tone: "danger" }))) return;
     onOwnChange?.();
     const r = await removeDeliveryPhoto(p.id);
     if (!r.ok) toast.error(r.error);
@@ -75,7 +73,7 @@ export function DeliveryPhotos({ deliveryId, kind, photos, canAdd, canRemove, cl
             )}
           </a>
           {canRemove && (
-            <button type="button" onClick={() => remove(p)} aria-label={tr("Quitar foto")} className="absolute -right-1.5 -top-1.5 hidden size-6 place-items-center rounded-full bg-white text-xs text-(--ink) shadow group-hover:grid">×</button>
+            <HoldButton icon label={tr("Quitar foto")} onConfirm={() => void remove(p)} className="!absolute -right-1.5 -top-1.5 opacity-0 shadow focus-visible:opacity-100 group-hover:opacity-100">×</HoldButton>
           )}
         </div>
       ))}

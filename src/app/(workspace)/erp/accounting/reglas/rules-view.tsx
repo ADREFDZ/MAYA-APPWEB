@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Combobox, Field, Select, Switch, Textarea, useConfirm, useToast } from "@/components/ui";
+import { Button, Combobox, Field, FieldError, Select, Switch, Textarea, useConfirm, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
@@ -204,7 +204,7 @@ function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleR
       <p className={`mt-3 text-sm ${rows.length === 0 ? "text-ink-muted" : preview.balanced ? "text-ok" : "text-warning"}`}>
         {rows.length === 0 ? tr("Sin renglones: este movimiento todavía no genera póliza.") : preview.balanced ? `✓ ${tr("Cuadra con el ejemplo del plan.")}` : tr("No cuadra con el ejemplo del plan; revisa los importes.")}
       </p>
-      {problems.length > 0 && <p className="mt-1 text-xs text-danger">{problems.map((p) => tl(p)).join(" ")}</p>}
+      {problems.length > 0 && <FieldError className="mt-1">{problems.map((p) => tl(p)).join(" ")}</FieldError>}
       {canEdit && <p className="mt-1 text-xs text-ink-muted">{tr("Toca un renglón para cambiar su cuenta, qué importe toma, el auxiliar, la cuenta si es USD o su tipo de cambio.")}</p>}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

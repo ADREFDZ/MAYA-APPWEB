@@ -738,4 +738,7 @@ export const ERP_PURCHASES = definePhrases({
   "Vista de facturas y packing lists": "Supplier invoices view",
   "Vista de proveedores": "Suppliers view",
   "Vista de órdenes de compra": "Purchase orders view",
+  "Borrada": "Deleted",
+  "Mantén para borrar": "Hold to delete",
+  "Mantén para quitar": "Hold to remove",
 });

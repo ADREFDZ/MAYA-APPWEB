@@ -631,4 +631,6 @@ export const ERP_SALES = definePhrases({
   "Vista de cotizaciones": "Quotes view",
   "Vista de pedidos": "Sale orders view",
   "Vista de remisiones": "Delivery slips view",
+  "Eliminado": "Deleted",
+  "Mantén para eliminar el borrador": "Hold to delete the draft",
 });

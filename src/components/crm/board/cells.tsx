@@ -4,7 +4,7 @@ import { Avatar } from "@/components/ui/display";
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { cn, useConfirm, useToast } from "@/components/ui";
+import { cn, HoldButton, useToast } from "@/components/ui";
 import { docValueLock, formatDate, formatMoney, formatPhone, followUpState, todayInMexico, type CrmKind, type FieldDef } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
 import type { FileRef } from "@/lib/crm/layout";
@@ -399,7 +399,6 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
   const locale = useLocale();
-  const confirm = useConfirm();
   const files = (Array.isArray(cellValue(row, field.key)) ? cellValue(row, field.key) : []) as FileRef[];
   const { pending, save } = useSave(ctx, row, field);
   const [busy, setBusy] = useState(false);
@@ -436,7 +435,6 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
   }
 
   async function remove(f: FileRef) {
-    if (!(await confirm({ title: tr("¿Quitar «{name}»?", { name: f.name }), body: tr("El archivo se borra de este registro."), confirmLabel: tr("Quitar"), tone: "danger" }))) return;
     const supabase = createBrowserClient();
     await supabase.storage.from("crm-archivos").remove([f.path]);
     save(files.filter((x) => x.path !== f.path));
@@ -471,9 +469,9 @@ function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellCon
                 {f.name}
               </button>
               <span className="shrink-0 text-xs text-(--ink-muted)">{Math.max(1, Math.round(f.size / 1024))} KB</span>
-              <button type="button" onClick={() => remove(f)} aria-label={`Quitar ${f.name}`} className="shrink-0 text-xs text-(--ink-muted) opacity-0 hover:text-danger group-hover/file:opacity-100">
+              <HoldButton icon label={`Quitar ${f.name}`} onConfirm={() => void remove(f)} className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover/file:opacity-100">
                 ✕
-              </button>
+              </HoldButton>
             </div>
           ))}
           <div className="mt-1 border-t border-(--border-card) px-1.5 pt-2">

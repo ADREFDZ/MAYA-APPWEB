@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Alert, Badge, Button, Dialog, Field, Input, cn } from "@/components/ui";
+import { Alert, Badge, Button, cn, Dialog, Field, FieldError, Input } from "@/components/ui";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import { money } from "./shared";
@@ -185,8 +185,8 @@ export function InvoiceDialog({ row, cur, available, pending, onClose, onSave }:
           <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Anticipo aplicado")}</dt><dd>−{money(advance, cur)}</dd></div>
           <div className="flex justify-between border-t border-(--border-card) pt-1.5 font-semibold"><dt>{tr("Saldo a cobrar antes de cargar")}</dt><dd>{money(Math.max(round2(row.total - advance), 0), cur)}</dd></div>
         </dl>
-        {problems.length > 0 && (v.cfdi_uuid || v.credit_note_uuid) && <p className="text-xs text-danger">{problems.map((p) => tr(p as Parameters<typeof tr>[0])).join(" ")}</p>}
-        <p className="rounded-xl bg-info/10 px-3 py-2 text-xs text-info">{tr("Al guardar se generan las pólizas de la factura (con costo y cuentas de orden) y de la aplicación del anticipo.")}</p>
+        {problems.length > 0 && (v.cfdi_uuid || v.credit_note_uuid) && <FieldError className="mt-0">{problems.map((p) => tr(p as Parameters<typeof tr>[0])).join(" ")}</FieldError>}
+        <Alert tone="info">{tr("Al guardar se generan las pólizas de la factura (con costo y cuentas de orden) y de la aplicación del anticipo.")}</Alert>
       </div>
     </Dialog>
   );

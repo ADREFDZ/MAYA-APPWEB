@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Alert, Badge, Button, Checkbox, Input, Table, TD, TH, THead, TR, useConfirm } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, FieldError, HoldButton, Input, Table, TD, TH, THead, TR } from "@/components/ui";
 import { updateRoutingContact, type RoutingFormState } from "./actions";
 import { deleteResponsable } from "../whatsapp/actions";
 import { useTr } from "@/lib/i18n/client";
@@ -26,7 +26,6 @@ function formatPhone(e164: string | null) {
 
 export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
   const tr = useTr(WHATSAPP);
-  const confirm = useConfirm();
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
@@ -71,28 +70,9 @@ export function RoutingTable({ rows }: { rows: RoutingRow[] }) {
                     {tr("Editar")}
                   </Button>
                   {r.deletable && (
-                    <form
-                      action={deleteResponsable.bind(null, r.id)}
-                      onSubmit={async (e) => {
-                        const form = e.currentTarget;
-                        if (form.dataset.ok) return;
-                        e.preventDefault();
-                        const ok = await confirm({
-                          title: tr("¿Eliminar a {contact_name}?", { contact_name: r.contact_name }),
-                          body: tr("Área: {area}. Las opciones que lo usan quedarán sin responsable.", { area: r.area }),
-                          confirmLabel: "Eliminar",
-                          tone: "danger",
-                        });
-                        if (ok) {
-                          form.dataset.ok = "1";
-                          form.requestSubmit();
-                        }
-                      }}
-                    >
-                      <Button size="sm" variant="ghost" type="submit" className="text-danger">
-                        {tr("Eliminar")}
-                      </Button>
-                    </form>
+                    <HoldButton onConfirm={() => void deleteResponsable(r.id)} doneLabel={tr("Eliminado")}>
+                      {tr("Mantén para eliminar")}
+                    </HoldButton>
                   )}
                 </div>
               </TD>
@@ -134,7 +114,7 @@ function EditRow({ row, onDone }: { row: RoutingRow; onDone: () => void }) {
           className="h-9"
           aria-invalid={!!err("contact_name")}
         />
-        {err("contact_name") && <p className="mt-1 text-xs text-danger">{err("contact_name")}</p>}
+        {err("contact_name") && <FieldError className="mt-1">{err("contact_name")}</FieldError>}
       </TD>
       <TD className="align-top py-3">
         <Input
@@ -147,7 +127,7 @@ function EditRow({ row, onDone }: { row: RoutingRow; onDone: () => void }) {
           className="h-9 tabular"
           aria-invalid={!!err("whatsapp_e164")}
         />
-        {err("whatsapp_e164") && <p className="mt-1 text-xs text-danger">{err("whatsapp_e164")}</p>}
+        {err("whatsapp_e164") && <FieldError className="mt-1">{err("whatsapp_e164")}</FieldError>}
       </TD>
       <TD className="align-top pt-4">
         <Checkbox form={formId} name="is_active" defaultChecked={row.is_active} label={tr("Activo")} />

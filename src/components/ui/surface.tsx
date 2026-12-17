@@ -155,23 +155,60 @@ export function Badge({
   );
 }
 
+const ALERT_STYLE: Record<"info" | "ok" | "warning" | "danger", { box: string; icon: string; path: React.ReactNode }> = {
+  info: { box: "bg-info/[0.07]", icon: "text-info", path: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.01" /></> },
+  ok: { box: "bg-ok/[0.08]", icon: "text-ok", path: <path d="m5 12.5 4.5 4.5L19 7.5" /> },
+  warning: { box: "bg-warning/[0.12]", icon: "text-warning", path: <path d="M12 4 2.8 19.5h18.4L12 4zM12 10v4.5M12 17v.01" /> },
+  danger: { box: "bg-danger/[0.07]", icon: "text-danger", path: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16v.01" /></> },
+};
+
+/**
+ * Aviso dentro de la pantalla (ADR-091): ícono según el tipo, qué pasa (`title`), la explicación
+ * (`children`) y, si aplica, qué hacer (`action`) o cerrarlo (`onClose`). Sin `title`, `children` es el aviso.
+ */
 export function Alert({
   tone = "info",
+  title,
+  action,
+  onClose,
+  closeLabel = "Cerrar aviso",
   className,
+  children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & {
+}: Omit<React.HTMLAttributes<HTMLDivElement>, "title"> & {
   tone?: Exclude<Tone, "inverse" | "neutral">;
+  title?: React.ReactNode;
+  action?: React.ReactNode;
+  onClose?: () => void;
+  closeLabel?: string;
 }) {
+  const st = ALERT_STYLE[tone];
   return (
-    <div
-      role={tone === "danger" ? "alert" : "status"}
-      className={cn(
-        "rounded-xl border p-4 text-sm font-medium",
-        badgeTones[tone],
-        className,
+    <div role={tone === "danger" ? "alert" : "status"} className={cn("flex items-start gap-3 rounded-[14px] px-3.5 py-3 text-sm", st.box, className)} {...props}>
+      <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-white", st.icon)} aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          {st.path}
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1 self-center leading-snug">
+        {title ? (
+          <>
+            <p className="font-medium text-(--ink)">{title}</p>
+            {children && <div className="mt-0.5 text-table text-(--ink-muted)">{children}</div>}
+          </>
+        ) : (
+          <div className="text-(--ink)">{children}</div>
+        )}
+      </div>
+      {action && <div className="shrink-0 self-center">{action}</div>}
+      {onClose && (
+        <button type="button" onClick={onClose} aria-label={closeLabel} className="-mr-1 flex size-7 shrink-0 items-center justify-center self-center rounded-full text-(--ink-muted) hover:bg-white/70 hover:text-(--ink)">
+          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
       )}
-      {...props}
-    />
+    </div>
   );
 }
 

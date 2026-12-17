@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Checkbox, Combobox, Dialog, Field, Input, Select, Textarea, cn, useConfirm, useToast } from "@/components/ui";
+import { Badge, Button, Checkbox, cn, Combobox, Dialog, Field, HoldButton, Input, Select, Textarea, useToast } from "@/components/ui";
 import { realtimeClient } from "@/lib/realtime";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { Notice, NoticeStack } from "@/components/ui";
@@ -65,7 +65,6 @@ export function QuoteEditor({
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
-  const confirm = useConfirm();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [lines, setLines] = useState<QuoteLine[]>(initialLines);
@@ -236,13 +235,6 @@ export function QuoteEditor({
 
   // Eliminar un borrador que nunca se envió (ADR-059): regresa al deal.
   const removeDraft = async () => {
-    const ok = await confirm({
-      title: tr("¿Eliminar el borrador {folio}?", { folio: quote.folio }),
-      body: tr("Solo se eliminan borradores que nunca se enviaron. No se puede deshacer."),
-      confirmLabel: tr("Eliminar"),
-      tone: "danger",
-    });
-    if (!ok) return;
     start(async () => {
       const r = await deleteDraftQuote(quote.id);
       if (!r.ok) return void toast.error(r.error);
@@ -530,7 +522,7 @@ export function QuoteEditor({
         </p>
         <div className="flex flex-wrap gap-2">
           {canEdit && quote.status === "borrador" && !quote.sent_at && (
-            <Button variant="danger" size="sm" disabled={pending} onClick={removeDraft}>{tr("Eliminar borrador")}</Button>
+            <HoldButton disabled={pending} onConfirm={removeDraft} doneLabel={tr("Eliminado")}>{tr("Mantén para eliminar el borrador")}</HoldButton>
           )}
           {canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status) && (
             <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), tr("Cotización cancelada"))}>{tr("Cancelar cotización")}</Button>

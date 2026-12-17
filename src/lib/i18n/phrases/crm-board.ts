@@ -292,4 +292,7 @@ export const CRM_BOARD = definePhrases({
   "Sin vendedor": "No salesperson",
   "{won} ganados · {lost} perdidos": "{won} won · {lost} lost",
   "1 {noun}": "1 {noun}",
+  "Mantén para eliminar": "Hold to delete",
+  "A la papelera": "Moved to trash",
+  "Mantén para eliminar la columna": "Hold to delete the column",
 });

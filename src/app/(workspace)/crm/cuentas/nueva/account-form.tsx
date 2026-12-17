@@ -4,7 +4,7 @@ import { BackButton } from "@/components/layout/back-link";
 import { useActionState, useState } from "react";
 import { usePathname } from "next/navigation";
 import { scopeHref } from "@/lib/space-routes";
-import { Alert, Button, Checkbox, Field, Input, Panel, Select, Textarea } from "@/components/ui";
+import { Alert, Button, Checkbox, Field, FieldError, Input, Panel, Select, Textarea } from "@/components/ui";
 import { createAccount, type FormState } from "./actions";
 import { DuplicateHint } from "@/components/crm/duplicate-hint";
 import { useTr } from "@/lib/i18n/client";
@@ -69,7 +69,7 @@ export function AccountForm({ types }: { types: { id: string; name: string }[] }
             <Checkbox name="is_supplier" label={tr("Proveedor")} />
             <Checkbox name="is_specifier" label={tr("Especificador (despacho, arquitecto)")} />
           </div>
-          {err("is_customer") && <p className="mt-1 text-small text-danger">{err("is_customer")}</p>}
+          {err("is_customer") && <FieldError className="mt-1">{err("is_customer")}</FieldError>}
         </fieldset>
         <Field label={tr("Notas")} htmlFor="notes" className="md:col-span-2">
           <Textarea id="notes" name="notes" rows={3} />

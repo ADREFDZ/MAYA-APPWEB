@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, HoldButton, PageHeader, SearchField, SegmentedControl, Switch, cn } from "@/components/ui";
+import { Alert, Badge, Button, cn, HoldButton, PageHeader, SearchField, SegmentedControl, Switch } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { stagesFor, type CrmKind } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
@@ -219,7 +219,7 @@ export function AutomationsPanel({
         }
       />
 
-      {loadError && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">{loadError}</p>}
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
@@ -983,7 +983,7 @@ function RuleEditor({ value, ctx, onClose, onSaved }: { value: Rule; ctx: Ctx; o
           <Sentence d={d} />
         </p>
 
-        {error && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
+        {error && <Alert tone="danger">{error}</Alert>}
         <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-2 text-sm text-(--ink)">
             <input type="checkbox" checked={r.is_active} onChange={(e) => setR({ ...r, is_active: e.target.checked })} className="accent-(--maya-neutral-black)" />

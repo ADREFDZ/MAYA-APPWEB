@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Badge, Button, Drawer, EmptyRow, Field, Input, SearchInput, SegmentedControl, Table, TD, TH, THead, TR, Textarea, buttonClasses, cn, useConfirm, useToast } from "@/components/ui";
+import { Badge, Button, buttonClasses, cn, Drawer, EmptyRow, Field, HoldButton, Input, SearchInput, SegmentedControl, Table, TD, Textarea, TH, THead, TR, useToast } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { dateFormat } from "@/lib/i18n/format";
@@ -157,7 +157,6 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
   const tl = useTrLoose(ERP_PURCHASES);
   const toast = useToast();
   const [pending, start] = useTransition();
-  const confirm = useConfirm();
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [editing, setEditing] = useState(false);
   const data = row.details?.data ?? {};
@@ -186,13 +185,6 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
     });
 
   const remove = async () => {
-    const ok = await confirm({
-      title: tr("¿Borrar a «{name}»?", { name: name(row) }),
-      body: tr("Se borra de esta lista para siempre. La conversación de WhatsApp y sus archivos se conservan en la Bandeja."),
-      confirmLabel: tr("Borrar"),
-      tone: "danger",
-    });
-    if (!ok) return;
     start(async () => {
       const r = await deleteSupplierRequest(row.id);
       if (!r.ok) return void toast.error(r.error);
@@ -311,9 +303,9 @@ function RequestDetail({ row, onChanged, onDeleted }: { row: SupplierRequestRow;
         <Button size="sm" variant="secondary" disabled={pending} onClick={() => setEditing(true)}>
           {tr("Editar datos")}
         </Button>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => void remove()} className="text-(--maya-status-danger)">
-          {tr("Borrar")}
-        </Button>
+        <HoldButton disabled={pending} onConfirm={() => void remove()} doneLabel={tr("Borrada")}>
+          {tr("Mantén para borrar")}
+        </HoldButton>
       </section>
     </div>
   );

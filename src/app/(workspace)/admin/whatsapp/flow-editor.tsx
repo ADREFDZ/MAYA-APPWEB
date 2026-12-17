@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Textarea, useConfirm } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, Field, HoldButton, Input, Select, Textarea } from "@/components/ui";
 import { BOT_LIMITS, MAX_MENU_OPTIONS, MAX_QUESTIONS, MENU_ACTIONS, QUESTION_FIELDS, type MenuActionValue, type MenuQuestion, type QuestionKey } from "@/lib/validation/bot";
 import { updateBotMessage, type BotFormState } from "../bot-mensajes/actions";
 import { addOption, deleteOption, moveOption, saveOption, type FlowFormState } from "./actions";
@@ -185,7 +185,6 @@ function OptionCard({
   onChange: (o: FlowOption) => void;
 }) {
   const tr = useTr(WHATSAPP);
-  const confirm = useConfirm();
   const [state, action, pending] = useActionState<FlowFormState, FormData>(saveOption, {});
   const err = (k: string) => state.fieldErrors?.[k]?.[0];
   const id = (k: string) => `${option.id}-${k}`;
@@ -330,24 +329,9 @@ function OptionCard({
               <Button type="submit" size="sm" disabled={pending}>
                 {pending ? "Guardando…" : "Guardar"}
               </Button>
-              <Button
-                type="submit"
-                size="sm"
-                variant="danger"
-                formAction={deleteOption.bind(null, option.id)}
-                onClick={async (e) => {
-                  const btn = e.currentTarget;
-                  if (btn.dataset.ok) return;
-                  e.preventDefault();
-                  const ok = await confirm({ title: tr("¿Eliminar la opción «{title}»?", { title: option.title }), body: tr("Deja de aparecer en el menú del bot."), confirmLabel: "Eliminar", tone: "danger" });
-                  if (ok) {
-                    btn.dataset.ok = "1";
-                    btn.form?.requestSubmit(btn);
-                  }
-                }}
-              >
-                {tr("Eliminar")}
-              </Button>
+              <HoldButton onConfirm={() => void deleteOption(option.id)} doneLabel={tr("Eliminada")}>
+                {tr("Mantén para eliminar")}
+              </HoldButton>
               {state.ok && !pending && <span className="text-xs text-ok">{tr("Guardado")}</span>}
             </div>
           </div>
@@ -407,7 +391,7 @@ function QuestionsField({
           {tr("Agregar pregunta")}
         </Button>
       )}
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
     </div>
   );
 }

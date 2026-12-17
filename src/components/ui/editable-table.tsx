@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { cn } from "./cn";
 import { Switch } from "./controls";
 import { EmptyState } from "./display";
+import { Alert } from "./surface";
 import { useTr } from "@/lib/i18n/client";
 import { UI } from "@/lib/i18n/phrases/ui";
 import { intlLocale } from "@/lib/i18n/format";
@@ -224,9 +225,9 @@ export function EditableTable({
       </div>
       {rows.length === 0 && !adding && <EmptyState compact title={emptyText} />}
       {error && (
-        <p role="alert" className="mx-3 mt-2 rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger" style={{ animation: "maya-fade-up 200ms ease-out" }}>
+        <Alert tone="danger" className="mx-3 mt-2" style={{ animation: "maya-fade-up 200ms ease-out" }}>
           {error}
-        </p>
+        </Alert>
       )}
       {canCreate && !adding && (
         <div className="px-3 py-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert, Button } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/overlay";
 import { PasswordForm } from "./password-form";
@@ -34,13 +35,17 @@ export function FirstLoginPassword({ name }: { name: string }) {
   const first = name ? name.split(" ")[0] : "";
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-xs text-(--ink)" role="status">
-        <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-        <span className="min-w-0 flex-1">{tr("Sigues con la contraseña temporal. Cámbiala cuando puedas para proteger tu cuenta.")}</span>
-        <button type="button" onClick={() => setOpen(true)} className="rounded-full bg-(--maya-neutral-black) px-3 py-1 font-medium !text-white hover:opacity-90">
-          {tr("Cambiar ahora")}
-        </button>
-      </div>
+      <Alert
+        tone="warning"
+        className="mb-3"
+        action={
+          <Button size="sm" onClick={() => setOpen(true)}>
+            {tr("Cambiar ahora")}
+          </Button>
+        }
+      >
+        {tr("Sigues con la contraseña temporal. Cámbiala cuando puedas para proteger tu cuenta.")}
+      </Alert>
       <Dialog
         open={open}
         onClose={postpone}

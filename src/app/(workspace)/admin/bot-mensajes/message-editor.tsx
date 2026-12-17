@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Textarea } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, Field, FieldError, Input, Textarea } from "@/components/ui";
 import { BOT_LIMITS } from "@/lib/validation/bot";
 import { updateBotMessage, type BotFormState } from "./actions";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
@@ -105,7 +105,7 @@ export function MessageEditor({ message }: { message: EditableMessage }) {
                   />
                 ))}
               </div>
-              {err("buttons") && <p className="text-xs text-danger">{err("buttons")}</p>}
+              {err("buttons") && <FieldError>{err("buttons")}</FieldError>}
             </fieldset>
           )}
 

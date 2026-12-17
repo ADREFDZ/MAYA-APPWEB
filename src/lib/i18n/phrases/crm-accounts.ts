@@ -139,4 +139,7 @@ export const CRM_ACCOUNTS = definePhrases({
   "Posible duplicado: ya existe un registro con estos datos": "Possible duplicate: a record with these details already exists",
   "Posible duplicado: ya existen {n} registros con estos datos": "Possible duplicate: {n} records with these details already exist",
   "Revisa antes de guardar. Si es otra persona o empresa, puedes continuar.": "Check before saving. If it's a different person or company, you can continue.",
+  "Eliminada": "Deleted",
+  "Eliminado": "Deleted",
+  "Mantén para eliminar": "Hold to delete",
 });

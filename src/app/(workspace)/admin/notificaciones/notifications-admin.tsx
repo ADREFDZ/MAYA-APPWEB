@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Avatar, Button, Card, Drawer, MenuItem, Popover, Select, Switch, Tooltip, useToast } from "@/components/ui";
+import { Avatar, Button, Card, Drawer, FieldError, MenuItem, Popover, Select, Switch, Tooltip, useToast } from "@/components/ui";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
 import { EVENTS, SOUNDS, SOUND_LABEL, type SoundKey } from "@/lib/notifications/events";
@@ -300,7 +300,7 @@ function RecipientsDrawer({
               }
             </Popover>
           </div>
-          {mustHave && <p className="text-xs text-danger">{tr("Este aviso necesita al menos un rol o una persona.")}</p>}
+          {mustHave && <FieldError className="mt-0">{tr("Este aviso necesita al menos un rol o una persona.")}</FieldError>}
         </section>
 
         <section className="space-y-2">

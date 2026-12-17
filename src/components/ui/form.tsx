@@ -126,12 +126,23 @@ export function Field({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-xs text-danger" id={`${htmlFor}-error`}>
-          {error}
-        </p>
+        <FieldError id={`${htmlFor}-error`}>{error}</FieldError>
       ) : hint ? (
         <p className="mt-1.5 text-xs text-(--ink-muted)">{hint}</p>
       ) : null}
     </div>
+  );
+}
+
+/** Error junto a un campo o a una línea (ADR-091): mismo ícono y color en toda la app. */
+export function FieldError({ children, id, className }: { children: React.ReactNode; id?: string; className?: string }) {
+  return (
+    <p id={id} role="alert" className={cn("mt-1.5 flex items-start gap-1.5 text-xs leading-snug text-danger", className)}>
+      <svg viewBox="0 0 24 24" className="mt-px size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7.5v5.5M12 16v.01" />
+      </svg>
+      <span>{children}</span>
+    </p>
   );
 }

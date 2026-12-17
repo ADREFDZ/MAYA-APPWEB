@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Dialog, Field, Input, MenuItem, MenuSeparator, Popover, Select, cn, useConfirm, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, Dialog, Field, HoldButton, Input, MenuItem, MenuSeparator, Popover, Select, useToast } from "@/components/ui";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
@@ -50,7 +50,6 @@ export function SiplDocsCard(props: Props) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
-  const confirm = useConfirm();
   const router = useRouter();
   const [, start] = useTransition();
   const [reading, setReading] = useState<Set<string>>(new Set());
@@ -156,7 +155,6 @@ export function SiplDocsCard(props: Props) {
   }
 
   async function remove(d: SiplDoc) {
-    if (!(await confirm({ title: tr("¿Quitar «{name}»?", { name: d.file_name }), body: tr("Deja de verse en la SIPL. Queda registrado quién lo quitó."), confirmLabel: tr("Quitar"), tone: "danger" }))) return;
     start(async () => {
       const r = await removeSiplDoc(d.id, "");
       if (!r.ok) return void toast.error(r.error);
@@ -209,7 +207,7 @@ export function SiplDocsCard(props: Props) {
                 <MenuItem onClick={() => { close(); void openDoc(d, true); }}>{tr("Descargar")}</MenuItem>
                 {canManage && open && <MenuItem onClick={() => { close(); setEdit(d); }}>{tr("Cambiar tipo o nota")}</MenuItem>}
                 {canReread && <MenuItem onClick={() => { close(); void read(d.id); }}>{tr("Leer de nuevo")}</MenuItem>}
-                {canRemove && <><MenuSeparator /><MenuItem tone="danger" onClick={() => { close(); void remove(d); }}>{tr("Quitar")}</MenuItem></>}
+                {canRemove && <><MenuSeparator /><div className="p-1"><HoldButton className="w-full" onConfirm={() => { close(); void remove(d); }}>{tr("Mantén para quitar")}</HoldButton></div></>}
               </>
             )}
           </Popover>

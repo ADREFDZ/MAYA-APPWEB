@@ -3,6 +3,7 @@ export { Button, ButtonLink, buttonClasses } from "./button";
 export {
   Checkbox,
   Field,
+  FieldError,
   Input,
   Label,
   SearchInput,

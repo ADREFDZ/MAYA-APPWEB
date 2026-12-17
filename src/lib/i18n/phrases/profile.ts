@@ -190,4 +190,6 @@ export const PROFILE = definePhrases({
   "Ya enviamos un enlace hace un momento. Espera un minuto e intenta de nuevo.": "We just sent a link. Wait a minute and try again.",
   "¿Olvidaste tu contraseña?": "Forgot your password?",
   "Úsalo pronto.": "Use it soon.",
+  "Mantén para quitar": "Hold to remove",
+  "Quitado": "Removed",
 });

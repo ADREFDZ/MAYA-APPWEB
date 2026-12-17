@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Badge, Button, Card, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, cn, useToast } from "@/components/ui";
 import { saveExample, simulate, type SimResponse, type SimTurn } from "./actions";
 import type { FieldDef } from "./types";
 import { useTr } from "@/lib/i18n/client";
@@ -137,8 +137,8 @@ export function Simulator({ fields, supplierFields = [], onSavedExample }: { fie
           {state.outcome && <Outcome state={state} />}
         </div>
 
-        {error && <p className="border-t border-danger/20 bg-danger/5 px-5 py-2 text-xs text-danger">{error}</p>}
-        {security && <p className="border-t border-warning/30 bg-warning/10 px-5 py-2 text-xs text-(--ink)">{security}</p>}
+        {error && <Alert tone="danger" className="mx-5 mb-3">{error}</Alert>}
+        {security && <Alert tone="warning" className="mx-5 mb-3">{security}</Alert>}
         <form
           className="flex items-end gap-2 border-t border-(--border-card) p-3"
           onSubmit={(e) => {

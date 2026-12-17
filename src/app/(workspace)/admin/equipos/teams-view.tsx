@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Field, InfoHint, Input, SearchInput, Select, Textarea, cn, useConfirm, useToast } from "@/components/ui";
+import { Alert, Button, cn, Field, HoldButton, InfoHint, Input, SearchInput, Select, Textarea, useToast } from "@/components/ui";
 import { Avatar, AvatarGroup } from "@/components/ui/display";
 import { Drawer } from "@/components/ui/overlay";
 import { TEAM_COLORS, TEAM_REGIONS } from "@/lib/crm/teams";
@@ -114,7 +114,6 @@ function TeamDrawer({
   const tr = useTr(ADMIN);
   const router = useRouter();
   const toast = useToast();
-  const confirm = useConfirm();
   const [pending, start] = useTransition();
   const isNew = !team.id;
   const [name, setName] = useState(team.name);
@@ -157,13 +156,6 @@ function TeamDrawer({
   };
 
   const remove = async () => {
-    const ok = await confirm({
-      title: tr("¿Borrar el equipo «{name}»?", { name: team.name }),
-      body: tr("Las personas no se borran. Las automatizaciones que usen este equipo dejarán de avisar o asignar."),
-      confirmLabel: "Borrar equipo",
-      tone: "danger",
-    });
-    if (!ok) return;
     start(async () => {
       const r = await deleteTeam(team.id);
       if (!r.ok) return void toast.error(r.error);
@@ -213,9 +205,9 @@ function TeamDrawer({
           {error && <Alert tone="danger">{error}</Alert>}
           <div className="flex items-center justify-between gap-2">
             {!isNew && !team.is_system ? (
-              <Button variant="danger" size="sm" onClick={remove} disabled={pending}>
-                {tr("Borrar equipo")}
-              </Button>
+              <HoldButton onConfirm={remove} disabled={pending} doneLabel={tr("Borrado")}>
+                {tr("Mantén para borrar")}
+              </HoldButton>
             ) : (
               <span />
             )}

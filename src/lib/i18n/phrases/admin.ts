@@ -255,4 +255,6 @@ export const ADMIN = definePhrases({
   "Responsable de Compras": "Purchasing owner",
   "Agregado": "Added",
   "Cerrar": "Close",
+  "Borrado": "Deleted",
+  "Mantén para borrar": "Hold to delete",
 });

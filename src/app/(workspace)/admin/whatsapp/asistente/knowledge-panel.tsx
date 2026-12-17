@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, Card, Drawer, EmptyState, Field, HoldButton, Input, SearchField, Select, Switch, Textarea, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, cn, Drawer, EmptyState, Field, HoldButton, Input, SearchField, Select, Switch, Textarea, useToast } from "@/components/ui";
 import { AI_LIMITS, KNOWLEDGE_CATEGORIES, toList } from "@/lib/validation/bot-ai";
 import { deleteKnowledge, saveKnowledge } from "./actions";
 import type { KnowledgeRow } from "./types";
@@ -110,9 +110,9 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
       </div>
 
       {pendingCount > 0 && cat !== "pendientes" && (
-        <p className="rounded-xl border border-warning/25 bg-warning/10 px-4 py-2.5 text-xs text-(--ink)">
-          Hay {pendingCount} {pendingCount === 1 ? "tema" : "temas"} con información PENDIENTE (apagados). Mientras falten, si un cliente pregunta por eso el asistente te pedirá ayuda.
-        </p>
+        <Alert tone="warning" title={`Hay ${pendingCount} ${pendingCount === 1 ? "tema" : "temas"} con información pendiente`}>
+          Están apagados. Mientras falten, si un cliente pregunta por eso el asistente te pedirá ayuda.
+        </Alert>
       )}
 
       {filtered.length === 0 ? (
@@ -194,7 +194,7 @@ export function KnowledgePanel({ rows, onChange }: { rows: KnowledgeRow[]; onCha
               <Switch checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} label={tr("Activo")} />
             </div>
             {isPending(draft) && draft.is_active && <p className="text-xs text-warning">{tr("Reemplaza «PENDIENTE» con la información real para poder activarlo.")}</p>}
-            {error && <p className="text-sm text-danger">{error}</p>}
+            {error && <Alert tone="danger">{error}</Alert>}
           </div>
         )}
       </Drawer>

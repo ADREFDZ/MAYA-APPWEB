@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Alert, Badge, Button, Combobox, Field, Input, SegmentedControl, Select, Textarea, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, Combobox, Field, FieldError, Input, SegmentedControl, Select, Textarea, useToast } from "@/components/ui";
 import { money } from "../../../sales/shared";
 import { fmtDate, today } from "../../../purchases/shared";
 import { createSupplierPayment, loadPayables } from "../actions";
@@ -196,8 +196,8 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
           <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Aplicado a facturas")}</dt><dd className="tabular-nums">{money(applied, currency ?? "MXN")}</dd></div>
           <div className="flex justify-between border-t border-(--border-card) pt-1.5 font-semibold"><dt>{tr("Queda como anticipo")}</dt><dd className={cn("tabular-nums", advance < 0 && "text-danger")}>{money(Math.max(advance, 0), currency ?? "MXN")}</dd></div>
           {currency && currency !== "MXN" && num(rate) > 0 && <div className="flex justify-between text-xs text-(--ink-muted)"><dt>{tr("En pesos")}</dt><dd className="tabular-nums">{money(r2(total * num(rate)), "MXN")}</dd></div>}
-          {advance < -0.004 && <p className="text-xs text-danger">{tr("Lo aplicado pasa del monto pagado.")}</p>}
-          {badLines && <p className="text-xs text-danger">{tr("Una factura recibe más que su saldo.")}</p>}
+          {advance < -0.004 && <FieldError className="mt-0">{tr("Lo aplicado pasa del monto pagado.")}</FieldError>}
+          {badLines && <FieldError className="mt-0">{tr("Una factura recibe más que su saldo.")}</FieldError>}
         </dl>
         {needsLink ? (
           <div className="space-y-3">

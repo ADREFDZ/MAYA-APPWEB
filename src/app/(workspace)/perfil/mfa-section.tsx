@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Button, buttonClasses, useConfirm, useToast } from "@/components/ui";
+import { buttonClasses, HoldButton, useToast } from "@/components/ui";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { useTr } from "@/lib/i18n/client";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
@@ -15,7 +15,6 @@ const dayFmt = dateFormat({ day: "numeric", month: "short", year: "numeric", tim
 export function MfaSection() {
   const tr = useTr(PROFILE);
   const toast = useToast();
-  const confirm = useConfirm();
   const [factors, setFactors] = useState<Factor[] | null>(null);
   const [pending, start] = useTransition();
 
@@ -26,8 +25,6 @@ export function MfaSection() {
   useEffect(load, []);
 
   const remove = async (f: Factor) => {
-    const ok = await confirm({ title: tr("¿Quitar este dispositivo?"), body: tr("Ya no podrás entrar con los códigos de ese celular."), confirmLabel: tr("Quitar"), tone: "warning" });
-    if (!ok) return;
     start(async () => {
       const { error } = await createBrowserClient().auth.mfa.unenroll({ factorId: f.id });
       if (error) return void toast.error(tr("No se pudo quitar. Intenta de nuevo."));
@@ -49,9 +46,9 @@ export function MfaSection() {
               </span>
               {/* Es obligatoria: siempre debe quedar al menos un dispositivo. */}
               {factors.length > 1 && (
-                <Button size="sm" variant="ghost" disabled={pending} onClick={() => void remove(f)}>
-                  {tr("Quitar")}
-                </Button>
+                <HoldButton disabled={pending} onConfirm={() => void remove(f)} doneLabel={tr("Quitado")}>
+                  {tr("Mantén para quitar")}
+                </HoldButton>
               )}
             </li>
           ))}

@@ -29,6 +29,7 @@ export const UI = definePhrases({
   "aviso más": "more notice",
   "avisos más": "more notices",
   "{children} (mantén presionado)": "{children} (press and hold)",
+  "Sigue presionando…": "Keep holding…",
   "Buscar en {title}": "Search {title}",
   "1 cambio sin guardar": "1 unsaved change",
   "{n} cambios sin guardar": "{n} unsaved changes",

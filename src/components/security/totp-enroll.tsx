@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, buttonClasses, cn, useToast } from "@/components/ui";
+import { Alert, Button, buttonClasses, cn, useToast } from "@/components/ui";
 import { useTr } from "@/lib/i18n/client";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
 import { createBrowserClient } from "@/lib/supabase/browser";
@@ -181,7 +181,7 @@ export function TotpEnroll({ deviceName, firstName, another }: { deviceName: str
               </div>
             </div>
 
-            {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+            {error && <Alert tone="danger">{error}</Alert>}
             <div className="flex justify-between gap-3">
               {!another ? (
                 <Button variant="secondary" onClick={() => setStep(1)}>

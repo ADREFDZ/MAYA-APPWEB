@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Drawer, EmptyRow, Field, Input, Select, Table, TD, TH, THead, TR, Textarea, cn, useConfirm, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, Drawer, EmptyRow, Field, HoldButton, Input, Select, Table, TD, Textarea, TH, THead, TR, useToast } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { dateFormat } from "@/lib/i18n/format";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
@@ -16,7 +16,6 @@ export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
   const tr = useTr(WHATSAPP);
   const tl = useTrLoose(WHATSAPP);
   const toast = useToast();
-  const confirm = useConfirm();
   const [rows, setRows] = useState(initialRows);
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -55,13 +54,6 @@ export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
     });
 
   const remove = async (t: TemplateRow) => {
-    const ok = await confirm({
-      title: tr("¿Borrar la plantilla «{name}»?", { name: t.name }),
-      body: tr("Se borra también en Meta. Si estaba aprobada, ese nombre no se puede volver a usar durante 30 días."),
-      confirmLabel: tr("Borrar"),
-      tone: "danger",
-    });
-    if (!ok) return;
     const r = await deleteTemplate(t.id);
     if (!r.ok) return void toast.error(r.error);
     setOpenId(null);
@@ -147,9 +139,9 @@ export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
               </p>
             )}
             <div className="flex justify-end border-t border-card-border pt-4">
-              <Button size="sm" variant="danger" onClick={() => void remove(current)}>
-                {tr("Borrar")}
-              </Button>
+              <HoldButton onConfirm={() => void remove(current)} doneLabel={tr("Borrada")}>
+                {tr("Mantén para borrar")}
+              </HoldButton>
             </div>
           </div>
         )}
