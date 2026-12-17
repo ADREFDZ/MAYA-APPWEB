@@ -1,12 +1,35 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, Checkbox, Drawer, EmptyRow, Field, Input, SearchInput, Select, Table, TD, TH, THead, TR, Textarea, ViewTabs, cn, useListView, useToast, viewFromParams, type ListView } from "@/components/ui";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  Avatar,
+  Button,
+  Checkbox,
+  DataTable,
+  Drawer,
+  EmptyState,
+  Field,
+  FilterSelect,
+  Input,
+  MenuItem,
+  MoreMenu,
+  PageHeader,
+  SearchInput,
+  Select,
+  Textarea,
+  ViewTabs,
+  cn,
+  useListView,
+  useToast,
+  viewFromParams,
+  type DataColumn,
+  type FacetOption,
+  type ListView,
+} from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { saveSupplier } from "../actions";
 import { SUPPLIER_KIND_LABEL, SUPPLIER_SELECT, type SupplierRow } from "../shared";
-import { useTrLoose } from "@/lib/i18n/client";
-import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
@@ -21,16 +44,29 @@ const toForm = (r: SupplierRow): Form => ({
   lead_time_days: r.lead_time_days?.toString() ?? "", notes: r.notes ?? "", is_active: r.is_active,
 });
 
-/** Lista de proveedores (Inventory Suppliers / Vendors). Compras los da de alta y edita en un panel lateral. */
-export function SuppliersView({ initialRows, params, canEdit }: { initialRows: SupplierRow[]; params: { tipo?: string }; canEdit: boolean }) {
+/** 50 por página, como Clientes y Productos. */
+const PAGE = 50;
+type View = "todos" | "mercancia" | "servicios" | "inactivos";
+/** Lo que tiene abierto cada proveedor: OC sin cerrar y embarques sin recibir. */
+export type SupplierOpen = Record<string, { pos: number; transit: number }>;
+const supplierName = (r: Pick<SupplierRow, "legal_name" | "trade_name">) => r.trade_name || r.legal_name;
+
+/**
+ * Proveedores con el molde «Lista» (ADR-106): pestañas por tipo e inactivos, buscador, filtros de país y moneda y
+ * 6 columnas (proveedor, tipo, país, condiciones con su moneda, tiempo de entrega y compras abiertas). Cada renglón
+ * abre la ficha; el alta es en un panel lateral. Tiempo real fila por fila (canal de Compras).
+ */
+export function SuppliersView({ initialRows, open, params, canEdit }: { initialRows: SupplierRow[]; open: SupplierOpen; params: { tipo?: string }; canEdit: boolean }) {
   const tr = useTr(ERP_PURCHASES);
-  const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const [rows, setRows] = useState(initialRows);
   const [q, setQ] = useState("");
-  const [inactive, setInactive] = useState(false);
-  const [editing, setEditing] = useState<SupplierRow | "new" | null>(null);
-  const [flash, setFlash] = useState<Set<string>>(new Set());
+  const [country, setCountry] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [page, setPage] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   const upsert = (row: SupplierRow) => {
     setRows((list) => {
@@ -38,7 +74,7 @@ export function SuppliersView({ initialRows, params, canEdit }: { initialRows: S
       const next = i < 0 ? [...list, row] : list.map((r) => (r.id === row.id ? row : r));
       return next.sort((a, b) => a.legal_name.localeCompare(b.legal_name, "es"));
     });
-    setFlash((s) => new Set([...s, row.id]));
+    setFlash(row.id);
   };
 
   // Tiempo real: solo la cuenta-proveedor que cambió.
@@ -46,8 +82,9 @@ export function SuppliersView({ initialRows, params, canEdit }: { initialRows: S
     ["erp:purchasing:all"],
     async ({ table, record }) => {
       if (table !== "accounts" || !record?.id) return;
-      const { data } = await realtimeClient().from("accounts").select(SUPPLIER_SELECT).eq("id", record.id as string).maybeSingle();
+      const { data } = await realtimeClient().from("accounts").select(SUPPLIER_SELECT).eq("id", record.id as string).eq("is_supplier", true).maybeSingle();
       if (data) upsert(data as unknown as SupplierRow);
+      else setRows((l) => l.filter((r) => r.id !== record.id));
     },
     {
       onResync: async () => {
@@ -57,10 +94,11 @@ export function SuppliersView({ initialRows, params, canEdit }: { initialRows: S
     },
   );
 
-  const views: ListView<"todos" | "mercancia" | "servicios", SupplierRow>[] = [
-    { value: "todos", label: tr("Todos") },
-    { value: "mercancia", label: tr("De inventario"), params: { tipo: "mercancia" }, test: (r) => r.supplier_kind === "mercancia" },
-    { value: "servicios", label: tr("De gastos"), params: { tipo: "servicios" }, test: (r) => r.supplier_kind === "servicios" },
+  const views: ListView<View, SupplierRow>[] = [
+    { value: "todos", label: tr("Todos"), test: (r) => r.is_active },
+    { value: "mercancia", label: tr("De inventario"), params: { tipo: "mercancia" }, test: (r) => r.is_active && r.supplier_kind === "mercancia" },
+    { value: "servicios", label: tr("De gastos"), params: { tipo: "servicios" }, test: (r) => r.is_active && r.supplier_kind === "servicios" },
+    { value: "inactivos", label: tr("Inactivos"), params: { tipo: "inactivos" }, test: (r) => !r.is_active },
   ];
   const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
 
@@ -68,60 +106,150 @@ export function SuppliersView({ initialRows, params, canEdit }: { initialRows: S
     const t = q.trim().toLowerCase();
     return rows.filter((r) => {
       if (!inView(r)) return false;
-      if (!inactive && !r.is_active) return false;
-      return !t || [r.legal_name, r.trade_name, r.code, r.rfc, r.email, r.country].some((v) => v?.toLowerCase().includes(t));
+      if (country && r.country !== country) return false;
+      if (currency && r.preferred_currency !== currency) return false;
+      return !t || [r.legal_name, r.trade_name, r.code, r.rfc, r.email].some((v) => v?.toLowerCase().includes(t));
     });
-  }, [rows, q, inView, inactive]);
+  }, [rows, q, inView, country, currency]);
+  useEffect(() => setPage(0), [q, country, currency, view]);
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE));
+  const current = Math.min(page, pages - 1);
+  const shown = visible.slice(current * PAGE, current * PAGE + PAGE);
+  const goPage = (n: number) => { setPage(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+
+  const options = (get: (r: SupplierRow) => string | null): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = get(r);
+      if (inView(r) && v) m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([v, n]) => ({ value: v, label: v, count: n }));
+  };
+  const anyFilter = !!(q.trim() || country || currency);
+  const clearAll = () => { setQ(""); setCountry(""); setCurrency(""); };
+
+  const kindText = (r: SupplierRow) => (r.supplier_kind === "mercancia" ? tr("De inventario") : r.supplier_kind === "servicios" ? tr("De gastos") : tr("Sin tipo"));
+  const openText = (r: SupplierRow) => {
+    const o = open[r.id];
+    if (!o || (!o.pos && !o.transit)) return null;
+    return [o.pos ? (o.pos === 1 ? tr("1 OC") : tr("{n} OC", { n: o.pos })) : null, o.transit ? tr("{n} en camino", { n: o.transit }) : null].filter(Boolean).join(" · ");
+  };
+  const leadText = (r: SupplierRow) => (r.lead_time_days != null ? tr("{lead_time_days} días", { lead_time_days: r.lead_time_days }) : null);
+
+  const columns: DataColumn<SupplierRow>[] = [
+    {
+      key: "proveedor",
+      header: tr("Proveedor"),
+      card: "title",
+      className: "min-w-64",
+      cell: (r) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <Avatar name={supplierName(r)} size={36} className="max-md:hidden" />
+          <span className="block min-w-0">
+            <span className="block font-medium text-(--ink)">{supplierName(r)}</span>
+            <span className="block font-mono text-xs text-(--ink-muted) max-md:hidden">{r.code}</span>
+          </span>
+        </span>
+      ),
+    },
+    { key: "m-sub", header: "", className: "hidden", card: "sub", cell: (r) => [kindText(r), r.country, r.preferred_currency].join(" · ") },
+    { key: "m-terms", header: "", className: "hidden", card: "sub", cell: (r) => r.supplier_terms_text ?? tr("Sin condiciones") },
+    { key: "tipo", header: tr("Tipo"), className: "whitespace-nowrap text-(--ink-muted)", cell: kindText },
+    { key: "pais", header: tr("País"), cell: (r) => <span className="rounded-md bg-(--surface-subtle) px-1.5 py-0.5 font-mono text-xs">{r.country}</span> },
+    {
+      key: "condiciones",
+      header: tr("Condiciones de pago"),
+      className: "min-w-48",
+      cell: (r) => (
+        <span className="block">
+          {r.supplier_terms_text ?? <span className="text-(--ink-muted)">—</span>}
+          <span className="block text-xs text-(--ink-muted)">{r.preferred_currency}</span>
+        </span>
+      ),
+    },
+    { key: "entrega", header: tr("Entrega"), className: "whitespace-nowrap text-(--ink-muted)", cell: (r) => leadText(r) ?? "—" },
+    { key: "abiertas", header: tr("Compras abiertas"), card: "status", className: "whitespace-nowrap", cell: (r) => openText(r) ?? <span className="text-(--ink-muted) max-md:hidden">—</span> },
+  ];
+
+  const exportCsv = () => {
+    const head = [tr("Código"), tr("Proveedor"), tr("Razón social"), tr("Tipo"), tr("País"), tr("Moneda"), "RFC", tr("Condiciones de pago"), tr("Tiempo de entrega"), tr("Correo"), tr("Teléfono"), tr("Estado")];
+    const body = visible.map((r) => [r.code, supplierName(r), r.legal_name, kindText(r), r.country, r.preferred_currency, r.rfc ?? "", r.supplier_terms_text ?? "", leadText(r) ?? "", r.email ?? "", r.phone_e164 ?? "", r.is_active ? tr("Activo") : tr("Inactivo")]);
+    const csv = [head, ...body].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `proveedores-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div className="space-y-4">
-      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de proveedores")} />
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-64 flex-1"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por nombre, código, RFC o país…")} aria-label={tr("Buscar proveedores")} /></div>
-        <Checkbox label={tr("Ver inactivos")} checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
-        {canEdit && <Button size="sm" onClick={() => setEditing("new")}>{tr("Nuevo proveedor")}</Button>}
-      </div>
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Proveedor")}</TH>
-            <TH>{tr("Tipo")}</TH>
-            <TH>{tr("País")}</TH>
-            <TH>{tr("Moneda")}</TH>
-            <TH>{tr("Condiciones de pago")}</TH>
-            <TH className="text-right">{tr("Tiempo de entrega")}</TH>
-            <TH>{tr("Contacto")}</TH>
-            <TH>{tr("Estado")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.map((r) => (
-            <TR key={r.id} className={cn("align-top", flash.has(r.id) && "maya-row-flash", canEdit && "cursor-pointer")} onClick={canEdit ? () => setEditing(r) : undefined} onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}>
-              <TD className="max-w-72 text-xs">
-                <span className="font-medium text-(--ink)">{r.trade_name || r.legal_name}</span>
-                <span className="block text-(--ink-muted)">{r.trade_name ? `${r.legal_name} · ` : ""}{r.code}</span>
-              </TD>
-              <TD className="text-xs">{r.supplier_kind ? tl(SUPPLIER_KIND_LABEL[r.supplier_kind]) : "—"}{r.is_customer && <span className="block text-(--ink-muted)">{tr("También es cliente")}</span>}</TD>
-              <TD className="text-xs">{r.country}</TD>
-              <TD className="text-xs">{r.preferred_currency}</TD>
-              <TD className="max-w-56 text-xs">{r.supplier_terms_text ?? "—"}</TD>
-              <TD className="text-right text-xs tabular-nums">{r.lead_time_days != null ? tr("{lead_time_days} días", { lead_time_days: r.lead_time_days }) : "—"}</TD>
-              <TD className="text-xs">{r.email ?? ""}{r.phone_e164 && <span className="block text-(--ink-muted)">{r.phone_e164}</span>}</TD>
-              <TD>{r.is_active ? <Badge tone="ok">{tr("Activo")}</Badge> : <Badge>{tr("Inactivo")}</Badge>}</TD>
-            </TR>
-          ))}
-          {!visible.length && <EmptyRow colSpan={8}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay proveedores.")}</EmptyRow>}
-        </tbody>
-      </Table>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Proveedores")}
+        count={counts[view]}
+        lead={tr("Quién nos vende material y servicios, con sus condiciones y lo que viene en camino.")}
+        actions={
+          <>
+            <MoreMenu label={tr("Más acciones de proveedores")}>
+              {(close) => (
+                <>
+                  <div className="sm:hidden"><MenuItem onClick={() => { close(); exportCsv(); }} disabled={!visible.length}>{tr("Exportar a Excel")}</MenuItem></div>
+                  <MenuItem onClick={() => { close(); window.print(); }}>{tr("Imprimir la lista")}</MenuItem>
+                </>
+              )}
+            </MoreMenu>
+            <Button variant="secondary" className="max-sm:hidden" onClick={exportCsv} disabled={!visible.length}>{tr("Exportar a Excel")}</Button>
+            {canEdit && <Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{tr("Nuevo proveedor")}</Button>}
+          </>
+        }
+      />
 
-      {editing && (
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de proveedores")} className="print:hidden" />
+
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="w-full sm:w-80">
+          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Nombre, código, RFC o correo…")} aria-label={tr("Buscar proveedores")} />
+        </div>
+        <FilterSelect label={tr("País")} value={country} options={options((r) => r.country)} onChange={setCountry} />
+        <FilterSelect label={tr("Moneda")} value={currency} options={options((r) => r.preferred_currency)} onChange={setCurrency} />
+        {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
+      </div>
+
+      <DataTable
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        href={(r) => `/erp/purchases/proveedores/${r.id}`}
+        rowClassName={(r) => cn(flash === r.id && "maya-row-flash", !r.is_active && "opacity-60")}
+        empty={
+          rows.length ? (
+            <EmptyState variant="search" compact title={tr("Ningún proveedor coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay proveedores.")} description={canEdit ? tr("Da de alta el primero con «Nuevo proveedor».") : undefined} />
+          )
+        }
+        footer={
+          <span className="flex flex-wrap items-center gap-3 print:hidden">
+            <span className="tabular-nums">{tr("{from} – {to} de {n}", { from: current * PAGE + 1, to: Math.min((current + 1) * PAGE, visible.length), n: visible.length })}</span>
+            {pages > 1 && (
+              <span className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => goPage(current - 1)}>{tr("Anterior")}</Button>
+                <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => goPage(current + 1)}>{tr("Siguiente")}</Button>
+              </span>
+            )}
+          </span>
+        }
+      />
+
+      {creating && (
         <SupplierDrawer
-          row={editing === "new" ? null : editing}
+          row={null}
           defaultKind={view === "servicios" ? "servicios" : "mercancia"}
-          onClose={() => setEditing(null)}
+          onClose={() => setCreating(false)}
           onSaved={async (id) => {
-            toast.ok(editing === "new" ? tr("Proveedor dado de alta") : "Proveedor guardado");
-            setEditing(null);
+            toast.ok(tr("Proveedor dado de alta"));
+            setCreating(false);
             // Se ve al momento en la lista (además del aviso en tiempo real para las demás personas).
             const { data } = await realtimeClient().from("accounts").select(SUPPLIER_SELECT).eq("id", id).maybeSingle();
             if (data) upsert(data as unknown as SupplierRow);
@@ -132,7 +260,7 @@ export function SuppliersView({ initialRows, params, canEdit }: { initialRows: S
   );
 }
 
-function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierRow | null; defaultKind: string; onClose: () => void; onSaved: (id: string) => void }) {
+export function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierRow | null; defaultKind: string; onClose: () => void; onSaved: (id: string) => void }) {
   const tr = useTr(ERP_PURCHASES);
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -148,10 +276,10 @@ function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: SupplierR
     <Drawer flush
       open
       onClose={onClose}
-      title={row ? row.trade_name || row.legal_name : "Nuevo proveedor"}
+      title={row ? tr("Editar proveedor") : tr("Nuevo proveedor")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button disabled={pending || v.legal_name.trim().length < 2} onClick={save}>{tr("Guardar")}</Button>
         </div>
       }

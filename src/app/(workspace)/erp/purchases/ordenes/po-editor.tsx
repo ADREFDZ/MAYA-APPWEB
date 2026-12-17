@@ -41,7 +41,7 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
     // El tipo de cambio guardado es el del dólar: solo se propone para OC en USD.
     exchange_rate: po?.exchange_rate?.toString() ?? ((preset?.currency ?? "USD") === "USD" && data.usdRate ? String(data.usdRate) : ""),
     tax_code: po?.tax_code ?? (preset ? defaultTax(preset.country) : data.taxes.find((t) => t.code === "IVA16") ? "IVA16" : (data.taxes[0]?.code ?? "")),
-    payment_terms_text: po?.payment_terms_text ?? "",
+    payment_terms_text: po?.payment_terms_text ?? preset?.terms ?? "",
     purchase_warehouse_id: po?.purchase_warehouse_id ?? firstWh,
     ship_to_warehouse_id: po?.ship_to_warehouse_id ?? firstWh,
     supplier_so: po?.supplier_so ?? "",

@@ -14,12 +14,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTr(TITLES))("Nueva orden de compra") };
 }
 
-/** Nueva OC. Con ?req=id,id llega desde Requisiciones: un renglón por requisición con lo que falta por pedir. */
-export default async function NuevaOcPage({ searchParams }: { searchParams: Promise<{ req?: string }> }) {
+/**
+ * Nueva OC. Con ?req=id,id llega desde Requisiciones: un renglón por requisición con lo que falta por pedir.
+ * Con ?proveedor=id llega desde la ficha del proveedor, ya elegido.
+ */
+export default async function NuevaOcPage({ searchParams }: { searchParams: Promise<{ req?: string; proveedor?: string }> }) {
   const tr = await getTr(ERP_PURCHASES);
   const user = await getCurrentUser();
   if (!user.permissions.has("erp.purchasing.manage")) redirect("/erp/purchases/ordenes");
-  const ids = ((await searchParams).req ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 50);
+  const sp = await searchParams;
+  const ids = (sp.req ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 50);
   const supabase = await createClient();
   const [data, reqs] = await Promise.all([
     loadEditorData(supabase),
@@ -38,7 +42,8 @@ export default async function NuevaOcPage({ searchParams }: { searchParams: Prom
   });
   // Proveedor sugerido solo si todas las requisiciones traen el mismo.
   const suppliers = new Set(rows.map((r) => r.supplier_id));
-  const supplier = suppliers.size === 1 ? [...suppliers][0] : null;
+  const fromReqs = suppliers.size === 1 ? [...suppliers][0] : null;
+  const supplier = fromReqs ?? (data.suppliers.some((x) => x.id === sp.proveedor) ? sp.proveedor! : null);
   return (
     <div className="space-y-4">
       {ids.length > 0 && rows.length < ids.length && <Alert tone="warning">{tr("Algunas requisiciones ya no están por comprar y no se agregaron.")}</Alert>}
