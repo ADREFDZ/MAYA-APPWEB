@@ -59,6 +59,12 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
   const tax = round2(subtotal * rate);
 
   const setHead = (k: keyof typeof h) => ({ value: h[k], onChange: (e: { target: { value: string } }) => setH((x) => ({ ...x, [k]: e.target.value })) });
+  // Al cambiar de moneda, el tipo del dólar que propusimos no sirve para otra: se quita (y se propone si vuelve a USD).
+  // Un tipo escrito a mano se respeta.
+  const usd = data.usdRate ? String(data.usdRate) : "";
+  const rateFor = (cur: string, x: typeof h) =>
+    cur === x.currency_code ? x.exchange_rate : cur === "USD" ? (x.exchange_rate || usd) : x.exchange_rate === usd ? "" : x.exchange_rate;
+  const setCurrency = (cur: string) => setH((x) => ({ ...x, currency_code: cur, exchange_rate: rateFor(cur, x) }));
   const setLine = (k: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
 
   const pickSupplier = (id: string | null) => {
@@ -67,6 +73,7 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
       ...x,
       supplier_id: id ?? "",
       currency_code: s && !po ? s.currency : x.currency_code,
+      exchange_rate: s && !po ? rateFor(s.currency, x) : x.exchange_rate,
       payment_terms_text: s && !x.payment_terms_text ? (s.terms ?? "") : x.payment_terms_text,
       // OC nueva a proveedor extranjero: empieza Exenta (como «Tax-Exempt» de SPS); el IVA de importación
       // se paga en aduana con el pedimento. Se puede cambiar a mano.
@@ -127,7 +134,7 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
         <Field label={tr("SO del proveedor")} htmlFor="po-sso" hint={tr("Su número de pedido o proforma.")}><Input id="po-sso" maxLength={80} {...setHead("supplier_so")} /></Field>
         <Field label={tr("Embarque solicitado")} htmlFor="po-ship"><Input id="po-ship" type="date" {...setHead("requested_ship_date")} /></Field>
         <Field label={tr("Moneda")} htmlFor="po-cur">
-          <Select id="po-cur" {...setHead("currency_code")}><option>{tr("USD")}</option><option>{tr("EUR")}</option><option>{tr("MXN")}</option></Select>
+          <Select id="po-cur" value={h.currency_code} onChange={(e) => setCurrency(e.target.value)}><option>{tr("USD")}</option><option>{tr("EUR")}</option><option>{tr("MXN")}</option></Select>
         </Field>
         {h.currency_code !== "MXN" && (
           <Field label={tr("Tipo de cambio (MXN por {currency_code})", { currency_code: h.currency_code })} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>

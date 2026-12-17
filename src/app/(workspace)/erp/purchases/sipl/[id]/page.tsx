@@ -32,7 +32,7 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
     // Revisión de la recepción guiada (I-3): quién marcó qué, y qué placas no llegaron.
     supabase.from("sipl_receipt_checks").select("stock_unit_id, result, notes").eq("sipl_id", id),
     // Documentos del embarque (la base no da los «con precios» a quien no ve costos) y su seguimiento de fechas.
-    supabase.from("import_document_types").select(DOC_TYPE_SELECT).order("position"),
+    supabase.from("import_document_types").select(DOC_TYPE_SELECT).eq("scope", "sipl").order("position"),
     supabase.from("sipl_documents").select(SIPL_DOC_SELECT).eq("sipl_id", id).order("created_at"),
     supabase.from("sipl_date_events").select(DATE_EVENT_SELECT).eq("sipl_id", id).order("created_at"),
     supabase.from("import_document_settings").select("ai_enabled").maybeSingle(),

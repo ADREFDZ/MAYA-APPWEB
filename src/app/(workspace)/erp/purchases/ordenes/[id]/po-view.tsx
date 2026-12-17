@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Badge, Button, ButtonLink, buttonClasses, cn, DataTable, Dialog, DocColumn, DocColumns, DocField, DocSub, Field, Input, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, Select, SlabStrip, Textarea, Timeline, Totals, useToast, type DataColumn, type TimelineItem } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { useRealtime } from "@/lib/realtime";
 import { formatQty } from "@/lib/erp/inventory";
 import { money } from "../../../sales/shared";
-import { approvePo, closePo, createSipl, rejectPo, withdrawPo } from "../../actions";
+import { approvePo, closePo, createSipl, getCloseReview, rejectPo, withdrawPo } from "../../actions";
+import { PoDocsCard } from "./po-docs-card";
 import {
   INCOTERMS, PO_STATUS_LABEL, PO_STATUS_TONE, SHIPMENT_METHOD_LABEL, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, TRANSIT_STATUSES,
-  approverName, fmtDate, supplierName, type PoLine, type PoRow,
+  approverName, fmtDate, supplierName, today, type CloseCheck, type CloseReview, type DocType, type DocsSummary, type PoDoc, type PoLine, type PoRow,
 } from "../../shared";
 import { reqLabel } from "../po-editor";
 import { paymentTotals, type PaymentRow } from "../../../accounting/pagos-proveedores/shared";
@@ -27,9 +28,13 @@ const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-w
 const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /** Orden de compra emitida: renglones con su avance, sus SIPL y las acciones de Compras (nueva SIPL, cerrar, cancelar). */
-export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts, advances = null, canPay = false }: {
+export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts, advances = null, canPay = false, docTypes, docs, siplDocs, canManageDocs, closeReminderDays }: {
   po: PoRow; lines: PoLine[]; progress: Record<string, LineProgress>; people: Record<string, string>; userId: string; canEdit: boolean; canApprove: boolean; showCosts: boolean;
   advances?: PaymentRow[] | null; canPay?: boolean;
+  /** Documentos de la OC: tipos (alcance «oc»), archivos y el resumen de los de cada SIPL. */
+  docTypes: DocType[]; docs: PoDoc[]; siplDocs: Record<string, DocsSummary>; canManageDocs: boolean;
+  /** Días después de recibir para avisar que la OC sigue abierta (Configuración → Compras). */
+  closeReminderDays: number;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
@@ -48,6 +53,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
     ["erp:purchasing:all"],
     ({ table, record }) => {
       if (table === "supplier_payment_applications") return void router.refresh(); // el saldo de los anticipos, sin aviso
+      if (table === "po_documents") return void (record?.po_id === po.id && router.refresh()); // la tarjeta ya dice quién subió cada archivo
       const mine = (table === "purchase_orders" && record?.id === po.id) || ((table === "supplier_invoices" || table === "supplier_payments") && record?.po_id === po.id);
       if (!mine) return;
       if (Date.now() - own.current > 4000) setStale(true);
@@ -75,6 +81,9 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
   const received = productLines.reduce((s, l) => s + Math.min(Number(l.qty), progress[l.id]?.received ?? 0), 0);
   const receivedPct = ordered > 0 ? (received / ordered) * 100 : 0;
   const rate = po.currency_code === "MXN" ? 1 : Number(po.exchange_rate ?? 0);
+  // Recibida y abierta: días desde la última recepción (para el aviso).
+  const lastReceived = live.map((s) => s.received_on).filter((d): d is string => !!d).sort().pop() ?? null;
+  const daysOpen = po.status === "recibida" && lastReceived ? Math.max(0, Math.round((Date.parse(`${today()}T12:00:00`) - Date.parse(`${lastReceived}T12:00:00`)) / 86_400_000)) : null;
   // Lo recibido solo tiene sentido ya emitida.
   const showReceived = ordered > 0 && ["emitida", "parcial", "recibida", "cerrada"].includes(po.status);
 
@@ -213,6 +222,15 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
       <NoticeStack max={1}>
         {po.status === "cancelada" && <Notice tone="danger" title={tr("OC cancelada")}>{po.close_reason ?? tr("Ya no espera material.")}</Notice>}
         {po.status === "cerrada" && <Notice tone="info" title={tr("OC cerrada")}>{po.close_reason ?? tr("Ya no espera material.")}</Notice>}
+        {daysOpen !== null && (
+          <Notice
+            tone={daysOpen >= closeReminderDays ? "warning" : "info"}
+            title={daysOpen >= closeReminderDays ? tr("Recibida hace {n} días y sigue abierta", { n: daysOpen }) : tr("Recibida: falta cerrarla")}
+            action={canEdit ? <Button size="sm" variant="secondary" onClick={() => setDialog("close")}>{tr("Revisar y cerrar")}</Button> : undefined}
+          >
+            {tr("Cuando estén registrados sus gastos (la cuenta de gastos del agente suele llegar después), ciérrala con la revisión.")}
+          </Notice>
+        )}
         {po.status === "por_autorizar" && (
           <Notice
             tone="warning"
@@ -295,6 +313,18 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
               )}
             </section>
 
+            <PoDocsCard
+              poId={po.id}
+              open={po.status !== "cancelada"}
+              types={docTypes}
+              docs={docs}
+              sipls={sipls.filter((s) => s.status !== "cancelada").map((s) => ({ id: s.id, folio: s.folio, summary: siplDocs[s.id] ?? null }))}
+              people={people}
+              userId={userId}
+              canManage={canManageDocs}
+              showCosts={showCosts}
+            />
+
             {showAdvances && <AdvancesCard po={po} payments={advances!} canPay={canPay} />}
           </div>
         </DocColumn>
@@ -331,7 +361,7 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
           onSave={(v) => run(() => createSipl(po.id, v), tr("SIPL creada: ahora captura el packing list"), (id) => `/erp/purchases/sipl/${id}`)} />
       )}
       {dialog === "close" && (
-        <ReasonDialog title={tr("Cerrar OC {folio}", { folio: po.folio })} description={tr("La OC deja de esperar material. Lo que ya se recibió no cambia; lo que falte vuelve a su requisición como «por comprar».")} confirm={tr("Cerrar OC")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), tr("OC cerrada"))} />
+        <CloseDialog folio={po.folio} poId={po.id} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => closePo(po.id, false, t), tr("OC cerrada"))} />
       )}
       {dialog === "approve" && (
         <ReasonDialog title={tr("Autorizar OC {folio}", { folio: po.folio })} description={tr("Queda emitida y Compras ya puede mandarla al proveedor.")} confirm={tr("Autorizar OC")} label={tr("Comentario (opcional)")} optional pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => approvePo(po.id, t), tr("OC autorizada"))} />
@@ -416,6 +446,77 @@ function SiplDialog({ po, lines, progress, pending, showCosts, onClose, onSave }
         <Button size="sm" variant="ghost" onClick={() => setRows((rs) => [...rs, { po_line_id: null, description: "", unit_code: "PZA", billed_qty: "1", unit_cost: "0" }])}>{tr("+ Cargo extra")}</Button>
         <Field label={tr("Notas impresas")} htmlFor="sp-notes"><Textarea id="sp-notes" rows={2} maxLength={2000} {...f("notes")} /></Field>
       </div>
+    </Dialog>
+  );
+}
+
+const CHECK_MARK: Record<CloseCheck["level"], string> = { ok: "✓", warning: "!", block: "×", info: "i" };
+const CHECK_TONE: Record<CloseCheck["level"], string> = {
+  ok: "bg-ok/15 text-ok", warning: "bg-warning/15 text-warning", block: "bg-danger/15 text-danger", info: "bg-(--surface-subtle) text-(--ink-muted)",
+};
+
+/** Cerrar la OC con la revisión de la base: si hay pendientes, se cierra igual escribiendo el motivo. */
+function CloseDialog({ folio, poId, pending, onClose, onSave }: { folio: string; poId: string; pending: boolean; onClose: () => void; onSave: (t: string) => void }) {
+  const tr = useTr(ERP_PURCHASES);
+  const [review, setReview] = useState<CloseReview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [t, setT] = useState("");
+  useEffect(() => {
+    let alive = true;
+    void getCloseReview(poId).then((r) => {
+      if (!alive) return;
+      if (r.ok && r.data) setReview(r.data);
+      else setError(r.ok ? tr("No se pudo revisar la OC.") : r.error);
+    });
+    return () => { alive = false; };
+  }, [poId, tr]);
+  const blocked = (review?.blocking ?? 0) > 0;
+  const withPending = (review?.pending ?? 0) > 0;
+  return (
+    <Dialog
+      open
+      size="lg"
+      onClose={onClose}
+      title={tr("Cerrar la OC {folio}", { folio })}
+      description={tr("Al cerrarla ya no espera material; lo que falte vuelve a su requisición como «por comprar». Antes revisa:")}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-(--ink-muted)">
+            {review && !blocked && withPending ? (review.pending === 1 ? tr("1 pendiente · para cerrar así escribe el motivo") : tr("{n} pendientes · para cerrar así escribe el motivo", { n: review.pending })) : ""}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+            <Button disabled={pending || !review || blocked || (withPending && !t.trim())} onClick={() => onSave(t)}>
+              {withPending ? tr("Cerrar con pendientes") : tr("Cerrar OC")}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      {error ? (
+        <Notice tone="danger" title={error} />
+      ) : !review ? (
+        <p className="py-6 text-center text-sm text-(--ink-muted)">{tr("Revisando la OC…")}</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-(--border-card) rounded-(--radius-nested) border border-(--border-card)">
+            {review.checks.map((c) => (
+              <li key={c.key} className="flex items-start gap-3 px-4 py-3">
+                <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-xs font-bold", CHECK_TONE[c.level])}>{CHECK_MARK[c.level]}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-(--ink)">{c.title}</p>
+                  {c.detail && <p className="text-xs text-(--ink-muted)">{c.detail}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!blocked && (
+            <Field className="mt-4" label={withPending ? tr("Motivo para cerrar con pendientes") : tr("Nota (opcional)")} htmlFor="cl-text">
+              <Textarea id="cl-text" rows={2} maxLength={500} value={t} onChange={(e) => setT(e.target.value)} />
+            </Field>
+          )}
+        </>
+      )}
     </Dialog>
   );
 }

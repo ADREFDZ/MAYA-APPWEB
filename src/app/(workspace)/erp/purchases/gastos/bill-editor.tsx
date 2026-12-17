@@ -254,7 +254,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people, r
                 </Field>
                 {f.currency_code !== "MXN" ? (
                   <Field label={tr("Tipo de cambio (1 {currency_code} = MXN)", { currency_code: f.currency_code })} htmlFor="b-rate">
-                    <Input id="b-rate" inputMode="decimal" value={f.exchange_rate} onChange={(e) => set("exchange_rate", e.target.value)} placeholder={data.usdRate ? String(data.usdRate) : ""} />
+                    <Input id="b-rate" inputMode="decimal" value={f.exchange_rate} onChange={(e) => set("exchange_rate", e.target.value)} placeholder={f.currency_code === "USD" && data.usdRate ? String(data.usdRate) : ""} />
                   </Field>
                 ) : (
                   <Field label={tr("Impuesto")} htmlFor="b-tax">

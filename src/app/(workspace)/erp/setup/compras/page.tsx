@@ -33,14 +33,14 @@ export default async function ComprasSetupPage() {
     supabase.from("purchase_approval_rules").select("min_mxn, approver_role").order("min_mxn"),
     supabase.from("import_expense_types").select("code, name, at_cost, allocation, is_active").order("position"),
     supabase.from("import_document_types").select(DOC_TYPE_SELECT).order("position"),
-    supabase.from("import_document_settings").select("ai_enabled, daily_budget_usd").maybeSingle(),
+    supabase.from("import_document_settings").select("ai_enabled, daily_budget_usd, po_close_reminder_days").maybeSingle(),
     supabase.from("sipl_documents").select("read_cost_usd").gte("read_at", dayStart).gt("read_cost_usd", 0),
   ]);
   return (
     <div className="space-y-6">
       <PageHeader
         title={tr("Configuración de compras")}
-        description={tr("Quién autoriza las órdenes de compra, cómo entran los gastos de importación al costo y qué documentos se piden a cada embarque.")}
+        description={tr("Quién autoriza las órdenes de compra, cómo entran los gastos de importación al costo y qué documentos se piden a la OC y a cada embarque.")}
       />
       {error && <Alert tone="danger">{tr("No se pudo cargar. Revisa que se haya corrido la migración 20261217220000.")}</Alert>}
       <ApprovalRulesForm initial={((data ?? []) as ApprovalRule[]).map((r) => ({ ...r, min_mxn: Number(r.min_mxn) }))} canEdit={canEdit} />
@@ -50,12 +50,12 @@ export default async function ComprasSetupPage() {
         <ExpenseTypesForm key={((types.data ?? []) as ExpenseType[]).map((t) => `${t.code}:${t.name}:${t.is_active}`).join("|")} initial={(types.data ?? []) as ExpenseType[]} canEdit={canTypes} />
       )}
       {docTypes.error ? (
-        <Alert tone="danger">{tr("No se pudieron cargar los documentos de embarque. Revisa que se haya corrido la migración 20261218090000.")}</Alert>
+        <Alert tone="danger">{tr("No se pudieron cargar los documentos de compras. Revisa que se haya corrido la migración 20261221090000.")}</Alert>
       ) : (
         <DocumentTypesForm
-          key={((docTypes.data ?? []) as DocType[]).map((t) => `${t.code}:${t.name}:${t.is_active}`).join("|")}
+          key={((docTypes.data ?? []) as DocType[]).map((t) => `${t.code}:${t.name}:${t.is_active}:${t.required}`).join("|")}
           initial={(docTypes.data ?? []) as DocType[]}
-          settings={{ ai_enabled: docCfg.data?.ai_enabled ?? true, daily_budget_usd: Number(docCfg.data?.daily_budget_usd ?? 5) }}
+          settings={{ ai_enabled: docCfg.data?.ai_enabled ?? true, daily_budget_usd: Number(docCfg.data?.daily_budget_usd ?? 5), po_close_reminder_days: Number(docCfg.data?.po_close_reminder_days ?? 15) }}
           spentToday={((spent.data ?? []) as { read_cost_usd: number }[]).reduce((t, r) => t + Number(r.read_cost_usd), 0)}
           canEdit={canDocs}
         />

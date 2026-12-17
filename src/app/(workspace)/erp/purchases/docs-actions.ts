@@ -55,6 +55,51 @@ export async function removeSiplDoc(id: string, reason: string): Promise<ActionR
   return { ok: true };
 }
 
+// ---------------------------------------------------------------- documentos de la OC
+const poAddSchema = addSchema.omit({ sipl_id: true }).extend({ po_id: uuid });
+
+/** Registra un archivo de la OC que el navegador ya subió a «embarques» (ruta oc/<oc>/). */
+export async function registerPoDoc(values: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = poAddSchema.safeParse(values);
+  if (!parsed.success) return bad;
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_po_doc_add", {
+    p_po: v.po_id, p_type: v.doc_type_code ?? "", p_path: v.path, p_name: v.file_name, p_mime: v.mime, p_size: v.size_bytes, p_notes: v.notes ?? "",
+  });
+  if (error || !data) {
+    await supabase.storage.from("embarques").remove([v.path]);
+    return { ok: false, error: friendlyDbError(error, "No se pudo guardar el documento.") };
+  }
+  return { ok: true, data: { id: data as string } };
+}
+
+export async function updatePoDoc(id: string, docType: string | null, notes: string | null): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success || !code.safeParse(docType).success || !note.safeParse(notes).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_doc_update", { p_doc: id, p_type: docType ?? "", p_notes: notes ?? "" });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cambiar el documento.") };
+  return { ok: true };
+}
+
+export async function removePoDoc(id: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return bad;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_po_doc_remove", { p_doc: id, p_reason: "" });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo quitar el documento.") };
+  return { ok: true };
+}
+
+export async function poDocUrl(id: string, download = false): Promise<ActionResult<{ url: string }>> {
+  if (!uuid.safeParse(id).success) return bad;
+  const supabase = await createClient();
+  const { data: doc } = await supabase.from("po_documents").select("path, file_name").eq("id", id).maybeSingle();
+  if (!doc) return { ok: false, error: "No tienes acceso a este documento." };
+  const { data } = await supabase.storage.from("embarques").createSignedUrl(doc.path, 120, download ? { download: doc.file_name } : undefined);
+  if (!data?.signedUrl) return { ok: false, error: "No se pudo abrir el archivo." };
+  return { ok: true, data: { url: data.signedUrl } };
+}
+
 /** Enlace temporal (2 min). La política del bucket revisa que la persona pueda ver ese documento. */
 export async function siplDocUrl(id: string, download = false): Promise<ActionResult<{ url: string }>> {
   if (!uuid.safeParse(id).success) return bad;
@@ -119,13 +164,18 @@ const typesSchema = z.object({
         stage: z.enum(["antes", "recibir"]),
         ai_read: z.boolean(),
         is_active: z.boolean(),
+        scope: z.enum(["oc", "sipl"]),
       }),
     )
-    .max(40),
-  settings: z.object({ ai_enabled: z.boolean(), daily_budget_usd: z.coerce.number().min(0, "Tope inválido").max(500, "Tope máximo: US$500") }),
+    .max(60),
+  settings: z.object({
+    ai_enabled: z.boolean(),
+    daily_budget_usd: z.coerce.number().min(0, "Tope inválido").max(500, "Tope máximo: US$500"),
+    po_close_reminder_days: z.coerce.number().int("Días sin decimales").min(1, "Mínimo 1 día").max(120, "Máximo 120 días"),
+  }),
 });
 
-/** Configuración → Compras: documentos de embarque y lectura con IA. */
+/** Configuración → Compras: documentos de la OC y del embarque, lectura con IA y aviso de OC sin cerrar. */
 export async function saveDocumentTypes(values: unknown): Promise<ActionResult> {
   const parsed = typesSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa la lista." };

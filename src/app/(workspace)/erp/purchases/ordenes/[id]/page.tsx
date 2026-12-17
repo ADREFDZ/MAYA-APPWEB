@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
-import { PO_LINE_SELECT, PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type PoLine, type PoRow, type PurchaseCosts } from "../../shared";
+import { DOC_TYPE_SELECT, PO_DOC_SELECT, PO_LINE_SELECT, PO_SELECT, PURCHASING_PERMS, canSeePurchaseCosts, type DocType, type DocsSummary, type PoDoc, type PoLine, type PoRow, type PurchaseCosts } from "../../shared";
 import { loadEditorData } from "../editor-data";
 import { PoEditor } from "../po-editor";
 import { PoView, type LineProgress } from "./po-view";
@@ -22,11 +22,14 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
   const p = user.permissions;
   if (!PURCHASING_PERMS.some((x) => p.has(x))) redirect("/");
   const supabase = await createClient();
-  const [po, lines, siplLines, people] = await Promise.all([
+  const [po, lines, siplLines, people, docTypes, docs, docCfg] = await Promise.all([
     supabase.from("purchase_orders").select(PO_SELECT).eq("id", id).maybeSingle(),
     supabase.from("purchase_order_lines").select(PO_LINE_SELECT).eq("po_id", id).order("position"),
     supabase.from("supplier_invoice_lines").select("id, po_line_id, billed_qty, supplier_invoices!inner(po_id, status)").eq("supplier_invoices.po_id", id),
     supabase.rpc("crm_people"),
+    supabase.from("import_document_types").select(DOC_TYPE_SELECT).eq("scope", "oc").order("position"),
+    supabase.from("po_documents").select(PO_DOC_SELECT).eq("po_id", id).is("removed_at", null).order("created_at"),
+    supabase.from("import_document_settings").select("po_close_reminder_days").maybeSingle(),
   ]);
   if (!po.data) notFound();
   const canEdit = p.has("erp.purchasing.manage");
@@ -65,6 +68,10 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
     if (l.supplier_invoices.status === "recibida") x.received += recByLine.get(l.id) ?? Number(l.billed_qty);
   }
 
+  // Resumen de documentos de cada SIPL (para «Del embarque» en la tarjeta de documentos).
+  const siplIds = (row.supplier_invoices ?? []).filter((s) => s.status !== "cancelada").map((s) => s.id);
+  const summary = siplIds.length ? ((await supabase.rpc("erp_sipl_docs_summary", { p_ids: siplIds })).data ?? []) as DocsSummary[] : [];
+
   const advances = canReadPayments(p) ? (((await supabase.from("supplier_payments").select(PAYMENT_SELECT).eq("po_id", id).order("paid_on")).data ?? []) as unknown as PaymentRow[]) : null;
   return (
     <PoView
@@ -78,6 +85,11 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
       userId={user.id}
       canEdit={canEdit}
       showCosts={showCosts}
+      docTypes={(docTypes.data ?? []) as DocType[]}
+      docs={(docs.data ?? []) as PoDoc[]}
+      siplDocs={Object.fromEntries(summary.map((x) => [x.sipl_id, x]))}
+      canManageDocs={p.has("erp.purchasing.manage") || p.has("erp.landed_cost.manage")}
+      closeReminderDays={Number(docCfg.data?.po_close_reminder_days ?? 15)}
     />
   );
 }

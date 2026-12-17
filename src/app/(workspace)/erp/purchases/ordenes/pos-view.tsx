@@ -30,7 +30,7 @@ import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 const OPEN = new Set(["emitida", "parcial"]);
-type View = "todas" | "abiertas" | "borrador" | "por_autorizar" | "cerradas";
+type View = "todas" | "abiertas" | "borrador" | "por_autorizar" | "por_cerrar" | "cerradas";
 
 /**
  * Órdenes de compra con el molde «Lista» (ADR-108): pestañas, buscador (OC, proveedor, SO del proveedor, SIPL o
@@ -82,7 +82,8 @@ export function PosView({ initialRows, params, showCosts, initialTotals, canCrea
     { value: "abiertas", label: tr("Abiertas"), params: { estado: "abiertas" }, test: (r) => OPEN.has(r.status) },
     { value: "borrador", label: tr("En borrador"), params: { estado: "borrador" }, test: (r) => r.status === "borrador" },
     { value: "por_autorizar", label: tr("Por autorizar"), params: { estado: "por_autorizar" }, test: (r) => r.status === "por_autorizar" },
-    { value: "cerradas", label: tr("Cerradas"), params: { estado: "cerradas" }, test: (r) => r.status === "cerrada" || r.status === "recibida" },
+    { value: "por_cerrar", label: tr("Por cerrar"), params: { estado: "por_cerrar" }, test: (r) => r.status === "recibida" },
+    { value: "cerradas", label: tr("Cerradas"), params: { estado: "cerradas" }, test: (r) => r.status === "cerrada" },
   ];
   const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
 

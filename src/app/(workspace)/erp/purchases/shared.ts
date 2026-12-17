@@ -58,7 +58,7 @@ export const INCOTERMS = ["FOB", "CIF", "CFR", "EXW", "FCA", "DAP", "DDP", "otro
 export const SUPPLIER_KIND_LABEL: Record<string, string> = { mercancia: "Mercancía (inventario)", servicios: "Servicios y gastos" };
 
 export const PO_SELECT =
-  "id, folio, status, supplier_id, currency_code, exchange_rate, tax_code, payment_terms_text, purchase_warehouse_id, ship_to_warehouse_id, sales_order_id, supplier_so, requested_ship_date, notes, internal_notes, issued_at, issued_by, closed_at, close_reason, approval_role, approval_requested_at, approval_requested_by, approved_at, approved_by, approval_comment, rejected_at, rejected_by, reject_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name, phone_e164, country), ship_to:warehouses!purchase_orders_ship_to_warehouse_id_fkey(code, name), supplier_invoices(id, folio, status, transit_status, container_number, eta)";
+  "id, folio, status, supplier_id, currency_code, exchange_rate, tax_code, payment_terms_text, purchase_warehouse_id, ship_to_warehouse_id, sales_order_id, supplier_so, requested_ship_date, notes, internal_notes, issued_at, issued_by, closed_at, close_reason, approval_role, approval_requested_at, approval_requested_by, approved_at, approved_by, approval_comment, rejected_at, rejected_by, reject_reason, created_at, created_by, updated_at, accounts(legal_name, trade_name, phone_e164, country), ship_to:warehouses!purchase_orders_ship_to_warehouse_id_fkey(code, name), supplier_invoices(id, folio, status, transit_status, container_number, eta, received_on)";
 
 export type PoRow = {
   id: string;
@@ -97,7 +97,7 @@ export type PoRow = {
   updated_at: string;
   accounts: { legal_name: string; trade_name: string | null; phone_e164: string | null; country: string } | null;
   ship_to: { code: string; name: string } | null;
-  supplier_invoices: { id: string; folio: string; status: SiplStatus; transit_status: TransitStatus; container_number: string | null; eta: string | null }[];
+  supplier_invoices: { id: string; folio: string; status: SiplStatus; transit_status: TransitStatus; container_number: string | null; eta: string | null; received_on: string | null }[];
 };
 
 export const PO_LINE_SELECT = "id, position, line_kind, product_id, description, unit_code, qty, sales_order_line_id, eta, notes, requisition_id, products(sku, name), purchase_requisitions(folio, source, sales_orders(folio))";
@@ -323,8 +323,26 @@ export const ALLOCATION_LABEL = { m2: "Por m² recibido", valor: "Por valor (ara
 
 // ---------------------------------------------------------------- documentos del embarque
 export type DocStage = "antes" | "recibir";
-export type DocType = { code: string; name: string; required: boolean; has_prices: boolean; stage: DocStage; ai_read: boolean; is_active: boolean };
-export const DOC_TYPE_SELECT = "code, name, required, has_prices, stage, ai_read, is_active, position";
+/** Alcance del tipo: «oc» (documentos de la compra, antes de la factura) o «sipl» (embarque). */
+export type DocScope = "oc" | "sipl";
+export type DocType = { code: string; name: string; required: boolean; has_prices: boolean; stage: DocStage; ai_read: boolean; is_active: boolean; scope: DocScope };
+export const DOC_TYPE_SELECT = "code, name, required, has_prices, stage, ai_read, is_active, position, scope";
+/** Documento de la OC (sin lectura con IA). */
+export type PoDoc = {
+  id: string;
+  po_id: string;
+  doc_type_code: string | null;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+  notes: string | null;
+  created_at: string;
+  created_by: string | null;
+};
+export const PO_DOC_SELECT = "id, po_id, doc_type_code, file_name, mime, size_bytes, notes, created_at, created_by";
+/** Revisión antes de cerrar una OC (erp_po_close_review). */
+export type CloseCheck = { key: string; level: "ok" | "warning" | "block" | "info"; title: string; detail: string | null };
+export type CloseReview = { checks: CloseCheck[]; pending: number; blocking: number };
 export const DOC_STAGE_LABEL: Record<DocStage, string> = { antes: "Antes de llegar", recibir: "Al recibir" };
 export type ReadStatus = "no_aplica" | "pendiente" | "leyendo" | "leido" | "error" | "aplicado" | "descartado";
 export type ExtractedField = { value: string | number; page: number | null };
@@ -382,6 +400,13 @@ export function guessDocType(fileName: string, codes: string[]): string | null {
     [/origin|origen|\bco[_ -]/, "certificado_origen"],
     [/insurance|seguro|poliza|póliza/, "seguro"],
     [/cuenta.?de.?gastos|\bcg[_ -]/, "cuenta_gastos"],
+    [/naviera|shipping.?line|ocean.?freight|\bmaersk|\bmsc\b|\bcma\b|hapag|evergreen|cosco/, "factura_naviera"],
+    [/arrastre|drayage|flete.?terrestre|castores/, "arrastre"],
+    [/despacho|dispatch/, "despacho"],
+    [/oc.?firmad|firmad|signed/, "oc_firmada"],
+    [/rentabilidad|analisis|análisis/, "analisis_rentabilidad"],
+    [/forwarder|tarifa|rate.?quote|cotizaci[oó]n.?(de.?)?flete/, "cotizacion_flete"],
+    [/cotizaci[oó]n|quote|quotation|proforma/, "cotizacion_proveedor"],
     [/foto|photo|\.zip$|img_|image_/, "fotos_carga"],
     [/invoice|factura|\bci[_ -]/, "factura_comercial"],
   ];

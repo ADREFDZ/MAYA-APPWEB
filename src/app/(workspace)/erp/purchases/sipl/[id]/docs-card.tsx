@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, cn, Dialog, Field, HoldButton, Input, MenuItem, MenuSeparator, Popover, Select, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, Dialog, HoldButton, MenuItem, MenuSeparator, Select, useToast } from "@/components/ui";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
@@ -11,16 +11,16 @@ import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { dateFormat } from "@/lib/i18n/format";
 import { markOwnChange } from "./own-change";
 import { applyPackingList, applySiplDoc, dismissSiplDoc, readSiplDoc, registerSiplDoc, removeSiplDoc, siplDocUrl, updateSiplDoc } from "../../docs-actions";
+import { DOC_ACCEPT, DocDropZone, DocEditDialog, DocFileChip, DocTypeRow, DocUploadDialog, OTHER_DOC, openPurchaseDoc, uploadPurchaseFile } from "../../doc-pieces";
 import {
-  DOC_FIELD_LABEL, DOC_MAX_BYTES, DOC_MIME_BY_EXT, DOC_STAGE_LABEL, TRANSIT_LABEL, docReadable, fmtDate, guessDocType, supplierName, today,
+  DOC_FIELD_LABEL, DOC_STAGE_LABEL, TRANSIT_LABEL, docReadable, fmtDate, guessDocType, supplierName, today,
   type DateEvent, type DateKind, type DocType, type PackLine, type PackingSlab, type SiplDoc, type SiplRow, type TransitStatus,
 } from "../../shared";
 
 const dayFmt = dateFormat({ day: "numeric", month: "short", timeZone: "America/Mexico_City" });
 const whenFmt = dateFormat({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
-const OTHER = "__otro";
+const OTHER = OTHER_DOC;
 const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / 86_400_000);
-const extOf = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 
 type Props = {
   sipl: SiplRow;
@@ -110,14 +110,7 @@ export function SiplDocsCard(props: Props) {
     setUploading(items.length);
     for (const { file, type, note } of items) {
       try {
-        const ext = extOf(file.name);
-        const mime = file.type && Object.values(DOC_MIME_BY_EXT).includes(file.type) ? file.type : DOC_MIME_BY_EXT[ext];
-        if (!mime) throw new Error(tr("«{name}»: solo PDF, imagen, Excel o ZIP.", { name: file.name }));
-        if (file.size > DOC_MAX_BYTES) throw new Error(tr("«{name}» pesa más de 25 MB.", { name: file.name }));
-        const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
-        const path = `${sipl.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safe}`;
-        const up = await supabase.storage.from("embarques").upload(path, file, { contentType: mime, upsert: false });
-        if (up.error) throw new Error(tr("No se pudo subir «{name}».", { name: file.name }));
+        const { path, mime } = await uploadPurchaseFile(supabase, sipl.id, file, tr);
         const code = type === OTHER ? null : type;
         const r = await registerSiplDoc({ sipl_id: sipl.id, doc_type_code: code, path, file_name: file.name, mime, size_bytes: file.size, notes: note ?? null });
         if (!r.ok) throw new Error(r.error);
@@ -128,7 +121,7 @@ export function SiplDocsCard(props: Props) {
       }
       setUploading((n) => n - 1);
     }
-    router.refresh();
+    start(() => router.refresh());
     for (const id of toRead) await read(id, true);
   }
 
@@ -140,18 +133,11 @@ export function SiplDocsCard(props: Props) {
     setReading((s) => { const n = new Set(s); n.delete(id); return n; });
     if (!r.ok) toast.error(r.error);
     else toast.ok(tr("Documento leído: revisa los datos propuestos."));
-    router.refresh();
+    start(() => router.refresh());
   }
 
   async function openDoc(d: SiplDoc, download = false) {
-    const w = download ? null : window.open("", "_blank");
-    const r = await siplDocUrl(d.id, download);
-    if (!r.ok || !r.data) {
-      w?.close();
-      return void toast.error(r.ok ? tr("No se pudo abrir el archivo.") : r.error);
-    }
-    if (w) w.location.href = r.data.url;
-    else window.location.href = r.data.url;
+    await openPurchaseDoc(() => siplDocUrl(d.id, download), download, (msg) => toast.error(msg || tr("No se pudo abrir el archivo.")));
   }
 
   async function remove(d: SiplDoc) {
@@ -196,25 +182,22 @@ export function SiplDocsCard(props: Props) {
     const canReread = canManage && aiEnabled && t?.ai_read && docReadable(d.doc_type_code, d.mime, d.size_bytes) && ["descartado"].concat(d.extraction?.kind === "packing" ? [] : ["aplicado"]).includes(d.read_status);
     const canRemove = open && (canManage || (canWarehouse && d.created_by === userId));
     return (
-      <div key={d.id} className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-xl bg-(--surface-subtle) py-1 pl-1.5 pr-1">
-          <span className="shrink-0 rounded-md bg-(--maya-neutral-black) px-1.5 py-0.5 text-xs font-semibold uppercase text-white">{extOf(d.file_name).slice(0, 4) || "—"}</span>
-          <button type="button" onClick={() => openDoc(d)} className="min-w-0 truncate text-sm text-(--ink) hover:underline" title={d.file_name}>{d.file_name}</button>
-          <Popover label={tr("Opciones del archivo")} align="right" trigger={() => <span className="grid size-6 place-items-center rounded-full text-(--ink-muted) hover:bg-white">⋯</span>}>
-            {(close) => (
-              <>
-                <MenuItem onClick={() => { close(); void openDoc(d); }}>{tr("Abrir")}</MenuItem>
-                <MenuItem onClick={() => { close(); void openDoc(d, true); }}>{tr("Descargar")}</MenuItem>
-                {canManage && open && <MenuItem onClick={() => { close(); setEdit(d); }}>{tr("Cambiar tipo o nota")}</MenuItem>}
-                {canReread && <MenuItem onClick={() => { close(); void read(d.id); }}>{tr("Leer de nuevo")}</MenuItem>}
-                {canRemove && <><MenuSeparator /><div className="p-1"><HoldButton className="w-full" onConfirm={() => { close(); void remove(d); }}>{tr("Mantén para quitar")}</HoldButton></div></>}
-              </>
-            )}
-          </Popover>
-        </span>
-        {d.notes && <span className="text-xs text-(--ink-muted)">«{d.notes}»</span>}
-        {fileState(d)}
-      </div>
+      <DocFileChip
+        key={d.id}
+        fileName={d.file_name}
+        notes={d.notes}
+        onOpen={() => openDoc(d)}
+        extra={fileState(d)}
+        menu={(close) => (
+          <>
+            <MenuItem onClick={() => { close(); void openDoc(d); }}>{tr("Abrir")}</MenuItem>
+            <MenuItem onClick={() => { close(); void openDoc(d, true); }}>{tr("Descargar")}</MenuItem>
+            {canManage && open && <MenuItem onClick={() => { close(); setEdit(d); }}>{tr("Cambiar tipo o nota")}</MenuItem>}
+            {canReread && <MenuItem onClick={() => { close(); void read(d.id); }}>{tr("Leer de nuevo")}</MenuItem>}
+            {canRemove && <><MenuSeparator /><div className="p-1"><HoldButton className="w-full" onConfirm={() => { close(); void remove(d); }}>{tr("Mantén para quitar")}</HoldButton></div></>}
+          </>
+        )}
+      />
     );
   };
 
@@ -222,23 +205,16 @@ export function SiplDocsCard(props: Props) {
     const last = list[list.length - 1];
     const missing = req && !list.length;
     return (
-      <div key={key} className="grid gap-x-4 gap-y-2 border-t border-(--border-card) py-3 sm:grid-cols-[1.5rem_minmax(0,17rem)_minmax(0,1fr)_9rem_auto] sm:items-center">
-        <span className={cn("hidden size-5 place-items-center rounded-full text-xs font-bold sm:grid", list.length ? "bg-ok/15 text-ok" : missing ? "bg-warning/15 text-warning" : "bg-(--surface-subtle) text-(--ink-muted)")}>
-          {list.length ? "✓" : missing ? "!" : "–"}
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-(--ink)">
-            {label}
-            {prices && <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-muted)">{tr("con precios")}</span>}
-          </p>
-          <p className="text-xs text-(--ink-muted)">{sub}</p>
-        </div>
-        <div className="min-w-0 space-y-1.5">{list.length ? list.map(fileChip) : <span className="text-sm text-(--ink-muted)">{missing ? tr("Falta") : "—"}</span>}</div>
-        <p className="text-xs text-(--ink-muted)">{last ? `${name(last.created_by)} · ${dayFmt.format(new Date(last.created_at))}` : ""}</p>
-        <div className="sm:text-right">
-          {canAdd && <Button size="sm" variant={missing ? "primary" : "secondary"} onClick={() => choose(key)}>{tr("+ Subir")}</Button>}
-        </div>
-      </div>
+      <DocTypeRow
+        key={key}
+        label={label}
+        sub={sub}
+        prices={prices}
+        files={list.map(fileChip)}
+        missing={missing}
+        meta={last ? `${name(last.created_by)} · ${dayFmt.format(new Date(last.created_at))}` : undefined}
+        action={canAdd ? <Button size="sm" variant={missing ? "primary" : "secondary"} onClick={() => choose(key)}>{tr("+ Subir")}</Button> : undefined}
+      />
     );
   };
 
@@ -249,7 +225,7 @@ export function SiplDocsCard(props: Props) {
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => { if (!canUpload) return; e.preventDefault(); setDrag(false); onFiles(e.dataTransfer.files, null); }}
     >
-      <input ref={input} type="file" multiple className="sr-only" accept={Object.keys(DOC_MIME_BY_EXT).map((x) => `.${x}`).join(",")} onChange={(e) => onFiles(e.target.files, target.current === "__picker" ? null : target.current)} />
+      <input ref={input} type="file" multiple className="sr-only" accept={DOC_ACCEPT} onChange={(e) => onFiles(e.target.files, target.current === "__picker" ? null : target.current)} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-medium text-(--ink)">{tr("Documentos del embarque")}</h2>
@@ -283,93 +259,27 @@ export function SiplDocsCard(props: Props) {
         {showCosts && row(OTHER, tr("Otros"), tr("Cualquier otro archivo"), false, byType.get(OTHER) ?? [], false, open && canManage)}
       </div>
 
-      {canUpload && (
-        <button type="button" onClick={() => choose("__picker")} className="mt-3 w-full rounded-2xl border-[1.5px] border-dashed border-(--border-card) px-4 py-3 text-center text-sm text-(--ink-muted) hover:border-(--ink-muted) hover:text-(--ink)">
-          {tr("Arrastra archivos aquí o haz clic · PDF, imagen, Excel o ZIP · hasta 25 MB")}
-        </button>
-      )}
+      {canUpload && <DocDropZone onClick={() => choose("__picker")} />}
 
-      {queue && <UploadDialog queue={queue} types={uploadable} allowOther={canManage && showCosts} onClose={() => setQueue(null)} onUpload={uploadAll} />}
-      {edit && <EditDialog doc={edit} types={uploadable} allowOther={canManage && showCosts} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
+      {queue && <DocUploadDialog queue={queue} types={uploadable} allowOther={canManage && showCosts} onClose={() => setQueue(null)} onUpload={uploadAll} />}
+      {edit && (
+        <DocEditDialog
+          fileName={edit.file_name}
+          type={edit.doc_type_code}
+          notes={edit.notes}
+          types={uploadable}
+          allowOther={canManage && showCosts}
+          onClose={() => setEdit(null)}
+          onSave={async (type, note) => {
+            const r = await updateSiplDoc(edit.id, type, note);
+            if (r.ok) start(() => router.refresh());
+            return r;
+          }}
+        />
+      )}
       {packing && <PackingDialog doc={packing} lines={packLines} canApply={canApply && sipl.status === "capturada"} onClose={() => setPacking(null)} onDone={() => { setPacking(null); router.refresh(); }} />}
       {review && <ReviewDialog doc={review} sipl={sipl} canApply={canApply} onClose={() => setReview(null)} onDone={() => { setReview(null); router.refresh(); }} />}
     </section>
-  );
-}
-
-// ------------------------------------------------------------------ subir varios: elegir de qué documento es cada uno
-function UploadDialog({ queue, types, allowOther, onClose, onUpload }: {
-  queue: { file: File; type: string }[]; types: DocType[]; allowOther: boolean; onClose: () => void; onUpload: (items: { file: File; type: string; note?: string }[]) => void;
-}) {
-  const tr = useTr(ERP_PURCHASES);
-  const [items, setItems] = useState(queue.map((q) => ({ ...q, note: "" })));
-  const valid = items.every((i) => i.type !== OTHER || allowOther);
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="lg"
-      title={items.length === 1 ? tr("Subir 1 archivo") : tr("Subir {n} archivos", { n: items.length })}
-      description={tr("Revisa de qué documento es cada uno; el tipo se adivina por el nombre.")}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
-          <Button disabled={!valid} onClick={() => onUpload(items)}>{tr("Subir")}</Button>
-        </div>
-      }
-    >
-      <div className="space-y-3">
-        {items.map((it, i) => (
-          <div key={i} className="grid gap-2 rounded-xl border border-(--border-card) p-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-(--ink)" title={it.file.name}>{it.file.name}</p>
-              <p className="text-xs text-(--ink-muted)">{it.file.size < 1024 * 1024 ? `${Math.max(1, Math.round(it.file.size / 1024))} KB` : `${(it.file.size / 1024 / 1024).toFixed(1)} MB`}</p>
-              <Input className="mt-2 h-8" maxLength={300} placeholder={tr("Nota (opcional)")} aria-label={tr("Nota")} value={it.note} onChange={(e) => setItems((x) => x.map((y, j) => (j === i ? { ...y, note: e.target.value } : y)))} />
-            </div>
-            <Select aria-label={tr("Documento")} value={it.type} onChange={(e) => setItems((x) => x.map((y, j) => (j === i ? { ...y, type: e.target.value } : y)))}>
-              {types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-              {allowOther && <option value={OTHER}>{tr("Otros")}</option>}
-            </Select>
-          </div>
-        ))}
-      </div>
-    </Dialog>
-  );
-}
-
-function EditDialog({ doc, types, allowOther, onClose, onSaved }: { doc: SiplDoc; types: DocType[]; allowOther: boolean; onClose: () => void; onSaved: () => void }) {
-  const tr = useTr(ERP_PURCHASES);
-  const toast = useToast();
-  const [pending, start] = useTransition();
-  const [type, setType] = useState(doc.doc_type_code ?? OTHER);
-  const [note, setNote] = useState(doc.notes ?? "");
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={doc.file_name}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
-          <Button disabled={pending} onClick={() => start(async () => {
-            const r = await updateSiplDoc(doc.id, type === OTHER ? null : type, note);
-            if (!r.ok) return void toast.error(r.error);
-            toast.ok(tr("Documento actualizado"));
-            onSaved();
-          })}>{tr("Guardar")}</Button>
-        </div>
-      }
-    >
-      <div className="grid gap-3">
-        <Field label={tr("Documento")} htmlFor="dc-type">
-          <Select id="dc-type" value={type} onChange={(e) => setType(e.target.value)}>
-            {types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-            {allowOther && <option value={OTHER}>{tr("Otros")}</option>}
-          </Select>
-        </Field>
-        <Field label={tr("Nota")} htmlFor="dc-note"><Input id="dc-note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-      </div>
-    </Dialog>
   );
 }
 

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/erp/inventory";
+import type { CloseReview } from "./shared";
 
 /** Compras (ADR-046): proveedores, OC y SIPL. Las reglas y permisos viven en la base de datos (funciones erp_*). */
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -156,8 +157,18 @@ export async function saveApprovalRules(values: unknown): Promise<ActionResult> 
   return { ok: true };
 }
 
+/** Lo que conviene revisar antes de cerrar la OC (la base lo calcula; importes solo para quien ve costos). */
+export async function getCloseReview(id: string): Promise<ActionResult<CloseReview>> {
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Datos inválidos." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_po_close_review", { p_po: id });
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo revisar la OC.") };
+  return { ok: true, data: data as CloseReview };
+}
+
+/** Cerrar (motivo solo si hay pendientes; la base lo revisa) o cancelar (siempre con motivo). */
 export async function closePo(id: string, cancel: boolean, reason: string): Promise<ActionResult> {
-  if (!uuid.safeParse(id).success || !reason.trim()) return { ok: false, error: "Escribe el motivo." };
+  if (!uuid.safeParse(id).success || (cancel && !reason.trim())) return { ok: false, error: "Escribe el motivo." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("erp_po_close", { p_po: id, p_cancel: cancel, p_reason: reason.trim().slice(0, 500) });
   if (error) return { ok: false, error: friendlyDbError(error, cancel ? "No se pudo cancelar la OC." : "No se pudo cerrar la OC.") };
