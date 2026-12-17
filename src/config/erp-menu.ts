@@ -117,3 +117,40 @@ export function areaOf(pathname: string): ErpArea | undefined {
   if (under(pathname, ERP_CONFIG_HOME)) return ERP_CONFIG;
   return undefined;
 }
+
+/**
+ * Mapa del Inicio del ERP (ADR-090): las mismas pantallas del menú acomodadas como flujo de trabajo.
+ * Un texto es una pantalla del menú (por su ruta); un `Localized` es algo que todavía no existe (va en gris).
+ */
+type MapItem = string | Localized;
+export const ERP_MAP: {
+  catalogos: MapItem[]; compras: MapItem[]; inventario: MapItem[]; ventas: MapItem[]; finanzas: MapItem[][]; reportes: MapItem[];
+} = {
+  catalogos: ["/erp/lists/productos", "/erp/lists/productos/precios", "/erp/lists/productos/precios-cliente", "/erp/lists/clientes", "/erp/purchases/proveedores", { es: "Servicios", en: "Services" }],
+  compras: ["/erp/purchases/requisiciones", "/erp/purchases/solicitudes-proveedores", "/erp/purchases/ordenes", "/erp/purchases/sipl", "/erp/purchases/gastos", { es: "Devoluciones a proveedor", en: "Supplier Returns" }],
+  inventario: ["/erp/inventory", "/erp/inventory/busqueda", "/erp/inventory/bitacora", "/erp/inventory/ajustes", "/erp/inventory/conteo", "/erp/inventory/antiguedad"],
+  ventas: ["/erp/sales/cotizaciones", "/erp/sales/pedidos", "/erp/inventory/apartados", "/erp/sales/remisiones", { es: "Facturas", en: "Invoices" }, { es: "Devoluciones", en: "Returns" }],
+  finanzas: [
+    ["/erp/accounting/pagos-proveedores", { es: "Cuentas por cobrar", en: "Receivables" }],
+    ["/erp/setup/cuentas-bancarias", { es: "Bancos y conciliación", en: "Banking & Reconciliation" }],
+    ["/erp/accounting/polizas", "/erp/accounting/cuentas"],
+  ],
+  reportes: [
+    { es: "Ventas y comisiones", en: "Sales & Commissions" },
+    { es: "Inventario", en: "Inventory" },
+    { es: "Compras", en: "Purchasing" },
+    { es: "Clientes", en: "Customers" },
+    { es: "Rentabilidad", en: "Profitability" },
+    { es: "Estados financieros", en: "Financial Statements" },
+  ],
+};
+
+const MENU_LINKS = [...ERP_AREAS, ERP_CONFIG].flatMap((a) => a.links);
+
+/** Convierte un renglón del mapa en enlace: con ruta solo si existe en el menú y el rol puede abrirla. */
+export function mapLink(item: MapItem, can: (p?: string | string[]) => boolean, locale: "es" | "en"): { label: string; href?: string } {
+  if (typeof item !== "string") return { label: locale === "en" ? item.en : item.es };
+  const l = MENU_LINKS.find((x) => x.href === item);
+  if (!l) throw new Error(`El mapa del ERP apunta a una pantalla que no está en el menú: ${item}`);
+  return { label: locale === "en" ? l.en : l.es, href: can(l.permission) ? l.href : undefined };
+}

@@ -30,6 +30,7 @@ export { Floating, Popover, ContextMenu, MenuItem, MenuLabel, MenuSeparator, typ
 export { SegmentedControl, type SegmentOption } from "./segmented";
 export { ViewTabs, useListView, viewFromParams, type ListView } from "./view-tabs";
 export { Switch, SearchField, HoldButton, Tooltip, SaveBar } from "./controls";
+export { FlowBand, FlowCard, FlowMap, FlowStage, FlowTicks, FlowWideCard, type FlowLink } from "./flow-map";
 export { SlabStrip, Thumb, Kpi, KpiRow, DataTable, SectionCard, ActionList, Meter, ColumnChart, ListRow, EmptyLine, LinkTile, type DataColumn, type ActionItem, type BlockTone } from "./blocks";
 export { AnimatedNumber, MetricCard, Avatar, AvatarGroup, Skeleton, SkeletonRows, EmptyState, StatFilter, SegmentBar, SelectionBar, type StatTone } from "./display";
 export { Combobox, MultiSelect, type SelectOption } from "./select";
