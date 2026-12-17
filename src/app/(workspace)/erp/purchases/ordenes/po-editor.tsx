@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Alert, Button, Combobox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
-import { BackLink } from "@/components/ui";
+import { Badge, PageHeader } from "@/components/ui";
 import { UNIT_SHORT } from "@/lib/erp/inventory";
 import { money } from "../../sales/shared";
 import { issuePo, savePo } from "../actions";
@@ -109,8 +109,12 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
 
   return (
     <div className="space-y-5">
-      <BackLink fallback={po ? `/erp/purchases/ordenes/${po.id}` : "/erp/purchases/ordenes"} fallbackLabel={po ? `OC ${po.folio}` : "Órdenes de compra"} />
-      <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{po ? <>{tr("Orden de compra")} <span className="font-mono">{po.folio}</span> {tr("(borrador)")}</> : "Nueva orden de compra"}</h1>
+      <PageHeader
+        back={{ href: po ? `/erp/purchases/ordenes/${po.id}` : "/erp/purchases/ordenes", label: po ? tr("OC {folio}", { folio: po.folio }) : tr("Órdenes de compra") }}
+        title={po ? <>{tr("Orden de compra")} <span className="tabular-nums">{po.folio}</span></> : tr("Nueva orden de compra")}
+        status={po ? <Badge tone="neutral">{tr("Borrador")}</Badge> : undefined}
+        lead={po ? undefined : tr("Elige el proveedor, agrega el material y guárdala como borrador; después se manda a autorizar.")}
+      />
       {po?.rejected_at && po.reject_reason && (
         <Alert tone="warning">{tr("Rechazada por {name}: {reason}", { name: rejectedBy ?? "—", reason: po.reject_reason })}</Alert>
       )}

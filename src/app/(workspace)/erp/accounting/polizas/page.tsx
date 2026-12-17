@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { Alert, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getTr } from "@/lib/i18n/server";
@@ -15,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Pólizas del mes. Se generan solas con cada movimiento; no se editan: se corrigen con su póliza inversa. */
 export default async function PolizasPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  const tr = await getTr(ERP_ACCOUNTING);
   const user = await getCurrentUser();
   if (!user.permissions.has("finance.accounting.read")) redirect("/erp");
   const { mes } = await searchParams;
@@ -29,19 +27,16 @@ export default async function PolizasPage({ searchParams }: { searchParams: Prom
     supabase.from("acc_periods").select("status").eq("period", month).maybeSingle(),
   ]);
   return (
-    <div className="space-y-6">
-      <PageHeader title={tr("Pólizas")} description={tr("Se generan solas con cada movimiento. No se editan: se corrigen con su póliza inversa.")} />
-      {entries.error && <Alert tone="danger">{tr("No se pudo cargar. Revisa que se haya corrido la migración de contabilidad.")}</Alert>}
-      <EntriesView
-        key={month}
-        month={month}
-        months={lastMonths(12)}
-        initial={(entries.data ?? []) as EntryRow[]}
-        accounts={(accounts.data ?? []) as AccountName[]}
-        pendingCount={pending.count ?? 0}
-        closed={(period.data as { status?: string } | null)?.status === "cerrado"}
-        canEdit={user.permissions.has("finance.accounting.manage")}
-      />
-    </div>
+    <EntriesView
+      key={month}
+      month={month}
+      months={lastMonths(12)}
+      initial={(entries.data ?? []) as EntryRow[]}
+      accounts={(accounts.data ?? []) as AccountName[]}
+      pendingCount={pending.count ?? 0}
+      closed={(period.data as { status?: string } | null)?.status === "cerrado"}
+      canEdit={user.permissions.has("finance.accounting.manage")}
+      loadError={!!entries.error}
+    />
   );
 }

@@ -21,7 +21,7 @@ export const WHATSAPP_SECTIONS = [
   { key: "asistente", label: "Asistente IA", description: "Cómo conversa el asistente, qué sabe, sus límites y pruebas de comportamiento." },
   { key: "flujo", label: "Menú del bot", description: "La bienvenida y lo que hace cada opción del menú cuando el asistente está apagado." },
   { key: "responsables", label: "Responsables", description: "A quién le llega cada región y cada área cuando el bot registra una solicitud." },
-  { key: "plantillas", label: "Plantillas", description: "Mensajes aprobados por Meta para escribir cuando pasaron más de 24 horas sin respuesta." },
+  { key: "plantillas", label: "Plantillas", description: "Mensajes aprobados por Meta para escribir cuando pasaron más de 24 horas sin respuesta. Meta cobra cada envío; las de marketing cuestan más." },
   { key: "mensajes", label: "Mensajes y horario", description: "Textos fijos del bot, horario de atención y días de pausa." },
   { key: "conexion", label: "Conexión", description: "Números de WhatsApp conectados al sistema y su estado." },
 ] as const;
@@ -65,7 +65,7 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="WhatsApp" title={tl(section.label)} description={tl(section.description)} />
+      <PageHeader title={tl(section.label)} description={tl(section.description)} />
 
       {tab === "solicitudes" &&
         (user.permissions.has("crm.whatsapp.manage") ? (

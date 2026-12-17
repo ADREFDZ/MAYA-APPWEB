@@ -275,7 +275,7 @@ export function PriceListView({ products, initialPrices, canManage, loadError, i
         rowClassName={(p) => cn(flash === p.id && "maya-row-flash")}
         empty={
           products.length ? (
-            <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
             <EmptyState title={tr("Aún no hay productos")} description={tr("Crea los productos en Catálogos › Productos y aquí les pones su precio.")} />
           )

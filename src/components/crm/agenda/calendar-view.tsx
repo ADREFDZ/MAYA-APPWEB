@@ -225,7 +225,7 @@ function TimeGrid({
     if (!wide || !el || !hoursEl) return;
     const h = Math.max(START_HOUR, Math.min(END_HOUR - 4, Math.floor(nowInMexico().min / 60) - 1));
     el.scrollTop = Math.max(0, (h - START_HOUR) * ROW);
-  }, []);
+  }, [wide, ROW]);
 
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);

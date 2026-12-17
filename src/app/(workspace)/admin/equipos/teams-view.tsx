@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, cn, Field, HoldButton, InfoHint, Input, SearchInput, Select, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, DataTable, EmptyState, Field, HoldButton, Input, PageHeader, SearchInput, Select, Textarea, useToast } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { Avatar, AvatarGroup } from "@/components/ui/display";
 import { Drawer } from "@/components/ui/overlay";
 import { TEAM_COLORS, TEAM_REGIONS } from "@/lib/crm/teams";
@@ -13,7 +14,7 @@ import { ADMIN } from "@/lib/i18n/phrases/admin";
 export type Person = { id: string; name: string; email: string; roles: string[]; region: string | null; isTest: boolean };
 export type Team = { id: string; code: string | null; name: string; description: string | null; color: string; leader_id: string | null; is_system: boolean; members: string[] };
 
-/** Equipos: tarjetas con sus integrantes; al abrir uno se edita nombre, color, líder e integrantes. */
+/** Equipos con el molde «Lista» (ADR-114): uno por renglón con sus integrantes y líder; al abrirlo se edita en un panel. */
 export function TeamsView({ teams: initial, people, missing }: { teams: Team[]; people: Person[]; missing: boolean }) {
   const tr = useTr(ADMIN);
   const [teams, setTeams] = useState(initial);
@@ -24,54 +25,65 @@ export function TeamsView({ teams: initial, people, missing }: { teams: Team[]; 
   const open = teams.find((t) => t.id === openId) ?? null;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{tr("Equipos")}</h1>
-          <InfoHint>
-            {tr("Agrupa a las personas para filtrar y para las automatizaciones («avisar a un equipo», «asignar en rueda dentro de un equipo»). El equipo Vendedores define quién aparece en «Persona», en los filtros y al asignar leads.")}
-          </InfoHint>
-        </div>
-        <Button onClick={() => setCreating(true)}>{tr("+ Nuevo equipo")}</Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={tr("Equipos")}
+        count={teams.length}
+        lead={tr("Grupos de personas para filtrar, avisar y asignar en rueda.")}
+        description={tr("Agrupa a las personas para filtrar y para las automatizaciones («avisar a un equipo», «asignar en rueda dentro de un equipo»). El equipo Vendedores define quién aparece en «Persona», en los filtros y al asignar leads.")}
+        actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{tr("Nuevo equipo")}</Button>}
+      />
 
       {missing && <Alert tone="warning">{tr("Falta correr la migración de equipos en Supabase (20261202120000_crm_equipos.sql).")}</Alert>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {teams.map((t, i) => {
-          const leader = t.leader_id ? byId.get(t.leader_id) : null;
-          const names = t.members.map((id) => byId.get(id)?.name ?? "?");
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setOpenId(t.id)}
-              className="group relative overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-white p-5 text-left shadow-(--shadow-card) transition-all hover:-translate-y-0.5 hover:shadow-(--shadow-floating)"
-              style={{ animation: `maya-fade-up 260ms ease-out ${i * 40}ms both` }}
-            >
-              <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: t.color }} />
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-base font-semibold text-(--ink)">
+      <DataTable
+        rows={teams}
+        rowKey={(t) => t.id}
+        onRowClick={(t) => setOpenId(t.id)}
+        columns={[
+          {
+            key: "equipo",
+            header: tr("Equipo"),
+            card: "title",
+            className: "min-w-56",
+            cell: (t) => (
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: t.color }} aria-hidden />
+                <span className="block min-w-0">
+                  <span className="flex flex-wrap items-center gap-2 font-medium text-(--ink)">
                     {t.name}
-                    {t.is_system && <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-muted)">{tr("Del sistema")}</span>}
-                  </p>
-                  <p className="mt-1 line-clamp-2 text-xs text-(--ink-muted)">{t.description || tr("Sin descripción")}</p>
-                </div>
-                <span className="text-2xl font-semibold tabular-nums text-(--ink)">{t.members.length}</span>
-              </div>
-              <div className="mt-5 flex items-center justify-between gap-3">
-                {names.length ? <AvatarGroup names={names} max={6} size={28} /> : <span className="text-xs text-(--ink-muted)">{tr("Sin integrantes")}</span>}
-                {leader && (
-                  <span className="flex items-center gap-1.5 text-xs text-(--ink-muted)">
-                    {tr("Líder")} <Avatar name={leader.name} size={20} />
+                    {t.is_system && <Badge tone="neutral">{tr("Del sistema")}</Badge>}
                   </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+                  <span className="block truncate text-xs text-(--ink-muted)">{t.description || tr("Sin descripción")}</span>
+                </span>
+              </span>
+            ),
+          },
+          {
+            key: "integrantes",
+            header: tr("Integrantes"),
+            card: "sub",
+            cell: (t) => {
+              const names = t.members.map((id) => byId.get(id)?.name ?? "?");
+              return names.length ? (
+                <span className="flex items-center gap-2"><AvatarGroup names={names} max={6} size={28} /><span className="text-xs tabular-nums text-(--ink-muted)">{names.length}</span></span>
+              ) : (
+                <span className="text-xs text-(--ink-muted)">{tr("Sin integrantes")}</span>
+              );
+            },
+          },
+          {
+            key: "lider",
+            header: tr("Líder"),
+            card: "meta",
+            cell: (t) => {
+              const leader = t.leader_id ? byId.get(t.leader_id) : null;
+              return leader ? <span className="flex items-center gap-2"><Avatar name={leader.name} size={24} />{leader.name}</span> : <span className="text-(--ink-muted)">—</span>;
+            },
+          },
+        ]}
+        empty={<EmptyState title={tr("Aún no hay equipos")} action={<Button size="sm" onClick={() => setCreating(true)}>{tr("Nuevo equipo")}</Button>} />}
+      />
 
       {open && (
         <TeamDrawer

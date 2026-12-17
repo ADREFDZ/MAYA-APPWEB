@@ -163,7 +163,7 @@ export function RequestsInbox({ rows, contacts, initialStatus = "nuevo" }: { row
           rows.length ? (
             <EmptyState variant="search" compact title={anyFilter ? tr("Ninguna solicitud coincide con la búsqueda.") : tr("No hay solicitudes en esta vista.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay solicitudes.")} description={tr("Cuando el bot registre a alguien aparecerá aquí. Al asignar a un vendedor se crea el lead con todos los datos y se le avisa.")} />
+            <EmptyState title={tr("Aún no hay solicitudes")} description={tr("Cuando el bot registre a alguien aparecerá aquí. Al asignar a un vendedor se crea el lead con todos los datos y se le avisa.")} />
           )
         }
         footer={<PagerFooter {...footer} />}

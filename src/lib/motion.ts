@@ -73,7 +73,7 @@ export function usePresence(open: boolean, exitMs = 200) {
     setState("exit");
     const t = window.setTimeout(() => setMounted(false), prefersReducedMotion() ? 0 : exitMs);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
   return { mounted, state, visible: state === "open" };
 }
@@ -104,7 +104,7 @@ export function useFlip<T extends HTMLElement>(deps: unknown[], spring: SpringNa
       });
     });
     prev.current = next;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, deps);
   return ref;
 }

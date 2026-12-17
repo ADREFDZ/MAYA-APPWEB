@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { InfoHint } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { AvatarGroup } from "@/components/ui/display";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
@@ -38,11 +38,13 @@ export default async function RolesPage() {
   const other = ordered.filter((r) => !CRM_ROLES.includes(r.code));
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{tr("Roles y permisos")}</h1>
-        <InfoHint>{tr("Qué puede hacer cada rol, en palabras. Lo aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite. Las personas se asignan a un rol en Usuarios.")}</InfoHint>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={tr("Roles y permisos")}
+        count={ordered.length}
+        lead={tr("Qué puede hacer cada rol, en palabras, y quién lo tiene.")}
+        description={tr("Qué puede hacer cada rol, en palabras. Lo aplica la base de datos: aunque alguien escriba la dirección de una página, no verá lo que su rol no permite. Las personas se asignan a un rol en Usuarios.")}
+      />
 
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {crm.map((r, i) => (
@@ -53,8 +55,8 @@ export default async function RolesPage() {
       {other.length > 0 && (
         <details className="group rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
           <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold text-(--ink)">
-            Otros roles (operación y finanzas del ERP)
-            <span className="text-xs font-normal text-(--ink-muted) group-open:hidden">{other.length} roles · ver</span>
+            {tr("Otros roles (operación y finanzas del ERP)")}
+            <span className="text-xs font-normal text-(--ink-muted) group-open:hidden">{tr("{n} roles · ver", { n: other.length })}</span>
           </summary>
           <div className="grid gap-3 border-t border-(--border-card) p-5 sm:grid-cols-2 xl:grid-cols-3">
             {other.map((r) => {
@@ -98,21 +100,21 @@ async function RoleCard({ role, caps, people, technical, delay }: { role: Role; 
         <div className="flex shrink-0 flex-col items-end gap-1">
           {people.length ? <AvatarGroup names={people} max={4} size={26} /> : null}
           <span className="text-xs text-(--ink-muted)">
-            {people.length} {people.length === 1 ? "persona" : "personas"}
+            {people.length === 1 ? tr("1 persona") : tr("{n} personas", { n: people.length })}
           </span>
         </div>
       </header>
       <div className="flex-1 space-y-4 px-5 py-4">
         {areas.map((area) => (
           <div key={area}>
-            <p className="mb-1.5 text-xs font-medium uppercase tracking-wider text-(--ink-muted)">{area}</p>
+            <p className="mb-1.5 text-xs font-medium text-(--ink-muted)">{area}</p>
             <ul className="space-y-1">
               {caps
                 .filter((c) => c.area === area)
                 .map((c) => (
                   <li key={c.label} className="flex items-center justify-between gap-3 text-sm">
                     <span className={c.level === "no" ? "text-(--ink-muted)/70" : "text-(--ink)"}>{c.label}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith(tr("Ver")) || c.label.startsWith(tr("Editar")) ? LEVEL[c.level].label : c.level === "no" ? "No" : tr("Sí")}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${LEVEL[c.level].cls}`}>{c.label.startsWith(tr("Ver")) || c.label.startsWith(tr("Editar")) ? tr(LEVEL[c.level].label) : c.level === "no" ? tr("No") : tr("Sí")}</span>
                   </li>
                 ))}
             </ul>
@@ -120,7 +122,7 @@ async function RoleCard({ role, caps, people, technical, delay }: { role: Role; 
         ))}
       </div>
       <details className="border-t border-(--border-card) px-5 py-3 text-xs">
-        <summary className="cursor-pointer list-none font-medium text-(--ink-muted) hover:text-(--ink)">Ver permisos técnicos ({technical.length})</summary>
+        <summary className="cursor-pointer list-none font-medium text-(--ink-muted) hover:text-(--ink)">{tr("Ver permisos técnicos ({n})", { n: technical.length })}</summary>
         <ul className="mt-2 space-y-1">
           {technical.map((t) => (
             <li key={t.code} className="flex justify-between gap-3">

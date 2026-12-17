@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Alert, Badge, Button, cn, HoldButton, PageHeader, SearchField, SegmentedControl, Switch } from "@/components/ui";
+import { Alert, Badge, Button, cn, DataTable, EmptyState, HoldButton, PageHeader, SearchInput, Switch, ViewTabs } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { useToast } from "@/components/ui/toast";
 import { stagesFor, type CrmKind } from "@/lib/crm/config";
 import type { CrmOption, Seller } from "@/lib/crm/data";
@@ -199,54 +200,59 @@ export function AutomationsPanel({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={tr("Administración")}
         title={tr("Automatizaciones")}
+        count={rules.length}
+        lead={tr("Reglas «Cuando… y solo si… entonces…» para Leads y Deals.")}
         description={
           <>
-            Reglas «Cuando… y solo si… entonces…» para Leads y Deals. Las de tiempo y fecha corren todos los días a la 1:15 a. m.; las demás, al momento.
-            {lastScheduled && <> Última ejecución diaria: {fmt(lastScheduled.started_at)}</>}
+            {tr("Las de tiempo y fecha corren todos los días a la 1:15 a. m.; las demás, al momento.")}
+            {lastScheduled && <> {tr("Última ejecución diaria: {when}", { when: fmt(lastScheduled.started_at) })}</>}
           </>
         }
         actions={
           <>
             <Button variant="secondary" disabled={pending} onClick={() => run(() => runRuleNow())}>
-              {pending ? "Ejecutando…" : "Ejecutar programadas ahora"}
+              {pending ? tr("Ejecutando…") : tr("Ejecutar programadas ahora")}
             </Button>
-            <Button onClick={() => setEditing(blank(tab === "deal" ? "deal" : "lead"))}>{tr("Nueva automatización")}</Button>
+            <Button onClick={() => setEditing(blank(tab === "deal" ? "deal" : "lead"))}><Icon name="plus" className="size-4" />{tr("Nueva automatización")}</Button>
           </>
         }
       />
 
       {loadError && <Alert tone="danger">{loadError}</Alert>}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <SegmentedControl
-          label={tr("Secciones de automatizaciones")}
-          value={tab}
-          onChange={(k) => {
-            setTab(k);
-            if (k !== "historial") setHistoryFor(null);
-          }}
-          options={[
-            { value: "lead", label: "Leads", count: rules.filter((a) => a.kind === "lead").length },
-            { value: "deal", label: "Deals", count: rules.filter((a) => a.kind === "deal").length },
-            { value: "plantillas", label: "Plantillas" },
-            { value: "historial", label: "Historial" },
-          ]}
-        />
-        {(tab === "lead" || tab === "deal") && <SearchField className="w-64" value={query} onChange={setQuery} placeholder={tr("Buscar automatización…")} label={tr("Buscar automatización")} />}
-      </div>
+      <ViewTabs
+        label={tr("Secciones de automatizaciones")}
+        value={tab}
+        onChange={(k) => {
+          setTab(k);
+          if (k !== "historial") setHistoryFor(null);
+        }}
+        views={[
+          { value: "lead", label: "Leads" },
+          { value: "deal", label: "Deals" },
+          { value: "plantillas", label: tr("Plantillas") },
+          { value: "historial", label: tr("Historial") },
+        ]}
+        counts={{ lead: rules.filter((a) => a.kind === "lead").length, deal: rules.filter((a) => a.kind === "deal").length, plantillas: TEMPLATES.length, historial: runs.filter((r) => r.affected > 0 || r.status === "error" || r.source !== "programada").length }}
+      />
+      {(tab === "lead" || tab === "deal") && rules.some((r) => r.kind === tab) && (
+        <div className="w-full sm:w-80">
+          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar automatización…")} aria-label={tr("Buscar automatización")} />
+        </div>
+      )}
 
       {(tab === "lead" || tab === "deal") && (
         <div className="space-y-3">
           {list.length === 0 && (
-            <div className="rounded-(--radius-card) border border-dashed border-(--border-card) p-10 text-center">
-              <p className="text-sm text-(--ink-muted)">{tr("Aún no hay automatizaciones aquí.")}</p>
-              <Button variant="secondary" size="sm" className="mt-3" onClick={() => setTab("plantillas")}>
-                {tr("Ver plantillas")}
-              </Button>
+            <div className="rounded-(--radius-card) bg-(--surface) shadow-(--shadow-card)">
+              <EmptyState
+                variant={query ? "search" : "empty"}
+                title={query ? tr("Ninguna automatización coincide.") : tr("Aún no hay automatizaciones aquí.")}
+                action={<Button variant="secondary" size="sm" onClick={() => setTab("plantillas")}>{tr("Ver plantillas")}</Button>}
+              />
             </div>
           )}
           {list.map((r) => (
@@ -289,7 +295,7 @@ export function AutomationsPanel({
                 <p className="mt-2 text-sm leading-relaxed text-(--ink)">
                   <Sentence d={d} />
                 </p>
-                <p className="mt-2 text-xs text-(--ink-muted)">{t.hint} · Usar plantilla →</p>
+                <p className="mt-2 text-xs text-(--ink-muted)">{t.hint} · {tr("Usar plantilla")}</p>
               </button>
             );
           })}
@@ -297,64 +303,45 @@ export function AutomationsPanel({
       )}
 
       {tab === "historial" && (
-        <section className="overflow-hidden rounded-(--radius-nested) border border-(--border-card) bg-white shadow-(--shadow-card)">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-card) px-5 py-3">
-            <h2 className="text-sm font-medium text-(--ink)">
-              {historyFor ? tr("Historial de «{name}»", { name: byId[historyFor]?.name ?? "" }) : tr("Historial (ejecuciones con cambios, manuales o con error)")}
-            </h2>
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {historyFor ? (
+              <h2 className="text-sm font-medium text-(--ink)">{tr("Historial de «{name}»", { name: byId[historyFor]?.name ?? "" })}</h2>
+            ) : (
+              <p className="text-sm text-(--ink-muted)">{tr("Se guardan las ejecuciones que cambiaron algo, las manuales y las que fallaron.")}</p>
+            )}
             {historyFor && (
               <Button size="sm" variant="ghost" onClick={() => setHistoryFor(null)}>
                 {tr("Ver todo")}
               </Button>
             )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="bg-(--surface-canvas) text-xs font-medium uppercase tracking-wider text-(--ink-muted)">
-                <tr>
-                  <th className="px-5 py-2.5">{tr("Fecha")}</th>
-                  <th className="px-3 py-2.5">{tr("Automatización")}</th>
-                  <th className="px-3 py-2.5">{tr("Origen")}</th>
-                  <th className="px-3 py-2.5 text-right">{tr("Registros")}</th>
-                  <th className="px-3 py-2.5">{tr("Detalle")}</th>
-                  <th className="px-5 py-2.5">{tr("Resultado")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-(--border-card)">
-                {visibleRuns.map((r) => (
-                  <tr key={r.id}>
-                    <td className="whitespace-nowrap px-5 py-2.5 tabular-nums text-(--ink-muted)">{fmt(r.started_at)}</td>
-                    <td className="px-3 py-2.5 text-(--ink)">{(r.rule_id && byId[r.rule_id]?.name) || "—"}</td>
-                    <td className="px-3 py-2.5 text-(--ink-muted)">
-                      {SOURCE[r.source]}
-                      {r.triggered_by && names[r.triggered_by] ? ` · ${names[r.triggered_by]}` : ""}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-medium tabular-nums text-(--ink)">{r.affected}</td>
-                    <td className="max-w-[280px] truncate px-3 py-2.5 text-(--ink-muted)" title={r.items.join(", ")}>
-                      {r.items.length ? r.items.join(", ") : "—"}
-                    </td>
-                    <td className="px-5 py-2.5">
-                      {r.status === "ok" ? (
-                        <Badge tone="ok" className="px-2 py-0 text-xs">{tr("Correcta")}</Badge>
-                      ) : (
-                        <span title={r.error ?? ""} className="inline-flex items-center gap-1.5">
-                          <Badge tone="danger" className="px-2 py-0 text-xs">{tr("Error")}</Badge>
-                          <span className="max-w-[200px] truncate text-xs text-danger">{r.error}</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {visibleRuns.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-(--ink-muted)">
-                      {tr("Todavía no hay ejecuciones que mostrar.")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            rows={visibleRuns}
+            rowKey={(r) => r.id}
+            columns={[
+              { key: "fecha", header: tr("Fecha"), card: "meta", className: "whitespace-nowrap tabular-nums text-(--ink-muted)", cell: (r) => fmt(r.started_at) },
+              { key: "regla", header: tr("Automatización"), card: "title", cell: (r) => (r.rule_id && byId[r.rule_id]?.name) || "—" },
+              { key: "origen", header: tr("Origen"), card: "sub", className: "text-(--ink-muted)", cell: (r) => `${SOURCE[r.source]}${r.triggered_by && names[r.triggered_by] ? ` · ${names[r.triggered_by]}` : ""}` },
+              { key: "registros", header: tr("Registros"), align: "right", card: "amount", className: "tabular-nums", cell: (r) => r.affected },
+              { key: "detalle", header: tr("Detalle"), card: "foot", className: "max-w-[280px] text-(--ink-muted)", cell: (r) => <span className="block truncate" title={r.items.join(", ")}>{r.items.length ? r.items.join(", ") : "—"}</span> },
+              {
+                key: "resultado",
+                header: tr("Resultado"),
+                card: "status",
+                cell: (r) =>
+                  r.status === "ok" ? (
+                    <Badge tone="ok">{tr("Correcta")}</Badge>
+                  ) : (
+                    <span title={r.error ?? ""} className="inline-flex items-center gap-1.5">
+                      <Badge tone="danger">{tr("Error")}</Badge>
+                      <span className="max-w-[200px] truncate text-xs text-danger">{r.error}</span>
+                    </span>
+                  ),
+              },
+            ]}
+            empty={<EmptyState compact title={tr("Todavía no hay ejecuciones que mostrar")} />}
+          />
         </section>
       )}
 

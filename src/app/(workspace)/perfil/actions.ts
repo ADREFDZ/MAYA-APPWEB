@@ -59,7 +59,7 @@ export async function changePassword(_prev: ProfileFormState, formData: FormData
   return { ok: true };
 }
 
-export async function signOutOtherSessions(_prev: ProfileFormState): Promise<ProfileFormState> {
+export async function signOutOtherSessions(): Promise<ProfileFormState> {
   await getCurrentUser();
   const supabase = await createClient();
   const { error } = await supabase.auth.signOut({ scope: "others" });

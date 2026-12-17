@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getTr } from "@/lib/i18n/server";
@@ -20,10 +19,11 @@ export default async function DuplicadosPage({ searchParams }: { searchParams: P
   const allowed = DUP_KINDS.filter((k) => (k.key === "lead" ? canLeads : canAccounts));
   const kind: DupKind = allowed.some((k) => k.key === tipo) ? (tipo as DupKind) : allowed[0].key;
 
-  const tr = await getTr(CRM_PAGES);
   const supabase = await createClient();
-  const { data: groupRows } = await supabase.rpc("crm_duplicate_groups", { p_kind: kind });
-  const groups = (groupRows ?? []) as DupGroup[];
+  // Grupos de cada tipo (para el conteo de las pestañas); se muestran los del tipo elegido.
+  const all = await Promise.all(allowed.map((k) => supabase.rpc("crm_duplicate_groups", { p_kind: k.key })));
+  const counts = Object.fromEntries(allowed.map((k, i) => [k.key, ((all[i].data ?? []) as DupGroup[]).length])) as Record<DupKind, number>;
+  const groups = ((all[allowed.findIndex((k) => k.key === kind)].data ?? []) as DupGroup[]);
   const ids = [...new Set(groups.flatMap((g) => g.ids))];
 
   const { table, select } = DUP_SELECT[kind];
@@ -43,13 +43,6 @@ export default async function DuplicadosPage({ searchParams }: { searchParams: P
   ]);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={tr("CRM · Cuentas")}
-        title={tr("Posibles duplicados")}
-        description={tr("Registros con el mismo WhatsApp, correo, RFC o nombre. Compara, elige cuál se queda y únelos: todo lo relacionado pasa al principal y el repetido queda archivado.")}
-      />
-      <DuplicatesView kind={kind} kinds={allowed} groups={groups} records={records} names={names} />
-    </div>
+    <DuplicatesView kind={kind} kinds={allowed} counts={counts} groups={groups} records={records} names={names} />
   );
 }

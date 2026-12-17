@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Badge, Button, Card, EmptyState, SegmentedControl, cn, useConfirm, useToast } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, PageHeader, ViewTabs, cn, useConfirm, useToast } from "@/components/ui";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { CRM_PAGES } from "@/lib/i18n/phrases/crm-pages";
 import { dateFormat } from "@/lib/i18n/format";
@@ -12,7 +12,11 @@ import { DUP_FIELDS, MATCH_LABEL, mergeValues, recordHref, type DupGroup, type D
 
 const dayFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 
-export function DuplicatesView({ kind, kinds, groups, records, names }: { kind: DupKind; kinds: { key: DupKind; label: string }[]; groups: DupGroup[]; records: DupRecord[]; names: Record<string, string> }) {
+/**
+ * Posibles duplicados con el molde «Lista» (ADR-114): pestañas Cuentas, Contactos y Leads con cuántos grupos hay;
+ * cada grupo compara los registros lado a lado para elegir cuál se queda y unirlos, o marcar que no son duplicado.
+ */
+export function DuplicatesView({ kind, kinds, counts, groups, records, names }: { kind: DupKind; kinds: { key: DupKind; label: string }[]; counts: Record<DupKind, number>; groups: DupGroup[]; records: DupRecord[]; names: Record<string, string> }) {
   const tr = useTr(CRM_PAGES);
   const tl = useTrLoose(CRM_PAGES);
   const router = useRouter();
@@ -25,11 +29,17 @@ export function DuplicatesView({ kind, kinds, groups, records, names }: { kind: 
 
   return (
     <div className="space-y-4">
-      <SegmentedControl<DupKind>
-        label={tr("Tipo de registro")}
+      <PageHeader
+        title={tr("Posibles duplicados")}
+        count={visible.length}
+        lead={tr("Registros con el mismo WhatsApp, correo, RFC o nombre. Elige cuál se queda y únelos: lo relacionado pasa al principal y el repetido se archiva.")}
+      />
+      <ViewTabs
+        views={kinds.map((k) => ({ value: k.key, label: tl(k.label) }))}
         value={kind}
         onChange={(k) => router.push(`/crm/duplicados?tipo=${k}`)}
-        options={kinds.map((k) => ({ value: k.key, label: tl(k.label) }))}
+        counts={{ ...counts, [kind]: visible.length }}
+        label={tr("Tipo de registro")}
       />
       {visible.length === 0 ? (
         <EmptyState title={tr("Sin posibles duplicados")} description={tr("No hay registros que coincidan por WhatsApp, correo, RFC o nombre.")} />
@@ -129,7 +139,7 @@ function GroupCard({ kind, group, records, names, onDone }: { kind: DupKind; gro
                 <th key={r.id} className="px-3 pb-2 text-left align-bottom font-normal">
                   <label className="flex cursor-pointer items-center gap-2">
                     <input type="radio" name={`keep-${group.match_by}-${group.match_value}`} checked={keepId === r.id} onChange={() => { setKeepId(r.id); setPicks({}); }} />
-                    <span className={cn("text-xs font-semibold uppercase tracking-wider", keepId === r.id ? "text-ink" : "text-ink-muted")}>
+                    <span className={cn("text-xs font-medium", keepId === r.id ? "text-ink" : "text-ink-muted")}>
                       {keepId === r.id ? tr("Principal") : tr("Repetido")}
                     </span>
                   </label>

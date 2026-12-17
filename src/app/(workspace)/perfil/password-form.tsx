@@ -31,6 +31,11 @@ export function PasswordForm({
   const [next, setNext] = useState("");
   const [code, setCode] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  // onDone llega como función nueva en cada render: se guarda en una ref para no repetir el efecto.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
   const router = useRouter();
   const err = (k: string) => state.fieldErrors?.[k]?.[0];
 
@@ -40,7 +45,7 @@ export function PasswordForm({
       setNext("");
       setCode("");
       router.refresh();
-      onDone?.();
+      onDoneRef.current?.();
     }
     // Un código ya usado no sirve de nuevo: si algo falló, se limpia.
     if (state.error) setCode("");

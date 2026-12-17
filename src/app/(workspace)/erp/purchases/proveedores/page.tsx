@@ -35,7 +35,7 @@ export default async function ProveedoresPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-4">
       <SuppliersView initialRows={(data ?? []) as unknown as SupplierRow[]} open={open} params={{ tipo: sp.tipo }} canEdit={p.has("erp.purchasing.manage")} />
-      {error && <EmptyState compact title={tr("No se pudieron cargar los proveedores.")} description={tr("Si acabas de actualizar el sistema, revisa que se hayan corrido las migraciones.")} />}
+      {error && <EmptyState compact title={tr("No se pudieron cargar los proveedores")} description={tr("Si acabas de actualizar el sistema, revisa que se hayan corrido las migraciones.")} />}
     </div>
   );
 }

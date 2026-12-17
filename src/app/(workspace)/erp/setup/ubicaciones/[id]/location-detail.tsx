@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, EmptyRow, MayaLogo, SegmentedControl, Table, TD, TH, THead, TR } from "@/components/ui";
-import { BackLink } from "@/components/ui";
+import { Badge, Button, EmptyRow, PageHeader, SegmentedControl, Table, TD, TH, THead, TR } from "@/components/ui";
 import { ScopedLink } from "@/components/layout/scoped-link";
 import { KIND_LABEL, LocationDialog, RacksEditor, type Location, type Rack, type Warehouse } from "../locations-view";
 import { useTr } from "@/lib/i18n/client";
@@ -21,21 +20,13 @@ export function LocationDetail({ location: l, warehouse, racks, terms, users, ca
 
   return (
     <div className="space-y-6">
-      <BackLink fallback="/erp/setup/ubicaciones" fallbackLabel="Ubicaciones" />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-6">
-          <span className="flex h-24 w-44 items-center justify-center rounded-2xl bg-(--surface-subtle)"><MayaLogo tone="dark" className="w-32" /></span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-(--ink)">{l.legal_name || l.name} <span className="font-normal text-(--ink-muted)">({l.code})</span></h1>
-            <dl className="mt-2 flex gap-8 text-sm">
-              <div><dt className="text-xs text-(--ink-muted)">{tr("Tipo")}</dt><dd>{KIND_LABEL[l.kind]}</dd></div>
-              <div><dt className="text-xs text-(--ink-muted)">{tr("Nombre corto")}</dt><dd>{l.name}</dd></div>
-              {!l.is_active && <div><dt className="text-xs text-(--ink-muted)">{tr("Estado")}</dt><dd><Badge>{tr("Inactiva")}</Badge></dd></div>}
-            </dl>
-          </div>
-        </div>
-        {canEdit && <Button variant="secondary" onClick={() => setEditing(true)}>{tr("Actualizar")}</Button>}
-      </div>
+      <PageHeader
+        back={{ href: "/erp/setup/ubicaciones", label: tr("Ubicaciones") }}
+        title={<>{l.legal_name || l.name} <span className="ml-1 text-base font-normal text-(--ink-muted)">{l.code}</span></>}
+        status={!l.is_active ? <Badge tone="neutral">{tr("Inactiva")}</Badge> : undefined}
+        lead={`${KIND_LABEL[l.kind]} · ${tr("Nombre corto")}: ${l.name}`}
+        actions={canEdit ? <Button variant="secondary" onClick={() => setEditing(true)}>{tr("Editar")}</Button> : undefined}
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <section className="rounded-2xl border border-(--border-card) p-4 text-sm">

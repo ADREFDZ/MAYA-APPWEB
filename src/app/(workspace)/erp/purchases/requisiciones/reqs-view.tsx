@@ -210,7 +210,7 @@ export function ReqsView({ initialRows, people, canCreate, canBuy, products, sup
         lead={tr("Lo que hay que comprar. Las de pedidos se crean solas al confirmar material sobre pedido; Compras junta varias en una OC.")}
         actions={canCreate ? <Button onClick={() => setDialog({ kind: "new" })}><Icon name="plus" className="size-4" />{tr("Requisición de reposición")}</Button> : undefined}
       />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar las requisiciones.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar las requisiciones")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Estado de la requisición")} />
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -231,12 +231,12 @@ export function ReqsView({ initialRows, people, canCreate, canBuy, products, sup
         empty={
           rows.length ? (
             anyFilter ? (
-              <EmptyState variant="search" compact title={tr("Ninguna requisición coincide con la búsqueda.")} action={<Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>} />
+              <EmptyState variant="search" compact title={tr("Ninguna requisición coincide con la búsqueda")} action={<Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>} />
             ) : (
               <EmptyState compact title={view === "por_comprar" ? tr("No hay nada por comprar.") : tr("Sin requisiciones aquí.")} />
             )
           ) : (
-            <EmptyState title={tr("Aún no hay requisiciones.")} description={tr("Se crean solas al confirmar un pedido con material sobre pedido.")} />
+            <EmptyState title={tr("Aún no hay requisiciones")} description={tr("Se crean solas al confirmar un pedido con material sobre pedido.")} />
           )
         }
         footer={<PagerFooter {...footer} />}

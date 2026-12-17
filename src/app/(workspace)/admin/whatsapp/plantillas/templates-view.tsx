@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, cn, Drawer, EmptyRow, Field, HoldButton, Input, Select, Table, TD, Textarea, TH, THead, TR, useToast } from "@/components/ui";
+import { Alert, Badge, Button, cn, DataTable, Drawer, EmptyState, Field, FilterSelect, HoldButton, Input, SearchInput, Select, Textarea, ViewTabs, useListView, useToast, type DataColumn, type FacetOption, type ListView } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { dateFormat } from "@/lib/i18n/format";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
@@ -11,7 +12,12 @@ import { CATEGORY_LABEL, LANGUAGE_LABEL, STATUS_LABEL, TEMPLATE_SELECT, fillExam
 
 const whenFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
-/** Plantillas de WhatsApp: lista con su estado en Meta, alta y borrado. */
+type View = "todas" | "aprobadas" | "revision" | "rechazadas";
+
+/**
+ * Plantillas de WhatsApp con el molde «Lista» (ADR-114): pestañas por estado en Meta, buscador y filtro de tipo;
+ * «Actualizar estados» y «Nueva plantilla»; cada plantilla abre su vista previa en un panel.
+ */
 export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
   const tr = useTr(WHATSAPP);
   const tl = useTrLoose(WHATSAPP);
@@ -21,11 +27,14 @@ export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [syncing, startSync] = useTransition();
+  const [q, setQ] = useState("");
+  const [category, setCategory] = useState("");
 
   const sortRows = (list: TemplateRow[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const upsert = (row: TemplateRow) => {
     setRows((list) => sortRows(list.some((r) => r.id === row.id) ? list.map((r) => (r.id === row.id ? row : r)) : [row, ...list]));
     setFlash((s) => new Set([...s, row.id]));
+    window.setTimeout(() => setFlash((s) => { const n = new Set(s); n.delete(row.id); return n; }), 1600);
   };
 
   // Tiempo real (§11): solo la plantilla que cambió.
@@ -63,56 +72,73 @@ export function TemplatesView({ initialRows }: { initialRows: TemplateRow[] }) {
 
   const current = rows.find((r) => r.id === openId) ?? null;
 
+  const views: ListView<View, TemplateRow>[] = [
+    { value: "todas", label: tr("Todas") },
+    { value: "aprobadas", label: tr("Aprobadas"), test: (t) => t.status === "APPROVED" },
+    { value: "revision", label: tr("En revisión"), test: (t) => t.status === "PENDING" || t.status === "IN_APPEAL" },
+    { value: "rechazadas", label: tr("Rechazadas o pausadas"), test: (t) => ["REJECTED", "PAUSED", "DISABLED"].includes(t.status) },
+  ];
+  const { view, setView, counts, inView } = useListView(views, "todas", rows);
+  const visible = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return rows.filter((r) => inView(r) && (!category || r.category === category) && (!t || [r.name, r.body].some((v) => v?.toLowerCase().includes(t))));
+  }, [rows, inView, q, category]);
+  const categoryOptions: FacetOption[] = (() => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (inView(r)) m.set(r.category, (m.get(r.category) ?? 0) + 1);
+    return [...m.entries()].map(([v, n]) => ({ value: v, label: tl(CATEGORY_LABEL[v] ?? v), count: n }));
+  })();
+
+  const columns: DataColumn<TemplateRow>[] = [
+    {
+      key: "nombre",
+      header: tr("Nombre"),
+      card: "title",
+      className: "min-w-48",
+      cell: (t) => (
+        <span className="block">
+          <span className="block font-mono text-xs font-semibold text-(--ink)">{t.name}</span>
+          <span className="block text-xs text-(--ink-muted)">{tl(LANGUAGE_LABEL[t.language] ?? t.language)}</span>
+        </span>
+      ),
+    },
+    { key: "tipo", header: tr("Tipo"), card: "meta", cell: (t) => tl(CATEGORY_LABEL[t.category] ?? t.category) },
+    { key: "texto", header: tr("Texto"), card: "sub", className: "max-w-96", cell: (t) => <span className="line-clamp-2 text-table">{t.body || "—"}</span> },
+    { key: "estado", header: tr("Estado"), card: "status", cell: (t) => { const st = STATUS_LABEL[t.status] ?? { label: t.status, tone: "neutral" as const }; return <Badge tone={st.tone}>{tl(st.label)}</Badge>; } },
+    { key: "fecha", header: tr("Actualizada"), card: "meta", className: "whitespace-nowrap text-xs text-(--ink-muted)", cell: (t) => whenFmt.format(new Date(t.updated_at)) },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-xs text-ink-muted">
-          {tr("Mensajes aprobados por Meta para escribirle a alguien cuando pasaron más de 24 horas desde su último mensaje. Meta cobra cada envío; las de marketing cuestan más.")}
-        </p>
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" disabled={syncing} onClick={sync}>
-            {syncing ? "…" : tr("Actualizar estados")}
-          </Button>
-          <Button size="sm" onClick={() => setCreating(true)}>
-            {tr("Nueva plantilla")}
-          </Button>
-        </div>
+        <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Estado de las plantillas")} />
+        <span className="flex gap-2">
+          <Button variant="secondary" disabled={syncing} onClick={sync}>{syncing ? "…" : tr("Actualizar estados")}</Button>
+          <Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{tr("Nueva plantilla")}</Button>
+        </span>
       </div>
-
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Nombre")}</TH>
-            <TH>{tr("Tipo")}</TH>
-            <TH>{tr("Texto")}</TH>
-            <TH>{tr("Estado")}</TH>
-            <TH>{tr("Actualizada")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {rows.length === 0 && <EmptyRow colSpan={5}>{tr("Aún no hay plantillas. Crea una o usa «Actualizar estados» para traer las que ya existen en Meta.")}</EmptyRow>}
-          {rows.map((t) => {
-            const st = STATUS_LABEL[t.status] ?? { label: t.status, tone: "neutral" as const };
-            return (
-              <TR
-                key={t.id}
-                onClick={() => setOpenId(t.id)}
-                className={cn("cursor-pointer", flash.has(t.id) && "maya-row-flash")}
-                onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(t.id); return n; })}
-              >
-                <TD>
-                  <p className="font-mono text-xs text-ink">{t.name}</p>
-                  <p className="text-xs text-ink-muted">{tl(LANGUAGE_LABEL[t.language] ?? t.language)}</p>
-                </TD>
-                <TD className="text-sm">{tl(CATEGORY_LABEL[t.category] ?? t.category)}</TD>
-                <TD className="max-w-96 truncate text-sm">{t.body || "—"}</TD>
-                <TD><Badge tone={st.tone}>{tl(st.label)}</Badge></TD>
-                <TD className="whitespace-nowrap text-xs text-ink-muted">{whenFmt.format(new Date(t.updated_at))}</TD>
-              </TR>
-            );
-          })}
-        </tbody>
-      </Table>
+      {rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 sm:w-80 sm:flex-none">
+            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Nombre o texto…")} aria-label={tr("Buscar plantillas")} />
+          </div>
+          <FilterSelect label={tr("Tipo")} value={category} options={categoryOptions} onChange={setCategory} />
+        </div>
+      )}
+      <DataTable
+        rows={visible}
+        columns={columns}
+        rowKey={(t) => t.id}
+        onRowClick={(t) => setOpenId(t.id)}
+        rowClassName={(t) => cn(flash.has(t.id) && "maya-row-flash")}
+        empty={
+          rows.length ? (
+            <EmptyState variant="search" compact title={tr("Ninguna plantilla coincide")} />
+          ) : (
+            <EmptyState title={tr("Aún no hay plantillas")} description={tr("Crea una o usa «Actualizar estados» para traer las que ya existen en Meta.")} />
+          )
+        }
+      />
 
       <Drawer flush open={creating} onClose={() => setCreating(false)} title={tr("Nueva plantilla")} width="max-w-xl">
         {creating && <CreateForm onDone={() => setCreating(false)} />}

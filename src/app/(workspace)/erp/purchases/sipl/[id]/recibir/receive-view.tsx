@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, cn, Dialog, Field, FieldError, Input, SegmentBar, Select, StatFilter, Textarea, useToast } from "@/components/ui";
-import { BackLink } from "@/components/ui";
+import { PageHeader, buttonClasses } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { RESULT_LABEL, byBlock, findByScan, receiptSummary, sampleIds, type CheckResult, type ReceivingRules } from "@/lib/erp/receiving";
@@ -144,16 +144,12 @@ export function ReceiveView({ sipl: s, lines, slabs, initialChecks, rules, wareh
 
   return (
     <div className="space-y-5 pb-24">
-      <BackLink fallback={`/erp/purchases/sipl/${s.id}`} fallbackLabel={`SIPL ${s.folio}`} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{tr("Recibir contenedor · SIPL")} <span className="font-mono">{s.folio}</span></h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">
-            {[s.container_number && `Contenedor ${s.container_number}`, supplierName(s.accounts), `${slabs.length} placas`].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <a href={`/imprimir/recepcion/${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Hoja de recepción")}</a>
-      </div>
+      <PageHeader
+        back={{ href: `/erp/purchases/sipl/${s.id}`, label: tr("SIPL {folio}", { folio: s.folio }) }}
+        title={<>{tr("Recibir contenedor · SIPL")} <span className="tabular-nums">{s.folio}</span></>}
+        lead={[s.container_number && tr("Contenedor {n}", { n: s.container_number }), supplierName(s.accounts), tr("{n} placas", { n: slabs.length })].filter(Boolean).join(" · ")}
+        actions={<a href={`/imprimir/recepcion/${s.id}`} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary" })}>{tr("Hoja de recepción")}</a>}
+      />
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between text-xs">

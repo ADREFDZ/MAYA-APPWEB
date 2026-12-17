@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatedNumber, Badge, Button, ButtonLink, Combobox, DataTable, Dialog, Drawer, EmptyState, Field, Input, Kpi, KpiRow, Notice, NUM_INPUT, SearchField, SegmentedControl, Select, Skeleton, Textarea, useToast, type DataColumn } from "@/components/ui";
+import { Badge, Button, ButtonLink, Combobox, DataTable, Dialog, Drawer, EmptyState, Field, Input, Notice, NUM_INPUT, PageHeader, PagerFooter, SearchInput, Select, Skeleton, Textarea, ViewTabs, useListView, usePager, useToast, type DataColumn, type ListView } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { INTL_LOCALE } from "@/lib/i18n";
@@ -15,14 +16,18 @@ import { ENTRY_FIELDS, ENTRY_LINE_FIELDS, money, sourceHref, type EntryLineRow, 
 export type AccountName = { code: string; name: string; accepts_entries: boolean; is_active: boolean };
 type Origin = "todas" | "regla" | "manual" | "reversa";
 
-export function EntriesView({ month, months, initial, accounts, pendingCount, closed, canEdit }: {
-  month: string; months: string[]; initial: EntryRow[]; accounts: AccountName[]; pendingCount: number; closed: boolean; canEdit: boolean;
+/**
+ * Pólizas del mes con el molde «Lista» (ADR-114): mes y «Póliza manual» arriba, aviso de lo que no tiene póliza,
+ * pestañas por origen (Automáticas, Manuales, Reversas), buscador, 50 por página y el total de cargos al pie. Cada
+ * póliza abre su detalle en un panel con sus movimientos y la póliza inversa.
+ */
+export function EntriesView({ month, months, initial, accounts, pendingCount, closed, canEdit, loadError }: {
+  month: string; months: string[]; initial: EntryRow[]; accounts: AccountName[]; pendingCount: number; closed: boolean; canEdit: boolean; loadError?: boolean;
 }) {
   const tr = useTr(ERP_ACCOUNTING);
   const locale = useLocale();
   const router = useRouter();
   const [rows, setRows] = useState(initial);
-  const [origin, setOrigin] = useState<Origin>("todas");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<EntryRow | null>(null);
   const [manual, setManual] = useState(false);
@@ -49,8 +54,16 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, cl
   });
 
   const nq = normText(q);
-  const shown = rows.filter((r) => (origin === "todas" || r.origin === origin) && (!nq || normText(`${r.folio} ${r.memo} ${r.source_label ?? ""}`).includes(nq)));
-  const monthTotal = round2(rows.reduce((s, r) => s + Number(r.total || 0), 0));
+  const views: ListView<Origin, EntryRow>[] = [
+    { value: "todas", label: tr("Todas") },
+    { value: "regla", label: tr("Automáticas"), params: { origen: "regla" }, test: (r) => r.origin === "regla" },
+    { value: "manual", label: tr("Manuales"), params: { origen: "manual" }, test: (r) => r.origin === "manual" },
+    { value: "reversa", label: tr("Reversas"), params: { origen: "reversa" }, test: (r) => r.origin === "reversa" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, "todas", rows);
+  const visible = rows.filter((r) => inView(r) && (!nq || normText(`${r.folio} ${r.memo} ${r.source_label ?? ""}`).includes(nq)));
+  const { top, shown, footer } = usePager(visible, `${view}|${q}`);
+  const visibleTotal = round2(visible.reduce((s, r) => s + Number(r.total || 0), 0));
   const isCurrent = month === monthKey(new Date());
   const monthLabel = (m: string) => {
     const [y, mm] = m.split("-").map(Number);
@@ -81,28 +94,34 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, cl
   ];
 
   return (
-    <div className="space-y-5">
-      <KpiRow>
-        <Kpi label={tr("Pólizas del mes")} value={<AnimatedNumber value={rows.length} />} context={monthLabel(month)} />
-        <Kpi label={tr("Total de cargos")} value={<AnimatedNumber value={monthTotal} decimals={2} prefix="$" />} />
-        <Kpi label={tr("Sin póliza")} value={<AnimatedNumber value={pendingCount} />} attention={pendingCount > 0} context={pendingCount ? tr("Movimientos por revisar") : tr("Todo tiene póliza")} href={pendingCount ? "/erp/accounting/periodos" : undefined} />
-        <Kpi label={tr("Estado del mes")} value={closed ? tr("Cerrado") : isCurrent ? tr("En curso") : tr("Abierto")} context={closed ? tr("Ya no se registran pólizas con esta fecha") : undefined} />
-      </KpiRow>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Pólizas")}
+        count={counts[view]}
+        status={<Badge tone={closed ? "neutral" : "info"}>{closed ? tr("Mes cerrado") : isCurrent ? tr("Mes en curso") : tr("Mes abierto")}</Badge>}
+        lead={tr("Se generan solas con cada movimiento. No se editan: se corrigen con su póliza inversa.")}
+        actions={
+          <>
+            <Select aria-label={tr("Mes")} value={month} onChange={(e) => router.push(`/erp/accounting/polizas?mes=${e.target.value}`)} className="h-10 w-48 rounded-full text-sm">
+              {(months.includes(month) ? months : [month, ...months]).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+            </Select>
+            {canEdit && !closed && <Button onClick={() => setManual(true)}><Icon name="plus" className="size-4" />{tr("Póliza manual")}</Button>}
+          </>
+        }
+      />
+      {loadError && <Notice tone="danger" title={tr("No se pudo cargar. Revisa que se haya corrido la migración de contabilidad.")} />}
       {pendingCount > 0 && (
         <Notice tone="warning" title={pendingCount === 1 ? tr("1 movimiento de este mes no tiene póliza todavía.") : tr("{n} movimientos de este mes no tienen póliza todavía.", { n: pendingCount })}
           action={<ButtonLink href="/erp/accounting/periodos" size="sm" variant="secondary">{tr("Ver en Periodos y cierre")}</ButtonLink>}>
           {tr("Ahí ves qué le falta a cada uno.")}
         </Notice>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Select aria-label={tr("Mes")} value={month} onChange={(e) => router.push(`/erp/accounting/polizas?mes=${e.target.value}`)} className="h-9 w-48 text-sm">
-          {(months.includes(month) ? months : [month, ...months]).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-        </Select>
-        <SegmentedControl<Origin> size="sm" label={tr("Origen")} value={origin} onChange={setOrigin}
-          options={[{ value: "todas", label: tr("Todas") }, { value: "regla", label: tr("Automáticas") }, { value: "manual", label: tr("Manuales") }, { value: "reversa", label: tr("Reversas") }]} />
-        <SearchField value={q} onChange={setQ} label={tr("Buscar póliza")} placeholder={tr("Folio, documento o concepto")} className="min-w-[220px] flex-1" />
-        {canEdit && !closed && <Button size="sm" variant="secondary" onClick={() => setManual(true)}>{tr("Póliza manual")}</Button>}
-      </div>
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Origen")} />
+      {rows.length > 0 && (
+        <div className="w-full sm:w-80">
+          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Buscar póliza")} placeholder={tr("Folio, documento o concepto")} />
+        </div>
+      )}
 
       <DataTable
         rows={shown}
@@ -111,10 +130,15 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, cl
         onRowClick={setOpen}
         rowClassName={(r) => flash === r.id && "maya-row-flash"}
         empty={
-          rows.length && nq
-            ? <EmptyState compact title={tr("Ninguna póliza coincide.")} />
+          rows.length
+            ? <EmptyState variant="search" compact title={tr("Ninguna póliza coincide")} action={nq ? <Button variant="secondary" size="sm" onClick={() => setQ("")}>{tr("Limpiar búsqueda")}</Button> : undefined} />
             : <EmptyState title={tr("Sin pólizas en este mes")} description={tr("Aparecen aquí en cuanto un movimiento con regla validada se registra, o cuando alguien hace una póliza manual.")}
                 action={<ButtonLink href="/erp/accounting/reglas" size="sm" variant="secondary">{tr("Ver reglas de póliza")}</ButtonLink>} />
+        }
+        footer={
+          <PagerFooter {...footer}>
+            {visible.length > 0 && <span className="tabular-nums">{tr("Total de cargos")} <span className="font-medium text-(--ink)">{money(visibleTotal)}</span></span>}
+          </PagerFooter>
         }
       />
 

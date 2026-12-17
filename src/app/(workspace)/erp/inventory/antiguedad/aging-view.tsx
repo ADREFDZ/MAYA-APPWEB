@@ -168,7 +168,7 @@ export function AgingView({ units, products, costs }: { units: AgingUnit[]; prod
           rows.length ? (
             <EmptyState variant="search" compact title={bucket && !query.trim() && !type && !origin ? tr("Ningún material tiene placas en ese rango.") : tr("Ningún material coincide.")} action={<Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>} />
           ) : (
-            <EmptyState title={tr("No hay inventario en bodega.")} />
+            <EmptyState title={tr("No hay inventario en bodega")} />
           )
         }
         footer={

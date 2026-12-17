@@ -281,7 +281,7 @@ export const ERP_ACCOUNTING = definePhrases({
   "Mes en curso": "Current month",
   "Ninguna": "None",
   "Ninguna cuenta coincide.": "No account matches.",
-  "Ninguna póliza coincide.": "No entry matches.",
+  "Ninguna póliza coincide": "No entry matches",
   "Ninguno": "None",
   "No cuadra con el ejemplo del plan; revisa los importes.": "Doesn't balance with the plan example; check the amounts.",
   "No, agrupa {n} cuentas": "No, groups {n} accounts",
@@ -320,4 +320,6 @@ export const ERP_ACCOUNTING = definePhrases({
   "Ya no se registran pólizas con esta fecha": "No more entries can be dated in this month",
   "Ahí ves qué le falta a cada uno.": "See what each one is missing there.",
   "Agregar renglón": "Add line",
+  "Mes abierto": "Open month",
+  "Limpiar búsqueda": "Clear search",
 });

@@ -154,6 +154,13 @@ En la primera sesión:
 - Ninguna cifra de ejemplo en pantallas reales: todo número sale de la base de datos o se muestra "—" / "Próximamente".
 - Nuevo componente → `src/components/ui/` + export en `index.ts` + ejemplo en `/estilos`. Nuevo módulo → `src/config/navigation.ts`.
 - Rutas por espacio (ADR-040): CRM en `/crm/…`, ERP en `/erp/<menú SPS>/…` (registrar su enlace, una sola vez, en `src/config/erp-menu.ts`; sus vistas —abiertos, míos…— van como `ViewTabs` dentro de la pantalla, ADR-089), configuración general en `/admin/…`. Una pantalla usada en dos espacios se re-exporta en ambos y se registra en `src/lib/space-routes.ts`; nunca enlazar del ERP a `/admin` o `/crm` salvo atajos marcados al CRM. Al mover una ruta, agregar su redirección en `next.config.ts`.
+- Moldes de pantalla (ADR-084 en adelante). Toda pantalla nueva sigue uno; no se inventan encabezados, tablas ni filtros a mano:
+  - **Lista** (ADR-104 a 113): `PageHeader` (título, `count`, `lead` de una línea, acciones; el botón principal a la derecha) → `ViewTabs` + `useListView` (pestañas con conteo y `params` en la dirección) → buscador `SearchInput` + filtros `FilterSelect` en píldora con conteo (en celular, botón «Filtros» que abre un `Drawer`) → `DataTable` (roles de tarjeta `title/sub/meta/amount/status/foot` para celular, `href` u `onRowClick`, `select` para casillas, `MoreMenu quiet` para acciones por renglón) → `usePager` + `PagerFooter` (50 por página, totales al pie). Vacío con `EmptyState` (sin datos / búsqueda sin resultados con «Limpiar filtros»).
+  - **Documento** (fichas y editores, ADR-094 en adelante): `PageHeader` con `back`, `status` junto al folio, `MoreMenu` para lo ocasional y un solo botón negro con el próximo paso; `DocColumns`/`DocColumn`, `Notice`/`NoticeStack` (un aviso a la vez), `Totals`, `Timeline`, `SaveBar` para cambios sin guardar.
+  - **Formulario corto**: `Dialog` (o `Drawer` si es largo), botones «Cancelar» y el verbo de la acción; nunca editar dentro del renglón de una tabla.
+- «← Volver» (ADR-112): toda pantalla a la que no se llega desde el menú (detalle, edición, alta, subpantalla) lleva `PageHeader back={{ href: <lista>, label }}` (o `BackLink` si no usa PageHeader).
+- Textos siempre por `tr()` de su diccionario (`src/lib/i18n/phrases/…`), con su traducción al inglés.
+- Antes de crear una pieza nueva, buscar en `src/components/ui` (y en `/estilos`) si ya existe; si se repite en dos pantallas, se vuelve componente.
 - Despliegue: `docs/15-despliegue.md`.
 
 ## 11. Tiempo real y velocidad (obligatorio en toda pantalla con datos compartidos) — ADR-026

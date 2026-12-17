@@ -25,7 +25,6 @@ export default async function CrmAdminPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={tr("Administración")}
         title={tr("Listas del CRM")}
         description={tr("Renombra, agrega u oculta opciones. Ocultar no borra: los registros que ya la usan la conservan.")}
       />

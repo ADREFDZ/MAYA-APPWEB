@@ -135,7 +135,6 @@ export function EditableCell({ row, field, ctx }: { row: Row; field: FieldDef; c
 function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const value = cellValue(row, field.key);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -301,8 +300,6 @@ function TextLikeCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
 
 function RatingCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
   const tr = useTr(CRM_BOARD);
-  const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const value = Number(cellValue(row, field.key) ?? 0);
   const [hover, setHover] = useState(0);
   const { pending, save } = useSave(ctx, row, field);
@@ -329,7 +326,6 @@ function RatingCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellC
 function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const raw = cellValue(row, field.key);
   const selected = Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : [];
   const { pending, save } = useSave(ctx, row, field);
@@ -398,7 +394,6 @@ function DropdownCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: Cel
 function FileCell({ row, field, ctx }: { row: Row; field: FieldDef; ctx: CellContext }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const files = (Array.isArray(cellValue(row, field.key)) ? cellValue(row, field.key) : []) as FileRef[];
   const { pending, save } = useSave(ctx, row, field);
   const [busy, setBusy] = useState(false);
@@ -499,7 +494,6 @@ const DAY_MS = 86_400_000;
  */
 function FollowUpChip({ date, today, state, canEdit }: { date: string | null; today: string; state: "none" | "overdue" | "today" | "upcoming"; canEdit: boolean }) {
   const tr = useTr(CRM_BOARD);
-  const L = useTrLoose(CRM_CONFIG);
   const locale = useLocale();
   if (state === "none" || !date) {
     return canEdit ? (

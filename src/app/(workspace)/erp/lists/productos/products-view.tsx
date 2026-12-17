@@ -464,7 +464,7 @@ export function ProductsView({
         rowClassName={(p) => cn(flash === p.id && "maya-row-flash", !p.is_active && "opacity-60")}
         empty={
           products.length ? (
-            <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
             <EmptyState title={tr("Aún no hay productos")} description={canManage ? tr("Crea el primero o impórtalos desde SPS.") : undefined} />
           )

@@ -199,7 +199,7 @@ export function UsersView({ rows, roles, teams }: { rows: UserRow[]; roles: { co
         rowKey={(u) => u.id}
         href={(u) => scopeHref(`/admin/usuarios/${u.id}`, pathname)}
         rowClassName={(u) => cn(!u.active && "opacity-60")}
-        empty={<EmptyState variant="search" compact title={tr("Nadie coincide con los filtros.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />}
+        empty={<EmptyState variant="search" compact title={tr("Nadie coincide con los filtros")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />}
         footer={<PagerFooter {...footer} />}
       />
     </div>

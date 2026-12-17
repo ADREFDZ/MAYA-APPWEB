@@ -252,7 +252,7 @@ export function CustomerPricesView({ initialRows, listPrices, products, units, c
         lead={tr("Precio especial de un producto para un cliente. Al cotizarle, la línea lo toma antes que la lista.")}
         actions={canManage ? <Button onClick={() => setEditing("new")}><Icon name="plus" className="size-4" />{tr("Nuevo precio especial")}</Button> : undefined}
       />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar los precios por cliente.")} description={tr("Si acabas de actualizar el sistema, revisa que se hayan corrido las migraciones.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar los precios por cliente")} description={tr("Si acabas de actualizar el sistema, revisa que se hayan corrido las migraciones.")} />}
 
       {rows.length > 0 && <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vigencia de los precios especiales")} />}
 
@@ -272,7 +272,7 @@ export function CustomerPricesView({ initialRows, listPrices, products, units, c
         rowClassName={(r) => cn(flash === r.id && "maya-row-flash", expired(r) && "opacity-60")}
         empty={
           rows.length && anyFilter ? (
-            <EmptyState variant="search" compact title={tr("Ningún precio especial coincide con la búsqueda.")} action={<Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>} />
+            <EmptyState variant="search" compact title={tr("Ningún precio especial coincide con la búsqueda")} action={<Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>} />
           ) : (
             <EmptyState
               title={view === "vencidos" ? tr("No hay precios vencidos") : view === "por_vencer" ? tr("Ningún precio vence en los próximos 30 días") : tr("Aún no hay precios especiales")}

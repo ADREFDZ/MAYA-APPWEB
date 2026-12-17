@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Button, Card, EmptyState, Input, buttonClasses, cn, useToast } from "@/components/ui";
+import { Avatar, Button, DataTable, EmptyState, Input, PageHeader, buttonClasses, cn, useToast, type DataColumn } from "@/components/ui";
 import { useLocale, useTr } from "@/lib/i18n/client";
 import { INTL_LOCALE } from "@/lib/i18n";
 import { CRM_PAGES } from "@/lib/i18n/phrases/crm-pages";
@@ -15,15 +15,42 @@ export type SellerGoal = { id: string; name: string; goal: GoalRow | null; actua
 const LABEL: Record<GoalKey, string> = { sold_mxn: "Vendido", quotes_sent: "Cotizaciones enviadas", leads_attended: "Leads atendidos" };
 const fmt = (k: GoalKey, v: number | null) => (v === null ? "—" : k === "sold_mxn" ? formatMoney(v) : String(Math.round(v)));
 
+type Values = Record<GoalKey, string>;
+const parse = (s: string) => {
+  const clean = s.replace(/[$,\s]/g, "");
+  return clean === "" ? null : Number(clean);
+};
+
+/**
+ * Metas con el molde «Lista» (ADR-114): mes arriba (anterior / siguiente / este mes) y «Copiar metas del mes
+ * anterior»; una fila por vendedor con la meta de cada dato (se escribe en la casilla y se guarda al salir) y su
+ * barra de avance. En celular, una tarjeta por vendedor.
+ */
 export function GoalsView({ month, today, rows }: { month: string; today: string; rows: SellerGoal[] }) {
   const tr = useTr(CRM_PAGES);
   const locale = useLocale();
   const toast = useToast();
   const [copying, startCopy] = useTransition();
+  const [, startSave] = useTransition();
   const elapsed = monthElapsed(month, today);
   const prev = shiftMonth(month, -1);
   const title = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString(INTL_LOCALE[locale], { month: "long", year: "numeric", timeZone: "UTC" });
   const anyGoal = rows.some((r) => r.goal);
+  const init = (r: SellerGoal): Values => Object.fromEntries(GOAL_KEYS.map((k) => [k, r.goal?.[k] === null || r.goal?.[k] === undefined ? "" : String(Number(r.goal[k]))])) as Values;
+  const [drafts, setDrafts] = useState<Record<string, Values>>(() => Object.fromEntries(rows.map((r) => [r.id, init(r)])));
+  const [saved, setSaved] = useState<Record<string, Values>>(drafts);
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+
+  // Tiempo real (LiveRefresh): si otra persona cambió una meta, se toma la nueva, salvo en la fila que se está editando.
+  useEffect(() => {
+    const fresh = Object.fromEntries(rows.map((r) => [r.id, init(r)]));
+    setSaved((s) => Object.fromEntries(rows.map((r) => [r.id, busy.has(r.id) ? (s[r.id] ?? fresh[r.id]) : fresh[r.id]])));
+    setDrafts((d) => Object.fromEntries(rows.map((r) => {
+      const editing = d[r.id] && saved[r.id] && GOAL_KEYS.some((k) => d[r.id][k] !== saved[r.id][k]);
+      return [r.id, editing || busy.has(r.id) ? d[r.id] : fresh[r.id]];
+    })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando llegan datos nuevos del servidor
+  }, [rows]);
 
   const copy = () =>
     startCopy(async () => {
@@ -32,103 +59,77 @@ export function GoalsView({ month, today, rows }: { month: string; today: string
       toast.ok(r.copied ? tr("Se copiaron {n} metas de {month}.", { n: String(r.copied), month: title(prev) }) : tr("No había metas nuevas que copiar."));
     });
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link href={`/crm/metas?mes=${prev}`} className={buttonClasses({ variant: "secondary", size: "sm" })} aria-label={tr("Mes anterior")}>←</Link>
-          <span className="min-w-40 text-center text-sm font-medium text-ink">{title(month).replace(/^./, (c) => c.toUpperCase())}</span>
-          <Link href={`/crm/metas?mes=${shiftMonth(month, 1)}`} className={buttonClasses({ variant: "secondary", size: "sm" })} aria-label={tr("Mes siguiente")}>→</Link>
-          {month !== today.slice(0, 7) && (
-            <Link href="/crm/metas" className={buttonClasses({ variant: "ghost", size: "sm" })}>{tr("Este mes")}</Link>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          {elapsed > 0 && elapsed < 1 && (
-            <span className="text-xs text-ink-muted">{tr("Va {pct}% del mes", { pct: String(Math.round(elapsed * 100)) })}</span>
-          )}
-          <Button size="sm" variant="secondary" disabled={copying} onClick={copy}>
-            {copying ? "…" : tr("Copiar metas de {month}", { month: title(prev) })}
-          </Button>
-        </div>
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState title={tr("Sin vendedores")} description={tr("Asigna el rol de vendedor en Administración para capturar sus metas.")} />
-      ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
-              <tr className="border-b border-card-border text-left text-xs text-ink-muted">
-                <th className="px-5 py-3 font-medium">{tr("Vendedor")}</th>
-                {GOAL_KEYS.map((k) => (
-                  <th key={k} className="px-4 py-3 font-medium">{tr(LABEL[k] as "Vendido")}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <GoalRowView key={r.id} month={month} row={r} elapsed={elapsed} />
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-      {!anyGoal && rows.length > 0 && <p className="text-xs text-ink-muted">{tr("Escribe la meta en cada casilla; se guarda al salir de ella. Déjala vacía si ese dato no tiene meta.")}</p>}
-    </div>
-  );
-}
-
-function GoalRowView({ month, row, elapsed }: { month: string; row: SellerGoal; elapsed: number }) {
-  const tr = useTr(CRM_PAGES);
-  const toast = useToast();
-  const [pending, start] = useTransition();
-  const init = (k: GoalKey) => (row.goal?.[k] === null || row.goal?.[k] === undefined ? "" : String(Number(row.goal[k])));
-  const [draft, setDraft] = useState<Record<GoalKey, string>>({ sold_mxn: init("sold_mxn"), quotes_sent: init("quotes_sent"), leads_attended: init("leads_attended") });
-  const [saved, setSaved] = useState(draft);
-
-  const parse = (s: string) => {
-    const clean = s.replace(/[$,\s]/g, "");
-    return clean === "" ? null : Number(clean);
-  };
-  const commit = () => {
-    if (GOAL_KEYS.every((k) => draft[k] === saved[k])) return;
+  const commit = (id: string) => {
+    const draft = drafts[id];
+    const before = saved[id];
+    if (GOAL_KEYS.every((k) => draft[k] === before[k])) return;
     const values = { sold_mxn: parse(draft.sold_mxn), quotes_sent: parse(draft.quotes_sent), leads_attended: parse(draft.leads_attended) };
     if (Object.values(values).some((v) => v !== null && (!Number.isFinite(v) || v < 0))) {
-      setDraft(saved);
+      setDrafts((d) => ({ ...d, [id]: before }));
       return void toast.error(tr("Escribe solo números positivos."));
     }
-    const before = saved;
-    setSaved(draft); // al instante; se revierte si falla
-    start(async () => {
-      const r = await saveGoal(row.id, month, values);
+    setSaved((s) => ({ ...s, [id]: draft })); // al instante; se revierte si falla
+    setBusy((b) => new Set(b).add(id));
+    startSave(async () => {
+      const r = await saveGoal(id, month, values);
+      setBusy((b) => { const n = new Set(b); n.delete(id); return n; });
       if (!r.ok) {
-        setSaved(before);
-        setDraft(before);
+        setSaved((s) => ({ ...s, [id]: before }));
+        setDrafts((d) => ({ ...d, [id]: before }));
         toast.error(r.error);
       }
     });
   };
 
+  const goalCell = (k: GoalKey, r: SellerGoal) => (
+    <span className="block">
+      <Input
+        aria-label={`${tr(LABEL[k] as "Vendido")} · ${r.name}`}
+        inputMode={k === "sold_mxn" ? "decimal" : "numeric"}
+        placeholder={tr("Sin meta")}
+        value={drafts[r.id]?.[k] ?? ""}
+        onChange={(e) => setDrafts((d) => ({ ...d, [r.id]: { ...d[r.id], [k]: e.target.value } }))}
+        onBlur={() => commit(r.id)}
+        onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+        className="h-9 w-40 text-sm tabular-nums"
+      />
+      <ProgressBar k={k} p={progressOf(parse(saved[r.id]?.[k] ?? ""), r.actual[k], elapsed)} />
+    </span>
+  );
+
+  const columns: DataColumn<SellerGoal>[] = [
+    { key: "vendedor", header: tr("Vendedor"), card: "title", className: "min-w-44", cell: (r) => <span className="flex items-center gap-3"><Avatar name={r.name} size={32} className="max-md:hidden" /><span className="font-medium text-(--ink)">{r.name}</span></span> },
+    ...GOAL_KEYS.map<DataColumn<SellerGoal>>((k, i) => ({ key: k, header: tr(LABEL[k] as "Vendido"), card: i === 0 ? "sub" : "meta", cell: (r) => goalCell(k, r) })),
+  ];
+
   return (
-    <tr className={cn("border-b border-card-border last:border-0", pending && "opacity-70")}>
-      <td className="px-5 py-4 align-top font-medium text-ink">{row.name}</td>
-      {GOAL_KEYS.map((k) => (
-        <td key={k} className="px-4 py-3 align-top">
-          <Input
-            aria-label={`${tr(LABEL[k] as "Vendido")} · ${row.name}`}
-            inputMode={k === "sold_mxn" ? "decimal" : "numeric"}
-            placeholder={tr("Sin meta")}
-            value={draft[k]}
-            onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
-            onBlur={commit}
-            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-            className="h-9 w-40 text-sm tabular-nums"
-          />
-          <ProgressBar k={k} p={progressOf(parse(saved[k]), row.actual[k], elapsed)} />
-        </td>
-      ))}
-    </tr>
+    <div className="space-y-4">
+      <PageHeader
+        title={tr("Metas")}
+        count={rows.length}
+        lead={tr("Meta del mes por vendedor y su avance. Vendido: pedidos confirmados del mes, sin IVA, en pesos (lo mismo que el Tablero).")}
+        actions={
+          <Button variant="secondary" disabled={copying} onClick={copy}>
+            {copying ? "…" : tr("Copiar metas de {month}", { month: title(prev) })}
+          </Button>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/crm/metas?mes=${prev}`} className={buttonClasses({ variant: "secondary", size: "sm" })} aria-label={tr("Mes anterior")}>←</Link>
+        <span className="min-w-40 text-center text-sm font-medium text-(--ink)">{title(month).replace(/^./, (c) => c.toUpperCase())}</span>
+        <Link href={`/crm/metas?mes=${shiftMonth(month, 1)}`} className={buttonClasses({ variant: "secondary", size: "sm" })} aria-label={tr("Mes siguiente")}>→</Link>
+        {month !== today.slice(0, 7) && <Link href="/crm/metas" className={buttonClasses({ variant: "ghost", size: "sm" })}>{tr("Este mes")}</Link>}
+        {elapsed > 0 && elapsed < 1 && <span className="ml-auto text-xs text-(--ink-muted)">{tr("Va {pct}% del mes", { pct: String(Math.round(elapsed * 100)) })}</span>}
+      </div>
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(r) => r.id}
+        rowClassName={(r) => cn(busy.has(r.id) && "opacity-70")}
+        empty={<EmptyState title={tr("Sin vendedores")} description={tr("Asigna el rol de vendedor en Administración para capturar sus metas.")} />}
+      />
+      {!anyGoal && rows.length > 0 && <p className="text-xs text-(--ink-muted)">{tr("Escribe la meta en cada casilla; se guarda al salir de ella. Déjala vacía si ese dato no tiene meta.")}</p>}
+    </div>
   );
 }
 

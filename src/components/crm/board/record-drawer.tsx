@@ -327,8 +327,6 @@ function stageText(stages: StageDef[], content: string, L: (s: string) => string
 /** De dónde sale el valor del deal (ADR-061): estimación, cotización o pedido; en USD, también en pesos. */
 function DealValueNote({ row }: { row: Row }) {
   const tr = useTr(CRM_BOARD);
-  const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const source = String(row.value_source ?? "manual");
   if (source === "manual") {
     return <p className="mt-2 px-2 text-xs text-(--ink-muted)">{tr("Valor estimado por la vendedora. Se llena solo al enviar una cotización.")}</p>;

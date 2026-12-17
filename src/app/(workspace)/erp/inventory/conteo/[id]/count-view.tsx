@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Card, Checkbox, Combobox, Dialog, EmptyRow, Field, Input, SegmentedControl, Table, TD, TH, THead, TR, Textarea, cn, useToast } from "@/components/ui";
-import { BackLink } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { formatDate } from "@/lib/crm/config";
 import { STOCK_STATUS_LABEL, formatQty, type StockStatus } from "@/lib/erp/inventory";
@@ -154,21 +154,25 @@ export function CountView({ count, expected, initialScans, locations, people, pe
 
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/inventory/conteo" fallbackLabel={tr("Conteos físicos")} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{tr("Conteo")} <span className="font-mono">{count.folio}</span></h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">
-            {count.warehouses?.code} · {count.products ? count.products.name : tr("Toda la bodega")} · abierto el {formatDate(count.started_at)} por {(count.started_by && people[count.started_by]) || "—"}
-            {count.closed_at && tr(" · {cancelado} el {date} por {closed_by}", { cancelado: count.status === "cerrado" ? "cerrado" : "cancelado", date: formatDate(count.closed_at), closed_by: (count.closed_by && people[count.closed_by]) || "—" })}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge tone={COUNT_STATUS[count.status].tone}>{COUNT_STATUS[count.status].label}</Badge>
-          {open && perms.count && <Button size="sm" variant="ghost" onClick={cancel} disabled={pending}>{tr("Cancelar conteo")}</Button>}
-          {open && perms.close && <Button size="sm" onClick={() => setClosing(true)}>{tr("Cerrar conteo")}</Button>}
-        </div>
-      </div>
+      <PageHeader
+        back={{ href: "/erp/inventory/conteo", label: tr("Conteo físico") }}
+        title={<>{tr("Conteo")} <span className="tabular-nums">{count.folio}</span></>}
+        status={<Badge tone={COUNT_STATUS[count.status].tone}>{tl(COUNT_STATUS[count.status].label)}</Badge>}
+        lead={
+          <>
+            {count.warehouses?.code} · {count.products ? count.products.name : tr("Toda la bodega")} · {tr("abierto el {date} por {name}", { date: formatDate(count.started_at), name: (count.started_by && people[count.started_by]) || "—" })}
+            {count.closed_at && ` · ${tr(count.status === "cerrado" ? "cerrado el {date} por {name}" : "cancelado el {date} por {name}", { date: formatDate(count.closed_at), name: (count.closed_by && people[count.closed_by]) || "—" })}`}
+          </>
+        }
+        actions={
+          open && (perms.count || perms.close) ? (
+            <>
+              {perms.count && <Button variant="ghost" onClick={cancel} disabled={pending}>{tr("Cancelar conteo")}</Button>}
+              {perms.close && <Button onClick={() => setClosing(true)}>{tr("Cerrar conteo")}</Button>}
+            </>
+          ) : undefined
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-4">
         {([

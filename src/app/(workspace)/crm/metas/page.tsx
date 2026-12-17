@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { todayInMexico } from "@/lib/crm/config";
@@ -20,7 +19,6 @@ export async function generateMetadata() {
 export default async function MetasPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const [{ mes }, user] = await Promise.all([searchParams, getCurrentUser()]);
   if (!user.permissions.has("crm.config.manage")) redirect("/crm/leads");
-  const tr = await getTr(CRM_PAGES);
   const today = todayInMexico();
   const month = mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : today.slice(0, 7);
   const { from, to, first } = monthBounds(month);
@@ -66,14 +64,9 @@ export default async function MetasPage({ searchParams }: { searchParams: Promis
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   return (
-    <div className="space-y-6">
+    <>
       <LiveRefresh topics={["crm:goals:all", "erp:orders:all", "crm:lead:all"]} delay={2500} />
-      <PageHeader
-        eyebrow={tr("CRM · Ventas")}
-        title={tr("Metas")}
-        description={tr("Meta del mes por vendedor y su avance. Vendido: pedidos confirmados del mes, sin IVA, en pesos (lo mismo que el Tablero).")}
-      />
-      <GoalsView month={month} today={today} rows={rows} />
-    </div>
+      <GoalsView key={month} month={month} today={today} rows={rows} />
+    </>
   );
 }

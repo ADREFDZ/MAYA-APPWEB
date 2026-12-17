@@ -174,7 +174,7 @@ export function DeliveriesView({ initialRows, people, params, topic, loadError }
   return (
     <div ref={top} className="scroll-mt-6 space-y-4">
       <PageHeader title={tr("Remisiones")} count={counts[view]} lead={tr("Hojas de surtido y remisiones: Almacén surte y entrega desde aquí. Se piden desde el pedido.")} />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar las remisiones.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar las remisiones")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de remisiones")} />
       {rows.length > 0 && (
       <div className="flex flex-wrap items-center gap-2">
@@ -194,9 +194,9 @@ export function DeliveriesView({ initialRows, people, params, topic, loadError }
         rowClassName={(r) => cn(flash.has(r.id) && "maya-row-flash", r.status === "cancelada" && "opacity-60")}
         empty={
           rows.length ? (
-            <EmptyState variant="search" compact title={tr("Ninguna hoja coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ninguna hoja coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay hojas de surtido.")} description={tr("Se piden desde el pedido.")} />
+            <EmptyState title={tr("Aún no hay hojas de surtido")} description={tr("Se piden desde el pedido.")} />
           )
         }
         footer={<PagerFooter {...footer} />}

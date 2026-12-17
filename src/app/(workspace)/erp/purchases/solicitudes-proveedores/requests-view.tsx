@@ -142,11 +142,11 @@ export function SupplierRequestsView({ initialRows, contactIds, openId, loadErro
         rowClassName={(r) => flash.has(r.id) && "maya-row-flash"}
         empty={
           loadError ? (
-            <EmptyState title={tr("No se pudieron cargar las solicitudes.")} description={tr("Recarga la página; si sigue igual, avisa a Sistemas.")} />
+            <EmptyState title={tr("No se pudieron cargar las solicitudes")} description={tr("Recarga la página; si sigue igual, avisa a Sistemas.")} />
           ) : rows.length ? (
-            <EmptyState variant="search" compact title={tr("Nada coincide con el filtro.")} action={q.trim() ? <Button variant="secondary" size="sm" onClick={() => setQ("")}>{tr("Limpiar búsqueda")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Nada coincide con el filtro")} action={q.trim() ? <Button variant="secondary" size="sm" onClick={() => setQ("")}>{tr("Limpiar búsqueda")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay proveedores por WhatsApp.")} description={tr("Cuando el asistente registre uno, aparecerá aquí.")} />
+            <EmptyState title={tr("Aún no hay proveedores por WhatsApp")} description={tr("Cuando el asistente registre uno, aparecerá aquí.")} />
           )
         }
       />

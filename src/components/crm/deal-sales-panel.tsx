@@ -21,7 +21,6 @@ import { CRM_ACCOUNTS } from "@/lib/i18n/phrases/crm-accounts";
 export function DealSalesPanel({
   dealId,
   accountId,
-  contactId,
   accountName,
   canQuote,
   userId,

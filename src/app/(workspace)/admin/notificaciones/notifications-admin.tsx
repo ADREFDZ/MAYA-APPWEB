@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Avatar, Button, Card, Drawer, FieldError, MenuItem, Popover, Select, Switch, Tooltip, useToast } from "@/components/ui";
+import { Avatar, Button, DataTable, Drawer, FieldError, MenuItem, Popover, Select, Switch, Tooltip, useToast } from "@/components/ui";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
 import { EVENTS, SOUNDS, SOUND_LABEL, type SoundKey } from "@/lib/notifications/events";
@@ -84,85 +84,94 @@ export function NotificationsAdmin({ initial, recipients }: { initial: Row[]; re
 
   return (
     <>
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead>
-            <tr className="border-b border-card-border text-left text-xs text-ink-muted">
-              <th className="px-6 py-3 font-medium">{tr("Aviso")}</th>
-              <th className="px-4 py-3 font-medium">{tr("¿Quién lo recibe?")}</th>
-              <th className="px-4 py-3 font-medium">{tr("Correo")}</th>
-              <th className="px-4 py-3 font-medium">{tr("Sonido en la app")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {EVENTS.map((e) => {
-              const r = rows[e.key];
-              if (!r) return null;
+      <DataTable
+        rows={EVENTS.filter((e) => rows[e.key])}
+        rowKey={(e) => e.key}
+        columns={[
+          {
+            key: "aviso",
+            header: tr("Aviso"),
+            card: "title",
+            className: "min-w-56",
+            cell: (e) => (
+              <span className="block">
+                <span className="block font-medium text-(--ink)">{tl(e.label)}</span>
+                <span className="block text-xs text-(--ink-muted)">{tl(e.description)}</span>
+              </span>
+            ),
+          },
+          {
+            key: "quien",
+            header: tr("¿Quién lo recibe?"),
+            card: "sub",
+            cell: (e) => {
               const empty = e.recipients && !e.fixed && data && extrasOf(data, e.key).roles.length + extrasOf(data, e.key).users.length === 0;
-              return (
-                <tr key={e.key} className="border-b border-card-border last:border-0">
-                  <td className="px-6 py-4">
-                    <p className="font-medium text-ink">{tl(e.label)}</p>
-                    <p className="text-xs text-ink-muted">{tl(e.description)}</p>
-                  </td>
-                  <td className="px-4 py-4">
-                    {e.recipients ? (
-                      <button
-                        type="button"
-                        disabled={!data}
-                        onClick={() => setEditing(e)}
-                        className={`inline-flex max-w-[320px] items-center gap-1.5 rounded-full border bg-white px-3.5 py-1.5 text-left text-xs text-ink shadow-sm transition-colors hover:bg-(--surface-subtle) disabled:opacity-50 ${empty ? "border-danger/50" : "border-(--border-card)"}`}
-                      >
-                        <span className="truncate">{summary(e)}</span>
-                        <span aria-hidden className="text-ink-muted">›</span>
-                      </button>
-                    ) : (
-                      <span className="text-xs text-ink-muted">{tr("Según cada regla o proceso")}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-4">
-                    {e.email ? (
-                      <div className="flex flex-col items-start gap-1">
-                        <Switch size="sm" label={`${tr("Correo")} · ${tl(e.label)}`} checked={r.email_enabled} onChange={(v) => save(e.key, { email_enabled: v })} />
-                        {e.hint && !r.email_enabled && <span className="text-xs text-ink-muted">{tl(e.hint)}</span>}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-ink-muted">{tr("Solo campanita")}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-2">
-                      <Select aria-label={`${tr("Sonido")} · ${tl(e.label)}`} value={r.sound} onChange={(ev) => save(e.key, { sound: ev.target.value as SoundKey })} className="h-9 w-36 text-xs">
-                        {SOUNDS.map((s) => (
-                          <option key={s} value={s}>
-                            {tl(SOUND_LABEL[s])}
-                          </option>
-                        ))}
-                      </Select>
-                      <Tooltip content={tr("Escuchar")}>
-                        <button
-                          type="button"
-                          aria-label={`${tr("Escuchar")} · ${tl(SOUND_LABEL[r.sound])}`}
-                          disabled={r.sound === "ninguno"}
-                          onClick={() => playSound(r.sound, { force: true })}
-                          className="flex size-9 items-center justify-center rounded-full border border-(--border-card) bg-white text-ink hover:bg-(--surface-subtle) disabled:opacity-40"
-                        >
-                          <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
-                            <path d="M8 5v14l11-7z" />
-                          </svg>
-                        </button>
-                      </Tooltip>
-                    </div>
-                  </td>
-                </tr>
+              return e.recipients ? (
+                <button
+                  type="button"
+                  disabled={!data}
+                  onClick={() => setEditing(e)}
+                  className={`inline-flex max-w-[320px] items-center gap-1.5 rounded-full border bg-white px-3.5 py-1.5 text-left text-xs text-(--ink) shadow-sm transition-colors hover:bg-(--surface-subtle) disabled:opacity-50 ${empty ? "border-danger/50" : "border-(--border-card)"}`}
+                >
+                  <span className="truncate">{summary(e)}</span>
+                  <span aria-hidden className="text-(--ink-muted)">›</span>
+                </button>
+              ) : (
+                <span className="text-xs text-(--ink-muted)">{tr("Según cada regla o proceso")}</span>
               );
-            })}
-          </tbody>
-        </table>
-        <p className="border-t border-card-border px-6 py-3 text-xs text-ink-muted">
-          {tr("Los avisos de seguridad (contraseña y dispositivos de verificación) siempre se mandan por correo. Cada persona puede apagar el sonido para sí misma en Mi perfil.")}
-        </p>
-      </Card>
+            },
+          },
+          {
+            key: "correo",
+            header: tr("Correo"),
+            card: "meta",
+            cell: (e) => {
+              const r = rows[e.key]!;
+              return e.email ? (
+                <span className="flex flex-col items-start gap-1">
+                  <Switch size="sm" label={`${tr("Correo")} · ${tl(e.label)}`} checked={r.email_enabled} onChange={(v) => save(e.key, { email_enabled: v })} />
+                  {e.hint && !r.email_enabled && <span className="text-xs text-(--ink-muted)">{tl(e.hint)}</span>}
+                </span>
+              ) : (
+                <span className="text-xs text-(--ink-muted)">{tr("Solo campanita")}</span>
+              );
+            },
+          },
+          {
+            key: "sonido",
+            header: tr("Sonido en la app"),
+            card: "foot",
+            cell: (e) => {
+              const r = rows[e.key]!;
+              return (
+                <span className="flex items-center gap-2">
+                  <Select aria-label={`${tr("Sonido")} · ${tl(e.label)}`} value={r.sound} onChange={(ev) => save(e.key, { sound: ev.target.value as SoundKey })} className="h-9 w-36 text-xs">
+                    {SOUNDS.map((s) => (
+                      <option key={s} value={s}>
+                        {tl(SOUND_LABEL[s])}
+                      </option>
+                    ))}
+                  </Select>
+                  <Tooltip content={tr("Escuchar")}>
+                    <button
+                      type="button"
+                      aria-label={`${tr("Escuchar")} · ${tl(SOUND_LABEL[r.sound])}`}
+                      disabled={r.sound === "ninguno"}
+                      onClick={() => playSound(r.sound, { force: true })}
+                      className="flex size-9 items-center justify-center rounded-full border border-(--border-card) bg-white text-(--ink) hover:bg-(--surface-subtle) disabled:opacity-40"
+                    >
+                      <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    </button>
+                  </Tooltip>
+                </span>
+              );
+            },
+          },
+        ]}
+        footer={<span>{tr("Los avisos de seguridad (contraseña y dispositivos de verificación) siempre se mandan por correo. Cada persona puede apagar el sonido para sí misma en Mi perfil.")}</span>}
+      />
       {data && editing && (
         <RecipientsDrawer
           key={editing.key}

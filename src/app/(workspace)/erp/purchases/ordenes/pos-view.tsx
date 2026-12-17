@@ -174,7 +174,7 @@ export function PosView({ initialRows, params, showCosts, initialTotals, canCrea
         lead={tr("Compras las arma y las emite; cuando llega la factura del proveedor se le captura su SIPL.")}
         actions={canCreate ? <ButtonLink href="/erp/purchases/ordenes/nueva"><Icon name="plus" className="size-4" />{tr("Nueva orden de compra")}</ButtonLink> : undefined}
       />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar las órdenes de compra.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar las órdenes de compra")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de órdenes de compra")} />
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -194,9 +194,9 @@ export function PosView({ initialRows, params, showCosts, initialTotals, canCrea
         rowClassName={(r) => cn(flash === r.id && "maya-row-flash", r.status === "cancelada" && "opacity-60")}
         empty={
           rows.length ? (
-            <EmptyState variant="search" compact title={tr("Ninguna OC coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ninguna OC coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay órdenes de compra.")} description={canCreate ? tr("Arma la primera con «Nueva orden de compra» o desde Requisiciones.") : undefined} />
+            <EmptyState title={tr("Aún no hay órdenes de compra")} description={canCreate ? tr("Arma la primera con «Nueva orden de compra» o desde Requisiciones.") : undefined} />
           )
         }
         footer={<PagerFooter {...footer} />}

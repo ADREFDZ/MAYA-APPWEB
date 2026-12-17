@@ -25,7 +25,6 @@ const smallInput =
 
 function InlineRename({ value, onSave, onCancel }: { value: string; onSave: (v: string) => void; onCancel: () => void }) {
   const tr = useTr(CRM_BOARD);
-  const L = useTrLoose(CRM_CONFIG);
   const [draft, setDraft] = useState(value);
   return (
     <form

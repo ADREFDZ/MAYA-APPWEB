@@ -177,7 +177,7 @@ export function SiplListView({ initialRows, params, showCosts, initialTotals, in
   return (
     <div ref={top} className="scroll-mt-6 space-y-4">
       <PageHeader title={tr("Facturas y packing lists")} count={counts[view]} lead={tr("La factura del proveedor con su packing list. Se crean desde la orden de compra; Almacén recibe desde aquí.")} />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar las SIPL.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar las SIPL")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de facturas y packing lists")} />
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -198,9 +198,9 @@ export function SiplListView({ initialRows, params, showCosts, initialTotals, in
         rowClassName={(r) => cn(flash.has(r.id) && "maya-row-flash", r.status === "cancelada" && "opacity-60")}
         empty={
           rows.length ? (
-            <EmptyState variant="search" compact title={tr("Ninguna SIPL coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ninguna SIPL coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay SIPL.")} description={tr("Se crean desde la orden de compra.")} />
+            <EmptyState title={tr("Aún no hay SIPL")} description={tr("Se crean desde la orden de compra.")} />
           )
         }
         footer={<PagerFooter {...footer} />}

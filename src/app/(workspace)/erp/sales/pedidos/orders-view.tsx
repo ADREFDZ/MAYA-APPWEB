@@ -233,7 +233,7 @@ export function OrdersView({
   return (
     <div ref={top} className="scroll-mt-6 space-y-4">
       <PageHeader title={tr("Pedidos de venta")} count={counts[view]} lead={tr("Un pedido nace al aceptar la cotización; con el primer anticipo queda confirmado.")} />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar los pedidos.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar los pedidos")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de pedidos")} />
       {rows.length > 0 && (
       <div className="flex flex-wrap items-center gap-2">
@@ -253,9 +253,9 @@ export function OrdersView({
         rowClassName={(r) => flash.has(r.id) && "maya-row-flash"}
         empty={
           rows.length ? (
-            <EmptyState variant="search" title={tr("Nada coincide con el filtro.")} compact action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" title={tr("Nada coincide con el filtro")} compact action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay pedidos.")} description={tr("Se crean al aceptar una cotización.")} />
+            <EmptyState title={tr("Aún no hay pedidos")} description={tr("Se crean al aceptar una cotización.")} />
           )
         }
         footer={

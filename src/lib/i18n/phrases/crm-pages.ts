@@ -98,4 +98,5 @@ export const CRM_PAGES = definePhrases({
   "Lleva {v}": "So far {v}",
   "atrasada": "behind",
   "cumplida": "met",
+  "Registros con el mismo WhatsApp, correo, RFC o nombre. Elige cuál se queda y únelos: lo relacionado pasa al principal y el repetido se archiva.": "Records with the same WhatsApp, email, RFC or name. Pick which one stays and merge them: related items move to the main one and the duplicate is archived.",
 });

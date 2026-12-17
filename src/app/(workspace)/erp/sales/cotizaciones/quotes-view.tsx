@@ -147,7 +147,7 @@ export function QuotesView({ initialRows, people, userId, topic, params, loadErr
   return (
     <div ref={top} className="scroll-mt-6 space-y-4">
       <PageHeader title={tr("Cotizaciones")} count={counts[view]} lead={tr("Se crean desde el deal del CRM; aquí están todas las que puedes ver.")} />
-      {loadError && <EmptyState compact title={tr("No se pudieron cargar las cotizaciones.")} />}
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar las cotizaciones")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de cotizaciones")} />
       {rows.length > 0 && (
       <div className="flex flex-wrap items-center gap-2">
@@ -167,9 +167,9 @@ export function QuotesView({ initialRows, people, userId, topic, params, loadErr
         rowClassName={(r) => cn(flash === r.id && "maya-row-flash", ["cancelada", "reemplazada", "rechazada"].includes(r.status) && "opacity-60")}
         empty={
           rows.length ? (
-            <EmptyState variant="search" compact title={tr("Ninguna cotización coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ninguna cotización coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay cotizaciones.")} description={tr("Se crean desde el deal del CRM.")} />
+            <EmptyState title={tr("Aún no hay cotizaciones")} description={tr("Se crean desde el deal del CRM.")} />
           )
         }
         footer={<PagerFooter {...footer} />}

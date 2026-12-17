@@ -20,8 +20,7 @@ import {
   type Operator,
 } from "@/lib/crm/filters";
 import { ToolLabel } from "./board-toolbar";
-import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
-import { INTL_LOCALE } from "@/lib/i18n";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { CRM_BOARD } from "@/lib/i18n/phrases/crm-board";
 import { CRM_CONFIG } from "@/lib/i18n/phrases/crm-config";
 
@@ -78,8 +77,6 @@ const QUICK_TYPES = new Set(["option", "owner", "dropdown", "bool", "rating"]);
  */
 export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: FilterContext; filters: BoardFilters; onChange: (f: BoardFilters) => void; onSaveView: () => void }) {
   const tr = useTr(CRM_BOARD);
-  const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const [mode, setMode] = useState<"quick" | "advanced">(filters.rules.length ? "advanced" : "quick");
   const count = activeFilterCount(filters);
   const quickFields = useMemo(() => {
@@ -195,9 +192,6 @@ export function FilterPanel({ ctx, filters, onChange, onSaveView }: { ctx: Filte
 }
 
 function QuickFilters({ ctx, fields, filters, onChange }: { ctx: FilterContext; fields: FieldDef[]; filters: BoardFilters; onChange: (f: BoardFilters) => void }) {
-  const tr = useTr(CRM_BOARD);
-  const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const facets = useMemo(
     () =>
       fields.map((field) => {
@@ -251,7 +245,6 @@ function QuickFilters({ ctx, fields, filters, onChange }: { ctx: FilterContext; 
 function AdvancedFilters({ ctx, filters, onChange }: { ctx: FilterContext; filters: BoardFilters; onChange: (f: BoardFilters) => void }) {
   const tr = useTr(CRM_BOARD);
   const L = useTrLoose(CRM_CONFIG);
-  const locale = useLocale();
   const fields: FieldDef[] = useMemo(() => [{ key: "name", label: "Nombre", type: "text" }, STAGE_FIELD, ...ctx.fields.filter((f) => f.key !== "name")], [ctx.fields]);
   const rules = filters.rules;
   const setRules = (next: AdvancedRule[]) => onChange({ ...filters, rules: next });

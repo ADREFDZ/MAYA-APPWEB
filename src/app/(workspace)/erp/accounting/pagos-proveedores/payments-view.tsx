@@ -234,11 +234,11 @@ export function PaymentsView({ initialRows, params, canCreate, loadError }: { in
         rowClassName={(r) => cn(r.status === "cancelado" && "opacity-60", flash.has(r.id) && "maya-row-flash")}
         empty={
           loadError ? (
-            <EmptyState title={tr("No se pudieron cargar los pagos.")} description={tr("Recarga la página; si sigue igual, avisa a Sistemas.")} />
+            <EmptyState title={tr("No se pudieron cargar los pagos")} description={tr("Recarga la página; si sigue igual, avisa a Sistemas.")} />
           ) : rows.length ? (
             <EmptyState variant="search" compact title={view === "anticipos" && !anyFilter ? tr("No hay anticipos por aplicar.") : tr("Ningún pago coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay pagos a proveedores.")} description={canCreate ? tr("Registra el primero con «Nuevo pago» cuando salga del banco.") : undefined} />
+            <EmptyState title={tr("Aún no hay pagos a proveedores")} description={canCreate ? tr("Registra el primero con «Nuevo pago» cuando salga del banco.") : undefined} />
           )
         }
         footer={

@@ -173,9 +173,9 @@ export function BillsView({ rows, canCreate }: { rows: BillRow[]; canCreate: boo
         rowClassName={(r) => cn(r.status === "cancelada" && "opacity-60")}
         empty={
           rows.length ? (
-            <EmptyState variant="search" compact title={tr("Ninguna factura coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ninguna factura coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay facturas de fletes.")} description={canCreate ? tr("Captúralas desde aquí o desde la SIPL del contenedor.") : undefined} />
+            <EmptyState title={tr("Aún no hay facturas de fletes")} description={canCreate ? tr("Captúralas desde aquí o desde la SIPL del contenedor.") : undefined} />
           )
         }
         footer={

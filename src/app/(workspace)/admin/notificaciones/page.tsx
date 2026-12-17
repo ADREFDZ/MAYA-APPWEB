@@ -28,7 +28,6 @@ export default async function AvisosPage() {
     <div className="space-y-6">
       <LiveRefresh topics={[`user:${user.id}:notifications`, "admin:avisos:all"]} delay={4000} />
       <PageHeader
-        eyebrow={tr("Administración")}
         title={tr("Avisos")}
         description={tr("Todos llegan a la campanita. Decide a quién le llega cada uno, si también va por correo y con qué sonido.")}
       />

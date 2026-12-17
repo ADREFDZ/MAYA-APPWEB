@@ -336,7 +336,7 @@ export function CrmBoard({ kind, title, description, initialRows, options, selle
         hasAlert: (id) => Boolean(alertsById[id]?.length),
         searchKeys: ["name", "code", "contact_name", "company", "project", "location", "whatsapp_e164", "email", "quote_sps", "so_sps"],
       }),
-    [rows, filters, query, filterFields, alertsById],
+    [rows, filters, query, filterFields, alertsById, tr],
   );
 
   const closedStage = useMemo(() => new Set(stages.filter((st) => st.closed).map((st) => st.code)), [stages]);

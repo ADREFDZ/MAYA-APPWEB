@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { Alert, PageHeader } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
-import { getLocale } from "@/lib/i18n/server";
 import { HOLD_SELECT, ORDER_SLAB_SELECT, type HoldRow, type OrderSlab } from "../shared";
 import { HoldsView } from "./holds-view";
 import { getTr } from "@/lib/i18n/server";
@@ -21,10 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ApartadosPage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const tr = await getTr(ERP_INVENTORY);
   const sp = await searchParams;
-  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
+  const user = await getCurrentUser();
   const p = user.permissions;
   if (!(p.has("erp.inventory.read") || p.has("erp.inventory.manage") || p.has("erp.holds.manage"))) redirect("/");
-  const en = locale === "en";
   const canReadOrders = ["erp.orders.read", "erp.orders.manage", "crm.deals.read", "crm.deals.read_own"].some((x) => p.has(x));
 
   const supabase = await createClient();
@@ -40,12 +38,8 @@ export default async function ApartadosPage({ searchParams }: { searchParams: Pr
   const peopleList = (people.data ?? []) as { id: string; name: string; is_seller: boolean }[];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={en ? "Holds" : "Apartados"}
-        description={en ? "Who has each slab and until when." : tr("Quién tiene cada placa y hasta cuándo. Los apartados no vencen; las placas de pedidos por confirmar sí (15 días, se pueden alargar).")}
-      />
-      {holds.error && <Alert tone="danger">{tr("No se pudieron cargar los apartados. Intenta de nuevo.")}</Alert>}
+    <>
+      {holds.error && <Notice tone="danger" title={tr("No se pudieron cargar los apartados. Intenta de nuevo.")} />}
       <HoldsView
         initialRows={(holds.data ?? []) as unknown as HoldRow[]}
         initialSlabs={(slabs.data ?? []) as unknown as OrderSlab[]}
@@ -57,9 +51,9 @@ export default async function ApartadosPage({ searchParams }: { searchParams: Pr
         releaseAny={p.has("erp.holds.release_any")}
         canExtend={p.has("erp.orders.manage") || p.has("erp.holds.release_any")}
         orderTopic={canReadOrders ? (p.has("erp.orders.read") || p.has("crm.deals.read") ? "erp:orders:all" : `erp:orders:owner:${user.id}`) : null}
-        initialTab={sp.vista === "pedido" ? "pedido" : sp.vista === "historico" ? "historico" : "apartadas"}
+        initialTab={sp.vista === "pedido" || sp.vista === "vencen" || sp.vista === "historico" ? sp.vista : "apartadas"}
       />
-    </div>
+    </>
   );
 }
 

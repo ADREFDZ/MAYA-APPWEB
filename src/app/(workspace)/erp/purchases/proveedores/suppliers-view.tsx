@@ -224,9 +224,9 @@ export function SuppliersView({ initialRows, open, params, canEdit }: { initialR
         rowClassName={(r) => cn(flash === r.id && "maya-row-flash", !r.is_active && "opacity-60")}
         empty={
           rows.length ? (
-            <EmptyState variant="search" compact title={tr("Ningún proveedor coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+            <EmptyState variant="search" compact title={tr("Ningún proveedor coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay proveedores.")} description={canEdit ? tr("Da de alta el primero con «Nuevo proveedor».") : undefined} />
+            <EmptyState title={tr("Aún no hay proveedores")} description={canEdit ? tr("Da de alta el primero con «Nuevo proveedor».") : undefined} />
           )
         }
         footer={

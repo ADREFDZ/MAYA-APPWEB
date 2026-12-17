@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, useToast } from "@/components/ui";
+import { Badge, Button, DataTable, EmptyState, useToast } from "@/components/ui";
 import { useTr } from "@/lib/i18n/client";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
 import { dateFormat } from "@/lib/i18n/format";
@@ -30,48 +30,37 @@ export function EmailLog({ rows }: { rows: EmailLogRow[] }) {
     });
 
   return (
-    <Card className="overflow-hidden p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-medium text-ink">{tr("Correos recientes")}</h2>
-          <p className="text-xs text-ink-muted">{tr("Se envían cada 2 minutos desde notificaciones@gpomaya.com. Si uno falla se reintenta hasta 3 veces.")}</p>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Correos recientes")}</h2>
+          <p className="text-xs text-(--ink-muted)">{tr("Se envían cada 2 minutos desde notificaciones@gpomaya.com. Si uno falla se reintenta hasta 3 veces.")}</p>
         </div>
-        <Button size="sm" variant="secondary" disabled={pending} onClick={test}>
+        <Button variant="secondary" disabled={pending} onClick={test}>
           {pending ? "…" : tr("Mandarme un correo de prueba")}
         </Button>
       </div>
-      {rows.length === 0 ? (
-        <p className="border-t border-card-border px-6 py-8 text-center text-sm text-ink-muted">{tr("Todavía no se ha mandado ningún aviso por correo.")}</p>
-      ) : (
-        <div className="overflow-x-auto border-t border-card-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="text-left text-xs text-ink-muted">
-                <th className="px-6 py-2.5 font-medium">{tr("Cuándo")}</th>
-                <th className="px-4 py-2.5 font-medium">{tr("Para")}</th>
-                <th className="px-4 py-2.5 font-medium">{tr("Aviso")}</th>
-                <th className="px-4 py-2.5 font-medium">{tr("Estado")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-card-border align-top">
-                  <td className="whitespace-nowrap px-6 py-3 text-xs text-ink-muted">{whenFmt.format(new Date(r.email_sent_at ?? r.created_at))}</td>
-                  <td className="px-4 py-3">
-                    <p className="text-ink">{r.person ?? "—"}</p>
-                    <p className="text-xs text-ink-muted">{r.email ?? ""}</p>
-                  </td>
-                  <td className="max-w-80 px-4 py-3 text-ink">{r.title}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone={TONE[r.email_status]}>{tr(LABEL[r.email_status])}</Badge>
-                    {r.email_error && <p className="mt-1 max-w-56 break-words text-xs text-danger">{r.email_error}</p>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
+      <DataTable
+        rows={rows}
+        rowKey={(r) => r.id}
+        columns={[
+          { key: "cuando", header: tr("Cuándo"), card: "meta", className: "whitespace-nowrap text-xs text-(--ink-muted)", cell: (r) => whenFmt.format(new Date(r.email_sent_at ?? r.created_at)) },
+          { key: "para", header: tr("Para"), card: "title", cell: (r) => <span className="block"><span className="block text-(--ink)">{r.person ?? "—"}</span><span className="block text-xs text-(--ink-muted)">{r.email ?? ""}</span></span> },
+          { key: "aviso", header: tr("Aviso"), card: "sub", className: "max-w-80", cell: (r) => r.title },
+          {
+            key: "estado",
+            header: tr("Estado"),
+            card: "status",
+            cell: (r) => (
+              <span className="block">
+                <Badge tone={TONE[r.email_status]}>{tr(LABEL[r.email_status])}</Badge>
+                {r.email_error && <span className="mt-1 block max-w-56 break-words text-xs text-danger">{r.email_error}</span>}
+              </span>
+            ),
+          },
+        ]}
+        empty={<EmptyState compact title={tr("Todavía no se ha mandado ningún aviso por correo")} />}
+      />
+    </section>
   );
 }

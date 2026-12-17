@@ -207,7 +207,7 @@ export function PlacaView({
           rows.length ? (
             <EmptyState variant="search" compact title={anyFilter ? tr("Ninguna placa coincide con la búsqueda.") : tr("No hay placas en esta pestaña.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
-            <EmptyState title={tr("Aún no hay inventario registrado.")} />
+            <EmptyState title={tr("Aún no hay inventario registrado")} />
           )
         }
         footer={
