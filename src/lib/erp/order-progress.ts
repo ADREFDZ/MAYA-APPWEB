@@ -32,6 +32,7 @@ export type NextStep =
   | "Cobrar anticipo"
   | "Enviar hoja de selección"
   | "Recordar firma de la selección"
+  | "Preparar hoja de surtido"
   | "Facturar la entrega"
   | "Surtir la remisión"
   | "Cobrar saldo antes de cargar"
@@ -49,7 +50,9 @@ export function nextStep(status: string, p: Omit<OrderProgress, "order_id">, bal
     case 1:
       return p.selection_sent ? "Recordar firma de la selección" : "Enviar hoja de selección";
     case 2:
-      return "Facturar la entrega";
+      // Selección firmada: se surte la entrega y se factura cuando ya está surtida (la factura va por entrega).
+      if (p.ready_to_ship) return "Facturar la entrega";
+      return p.open_deliveries > 0 ? "Surtir la remisión" : "Preparar hoja de surtido";
     case 3:
       if (p.ready_to_ship) return owes ? "Cobrar saldo antes de cargar" : "Entregar";
       return p.open_deliveries > 0 ? "Surtir la remisión" : owes ? "Cobrar saldo antes de cargar" : "Entregar";
@@ -58,4 +61,19 @@ export function nextStep(status: string, p: Omit<OrderProgress, "order_id">, bal
     default:
       return null;
   }
+}
+
+/**
+ * El mismo avance que la vista `sales_order_progress`, calculado con lo que ya tiene la pantalla del pedido
+ * (hojas de selección, remisiones y si hay factura vigente).
+ */
+export function progressFrom(sheets: { status: string }[], deliveries: { status: string }[], invoiced: boolean): Omit<OrderProgress, "order_id"> {
+  return {
+    selection_signed: sheets.some((s) => s.status === "firmada"),
+    selection_sent: sheets.some((s) => s.status === "enviada"),
+    invoiced,
+    delivered_count: deliveries.filter((d) => d.status === "entregada").length,
+    open_deliveries: deliveries.filter((d) => d.status === "por_surtir" || d.status === "surtida").length,
+    ready_to_ship: deliveries.some((d) => d.status === "surtida"),
+  };
 }

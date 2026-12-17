@@ -325,6 +325,51 @@ export function ActionList({ items, empty }: { items: ActionItem[]; empty: strin
   );
 }
 
+export type TotalRow = {
+  key: string;
+  label: React.ReactNode;
+  value: React.ReactNode;
+  /** total: renglón grande con línea arriba; ok: cobrado (verde); muted: detalle en gris. */
+  kind?: "default" | "total" | "ok" | "muted";
+};
+
+/**
+ * Totales de un documento (subtotal, IVA, total, cobrado y saldo) con barra opcional de lo cobrado. Pedido,
+ * cotización y remisión usan el mismo bloque para que las cifras se lean igual en toda la app.
+ */
+export function Totals({ rows, meter, className }: { rows: TotalRow[]; meter?: { pct: number; label: string; tone?: BlockTone | "ink"; hint?: React.ReactNode }; className?: string }) {
+  const pct = meter ? Math.max(0, Math.min(100, meter.pct)) : 0;
+  return (
+    <div className={className}>
+      <dl className="space-y-2.5 text-table tabular-nums">
+        {rows.map((r) => (
+          <div
+            key={r.key}
+            className={cn(
+              "flex items-baseline justify-between gap-4",
+              r.kind === "total" && "border-t border-(--border-card) pt-3 text-base font-medium text-(--ink)",
+              r.kind === "ok" && "text-ok",
+              r.kind === "muted" && "text-xs text-(--ink-muted)",
+              (!r.kind || r.kind === "default") && "text-(--ink)",
+            )}
+          >
+            <dt className={cn("min-w-0", (!r.kind || r.kind === "default") && "text-(--ink-muted)")}>{r.label}</dt>
+            <dd className="shrink-0 text-right">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {meter && (
+        <div className="mt-4">
+          <div className="h-2 overflow-hidden rounded-full bg-(--surface-subtle)" role="progressbar" aria-label={meter.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+            <div className={cn("maya-bar-grow h-full rounded-full", BAR_BG[meter.tone ?? "ink"])} style={{ width: `${pct}%` }} />
+          </div>
+          {meter.hint && <p className="mt-2 text-xs text-(--ink-muted)">{meter.hint}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Barra con etiqueta y cifra (metas, embudo, vendedores, inventario). */
 export function Meter({ label, value, pct, tone = "ink", delay = 0, href, hint }: { label: React.ReactNode; value: React.ReactNode; pct: number; tone?: BlockTone | "ink"; delay?: number; href?: string; hint?: React.ReactNode }) {
   const body = (

@@ -7,7 +7,11 @@ import {
   Button,
   ColumnChart,
   ListRow,
+  MenuItem,
+  MenuSeparator,
   Meter,
+  MoreMenu,
+  Totals,
   SectionCard,
   DataTable,
   Drawer,
@@ -147,6 +151,43 @@ export function BaseShowcase() {
             <Field label="País" htmlFor="bs-pais"><Input id="bs-pais" defaultValue="Italia" /></Field>
           </div>
         </Drawer>
+      </Block>
+
+      <Block n={10} title="Encabezado de documento" note="PageHeader con Imprimir, MoreMenu («⋯» con lo que se usa de vez en cuando) y un solo botón negro: el próximo paso.">
+        <PageHeader
+          title="Pedido 1543"
+          status={<Badge tone="ok">Confirmado</Badge>}
+          lead="Casa Ejemplo · Cliente Ejemplo Arquitectura"
+          actions={
+            <>
+              <MoreMenu label="Más acciones">
+                {() => (
+                  <>
+                    <MenuItem onClick={() => undefined}>Nueva hoja de surtido</MenuItem>
+                    <MenuSeparator />
+                    <MenuItem tone="danger" onClick={() => undefined}>Cancelar pedido</MenuItem>
+                  </>
+                )}
+              </MoreMenu>
+              <Button>Enviar hoja de selección</Button>
+            </>
+          }
+        />
+      </Block>
+
+      <Block n={11} title="Totales" note="Totals: subtotal, IVA, total, cobrado y saldo con la barra de lo cobrado. Igual en pedido, cotización y remisión.">
+        <div className="max-w-sm">
+          <Totals
+            rows={[
+              { key: "s", label: "Subtotal", value: "$ 88,548.00" },
+              { key: "i", label: "IVA", value: "$ 14,167.68" },
+              { key: "t", label: "Total MXN", value: "$ 102,715.68", kind: "total" },
+              { key: "c", label: "Cobrado · 70%", value: "$ 71,900.98", kind: "ok" },
+              { key: "b", label: "Saldo", value: "$ 30,814.70" },
+            ]}
+            meter={{ pct: 70, label: "Cobrado", hint: "El saldo de cada entrega se cobra antes de cargar." }}
+          />
+        </div>
       </Block>
     </div>
   );

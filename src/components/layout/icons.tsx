@@ -1,6 +1,6 @@
 import type { IconName } from "@/config/navigation";
 
-const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collapse" | "logout" | "user" | "key" | "plus" | "filter" | "person" | "eye" | "dots" | "bolt" | "attach" | "image" | "document" | "audio" | "video", React.ReactNode> = {
+const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collapse" | "logout" | "user" | "key" | "plus" | "filter" | "person" | "eye" | "dots" | "bolt" | "attach" | "image" | "document" | "audio" | "video" | "print", React.ReactNode> = {
   home: <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
   lock: (
     <>
@@ -145,6 +145,7 @@ const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collaps
     </>
   ),
   document: <path d="M7 3.5h7l4.5 4.5v11.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM14 3.5V8h4.5M9 13h6M9 16.5h4" />,
+  print: <path d="M7 8.5V3.5h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5.5A1.5 1.5 0 0 1 5 8.5h14a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 19 17h-2M7 13.5h10v7H7z" />,
   audio: <path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V20" />,
   video: (
     <>

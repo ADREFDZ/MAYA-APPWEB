@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
-import { Notice, NoticeStack } from "@/components/ui";
+import { MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, SlabStrip, Totals, ButtonLink, buttonClasses } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
+import { ORDER_STEPS, nextStep, orderStep, progressFrom } from "@/lib/erp/order-progress";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
-import { BackLink } from "@/components/layout/back-link";
 import { money } from "../../shared";
 import { addOrderNote, addPayment, allocateUnits, cancelOrder, deallocateUnits, extendOrderHold, updateOrder, updateOrderLine, voidPayment } from "../../orders-actions";
 import { closeOrder, createDelivery } from "../../deliveries-actions";
@@ -68,14 +69,12 @@ export type OrderDelivery = {
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const timeFmt = dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const noteFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 /** Días de `from` a `to` (fechas AAAA-MM-DD); negativo si `to` ya pasó. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const daysSince = (d: string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000));
-const TYPE_TITLE: Record<FulfillmentType, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
 
 type Head = {
   fulfillment_type: FulfillmentType;
@@ -268,7 +267,6 @@ export function OrderView({
   const ordered = stoneLines.reduce((s, l) => s + Number(l.qty), 0);
   const allocated = stoneLines.reduce((s, l) => s + allocatedQty(l.id), 0);
   const pct = ordered > 0 ? Math.min(100, Math.round((allocated / ordered) * 100)) : null;
-  const activePayments = payments.filter((p) => p.status === "registrado");
   const liveDeliveries = deliveries.filter((d) => d.status !== "cancelada");
   const inOpenDelivery = new Set(liveDeliveries.filter((d) => d.status !== "entregada").flatMap((d) => d.sales_delivery_lines.map((l) => l.stock_unit_id).filter(Boolean) as string[]));
   const deliveredByLine = new Map<string, number>();
@@ -328,47 +326,106 @@ export function OrderView({
   });
 
   const selectedIds = [...selected];
-  const soon = (label: string) => <Button size="sm" variant="secondary" disabled title={tr("Próximamente")}>{label}</Button>;
+
+  // Avance y próximo paso: lo mismo que la lista de pedidos (ADR-093), con los datos de esta pantalla.
+  const progress = progressFrom(sheets, deliveries, Boolean(statement?.rows.some((r) => r.invoice)));
+  const step = orderStep(order.status, progress);
+  const next = nextStep(order.status, progress, balance);
+  const steps = ORDER_STEPS.map((x) => tr(x));
+  const paid = Number(order.paid_total);
+  const minDeposit = Math.round(Number(order.total) * minDepositPct) / 100;
+  const paidPct = Number(order.total) > 0 ? (paid / Number(order.total)) * 100 : 0;
+  const owedInvoice = statement?.rows.find((r) => r.invoice && r.invoice.balance > 0.005) ?? null;
+  const openDelivery = liveDeliveries.find((d) => d.status === "por_surtir" || d.status === "surtida");
+  const readyDelivery = liveDeliveries.find((d) => d.status === "surtida");
+  const canCancel = editable && !liveDeliveries.some((d) => d.status === "entregada");
+
+  /** El botón negro: hace (o lleva a) el próximo paso, si quien ve puede hacerlo. */
+  const primary = (() => {
+    if (!next || !open) return null;
+    const label = tr(next);
+    switch (next) {
+      case "Cobrar anticipo":
+        return canCollect ? <Button onClick={() => setPaying(true)}>{tr("Registrar anticipo")}</Button> : null;
+      case "Enviar hoja de selección":
+      case "Recordar firma de la selección":
+        return canSelect ? <ButtonLink href="#seleccion">{label}</ButtonLink> : null;
+      case "Preparar hoja de surtido":
+        return canPick ? <Button onClick={() => setPicking(true)}>{label}</Button> : null;
+      case "Surtir la remisión":
+        return openDelivery && (canDeliver || editable) ? <ButtonLink href={`/erp/sales/remisiones/${openDelivery.id}`}>{label}</ButtonLink> : null;
+      case "Facturar la entrega":
+        return canCollect ? <ButtonLink href="#estado-de-cuenta">{label}</ButtonLink> : null;
+      case "Cobrar saldo antes de cargar":
+      case "Cobrar saldo":
+        if (!canCollect) return null;
+        return owedInvoice ? <Button onClick={() => setPayingInvoice(owedInvoice)}>{label}</Button> : <Button onClick={() => setPaying(true)}>{label}</Button>;
+      case "Entregar":
+        return readyDelivery && (canDeliver || editable) ? <ButtonLink href={`/erp/sales/remisiones/${readyDelivery.id}`}>{label}</ButtonLink> : null;
+      case "Cerrar pedido":
+        return editable ? <Button onClick={() => setClosing(true)}>{label}</Button> : null;
+    }
+  })();
+
+  const contactName = contacts.find((c) => c.id === order.contact_id)?.name ?? null;
+  const termsName = terms.find((t) => t.code === order.payment_terms_code)?.name ?? null;
+  const hasMenu = (canCollect && open) || canPick || Boolean(order.deals) || editable;
 
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/sales/pedidos" fallbackLabel="Pedidos" />
-
-      {/* Título como SPS: «Pickup Sale Order# 1389 OBRA @ MSI» */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            <span className="text-(--ink-muted)">{TYPE_TITLE[order.fulfillment_type]} ·</span> {tr("Pedido")} <span className="font-mono">{order.folio}</span>
-            {order.project_name && <> {order.project_name}</>}
-            {wh && <span className="text-(--ink-muted)"> @ {wh.code}</span>}
-          </h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">
-            {fmtDate(order.created_at)} ({timeFmt.format(new Date(order.created_at))}) por {name(order.created_by)}
+      <PageHeader
+        title={<>{tr("Pedido")} <span className="tabular-nums">{order.folio}</span></>}
+        status={<Badge tone={ORDER_STATUS_TONE[order.status]}>{tl(ORDER_STATUS_LABEL[order.status])}</Badge>}
+        lead={
+          <>
+            {[order.project_name, customer].filter(Boolean).join(" · ")}
             {order.quote_id && order.quotes && (
               <>
-                {" · Creado desde "}
-                <Link href={`/erp/sales/cotizaciones/${order.quote_id}`} className="font-medium text-(--ink) hover:underline">Cotización {order.quotes.folio}</Link>
-                {tr(" del {date}", { date: fmtDate(order.quotes.created_at) })}
-              </>
-            )}
-            {order.deals && (
-              <>
                 {" · "}
-                <Link href={`/crm/deals?deal=${order.deal_id}`} className="hover:underline">Deal {order.deals.code}</Link>
+                {tr("creado desde la cotización")}{" "}
+                <Link href={`/erp/sales/cotizaciones/${order.quote_id}`} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">{order.quotes.folio}</Link>
               </>
             )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={ORDER_STATUS_TONE[order.status]}>{tl(ORDER_STATUS_LABEL[order.status])}</Badge>
-          {editable && <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((x) => !x)}>{editing ? "Listo" : tr("Editar")}</Button>}
-          <a href={`/imprimir/pedido/${order.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
-          {editable && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setClosing(true)}>{tr("Cerrar pedido")}</Button>}
-          {editable && !liveDeliveries.some((d) => d.status === "entregada") && <Button variant="ghost" size="sm" disabled={pending} onClick={() => setCancelling(true)}>{tr("Cancelar pedido")}</Button>}
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            <a href={`/imprimir/pedido/${order.id}`} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary" })}>
+              <Icon name="print" className="size-4" />
+              {tr("Imprimir")}
+            </a>
+            {hasMenu && (
+              <MoreMenu label={tr("Más acciones del pedido")}>
+                {() => (
+                  <>
+                    {canCollect && open && <MenuItem onClick={() => setPaying(true)}>{order.status === "por_confirmar" ? tr("Registrar anticipo") : tr("Registrar cobro")}</MenuItem>}
+                    {canPick && <MenuItem onClick={() => setPicking(true)}>{tr("Nueva hoja de surtido")}</MenuItem>}
+                    {order.deals && <MenuItem onClick={() => router.push(`/crm/deals?deal=${order.deal_id}`)}>{tr("Ver deal {code}", { code: order.deals.code })}</MenuItem>}
+                    {editable && (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem onClick={() => setClosing(true)} disabled={pending}>{tr("Cerrar pedido")}</MenuItem>
+                        {canCancel && <MenuItem tone="danger" onClick={() => setCancelling(true)} disabled={pending}>{tr("Cancelar pedido")}</MenuItem>}
+                      </>
+                    )}
+                  </>
+                )}
+              </MoreMenu>
+            )}
+            {primary}
+          </>
+        }
+      />
 
-      <NoticeStack>
+      {step !== null && (
+        <SlabStrip
+          steps={steps}
+          current={order.status === "cerrado" ? steps.length : step}
+          label={order.status === "cerrado" ? tr("Pedido cerrado") : `${tr("Paso")} ${step + 1}/${steps.length} · ${steps[step]}`}
+        />
+      )}
+
+      <NoticeStack max={1}>
         {order.status === "cancelado" && (
           <Notice tone="danger" title={tr("Pedido cancelado")}>
             {order.cancel_reason ? `Motivo: ${order.cancel_reason}` : tr("Ya no se puede surtir ni cobrar.")}
@@ -391,12 +448,12 @@ export function OrderView({
               holdDays < 0
                 ? tr("Venció el apartado de las placas ({date})", { date: fmtDate(order.hold_until) })
                 : holdDays === 0
-                  ? "Las placas vencen hoy"
+                  ? tr("Las placas vencen hoy")
                   : holdDays === 1
                     ? tr("Las placas vencen mañana")
                     : tr("Placas apartadas hasta el {date}", { date: fmtDate(order.hold_until) })
             }
-            progress={holdDays >= 0 ? { value: holdDays, max: Math.max(holdDays, 15), label: `${holdDays} ${holdDays === 1 ? "día restante" : "días restantes"}` } : undefined}
+            progress={holdDays >= 0 ? { value: holdDays, max: Math.max(holdDays, 15), label: holdDays === 1 ? tr("1 día restante") : tr("{n} días restantes", { n: holdDays }) } : undefined}
             action={canExtendHold && open ? <Button size="sm" variant={holdDays <= 2 ? "primary" : "secondary"} onClick={() => setExtending(true)}>{tr("Alargar fecha")}</Button> : undefined}
           >
             {holdDays < 0
@@ -404,23 +461,19 @@ export function OrderView({
               : tr("{heldSlabs} {reservadas} para este cliente mientras se cobra el anticipo. Al confirmarse el pedido ya no vencen.", { heldSlabs: heldSlabs, reservadas: heldSlabs === 1 ? "placa queda reservada" : "placas quedan reservadas" })}
           </Notice>
         )}
-        {order.status === "por_confirmar" && (() => {
-          const min = Math.round(Number(order.total) * minDepositPct) / 100;
-          const paid = Number(order.paid_total);
-          return (
-            <Notice
-              tone="warning"
-              title={paid > 0 ? tr("Falta completar el anticipo para confirmar") : tr("Falta el anticipo para confirmar")}
-              progress={{ value: paid, max: min, label: tr("{amount} de {amount2}", { amount: money(paid, cur), amount2: money(min, cur) }) }}
-              action={canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Registrar anticipo")}</Button> : undefined}
-            >
-              Al cobrar el {minDepositPct}%{minDepositFromDeal ? tr(" (del deal)") : ""} el pedido se confirma y el deal pasa a Ganada.
-            </Notice>
-          );
-        })()}
+        {order.status === "por_confirmar" && (
+          <Notice
+            tone="warning"
+            title={paid > 0 ? tr("Falta completar el anticipo para confirmar") : tr("Falta el anticipo para confirmar")}
+            progress={{ value: paid, max: minDeposit, label: tr("{amount} de {amount2}", { amount: money(paid, cur), amount2: money(minDeposit, cur) }) }}
+            action={canCollect && open && !primary ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Registrar anticipo")}</Button> : undefined}
+          >
+            {tr("Al cobrar el {pct}%{deal} el pedido se confirma y el deal pasa a Ganada.", { pct: minDepositPct, deal: minDepositFromDeal ? tr(" (del deal)") : "" })}
+          </Notice>
+        )}
         {order.accounts?.po_required && !order.customer_po && (
           <Notice tone="warning" title={tr("Este cliente pide OC")}>
-            {tr("Captura la OC del cliente en la cabecera antes de surtir.")}
+            {tr("Captura la OC del cliente en los datos del pedido antes de surtir.")}
           </Notice>
         )}
         {order.accounts?.sales_alert_note && (
@@ -435,105 +488,133 @@ export function OrderView({
         )}
       </NoticeStack>
 
-      {/* Cabecera en tres columnas como SPS */}
-      <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 lg:grid-cols-[1.1fr_1fr_1fr]">
-        {/* Facturar a + vendedores */}
-        <div className="space-y-2 text-sm">
-          <div className="rounded-xl bg-(--surface-subtle) px-3 py-2">
-            <p className="text-xs text-(--ink-muted)">Facturar a{order.accounts?.customer_number ? ` · ${order.accounts.customer_number}` : ""}</p>
-            <Link href={`/erp/lists/clientes/${order.account_id}`} className="font-semibold text-(--ink) hover:underline">{customer}</Link>
-          </div>
-          <dl className="space-y-1 text-xs">
-            <div className="flex gap-2"><dt className="w-24 shrink-0 text-(--ink-muted)">{tr("Vendedor 1")}</dt><dd className="text-(--ink)">{name(order.owner_id)}</dd></div>
-            <div className="flex items-center gap-2">
-              <dt className="w-24 shrink-0 text-(--ink-muted)">{tr("Vendedor 2")}</dt>
-              <dd className="min-w-0 flex-1">
-                {editing ? (
-                  <Select aria-label={tr("Vendedor 2")} className="h-8 text-xs" {...bindSelect("secondary_owner_id")}>
-                    <option value="">—</option>
-                    {sellers.filter((s) => s.id !== order.owner_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </Select>
-                ) : (
-                  <span className="text-(--ink)">{name(order.secondary_owner_id)}</span>
-                )}
-              </dd>
-            </div>
-            <div className="flex items-center gap-2">
-              <dt className="w-24 shrink-0 text-(--ink-muted)">{tr("Contacto")}</dt>
-              <dd className="min-w-0 flex-1">
-                {editing ? (
-                  <Select aria-label={tr("Contacto")} className="h-8 text-xs" {...bindSelect("contact_id")}>
-                    <option value="">—</option>
-                    {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </Select>
-                ) : (
-                  <span className="text-(--ink)">{contacts.find((c) => c.id === order.contact_id)?.name ?? "—"}</span>
-                )}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        {/* Enviar a / tipo de pedido */}
-        <div className="space-y-2 text-sm">
+      {/* Documento: datos arriba a la izquierda, resumen a la derecha (en celular, justo después de los datos). */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:grid-rows-[auto_1fr]">
+        <section className="min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card) lg:col-start-1 lg:row-start-1">
+          <header className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+            <h2 className="text-base font-medium text-(--ink)">{tr("Datos del pedido")}</h2>
+            {editable && (
+              <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((x) => !x)}>
+                {editing ? tr("Listo") : tr("Editar")}
+              </Button>
+            )}
+          </header>
           {editing ? (
-            <>
+            <div className="grid gap-x-4 gap-y-3 px-5 pb-5 pt-3 sm:grid-cols-2">
               <Field label={tr("Tipo de pedido")} htmlFor="o-type">
-                <Select id="o-type" className="h-9" {...bindSelect("fulfillment_type")}>
+                <Select id="o-type" {...bindSelect("fulfillment_type")}>
                   {(Object.keys(FULFILLMENT_LABEL) as FulfillmentType[]).map((k) => <option key={k} value={k}>{tl(FULFILLMENT_LABEL[k])}</option>)}
                 </Select>
               </Field>
-              <Field label={tr("Obra / proyecto (Job Name)")} htmlFor="o-job"><Input id="o-job" maxLength={200} className="h-9" {...bind("project_name")} /></Field>
+              <Field label={tr("Obra / proyecto (Job Name)")} htmlFor="o-job"><Input id="o-job" maxLength={200} {...bind("project_name")} /></Field>
               {head.fulfillment_type !== "recoge" && (
-                <Field label={tr("Enviar a (dirección)")} htmlFor="o-ship"><Textarea id="o-ship" rows={2} maxLength={500} {...bind("ship_to")} /></Field>
+                <Field label={tr("Enviar a (dirección)")} htmlFor="o-ship" className="sm:col-span-2"><Textarea id="o-ship" rows={2} maxLength={500} {...bind("ship_to")} /></Field>
               )}
-            </>
-          ) : (
-            <div className="rounded-xl border border-(--border-card) px-3 py-2">
-              <p className="text-xs text-(--ink-muted)">{order.fulfillment_type === "recoge" ? tr("Recoge el cliente") : "Enviar a"}</p>
-              <p className="font-medium text-(--ink)">{tl(FULFILLMENT_LABEL[order.fulfillment_type])}</p>
-              {order.fulfillment_type !== "recoge" && <p className="mt-1 whitespace-pre-line text-xs text-(--ink)">{order.ship_to ?? tr("Sin dirección de entrega")}</p>}
+              <Field label={tr("Fecha solicitada")} htmlFor="o-date"><Input id="o-date" type="date" {...bind("requested_date")} /></Field>
+              <Field label={tr("Ubicación")} htmlFor="o-wh">
+                <Select id="o-wh" {...bindSelect("warehouse_id")}>
+                  <option value="">—</option>
+                  {warehouses.filter((w) => w.is_active || w.id === head.warehouse_id).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("Contacto")} htmlFor="o-contact">
+                <Select id="o-contact" {...bindSelect("contact_id")}>
+                  <option value="">—</option>
+                  {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("Vendedor 2")} htmlFor="o-seller2">
+                <Select id="o-seller2" {...bindSelect("secondary_owner_id")}>
+                  <option value="">—</option>
+                  {sellers.filter((x) => x.id !== order.owner_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("Condiciones de pago")} htmlFor="o-terms">
+                <Select id="o-terms" {...bindSelect("payment_terms_code")}>
+                  <option value="">—</option>
+                  {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("OC del cliente")} htmlFor="o-po"><Input id="o-po" maxLength={80} {...bind("customer_po")} /></Field>
+              <Field label={tr("Segmento")} htmlFor="o-seg">
+                <Select id="o-seg" {...bindSelect("end_use_segment")}>
+                  <option value="">—</option>
+                  {Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("Tipo de proyecto")} htmlFor="o-ptype">
+                <Select id="o-ptype" {...bindSelect("project_type")}>
+                  {Object.entries(PROJECT_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
+                </Select>
+              </Field>
+              {cur !== "MXN" && (
+                <Field label={tr("Tipo de cambio")} htmlFor="o-fx"><Input id="o-fx" type="number" inputMode="decimal" min="0" step="0.0001" {...bind("exchange_rate")} /></Field>
+              )}
+              <Field label={tr("Notas impresas (salen en el documento)")} htmlFor="o-notes" className="sm:col-span-2"><Textarea id="o-notes" rows={3} maxLength={2000} {...bind("notes")} /></Field>
+              <p className="text-xs text-(--ink-muted) sm:col-span-2">{tr("Cada campo se guarda al salir de él.")}</p>
             </div>
-          )}
-        </div>
-
-        {/* Condiciones y clasificación */}
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-          <Info label={tr("Condiciones de pago")} edit={editing && (
-            <Select aria-label={tr("Condiciones de pago")} className="h-8 text-xs" {...bindSelect("payment_terms_code")}>
-              <option value="">—</option>
-              {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-            </Select>
-          )}>{terms.find((t) => t.code === order.payment_terms_code)?.name ?? "—"}</Info>
-          {cur !== "MXN" ? (
-            <Info label={tr("Tipo de cambio")} edit={editing && <Input aria-label={tr("Tipo de cambio")} type="number" inputMode="decimal" min="0" step="0.0001" className="h-8 text-xs" {...bind("exchange_rate")} />}>
-              {order.exchange_rate ? `1 ${cur} = ${money(order.exchange_rate, "MXN")}` : tr("Sin tipo de cambio")}
-            </Info>
           ) : (
-            <Info label={tr("Moneda")}>{tr("MXN")}</Info>
+            <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <DocField label={order.accounts?.customer_number ? tr("Facturar a · {n}", { n: order.accounts.customer_number }) : tr("Facturar a")}>
+                <Link href={`/erp/lists/clientes/${order.account_id}`} className="hover:underline">{order.accounts?.legal_name ?? customer}</Link>
+                <DocSub>{[order.accounts?.trade_name && order.accounts.trade_name !== order.accounts.legal_name ? order.accounts.trade_name : null, contactName].filter(Boolean).join(" · ") || null}</DocSub>
+              </DocField>
+              <DocField label={tr("Entrega")}>
+                {tl(FULFILLMENT_LABEL[order.fulfillment_type])}
+                <DocSub>{order.fulfillment_type !== "recoge" ? (order.ship_to ?? tr("Sin dirección de entrega")) : null}</DocSub>
+                <DocSub>{[order.requested_date ? tr("Fecha solicitada {date}", { date: fmtDate(order.requested_date) }) : null, wh ? `${wh.code} · ${wh.name}` : null].filter(Boolean).join(" · ") || null}</DocSub>
+              </DocField>
+              <DocField label={tr("Vendedor")}>
+                {name(order.owner_id)}
+                <DocSub>{order.secondary_owner_id ? tr("Con {name}", { name: name(order.secondary_owner_id) }) : null}</DocSub>
+                <DocSub>{[tl(PROJECT_TYPE_LABEL[order.project_type]), order.end_use_segment ? tl(SEGMENT_LABEL[order.end_use_segment]) : null].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
+              <DocField label={tr("Condiciones")}>
+                {termsName ?? tr("Anticipo {pct}%", { pct: minDepositPct })}
+                <DocSub>{[termsName ? tr("Anticipo {pct}%", { pct: minDepositPct }) : null, order.customer_po ? tr("OC del cliente {po}", { po: order.customer_po }) : null].filter(Boolean).join(" · ") || null}</DocSub>
+                <DocSub>{cur !== "MXN" ? (order.exchange_rate ? `1 ${cur} = ${money(order.exchange_rate, "MXN")}` : tr("Sin tipo de cambio")) : null}</DocSub>
+              </DocField>
+              {order.notes && (
+                <DocField label={tr("Notas impresas")} className="sm:col-span-2">
+                  <span className="whitespace-pre-line text-table font-normal">{order.notes}</span>
+                </DocField>
+              )}
+            </dl>
           )}
-          <Info label={tr("Ubicación")} edit={editing && (
-            <Select aria-label={tr("Ubicación")} className="h-8 text-xs" {...bindSelect("warehouse_id")}>
-              <option value="">—</option>
-              {warehouses.filter((w) => w.is_active || w.id === head.warehouse_id).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
-            </Select>
-          )}>{wh ? wh.code : "—"}</Info>
-          <Info label={tr("Segmento")} edit={editing && (
-            <Select aria-label={tr("Segmento")} className="h-8 text-xs" {...bindSelect("end_use_segment")}>
-              <option value="">—</option>
-              {Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>
-          )}>{order.end_use_segment ? tl(SEGMENT_LABEL[order.end_use_segment]) : "—"}</Info>
-          <Info label={tr("Tipo de proyecto")} edit={editing && (
-            <Select aria-label={tr("Tipo de proyecto")} className="h-8 text-xs" {...bindSelect("project_type")}>
-              {Object.entries(PROJECT_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>
-          )}>{tl(PROJECT_TYPE_LABEL[order.project_type])}</Info>
-          <Info label={tr("OC del cliente")} edit={editing && <Input aria-label={tr("OC del cliente")} maxLength={80} className="h-8 text-xs" {...bind("customer_po")} />}>{order.customer_po ?? "—"}</Info>
-          <Info label={tr("Fecha solicitada")} edit={editing && <Input aria-label={tr("Fecha solicitada")} type="date" className="h-8 text-xs" {...bind("requested_date")} />}>{order.requested_date ? fmtDate(order.requested_date) : "—"}</Info>
-        </dl>
-      </section>
+        </section>
 
+        <aside className="min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card) lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Resumen")}</h2>
+          <Totals
+            rows={[
+              { key: "sub", label: tr("Subtotal"), value: money(order.subtotal - order.discount_total, cur) },
+              ...(Number(order.discount_total) > 0 ? [{ key: "disc", label: tr("Incluye descuento"), value: `−${money(order.discount_total, cur)}`, kind: "muted" as const }] : []),
+              { key: "tax", label: tr("IVA"), value: money(order.tax_total, cur) },
+              { key: "total", label: `${tr("Total")} ${cur}`, value: money(order.total, cur), kind: "total" as const },
+              ...(cur !== "MXN" && order.exchange_rate ? [{ key: "mxn", label: tr("En pesos"), value: money(Number(order.total) * Number(order.exchange_rate), "MXN"), kind: "muted" as const }] : []),
+              ...(paid > 0 ? [{ key: "paid", label: `${tr("Cobrado")} · ${Math.round(paidPct)}%`, value: money(paid, cur), kind: "ok" as const }] : []),
+              { key: "bal", label: tr("Saldo"), value: order.status === "cancelado" ? "—" : money(balance, cur) },
+            ]}
+            meter={
+              order.status === "cancelado"
+                ? undefined
+                : {
+                    pct: paidPct,
+                    label: tr("Cobrado"),
+                    hint:
+                      order.status === "por_confirmar"
+                        ? paid >= minDeposit
+                          ? tr("Anticipo mínimo cubierto.")
+                          : tr("Anticipo mínimo {pct}%: faltan {amount}.", { pct: minDepositPct, amount: money(Math.max(0, minDeposit - paid), cur) })
+                        : balance <= 0.004
+                          ? tr("Pagado completo.")
+                          : tr("El saldo de cada entrega se cobra antes de cargar."),
+                  }
+            }
+          />
+        </aside>
+
+        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
       {/* Próximo paso (Agenda del deal ligada a este pedido) */}
       {order.deal_id && order.status !== "cancelado" && (
         <DocNextStep
@@ -547,37 +628,29 @@ export function OrderView({
         />
       )}
 
-      {/* Notas internas (bitácora) y notas impresas */}
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2 rounded-2xl border border-(--border-card) p-4">
-          <p className="text-xs font-medium text-(--ink-muted)">{tr("Notas internas")}</p>
-          {notes.length > 0 && (
-            <ul className="space-y-1 rounded-xl bg-warning/5 px-3 py-2 text-xs">
-              {notes.map((n) => (
-                <li key={n.id}><span className="text-(--ink-muted)">{name(n.created_by)} {noteFmt.format(new Date(n.created_at))}:</span> <span className="text-(--ink)">{n.body}</span></li>
-              ))}
-            </ul>
-          )}
-          {canNote && (
-            <div className="flex gap-2">
-              <Input aria-label={tr("Agregar nota interna")} placeholder={tr("Agregar nota interna…")} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-sm" />
-              <Button size="sm" variant="secondary" disabled={pending || !note.trim()} onClick={() => run(() => addOrderNote(order.id, note), "Nota agregada", () => setNote(""))}>{tr("Guardar")}</Button>
-            </div>
-          )}
-        </div>
-        <div className="space-y-2 rounded-2xl border border-(--border-card) p-4">
-          <p className="text-xs font-medium text-(--ink-muted)">{tr("Notas impresas (salen en el documento)")}</p>
-          {editing ? (
-            <Textarea aria-label={tr("Notas impresas")} rows={4} maxLength={2000} {...bind("notes")} />
-          ) : (
-            <p className="whitespace-pre-line rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs text-(--ink)">{order.notes || "—"}</p>
-          )}
-        </div>
+      {/* Notas internas (bitácora); pasan a «Actividad» en la segunda parte del rediseño */}
+      <section className="space-y-2 rounded-2xl border border-(--border-card) p-4">
+        <p className="text-xs font-medium text-(--ink-muted)">{tr("Notas internas")}</p>
+        {notes.length > 0 && (
+          <ul className="space-y-1 rounded-xl bg-warning/5 px-3 py-2 text-xs">
+            {notes.map((n) => (
+              <li key={n.id}><span className="text-(--ink-muted)">{name(n.created_by)} {noteFmt.format(new Date(n.created_at))}:</span> <span className="text-(--ink)">{n.body}</span></li>
+            ))}
+          </ul>
+        )}
+        {canNote && (
+          <div className="flex gap-2">
+            <Input aria-label={tr("Agregar nota interna")} placeholder={tr("Agregar nota interna…")} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-sm" />
+            <Button size="sm" variant="secondary" disabled={pending || !note.trim()} onClick={() => run(() => addOrderNote(order.id, note), "Nota agregada", () => setNote(""))}>{tr("Guardar")}</Button>
+          </div>
+        )}
       </section>
 
       {/* Hoja de selección: el cliente firma las placas apartadas antes de facturar */}
       {order.status !== "cancelado" && (
-        <SelectionCard orderId={order.id} sheets={sheets} activeUnitIds={allocations.filter((a) => a.status === "activa").map((a) => a.stock_unit_id)} canManage={canSelect && open} />
+        <div id="seleccion" className="scroll-mt-24">
+          <SelectionCard orderId={order.id} sheets={sheets} activeUnitIds={allocations.filter((a) => a.status === "activa").map((a) => a.stock_unit_id)} canManage={canSelect && open} />
+        </div>
       )}
 
       {/* Aviso de material disponible: el cliente firma «Enterado» y corren los días sin costo de almacenaje */}
@@ -595,16 +668,13 @@ export function OrderView({
 
       {/* Estado de cuenta por entrega (plan de Marco: se factura cada entrega antes de cargar) */}
       {statement && (statement.rows.length > 0 || statement.collected > 0) && order.status !== "cancelado" && (
-        <StatementCard s={statement} canCollect={canCollect} onInvoice={setInvoicing} onCollect={setPayingInvoice} />
+        <div id="estado-de-cuenta" className="scroll-mt-24">
+          <StatementCard s={statement} canCollect={canCollect} onInvoice={setInvoicing} onCollect={setPayingInvoice} />
+        </div>
       )}
 
       {/* Documentos y transacciones */}
       <section className="space-y-2">
-        <div className="flex flex-wrap justify-end gap-2">
-          {canCollect && open ? <Button size="sm" onClick={() => setPaying(true)}>{tr("Recibir anticipo")}</Button> : soon("Recibir anticipo")}
-          {canPick ? <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>{tr("Hoja de surtido")}</Button> : soon(tr("Hoja de surtido"))}
-          {soon(tr("Orden de compra"))}
-        </div>
         <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-(--surface-subtle) text-xs text-(--ink-muted)">
@@ -670,7 +740,6 @@ export function OrderView({
                 {label}
               </button>
             ))}
-            {["Archivos", "CRM", "Contactos"].map((l) => <span key={l} className="px-3 py-1.5 text-sm text-(--ink-muted)/60" title={tr("Próximamente")}>{l}</span>)}
           </div>
           {editable && selectedIds.length > 0 && (
             <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => deallocateUnits(selectedIds), `${selectedIds.length} placas liberadas`, () => setSelected(new Set()))}>
@@ -700,23 +769,9 @@ export function OrderView({
           <InventoryTab lines={lines} activeByLine={activeByLine} slabs={slabs} />
         )}
 
-        <dl className="ml-auto max-w-sm space-y-1 text-sm tabular-nums">
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Subtotal")}</dt><dd>{money(order.subtotal - order.discount_total, cur)}</dd></div>
-          {Number(order.discount_total) > 0 && <div className="flex justify-between text-xs"><dt className="text-(--ink-muted)">{tr("Incluye descuento")}</dt><dd>−{money(order.discount_total, cur)}</dd></div>}
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("IVA")}</dt><dd>{money(order.tax_total, cur)}</dd></div>
-          <div className="flex justify-between border-t border-(--border-card) pt-1.5 text-base font-semibold">
-            <dt>{tr("Total")}</dt>
-            <dd>{money(order.total, cur)}{cur !== "MXN" && order.exchange_rate ? <span className="ml-1 text-xs font-normal text-(--ink-muted)">({money(Number(order.total) * Number(order.exchange_rate), "MXN")})</span> : null}</dd>
-          </div>
-          {activePayments.map((x) => (
-            <div key={x.id} className="flex justify-between text-xs">
-              <dt className="text-(--ink-muted)">Anticipo · {tl(PAYMENT_METHOD_LABEL[x.method]) ?? x.method}{x.reference ? ` ${x.reference}` : ""} ({fmtDate(x.received_on)})</dt>
-              <dd>{money(x.amount, x.currency_code)}</dd>
-            </div>
-          ))}
-          <div className="flex justify-between font-semibold text-(--ink)"><dt>{tr("Saldo")}</dt><dd>{order.status === "cancelado" ? "—" : money(balance, cur)}</dd></div>
-        </dl>
       </section>
+        </div>
+      </div>
 
       {allocFor && <AllocateDialog line={allocFor} already={activeUnits} pending={pending} onClose={() => setAllocFor(null)} onSave={(ids) => run(() => allocateUnits(allocFor.id, ids), `${ids.length} placas asignadas`, () => setAllocFor(null))} />}
       {editLine && <LineDialog line={editLine} cur={cur} discountMax={discountMax} canApprove={canApprove} pending={pending} onClose={() => setEditLine(null)} onSave={(v) => run(() => updateOrderLine(editLine.id, v), tr("Línea actualizada"), () => setEditLine(null))} />}
@@ -766,13 +821,19 @@ export function OrderView({
   );
 }
 
-function Info({ label, edit, children }: { label: string; edit?: React.ReactNode | false; children?: React.ReactNode }) {
+/** Un dato del documento: etiqueta gris, valor y líneas de detalle (DocSub). */
+function DocField({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", className)}>
       <dt className="text-xs text-(--ink-muted)">{label}</dt>
-      <dd className="mt-0.5 font-medium text-(--ink)">{edit || children}</dd>
+      <dd className="mt-1 text-base font-medium text-(--ink)">{children}</dd>
     </div>
   );
+}
+
+function DocSub({ children }: { children: React.ReactNode }) {
+  if (children === null || children === undefined || children === "") return null;
+  return <span className="mt-0.5 block whitespace-pre-line text-table font-normal text-(--ink-muted)">{children}</span>;
 }
 
 /** Pestaña Líneas: renglón 10, 20… y debajo las placas de cada línea (serie, código, bundle, ubicación…). */

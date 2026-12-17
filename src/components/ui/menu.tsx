@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
+import { buttonClasses } from "./button";
+import { Icon } from "@/components/layout/icons";
 import { SPRING, prefersReducedMotion, usePresence } from "@/lib/motion";
 
 export type Anchor = { x: number; y: number; w: number; h: number };
@@ -223,6 +225,27 @@ export function Popover({
         {children(close)}
       </Floating>
     </>
+  );
+}
+
+/**
+ * Botón «⋯» con las acciones secundarias de un documento (cerrar, cancelar, ver el deal…). La acción principal va
+ * aparte, como botón negro; aquí solo lo que se usa de vez en cuando.
+ */
+export function MoreMenu({ label, children, align = "right" }: { label: string; children: (close: () => void) => React.ReactNode; align?: "left" | "right" }) {
+  return (
+    <Popover
+      label={label}
+      align={align}
+      className="min-w-56"
+      trigger={(open) => (
+        <span aria-hidden className={cn(buttonClasses({ variant: "secondary", size: "icon" }), open && "bg-(--surface-subtle)")}>
+          <Icon name="dots" className="size-5" />
+        </span>
+      )}
+    >
+      {children}
+    </Popover>
   );
 }
 

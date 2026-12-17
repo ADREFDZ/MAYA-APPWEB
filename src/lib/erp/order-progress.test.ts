@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_PROGRESS, nextStep, orderStep } from "./order-progress";
+import { NO_PROGRESS, nextStep, orderStep, progressFrom } from "./order-progress";
 
 const p = (x: Partial<typeof NO_PROGRESS> = {}) => ({ ...NO_PROGRESS, ...x });
 
@@ -22,5 +22,14 @@ describe("avance del pedido", () => {
     expect(nextStep("confirmado", p({ selection_signed: true, invoiced: true, ready_to_ship: true, open_deliveries: 1 }), 50)).toBe("Cobrar saldo antes de cargar");
     expect(nextStep("confirmado", p({ invoiced: true, delivered_count: 1 }), 0)).toBe("Cerrar pedido");
     expect(nextStep("cerrado", p(), 0)).toBeNull();
+  });
+  it("con la selección firmada primero se surte y luego se factura", () => {
+    expect(nextStep("confirmado", p({ selection_signed: true }), 100)).toBe("Preparar hoja de surtido");
+    expect(nextStep("confirmado", p({ selection_signed: true, open_deliveries: 1 }), 100)).toBe("Surtir la remisión");
+    expect(nextStep("confirmado", p({ selection_signed: true, open_deliveries: 1, ready_to_ship: true }), 100)).toBe("Facturar la entrega");
+  });
+  it("calcula el avance igual que la vista", () => {
+    const r = progressFrom([{ status: "reemplazada" }, { status: "firmada" }], [{ status: "entregada" }, { status: "surtida" }, { status: "cancelada" }], true);
+    expect(r).toEqual({ selection_signed: true, selection_sent: false, invoiced: true, delivered_count: 1, open_deliveries: 1, ready_to_ship: true });
   });
 });

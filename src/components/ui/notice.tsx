@@ -116,20 +116,20 @@ export function Notice({
 }
 
 /** Varios avisos: ordenados por gravedad; con más de dos, se muestran los dos más graves y el resto al tocar. */
-export function NoticeStack({ children, className }: { children: React.ReactNode; className?: string }) {
+export function NoticeStack({ children, className, max = 2 }: { children: React.ReactNode; className?: string; /** Cuántos se ven antes de «Ver N avisos más» (en documentos, 1). */ max?: number }) {
   const tr = useTr(UI);
   const [open, setOpen] = useState(false);
   const items = Children.toArray(children)
     .filter((c) => isValidElement(c))
     .sort((a, b) => rankOf(a) - rankOf(b));
   if (!items.length) return null;
-  const shown = open || items.length <= 2 ? items : items.slice(0, 2);
+  const shown = open || items.length <= max ? items : items.slice(0, max);
   return (
     <div className={cn("space-y-2", className)}>
       {shown}
-      {items.length > 2 && (
+      {items.length > max && (
         <button type="button" onClick={() => setOpen((o) => !o)} className="px-1 text-xs font-medium text-(--ink-muted) hover:text-(--ink)">
-          {open ? tr("Ver menos avisos") : tr("Ver {items} {mas}", { items: items.length - 2, mas: items.length - 2 === 1 ? tr("aviso más") : tr("avisos más") })}
+          {open ? tr("Ver menos avisos") : tr("Ver {items} {mas}", { items: items.length - max, mas: items.length - max === 1 ? tr("aviso más") : tr("avisos más") })}
         </button>
       )}
     </div>

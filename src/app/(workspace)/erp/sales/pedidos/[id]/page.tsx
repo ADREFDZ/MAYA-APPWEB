@@ -7,7 +7,6 @@ import type { Statement } from "../../invoices-shared";
 import { SELECTION_FIELDS, type SelectionSheet } from "../../selection-shared";
 import { NOTICE_FIELDS, type ReadyNotice } from "../../notice-shared";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
