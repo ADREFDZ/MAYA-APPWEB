@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/components/ui";
 import { activeHref, erpMenu, flatMenu, type NavSection } from "@/config/nav-model";
-import { ERP_PROGRESS, areaOf } from "@/config/erp-menu";
+import { areaOf } from "@/config/erp-menu";
 import type { NavItem, SpaceKey } from "@/config/navigation";
 import { pick, t, type Locale } from "@/lib/i18n";
 import { Icon } from "./icons";
@@ -87,24 +87,14 @@ function ErpNav({ access, locale, onNavigate }: { access: Access; locale: Locale
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   return (
-    <div className="flex min-h-full flex-col">
-      <div className="space-y-1">
-        <Link href="/erp" onClick={onNavigate} aria-current={pathname === "/erp" ? "page" : undefined} className={rowCls(pathname === "/erp")}>
-          <Icon name="erp" className="size-[18px] shrink-0" />
-          <span className="flex-1">{t(locale, "erpHome")}</span>
-        </Link>
-        {sections.map((s) => (
-          <AreaBlock key={s.key} area={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} onNavigate={onNavigate} />
-        ))}
-      </div>
-      <div className="mt-auto px-3 pt-6 text-xs leading-relaxed text-(--ink-muted)">
-        <p>{t(locale, "erpSoon")}</p>
-        {access.has(ERP_PROGRESS.permission) && (
-          <Link href={ERP_PROGRESS.href} onClick={onNavigate} className="mt-1 inline-block font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">
-            {t(locale, "viewProgress")}
-          </Link>
-        )}
-      </div>
+    <div className="space-y-1">
+      <Link href="/erp" onClick={onNavigate} aria-current={pathname === "/erp" ? "page" : undefined} className={rowCls(pathname === "/erp")}>
+        <Icon name="erp" className="size-[18px] shrink-0" />
+        <span className="flex-1">{t(locale, "erpHome")}</span>
+      </Link>
+      {sections.map((s) => (
+        <AreaBlock key={s.key} area={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} onNavigate={onNavigate} />
+      ))}
     </div>
   );
 }

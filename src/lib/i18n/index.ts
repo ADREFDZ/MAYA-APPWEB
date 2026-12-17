@@ -90,7 +90,6 @@ export const COMMON = defineDict({
   erpHome: { es: "Inicio del ERP", en: "ERP Home" },
   viewProgress: { es: "Ver avance", en: "View progress" },
   crmShortcut: { es: "Se abre en el CRM", en: "Opens in the CRM" },
-  erpSoon: { es: "Próximamente: facturación, cobranza y bancos.", en: "Coming soon: invoicing, collections and banking." },
   erpSetup: { es: "Configuración del ERP", en: "ERP setup" },
   noAccess: { es: "Tu rol aún no tiene accesos en este menú.", en: "Your role has no shortcuts in this menu yet." },
   search: { es: "Buscar", en: "Search" },

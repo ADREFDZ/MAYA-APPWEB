@@ -95,7 +95,6 @@ export const ERP_CONFIG: ErpArea = {
 
 export const ERP_CONFIG_HOME = "/erp/setup";
 export const ERP_CONFIG_PERMISSION = [...CONFIG, "admin.users.read", "erp.catalog.manage", "erp.inventory.manage"];
-export const ERP_PROGRESS = { href: "/erp/setup/avance", permission: CONFIG };
 
 const pathOf = (href: string) => href.split("?")[0];
 const under = (pathname: string, href: string) => pathname === pathOf(href) || pathname.startsWith(`${pathOf(href)}/`);
