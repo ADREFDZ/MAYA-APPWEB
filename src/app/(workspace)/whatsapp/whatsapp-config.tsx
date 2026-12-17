@@ -1,12 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageHeader, cn } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { MessageEditor, type EditableMessage } from "@/app/(workspace)/admin/bot-mensajes/message-editor";
 import { SettingsForm } from "@/app/(workspace)/admin/bot-mensajes/settings-form";
 import { RoutingTable, type RoutingRow } from "@/app/(workspace)/admin/ruteo/routing-table";
-import { AddResponsable } from "@/app/(workspace)/admin/whatsapp/add-responsable";
 import { AssistantTab } from "@/app/(workspace)/admin/whatsapp/asistente/assistant-tab";
 import { ConnectionView, type ChannelRow } from "@/app/(workspace)/admin/whatsapp/conexion/connection-view";
 import { FlowEditor, type FlowContact, type FlowOption } from "@/app/(workspace)/admin/whatsapp/flow-editor";
@@ -82,26 +80,23 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
       {tab === "flujo" && <FlowTab contacts={contacts.filter((c) => c.is_active).map((c) => ({ id: c.id, area: areaOf(c), contact_name: c.contact_name, has_whatsapp: !!c.whatsapp_e164 }))} />}
 
       {tab === "responsables" && (
-        <div className="space-y-6">
-          <RoutingTable
-            rows={contacts.map<RoutingRow>((c) => ({
-              id: c.id,
-              area: areaOf(c),
-              detail:
-                c.kind === "region"
-                  ? (c.region?.region_states ?? []).filter((s) => s.kind === "estado").map((s) => s.state_name).join(", ")
-                  : c.kind === "compras"
-                    ? "Proveedores"
-                    : "Responsable adicional",
-              contact_name: c.contact_name,
-              whatsapp_e164: c.whatsapp_e164,
-              profile_id: c.profile_id,
-              is_active: c.is_active,
-              deletable: c.kind === "persona",
-            }))}
-          />
-          <AddResponsable />
-        </div>
+        <RoutingTable
+          rows={contacts.map<RoutingRow>((c) => ({
+            id: c.id,
+            area: areaOf(c),
+            detail:
+              c.kind === "region"
+                ? (c.region?.region_states ?? []).filter((s) => s.kind === "estado").map((s) => s.state_name).join(", ")
+                : c.kind === "compras"
+                  ? tr("Proveedores")
+                  : tr("Responsable adicional"),
+            contact_name: c.contact_name,
+            whatsapp_e164: c.whatsapp_e164,
+            profile_id: c.profile_id,
+            is_active: c.is_active,
+            deletable: c.kind === "persona",
+          }))}
+        />
       )}
 
       {tab === "mensajes" && <MessagesTab />}
@@ -166,11 +161,7 @@ async function MessagesTab() {
   );
 }
 
-const STATUS_FILTERS = [
-  { key: "nuevo", label: "Nuevas" },
-  { key: "asignado", label: "Asignadas" },
-  { key: "descartado", label: "Descartadas" },
-] as const;
+const STATUSES = ["nuevo", "asignado", "descartado"] as const;
 
 type RawRequest = {
   id: string;
@@ -190,19 +181,15 @@ type RawRequest = {
 
 async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { id: string; label: string }[] }) {
   const tr = await getTr(WHATSAPP);
-  const status = STATUS_FILTERS.some((f) => f.key === estado) ? (estado as RequestRow["status"]) : "nuevo";
+  const status = estado === "todas" || STATUSES.includes(estado as RequestRow["status"]) ? (estado as RequestRow["status"] | "todas") : "nuevo";
   const supabase = await createClient();
-  const [{ data }, { count: nuevos }] = await Promise.all([
-    supabase
-      .from("whatsapp_requests")
-      .select(
-        "id, created_at, kind, status, phone_e164, display_name, profile, location_text, summary, details, suggested_contact_id, region:sales_regions (name), assigned:routing_contacts!whatsapp_requests_assigned_contact_id_fkey (contact_name, label, kind)",
-      )
-      .eq("status", status)
-      .order("created_at", { ascending: false })
-      .limit(200),
-    supabase.from("whatsapp_requests").select("id", { count: "exact", head: true }).eq("status", "nuevo"),
-  ]);
+  const { data } = await supabase
+    .from("whatsapp_requests")
+    .select(
+      "id, created_at, kind, status, phone_e164, display_name, profile, location_text, summary, details, suggested_contact_id, region:sales_regions (name), assigned:routing_contacts!whatsapp_requests_assigned_contact_id_fkey (contact_name, label, kind)",
+    )
+    .order("created_at", { ascending: false })
+    .limit(500);
 
   // ¿El número ya es lead? (detector de duplicados): se marca en la solicitud para no crear otro.
   const raw = (data ?? []) as unknown as RawRequest[];
@@ -237,29 +224,7 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
       : null,
   }));
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex gap-2" aria-label={tr("Filtrar solicitudes")}>
-          {STATUS_FILTERS.map((f) => (
-            <Link
-              key={f.key}
-              href={`/whatsapp/solicitudes?estado=${f.key}`}
-              className={cn(
-                "inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium",
-                status === f.key ? "bg-surface-inverse text-ink-on-inverse" : "bg-surface text-ink-muted border border-card-border hover:text-ink",
-              )}
-            >
-              {f.label}
-              {f.key === "nuevo" && (nuevos ?? 0) > 0 ? ` · ${nuevos}` : ""}
-            </Link>
-          ))}
-        </nav>
-        <p className="text-xs text-ink-muted">{tr("Al asignar a un vendedor se crea el lead con todos los datos y se le avisa. Las áreas (como Compras) reciben un aviso.")}</p>
-      </div>
-      <RequestsInbox rows={rows} contacts={contacts} />
-    </div>
-  );
+  return <RequestsInbox rows={rows} contacts={contacts} initialStatus={status} />;
 }
 
 const CHANNEL_FIELDS =

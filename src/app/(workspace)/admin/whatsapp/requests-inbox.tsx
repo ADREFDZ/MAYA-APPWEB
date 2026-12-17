@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Alert, Badge, Button, Select, Table, TD, TH, THead, TR } from "@/components/ui";
+import { useActionState, useMemo, useState } from "react";
+import { Alert, Badge, Button, DataTable, EmptyState, FilterSelect, PagerFooter, SearchInput, Select, ViewTabs, useListView, usePager, type DataColumn, type FacetOption, type ListView } from "@/components/ui";
 import { assignRequest, setRequestStatus, type FlowFormState } from "./actions";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
@@ -48,78 +48,127 @@ function fmtPhone(e164: string) {
   return m ? `+52 ${m[1]} ${m[2]} ${m[3]}` : e164;
 }
 
-export function RequestsInbox({ rows, contacts }: { rows: RequestRow[]; contacts: ContactOption[] }) {
+type View = RequestRow["status"] | "todas";
+
+/**
+ * Solicitudes del bot con el molde «Lista» (ADR-113): pestañas Nuevas, Asignadas, Descartadas y Todas (?estado=
+ * abre una directo); buscador y filtros de perfil y tipo; cada solicitud con sus datos, la sugerencia y el
+ * formulario para asignarla o descartarla. Al asignar a un vendedor se crea el lead y se le avisa.
+ */
+export function RequestsInbox({ rows, contacts, initialStatus = "nuevo" }: { rows: RequestRow[]; contacts: ContactOption[]; initialStatus?: RequestRow["status"] | "todas" }) {
   const tr = useTr(WHATSAPP);
+  const tl = useTrLoose(WHATSAPP);
+  const [q, setQ] = useState("");
+  const [profile, setProfile] = useState("");
+  const [kind, setKind] = useState("");
+  const views: ListView<View, RequestRow>[] = [
+    { value: "nuevo", label: tr("Nuevas"), test: (r) => r.status === "nuevo" },
+    { value: "asignado", label: tr("Asignadas"), params: { estado: "asignado" }, test: (r) => r.status === "asignado" },
+    { value: "descartado", label: tr("Descartadas"), params: { estado: "descartado" }, test: (r) => r.status === "descartado" },
+    { value: "todas", label: tr("Todas"), params: { estado: "todas" } },
+  ];
+  const { view, setView, counts, inView } = useListView(views, initialStatus, rows);
+  const visible = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const d = t.replace(/\D/g, "");
+    return rows.filter((r) => {
+      if (!inView(r)) return false;
+      if (profile && (r.profile || "—") !== profile) return false;
+      if (kind && r.kind !== kind) return false;
+      if (!t) return true;
+      return [r.display_name, r.location, r.summary, ...Object.values(r.data)].some((v) => v?.toLowerCase().includes(t)) || (d.length >= 3 && r.phone_e164.includes(d));
+    });
+  }, [rows, inView, q, profile, kind]);
+  const { top, shown, footer } = usePager(visible, `${view}|${q}|${profile}|${kind}`);
+  const facet = (get: (r: RequestRow) => string, label: (v: string) => string = (v) => v): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (inView(r)) m.set(get(r), (m.get(get(r)) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es")).map(([v, n]) => ({ value: v, label: label(v), count: n }));
+  };
+  const anyFilter = !!(q.trim() || profile || kind);
+  const clearAll = () => { setQ(""); setProfile(""); setKind(""); };
+
+  const columns: DataColumn<RequestRow>[] = [
+    {
+      key: "persona",
+      header: tr("Persona"),
+      card: "title",
+      className: "min-w-60",
+      cell: (r) => (
+        <span className="block min-w-0">
+          <span className="block font-medium text-(--ink)">{r.display_name || tr("Sin nombre")}</span>
+          <a href={`https://wa.me/${r.phone_e164.replace("+", "")}`} target="_blank" rel="noreferrer" className="relative z-10 text-xs text-(--ink-muted) tabular-nums underline-offset-2 hover:underline">
+            {fmtPhone(r.phone_e164)}
+          </a>
+          {r.existing_lead && (
+            <a href={`/crm/leads?lead=${r.existing_lead.id}`} target="_blank" rel="noreferrer" className="relative z-10 mt-1 block text-xs text-warning underline-offset-2 hover:underline">
+              {r.existing_lead.owner ? tr("Ya es lead: {name} · lo lleva {owner}", { name: r.existing_lead.name, owner: r.existing_lead.owner }) : tr("Ya es lead: {name}", { name: r.existing_lead.name })}
+            </a>
+          )}
+          {(r.summary || Object.keys(r.data).length > 0) && <RequestData row={r} />}
+        </span>
+      ),
+    },
+    {
+      key: "perfil",
+      header: tr("Perfil"),
+      card: "sub",
+      className: "min-w-40",
+      cell: (r) => (
+        <span className="block min-w-0">
+          <span className="block">{[r.profile || "—", tl(KIND_LABEL[r.kind])].join(" · ")}</span>
+          <span className="block max-w-56 truncate text-xs text-(--ink-muted)" title={r.location}>{r.location || "—"}</span>
+        </span>
+      ),
+    },
+    { key: "fecha", header: tr("Fecha"), card: "meta", className: "whitespace-nowrap text-xs text-(--ink-muted) tabular-nums", cell: (r) => fmtDate(r.created_at) },
+    { key: "estado", header: tr("Estado"), card: "status", cell: (r) => <Badge tone={STATUS_TONE[r.status]}>{tl(STATUS_LABEL[r.status])}</Badge> },
+    {
+      key: "asignacion",
+      header: tr("Asignación"),
+      card: "foot",
+      className: "min-w-72",
+      cell: (r) =>
+        r.status === "nuevo" ? (
+          <AssignForm row={r} contacts={contacts} />
+        ) : (
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-table">{r.status === "asignado" ? (r.assigned_label ?? "—") : "—"}</span>
+            <form action={setRequestStatus.bind(null, r.id, "nuevo")}>
+              <Button type="submit" size="sm" variant="ghost">{tr("Reabrir")}</Button>
+            </form>
+          </span>
+        ),
+    },
+  ];
+
   return (
-    <Table>
-      <THead>
-        <tr>
-          <TH>{tr("Fecha")}</TH>
-          <TH>{tr("Persona")}</TH>
-          <TH>{tr("Perfil")}</TH>
-          <TH>{tr("Ubicación")}</TH>
-          <TH>{tr("Estado")}</TH>
-          <TH className="min-w-[280px]">{tr("Asignación")}</TH>
-        </tr>
-      </THead>
-      <tbody>
-        {rows.map((r) => (
-          <TR key={r.id}>
-            <TD className="whitespace-nowrap text-xs text-ink-muted tabular">{fmtDate(r.created_at)}</TD>
-            <TD>
-              <div className="font-medium">{r.display_name || "Sin nombre"}</div>
-              <a
-                href={`https://wa.me/${r.phone_e164.replace("+", "")}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs text-ink-muted underline-offset-2 hover:underline tabular"
-              >
-                {fmtPhone(r.phone_e164)}
-              </a>
-              {r.existing_lead && (
-                <a href={`/crm/leads?lead=${r.existing_lead.id}`} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-(--maya-status-warning) underline-offset-2 hover:underline">
-                  {r.existing_lead.owner
-                    ? tr("Ya es lead: {name} · lo lleva {owner}", { name: r.existing_lead.name, owner: r.existing_lead.owner })
-                    : tr("Ya es lead: {name}", { name: r.existing_lead.name })}
-                </a>
-              )}
-              {(r.summary || Object.keys(r.data).length > 0) && <RequestData row={r} />}
-            </TD>
-            <TD>
-              <div>{r.profile || "—"}</div>
-              <div className="text-xs text-ink-muted">{KIND_LABEL[r.kind]}</div>
-            </TD>
-            <TD className="max-w-[180px] truncate" title={r.location}>
-              {r.location || "—"}
-            </TD>
-            <TD>
-              <Badge tone={STATUS_TONE[r.status]}>{tr(STATUS_LABEL[r.status])}</Badge>
-            </TD>
-            <TD>
-              {r.status === "nuevo" ? (
-                <AssignForm row={r} contacts={contacts} />
-              ) : (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm">{r.status === "asignado" ? r.assigned_label ?? "—" : "—"}</span>
-                  <form action={setRequestStatus.bind(null, r.id, "nuevo")}>
-                    <Button type="submit" size="sm" variant="ghost">
-                      {tr("Reabrir")}
-                    </Button>
-                  </form>
-                </div>
-              )}
-            </TD>
-          </TR>
-        ))}
-        {rows.length === 0 && (
-          <tr>
-            <td colSpan={6} className="px-5 py-10 text-center text-sm text-ink-muted">
-              {tr("No hay solicitudes en esta vista.")}
-            </td>
-          </tr>
-        )}
-      </tbody>
-    </Table>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Filtrar solicitudes")} />
+      {rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-80">
+            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Nombre, teléfono o necesidad…")} aria-label={tr("Buscar solicitudes")} />
+          </div>
+          <FilterSelect label={tr("Perfil")} value={profile} options={facet((r) => r.profile || "—")} onChange={setProfile} />
+          <FilterSelect label={tr("Tipo")} value={kind} options={facet((r) => r.kind, (v) => tl(KIND_LABEL[v as RequestRow["kind"]]))} onChange={setKind} />
+          {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
+        </div>
+      )}
+      <DataTable
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        empty={
+          rows.length ? (
+            <EmptyState variant="search" compact title={anyFilter ? tr("Ninguna solicitud coincide con la búsqueda.") : tr("No hay solicitudes en esta vista.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay solicitudes.")} description={tr("Cuando el bot registre a alguien aparecerá aquí. Al asignar a un vendedor se crea el lead con todos los datos y se le avisa.")} />
+          )
+        }
+        footer={<PagerFooter {...footer} />}
+      />
+    </div>
   );
 }
 
@@ -127,7 +176,7 @@ function RequestData({ row }: { row: RequestRow }) {
   const tr = useTr(WHATSAPP);
   const tl = useTrLoose(WHATSAPP);
   return (
-    <details className="mt-1.5 w-[250px] text-xs">
+    <details className="relative z-10 mt-1.5 w-[250px] max-w-full text-xs">
       <summary className="cursor-pointer text-ink-muted hover:text-ink">{tr("Ver datos")}</summary>
       <dl className="mt-2 space-y-1">
         {Object.entries(row.data)

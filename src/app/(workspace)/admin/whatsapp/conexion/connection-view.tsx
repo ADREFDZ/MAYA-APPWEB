@@ -142,7 +142,7 @@ export function ConnectionView({
       window.clearInterval(poll);
       window.clearTimeout(timeout);
     };
-  }, [configured, appId, graphVersion]);
+  }, [configured, appId, graphVersion, tr]);
 
   // Evento de sesión del registro: trae la WABA y el número elegidos
   useEffect(() => {
@@ -171,7 +171,7 @@ export function ConnectionView({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [toast]);
+  }, [toast, tr]);
 
   const finish = useCallback(
     async (code: string) => {
@@ -195,7 +195,7 @@ export function ConnectionView({
         detail: res.data.coexistence ? tr("Sigue funcionando en tu celular. Se pidieron contactos e historial.") : undefined,
       });
     },
-    [toast],
+    [toast, tr],
   );
 
   const connect = () => {

@@ -5,7 +5,6 @@ import { getCurrentUser } from "@/lib/session";
 import { UserForm } from "./user-form";
 import { MfaAdmin } from "./mfa-admin";
 import { getTr } from "@/lib/i18n/server";
-import { ADMIN } from "@/lib/i18n/phrases/admin";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

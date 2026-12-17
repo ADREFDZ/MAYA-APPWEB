@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { Alert } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { roleRank } from "@/lib/roles";
 import { UsersView, type UserRow } from "./users-view";
 import { getTr } from "@/lib/i18n/server";
 import { ADMIN } from "@/lib/i18n/phrases/admin";
+import { Notice } from "@/components/ui";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -18,6 +18,7 @@ export default async function UsuariosPage() {
   const user = await getCurrentUser();
   if (!user.permissions.has("admin.users.read")) redirect("/");
 
+  const tr = await getTr(ADMIN);
   const supabase = await createClient();
   const [users, logins, roles, teams, members, mfa] = await Promise.all([
     supabase.from("profiles").select("id, email, full_name, job_title, is_active, user_roles(roles(code, name))").order("full_name"),
@@ -48,8 +49,8 @@ export default async function UsuariosPage() {
   }));
 
   return (
-    <div className="space-y-6">
-      {users.error && <Alert tone="danger">No se pudieron cargar los usuarios: {users.error.message}</Alert>}
+    <div className="space-y-4">
+      {users.error && <Notice tone="danger" title={tr("No se pudieron cargar los usuarios.")}>{tr("Recarga la página; si sigue igual, avisa a Sistemas.")}</Notice>}
       <UsersView
         rows={rows}
         roles={((roles.data ?? []) as { code: string; name: string }[]).sort((a, b) => roleRank(a.code) - roleRank(b.code))}

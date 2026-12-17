@@ -4,7 +4,6 @@ import { getCurrentUser } from "@/lib/session";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { TeamsView, type Person, type Team } from "./teams-view";
 import { getTr } from "@/lib/i18n/server";
-import { ADMIN } from "@/lib/i18n/phrases/admin";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
