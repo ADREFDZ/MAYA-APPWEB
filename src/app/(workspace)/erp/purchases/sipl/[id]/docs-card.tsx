@@ -244,7 +244,7 @@ export function SiplDocsCard(props: Props) {
 
   return (
     <section
-      className={cn("rounded-2xl border border-(--border-card) bg-(--surface-card) p-4 transition-colors", drag && "border-(--ink) bg-(--surface-subtle)")}
+      className={cn("rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 shadow-(--shadow-card) transition-colors", drag && "border-(--ink) bg-(--surface-subtle)")}
       onDragOver={(e) => { if (!canUpload) return; e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => { if (!canUpload) return; e.preventDefault(); setDrag(false); onFiles(e.dataTransfer.files, null); }}
@@ -252,7 +252,7 @@ export function SiplDocsCard(props: Props) {
       <input ref={input} type="file" multiple className="sr-only" accept={Object.keys(DOC_MIME_BY_EXT).map((x) => `.${x}`).join(",")} onChange={(e) => onFiles(e.target.files, target.current === "__picker" ? null : target.current)} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-(--ink)">{tr("Documentos del embarque")}</h2>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Documentos del embarque")}</h2>
           <p className="text-xs text-(--ink-muted)">
             {maritime ? tr("Lo que pide Configuración → Compras para un embarque marítimo. Los archivos son privados.") : tr("Los obligatorios aplican a embarques marítimos. Los archivos son privados.")}
           </p>
@@ -541,9 +541,9 @@ export function ShipmentTimeline({ sipl, events, docs, types, people, userId }: 
   ].filter(Boolean);
 
   return (
-    <section className="rounded-2xl border border-(--border-card) bg-(--surface-card) p-4">
+    <section className="rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 shadow-(--shadow-card)">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-(--ink)">{tr("Seguimiento del embarque")}</h2>
+        <h2 className="text-base font-medium text-(--ink)">{tr("Seguimiento del embarque")}</h2>
         <p className="text-xs text-(--ink-muted)">{stats.join(" · ")}</p>
       </div>
       <ol className="relative mt-4 grid grid-cols-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">

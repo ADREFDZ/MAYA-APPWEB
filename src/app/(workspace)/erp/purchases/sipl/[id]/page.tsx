@@ -55,7 +55,6 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
   const recon = showCosts && siplRow.status !== "cancelada" ? ((await supabase.rpc("erp_sipl_reconcile", { p_sipl: id })).data as Recon | null) : null;
   const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   return (
-    <div className="space-y-5">
     <SiplView
       sipl={{ ...siplRow, subtotal: Number(costs?.sipls[siplRow.id]?.subtotal ?? 0), total: Number(costs?.sipls[siplRow.id]?.total ?? 0) }}
       lines={list}
@@ -70,44 +69,47 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
       showCosts={showCosts}
       landed={landed}
       canBills={canManageBills(p)}
+      rest={
+        <>
+          <ShipmentTimeline
+            sipl={siplRow}
+            events={(events.data ?? []) as DateEvent[]}
+            docs={(docs.data ?? []) as SiplDoc[]}
+            types={(docTypes.data ?? []) as DocType[]}
+            people={peopleMap}
+            userId={user.id}
+          />
+          <SiplDocsCard
+            sipl={siplRow}
+            types={(docTypes.data ?? []) as DocType[]}
+            docs={(docs.data ?? []) as SiplDoc[]}
+            events={(events.data ?? []) as DateEvent[]}
+            people={peopleMap}
+            userId={user.id}
+            canManage={canPurchase || p.has("erp.landed_cost.manage")}
+            canApply={canPurchase}
+            canWarehouse={canWarehouse}
+            showCosts={showCosts}
+            aiEnabled={docCfg.data?.ai_enabled !== false}
+            packLines={list.filter((l) => l.product_id).map((l) => ({
+              id: l.id, description: l.description ?? l.products?.name ?? "—", sku: l.products?.sku ?? null,
+              unit_code: l.unit_code ?? l.products?.unit_code ?? null, billed_qty: Number(l.billed_qty),
+              existing: ((slabs.data ?? []) as unknown as SiplSlab[]).filter((u) => u.supplier_invoice_line_id === l.id).length,
+            }))}
+          />
+          {recon && (
+            <ReconCard
+              siplId={id}
+              data={recon}
+              people={peopleMap}
+              userId={user.id}
+              canManage={canPurchase || p.has("finance.payables.manage") || p.has("erp.landed_cost.manage")}
+            />
+          )}
+          {payments && siplRow.status !== "cancelada" && <DocPaymentsCard docType="sipl" docId={id} data={payments} canManage={canManagePayments(p)} />}
+        </>
+      }
     />
-    <ShipmentTimeline
-      sipl={siplRow}
-      events={(events.data ?? []) as DateEvent[]}
-      docs={(docs.data ?? []) as SiplDoc[]}
-      types={(docTypes.data ?? []) as DocType[]}
-      people={peopleMap}
-      userId={user.id}
-    />
-    <SiplDocsCard
-      sipl={siplRow}
-      types={(docTypes.data ?? []) as DocType[]}
-      docs={(docs.data ?? []) as SiplDoc[]}
-      events={(events.data ?? []) as DateEvent[]}
-      people={peopleMap}
-      userId={user.id}
-      canManage={canPurchase || p.has("erp.landed_cost.manage")}
-      canApply={canPurchase}
-      canWarehouse={canWarehouse}
-      showCosts={showCosts}
-      aiEnabled={docCfg.data?.ai_enabled !== false}
-      packLines={list.filter((l) => l.product_id).map((l) => ({
-        id: l.id, description: l.description ?? l.products?.name ?? "—", sku: l.products?.sku ?? null,
-        unit_code: l.unit_code ?? l.products?.unit_code ?? null, billed_qty: Number(l.billed_qty),
-        existing: ((slabs.data ?? []) as unknown as SiplSlab[]).filter((u) => u.supplier_invoice_line_id === l.id).length,
-      }))}
-    />
-    {recon && (
-      <ReconCard
-        siplId={id}
-        data={recon}
-        people={peopleMap}
-        userId={user.id}
-        canManage={canPurchase || p.has("finance.payables.manage") || p.has("erp.landed_cost.manage")}
-      />
-    )}
-    {payments && siplRow.status !== "cancelada" && <DocPaymentsCard docType="sipl" docId={id} data={payments} canManage={canManagePayments(p)} />}
-    </div>
   );
 }
 

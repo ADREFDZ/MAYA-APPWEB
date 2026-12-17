@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, buttonClasses, DataTable, Dialog, DocColumn, DocColumns, DocField, DocSub, Field, HoldButton, Input, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, Select, SlabStrip, Textarea, Totals, cn, useToast, type DataColumn } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { useRealtime } from "@/lib/realtime";
 import { ownChangeAt } from "./own-change";
-import { BackLink } from "@/components/layout/back-link";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { money } from "../../../sales/shared";
 import { addSlabs, cancelSipl, removeSlab, updateSipl } from "../../actions";
@@ -18,17 +18,19 @@ import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
-import { dateFormat } from "@/lib/i18n/format";
 
 type Wh = { id: string; code: string; name: string };
 type Check = { result: "bien" | "danada" | "falta"; notes: string | null };
-const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+/** Tarjeta del documento (mismo molde que el pedido). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
 
 /**
  * SIPL como en SPS: 1 captura del packing list (placas en tránsito con serie SIPL-n y código MSI) → 2 etiquetas →
  * 3 recibir inventario (Almacén) → 4 pagos (parte 2). Compras actualiza el estado del viaje mientras llega.
  */
-export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, canPurchase, canPackingList, canReceive, showCosts, landed = null, canBills = false }: {
+export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, canPurchase, canPackingList, canReceive, showCosts, landed = null, canBills = false, rest }: {
+  /** Tarjetas que agrega la página (seguimiento, documentos, conciliación, pagos), en la columna principal. */
+  rest?: React.ReactNode;
   sipl: SiplRow; lines: SiplLine[]; slabs: SiplSlab[]; warehouses?: Wh[]; checks?: Record<string, Check>; people: Record<string, string>; userId: string;
   canPurchase: boolean; canPackingList: boolean; canReceive: boolean; showCosts: boolean; landed?: LandedData | null; canBills?: boolean;
 }) {
@@ -51,7 +53,6 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
   const inTransit = slabs.filter((u) => u.logistics_status === "en_transito");
   const reviewed = inTransit.filter((u) => checks[u.id]).length;
   const missing = slabs.filter((u) => u.logistics_status === "en_transito" && checks[u.id]?.result === "falta");
-  const step = s.status === "recibida" ? 3 : slabs.length ? 2 : 1;
 
   useRealtime<Record<string, unknown>>(
     ["erp:purchasing:all"],
@@ -90,213 +91,236 @@ export function SiplView({ sipl: s, lines, slabs, checks = {}, people, userId, c
     });
   };
 
+  const steps = [tr("Packing list"), tr("Etiquetas"), tr("Recepción"), tr("Recibida")];
+  const stepNow = s.status === "recibida" ? 4 : !slabs.length ? 0 : reviewed > 0 ? 2 : 1;
+  const productLines = lines.filter((l) => l.product_id);
+  const plQtyAll = slabs.reduce((t, u) => t + Number(measureOf(u, "packing_list")?.qty ?? 0), 0);
+  const unitAll = productLines.length === 1 ? productLines[0].unit_code : productLines.every((l) => l.unit_code === "M2") ? "M2" : null;
+  const receivedCount = slabs.filter((u) => u.logistics_status !== "en_transito").length;
+  const firstPending = productLines.find((l) => !(byLine.get(l.id) ?? []).length);
+
+  /** El botón negro: lo que sigue con la SIPL. */
+  const primary = (() => {
+    if (!open) return null;
+    if (firstPending && canPackingList) return <Button onClick={() => setDialog({ kind: "slabs", line: firstPending })}>{tr("Capturar packing list")}</Button>;
+    if (canReceive && inTransit.length > 0) return <ButtonLink href={`/erp/purchases/sipl/${s.id}/recibir`}>{reviewed > 0 ? tr("Seguir recepción") : tr("Recibir contenedor")}</ButtonLink>;
+    return null;
+  })();
+  const hasSlabs = s.status !== "cancelada" && slabs.length > 0;
+
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/purchases/sipl" fallbackLabel="Facturas y packing lists" />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            {tr("SIPL")} <span className="font-mono">{s.folio}</span>
-            {s.warehouses?.code && <span className="text-(--ink-muted)"> @ {s.warehouses.code}</span>}
-          </h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">
-            Creada desde la <Link href={`/erp/purchases/ordenes/${s.po_id}`} className="font-medium text-(--ink) hover:underline">OC {s.purchase_orders?.folio}</Link> por {name(s.created_by)} el {whenFmt.format(new Date(s.created_at))}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={SIPL_STATUS_TONE[s.status]}>{tl(SIPL_STATUS_LABEL[s.status])}</Badge>
-          {s.status !== "cancelada" && slabs.length > 0 && (
-            <a href={`/imprimir/etiquetas?sipl=${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">
-              Etiquetas ({slabs.length})
-            </a>
-          )}
-          {s.status !== "cancelada" && slabs.length > 0 && (
-            <a href={`/imprimir/recepcion/${s.id}`} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 text-sm font-medium text-(--ink) hover:bg-(--surface-subtle)">
-              {tr("Hoja de recepción")}
-            </a>
-          )}
-          {open && canPurchase && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "shipment" })}>{tr("Editar embarque")}</Button>}
-          {open && canPurchase && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "cancel" })}>{tr("Cancelar")}</Button>}
-        </div>
-      </div>
-
-      {s.status !== "cancelada" ? (
-        <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-          {["Packing list", "Etiquetas", "Recibir inventario", "Pagos"].map((label, i) => {
-            const done = i + 1 < step || (i + 1 === 3 && s.status === "recibida");
-            const current = i + 1 === step && s.status !== "recibida";
-            return (
-              <li key={label} className={cn("rounded-xl border px-3 py-2", done || current ? "border-(--ink) text-(--ink)" : "border-(--border-card) text-(--ink-muted)", done && "bg-(--surface-subtle)")}>
-                <span className="font-medium">{i + 1}. {label}</span>
-                <span className="block text-(--ink-muted)">
-                  {i === 0 && `${slabs.length} placa${slabs.length === 1 ? "" : "s"}`}
-                  {i === 1 && (slabs.length ? tr("Listas para imprimir") : tr("Después del packing list"))}
-                  {i === 2 && (s.received_on ? fmtDate(s.received_on) : open ? "Almacén" : "")}
-                  {i === 3 && tr("Con Cuentas por pagar")}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <Alert tone="danger">Cancelada{s.cancel_reason ? `: ${s.cancel_reason}` : "."}</Alert>
-      )}
-      {stale && <Alert tone="info">{tr("Otra persona actualizó esta SIPL; ya ves la versión más reciente.")}</Alert>}
-      {s.status === "recibida" && <Alert tone="info">Recibida por {name(s.received_by)} el {fmtDate(s.received_on)}. Las placas ya están en existencia con su costo.</Alert>}
-      {s.status === "recibida" && missing.length > 0 && (
-        <Alert tone="warning">{missing.length} placa{missing.length === 1 ? "" : "s"} no llegaron ({missing.map((u) => u.serial).join(", ")}): quedan como faltantes para el reclamo al proveedor.</Alert>
-      )}
-
-      <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Info label={tr("Proveedor")} value={supplierName(s.accounts)} />
-        <Info label={tr("Factura del proveedor")} value={[s.invoice_number, s.invoice_date && fmtDate(s.invoice_date)].filter(Boolean).join(" · ") || "—"} />
-        <Info label={tr("Vence")} value={fmtDate(s.due_date)} />
-        <Info label={tr("Condiciones de pago")} value={s.payment_terms_text ?? "—"} />
-        <Info label={tr("Embarque (B/L)")} value={fmtDate(s.bl_date)} />
-        <Info label={tr("ETA")} value={fmtDate(s.eta)} />
-        <Info label={tr("Método · Incoterm")} value={[s.shipment_method && tl(SHIPMENT_METHOD_LABEL[s.shipment_method]), s.shipment_terms].filter(Boolean).join(" · ") || "—"} />
-        <div className="min-w-0">
-          <p className="text-xs text-(--ink-muted)">{tr("Estado del viaje")}</p>
-          {open && canPurchase ? (
-            <Select aria-label={tr("Estado del viaje")} className="mt-0.5 h-9" value={transit} onChange={(e) => changeTransit(e.target.value as TransitStatus)}>
-              {TRANSIT_STATUSES.map((t) => <option key={t} value={t}>{tl(TRANSIT_LABEL[t])}</option>)}
-            </Select>
-          ) : (
-            <p className="mt-0.5 font-medium text-(--ink)">{open ? tl(TRANSIT_LABEL[transit]) : "—"}</p>
-          )}
-        </div>
-        <Info label={tr("Contenedores")} value={s.container_number ?? "—"} />
-        <Info label={tr("BL · buque")} value={[s.bl_number, [s.vessel, s.voyage].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "—"} />
-        <Info label={tr("Ruta")} value={s.port_loading || s.port_discharge ? `${s.port_loading ?? "—"} → ${s.port_discharge ?? "—"}` : "—"} />
-        {(s.pedimento_number || s.customs_cleared_on) && (
-          <Info label={tr("Pedimento")} value={[s.pedimento_number, s.customs_cleared_on && fmtDate(s.customs_cleared_on), s.pedimento_exchange_rate && `TC ${Number(s.pedimento_exchange_rate).toFixed(4)}`].filter(Boolean).join(" · ")} />
-        )}
-        <Info label={tr("Agente de carga")} value={s.freight_forwarder ?? "—"} />
-        <Info label={tr("Moneda")} value={s.currency_code + (s.exchange_rate ? ` · TC ${Number(s.exchange_rate).toFixed(4)}` : "")} />
-        {showCosts && <Info label={tr("Importe de la factura")} value={money(s.total, s.currency_code)} />}
-        {s.notes && <Info label={tr("Notas impresas")} value={s.notes} />}
-      </section>
-
-      {lines.map((l) => {
-        const units = byLine.get(l.id) ?? [];
-        const plQty = units.reduce((t, u) => t + Number(measureOf(u, "packing_list")?.qty ?? 0), 0);
-        const recQty = units.reduce((t, u) => t + Number(measureOf(u, "recibida")?.qty ?? 0), 0);
-        return (
-          <section key={l.id} className="overflow-hidden rounded-2xl border border-(--border-card)">
-            <header className="flex flex-wrap items-center justify-between gap-3 bg-(--surface-subtle) px-4 py-3 text-xs">
-              <div>
-                <p className="font-semibold text-(--ink)">{l.description}</p>
-                <p className="text-(--ink-muted)">{l.products?.sku ? <span className="font-mono">{l.products.sku}</span> : "Cargo extra"}</p>
-              </div>
-              <dl className="flex flex-wrap gap-x-5 gap-y-1 text-right">
-                <Num label={tr("Facturado")} value={formatQty(l.billed_qty, l.unit_code)} />
-                {l.product_id && <Num label={tr("Packing list")} value={formatQty(plQty, l.unit_code)} />}
-                {l.product_id && <Num label={tr("Recibido")} value={recQty ? formatQty(recQty, l.unit_code) : "—"} />}
-                {showCosts && <Num label={tr("Costo unitario")} value={money(l.unit_cost, s.currency_code)} />}
-                {showCosts && <Num label={tr("Importe")} value={money(l.line_total, s.currency_code)} />}
-                {landed && l.product_id && (() => {
-                  const x = landed.lines.find((y) => y.line_id === l.id);
-                  return x?.unit_landed != null ? <Num label={tr("Costo aterrizado unitario")} value={money(x.unit_landed, "MXN")} /> : null;
-                })()}
-              </dl>
-              {open && canPackingList && l.product_id && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "slabs", line: l })}>{tr("Capturar packing list")}</Button>}
-            </header>
-            {l.product_id && (
-              units.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[860px] text-xs">
-                    <thead className="text-(--ink-muted)">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium">{tr("Serie")}</th>
-                        <th className="px-3 py-2 text-left font-medium">{tr("Código")}</th>
-                        <th className="px-3 py-2 text-left font-medium">{tr("Bloque")}</th>
-                        <th className="px-3 py-2 text-left font-medium">{tr("Bundle")}</th>
-                        <th className="px-3 py-2 text-left font-medium">{tr("Núm. proveedor")}</th>
-                        <th className="px-3 py-2 text-right font-medium">{tr("Packing list")}</th>
-                        <th className="px-3 py-2 text-right font-medium">{tr("Recibida")}</th>
-                        <th className="px-3 py-2 text-left font-medium">{tr("Estado")}</th>
-                        <th className="w-10" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-(--border-card)">
-                      {units.map((u) => {
-                        const pl = measureOf(u, "packing_list");
-                        const rc = measureOf(u, "recibida");
-                        return (
-                          <tr key={u.id}>
-                            <td className="px-3 py-2 font-mono font-semibold">{u.serial}</td>
-                            <td className="px-3 py-2 font-mono">{u.barcode ?? ""}</td>
-                            <td className="px-3 py-2">{u.block ?? ""}</td>
-                            <td className="px-3 py-2">{u.bundle ?? ""}</td>
-                            <td className="px-3 py-2">{u.supplier_ref ?? ""}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{pl ? <MeasureCell m={pl} unit={l.unit_code} /> : "—"}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{rc ? <MeasureCell m={rc} unit={l.unit_code} /> : ""}</td>
-                            <td className="px-3 py-2">
-                              {u.logistics_status === "en_transito" ? (checks[u.id]?.result === "falta" ? <span className="font-medium text-info">{tr("No llegó")}</span> : tr("En tránsito")) : u.condition_status === "danada" ? <span className="font-medium text-warning">{tr("En existencia · dañada")}</span> : "En existencia"}
-                              {checks[u.id]?.notes && <span className="block text-(--ink-muted)">{checks[u.id]?.notes}</span>}
-                            </td>
-                            <td className="px-1 py-2">
-                              {open && canPackingList && u.logistics_status === "en_transito" && (
-                                <Button size="sm" variant="ghost" aria-label={`Quitar ${u.serial}`} disabled={pending} onClick={() => run(() => removeSlab(u.id), tr("Placa {serial} quitada", { serial: u.serial }))}>×</Button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="px-4 py-4 text-xs text-(--ink-muted)">{open ? tr("Sin placas todavía. Captura o pega el packing list del proveedor.") : "Sin placas."}</p>
-              )
+      <PageHeader
+        title={<>{tr("SIPL")} <span className="tabular-nums">{s.folio}</span></>}
+        status={<Badge tone={SIPL_STATUS_TONE[s.status]}>{tl(SIPL_STATUS_LABEL[s.status])}</Badge>}
+        lead={
+          <>
+            {[supplierName(s.accounts), s.invoice_number ? tr("factura {n}", { n: s.invoice_number }) : null].filter(Boolean).join(" · ")}
+            {" · "}
+            {tr("OC")}{" "}
+            <Link href={`/erp/purchases/ordenes/${s.po_id}`} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">{s.purchase_orders?.folio}</Link>
+            {s.warehouses?.code && <> · {s.warehouses.code}</>}
+          </>
+        }
+        actions={
+          <>
+            {hasSlabs && (
+              <a href={`/imprimir/etiquetas?sipl=${s.id}`} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary" })}>
+                <Icon name="print" className="size-4" />
+                {tr("Etiquetas ({n})", { n: slabs.length })}
+              </a>
             )}
-          </section>
-        );
-      })}
+            {(hasSlabs || (open && canPurchase)) && (
+              <MoreMenu label={tr("Más acciones de la SIPL")}>
+                {() => (
+                  <>
+                    {hasSlabs && <MenuItem onClick={() => window.open(`/imprimir/recepcion/${s.id}`, "_blank", "noopener")}>{tr("Hoja de recepción")}</MenuItem>}
+                    {open && canPurchase && <MenuItem onClick={() => setDialog({ kind: "shipment" })}>{tr("Editar embarque")}</MenuItem>}
+                    {open && canPurchase && (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem tone="danger" onClick={() => setDialog({ kind: "cancel" })}>{tr("Cancelar SIPL")}</MenuItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </MoreMenu>
+            )}
+            {primary && <div className="max-sm:order-first max-sm:w-full max-sm:[&>*]:w-full">{primary}</div>}
+          </>
+        }
+      />
 
-      {landed && <LandedSection sipl={s} landed={landed} canBills={canBills} />}
-
-      {open && (
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <p className="text-xs text-(--ink-muted)">
-            {reviewed > 0
-              ? tr("Recepción en curso: {reviewed} de {inTransit} placas revisadas.", { reviewed: reviewed, inTransit: inTransit.length })
-              : !inTransit.length ? tr("Captura el packing list para poder recibir el contenedor.")
-              : canReceive ? tr("Almacén: cuando llegue el contenedor, revisa las {inTransit} placas una por una.", { inTransit: inTransit.length }) : tr("Almacén recibe el inventario cuando llega.")}
-          </p>
-          {canReceive && inTransit.length > 0 && (
-            <Link href={`/erp/purchases/sipl/${s.id}/recibir`} className="rounded-full bg-(--maya-neutral-black) px-4 py-2 text-sm font-medium text-white">
-              {reviewed > 0 ? tr("Seguir recepción") : "Recibir contenedor"}
-            </Link>
-          )}
-        </div>
+      {s.status !== "cancelada" && (
+        <SlabStrip steps={steps} current={stepNow} label={stepNow >= steps.length ? tr("Recibida en bodega") : `${tr("Paso")} ${stepNow + 1}/${steps.length} · ${steps[stepNow]}`} />
       )}
+
+      <NoticeStack max={1}>
+        {s.status === "cancelada" && <Notice tone="danger" title={tr("SIPL cancelada")}>{s.cancel_reason ?? tr("Ya no se recibe.")}</Notice>}
+        {s.status === "recibida" && missing.length > 0 && (
+          <Notice tone="warning" title={missing.length === 1 ? tr("1 placa no llegó") : tr("{n} placas no llegaron", { n: missing.length })}>
+            {tr("{serials}: quedan como faltantes para el reclamo al proveedor.", { serials: missing.map((u) => u.serial).join(", ") })}
+          </Notice>
+        )}
+        {s.status === "recibida" && (
+          <Notice tone="ok" title={tr("Recibida el {date}", { date: fmtDate(s.received_on) })}>
+            {tr("Recibió {name}. Las placas ya están en existencia con su costo.", { name: name(s.received_by) })}
+          </Notice>
+        )}
+        {open && reviewed > 0 && (
+          <Notice tone="info" title={tr("Recepción en curso")}>
+            {tr("{reviewed} de {inTransit} placas revisadas.", { reviewed, inTransit: inTransit.length })}
+          </Notice>
+        )}
+        {stale && (
+          <Notice tone="info" title={tr("Otra persona actualizó esta SIPL")} onDismiss={() => setStale(false)}>
+            {tr("Ya ves la versión más reciente.")}
+          </Notice>
+        )}
+      </NoticeStack>
+
+      <DocColumns>
+        <DocColumn>
+          <section className={cn(CARD, "max-lg:order-1")}>
+            <h2 className="px-5 pb-1 pt-4 text-base font-medium text-(--ink)">{tr("Datos del embarque")}</h2>
+            <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <DocField label={tr("Factura del proveedor")}>
+                {s.invoice_number ?? "—"}
+                <DocSub>{[s.invoice_date ? fmtDate(s.invoice_date) : null, s.due_date ? tr("vence {date}", { date: fmtDate(s.due_date) }) : null].filter(Boolean).join(" · ") || null}</DocSub>
+                <DocSub>{[s.payment_terms_text, s.currency_code + (s.exchange_rate ? ` · TC ${Number(s.exchange_rate).toFixed(4)}` : "")].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
+              <DocField label={tr("Viaje")}>
+                {open && canPurchase ? (
+                  <Select aria-label={tr("Estado del viaje")} className="mt-0.5 h-9 text-sm" value={transit} onChange={(e) => changeTransit(e.target.value as TransitStatus)}>
+                    {TRANSIT_STATUSES.map((t) => <option key={t} value={t}>{tl(TRANSIT_LABEL[t])}</option>)}
+                  </Select>
+                ) : open ? tl(TRANSIT_LABEL[transit]) : "—"}
+                <DocSub>{[s.bl_date ? tr("B/L {date}", { date: fmtDate(s.bl_date) }) : null, s.eta ? tr("ETA {date}", { date: fmtDate(s.eta) }) : null].filter(Boolean).join(" · ") || null}</DocSub>
+                <DocSub>{[s.shipment_method && tl(SHIPMENT_METHOD_LABEL[s.shipment_method]), s.shipment_terms].filter(Boolean).join(" · ") || null}</DocSub>
+              </DocField>
+              <DocField label={tr("Transporte")}>
+                {s.container_number ?? "—"}
+                <DocSub>{[s.bl_number ? tr("BL {n}", { n: s.bl_number }) : null, [s.vessel, s.voyage].filter(Boolean).join(" ") || null].filter(Boolean).join(" · ") || null}</DocSub>
+                <DocSub>{s.port_loading || s.port_discharge ? `${s.port_loading ?? "—"} → ${s.port_discharge ?? "—"}` : null}</DocSub>
+                <DocSub>{s.freight_forwarder ? tr("Agente de carga: {name}", { name: s.freight_forwarder }) : null}</DocSub>
+              </DocField>
+              {(s.pedimento_number || s.customs_cleared_on) && (
+              <DocField label={tr("Aduana")}>
+                {s.pedimento_number ? tr("Pedimento {n}", { n: s.pedimento_number }) : "—"}
+                <DocSub>{[s.customs_cleared_on ? tr("Despacho {date}", { date: fmtDate(s.customs_cleared_on) }) : null, s.pedimento_exchange_rate ? `TC ${Number(s.pedimento_exchange_rate).toFixed(4)}` : null].filter(Boolean).join(" · ") || null}</DocSub>
+              </DocField>
+              )}
+              {s.notes && (
+                <DocField label={tr("Notas impresas")} className="sm:col-span-2">
+                  <span className="whitespace-pre-line text-table font-normal">{s.notes}</span>
+                </DocField>
+              )}
+            </dl>
+          </section>
+
+          <div className="min-w-0 space-y-5 max-lg:order-3">
+            {lines.map((l) => {
+              const units = byLine.get(l.id) ?? [];
+              const plQty = units.reduce((t, u) => t + Number(measureOf(u, "packing_list")?.qty ?? 0), 0);
+              const recQty = units.reduce((t, u) => t + Number(measureOf(u, "recibida")?.qty ?? 0), 0);
+              const landedUnit = landed && l.product_id ? landed.lines.find((y) => y.line_id === l.id)?.unit_landed : null;
+              const facts = [
+                l.products?.sku ?? (l.product_id ? null : tr("Cargo extra")),
+                tr("Facturado {qty}", { qty: formatQty(l.billed_qty, l.unit_code) }),
+                l.product_id ? tr("Packing list {qty}", { qty: formatQty(plQty, l.unit_code) }) : null,
+                l.product_id && recQty ? tr("Recibido {qty}", { qty: formatQty(recQty, l.unit_code) }) : null,
+                showCosts ? tr("{cost} c/u", { cost: money(l.unit_cost, s.currency_code) }) : null,
+                landedUnit != null ? tr("Aterrizado {cost} c/u", { cost: money(landedUnit, "MXN") }) : null,
+              ].filter(Boolean);
+              const columns: DataColumn<SiplSlab>[] = [
+                { key: "serie", header: tr("Placa"), card: "title", cell: (u) => (
+                  <span className="block min-w-0">
+                    <span className="block font-medium text-(--ink)">{u.serial}</span>
+                    <span className="block text-xs font-normal text-(--ink-muted)">{[u.barcode, u.supplier_ref ? tr("prov. {n}", { n: u.supplier_ref }) : null].filter(Boolean).join(" · ") || "—"}</span>
+                  </span>
+                ) },
+                { key: "bloque", header: tr("Bloque · bundle"), card: "sub", className: "whitespace-nowrap", cell: (u) => [u.block, u.bundle].filter(Boolean).join(" · ") || "—" },
+                { key: "pl", header: tr("Packing list"), align: "right", card: "amount", className: "whitespace-nowrap", cell: (u) => { const pl = measureOf(u, "packing_list"); return pl ? <MeasureCell m={pl} unit={l.unit_code} /> : "—"; } },
+                { key: "rc", header: tr("Recibida"), align: "right", className: "whitespace-nowrap", cell: (u) => { const rc = measureOf(u, "recibida"); return rc ? <MeasureCell m={rc} unit={l.unit_code} /> : <span className="text-(--ink-muted)">—</span>; } },
+                { key: "estado", header: tr("Estado"), card: "status", cell: (u) => (
+                  <span className="text-xs">
+                    {u.logistics_status === "en_transito"
+                      ? checks[u.id]?.result === "falta" ? <Badge tone="danger">{tr("No llegó")}</Badge> : <Badge tone="info">{tr("En tránsito")}</Badge>
+                      : u.condition_status === "danada" ? <Badge tone="warning">{tr("Dañada")}</Badge> : <Badge tone="ok">{tr("En existencia")}</Badge>}
+                    {checks[u.id]?.notes && <span className="mt-0.5 block text-(--ink-muted)">{checks[u.id]?.notes}</span>}
+                  </span>
+                ) },
+                ...(open && canPackingList
+                  ? [{ key: "quitar", header: "", className: "w-12", cell: (u: SiplSlab) => u.logistics_status === "en_transito" ? (
+                      <HoldButton icon label={tr("Mantén para quitar {serial}", { serial: u.serial })} disabled={pending} onConfirm={() => run(() => removeSlab(u.id), tr("Placa {serial} quitada", { serial: u.serial }))}>×</HoldButton>
+                    ) : null }]
+                  : []),
+              ];
+              return (
+                <section key={l.id} id={`linea-${l.id}`} className={cn(CARD, "scroll-mt-24")}>
+                  <header className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-4">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-medium text-(--ink)">{l.description}</h2>
+                      <p className="mt-0.5 text-xs text-(--ink-muted)">{facts.join(" · ")}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {showCosts && <span className="text-table font-medium tabular-nums text-(--ink)">{money(l.line_total, s.currency_code)}</span>}
+                      {open && canPackingList && l.product_id && (
+                        <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "slabs", line: l })}>
+                          <Icon name="plus" className="size-4" />
+                          {units.length ? tr("Agregar placas") : tr("Capturar packing list")}
+                        </Button>
+                      )}
+                    </div>
+                  </header>
+                  {l.product_id &&
+                    (units.length ? (
+                      <div className="px-3 pb-3 md:px-0 md:pb-0">
+                        <DataTable rows={units} columns={columns} rowKey={(u) => u.id} className="md:[&>div]:rounded-none md:[&>div]:border-x-0 md:[&>div]:border-b-0 md:[&>div]:shadow-none" />
+                      </div>
+                    ) : (
+                      <p className="px-5 pb-5 text-table text-(--ink-muted)">{open ? tr("Sin placas todavía. Captura o pega el packing list del proveedor.") : tr("Sin placas.")}</p>
+                    ))}
+                </section>
+              );
+            })}
+
+            {landed && <LandedSection sipl={s} landed={landed} canBills={canBills} />}
+            {rest}
+          </div>
+        </DocColumn>
+
+        <DocColumn>
+          <aside className={cn(CARD, "p-5 max-lg:order-2")}>
+            <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Resumen")}</h2>
+            <Totals
+              rows={[
+                ...(showCosts ? [{ key: "tot", label: `${tr("Factura")} ${s.currency_code}`, value: money(s.total, s.currency_code), kind: "total" as const }] : []),
+                { key: "slabs", label: tr("Placas en el packing list"), value: unitAll ? `${slabs.length} · ${formatQty(plQtyAll, unitAll)}` : String(slabs.length) },
+                { key: "rec", label: tr("Recibidas"), value: String(receivedCount) },
+                ...(missing.length ? [{ key: "miss", label: tr("No llegaron"), value: String(missing.length), kind: "muted" as const }] : []),
+              ]}
+              meter={
+                slabs.length && s.status !== "cancelada"
+                  ? open
+                    ? { pct: inTransit.length ? (reviewed / inTransit.length) * 100 : 0, label: tr("Revisadas"), hint: reviewed ? tr("{reviewed} de {inTransit} placas revisadas.", { reviewed, inTransit: inTransit.length }) : canReceive ? tr("Cuando llegue, revisa las placas una por una.") : tr("Almacén recibe el inventario cuando llega.") }
+                    : { pct: (receivedCount / slabs.length) * 100, label: tr("Recibidas"), tone: "ok" }
+                  : undefined
+              }
+            />
+          </aside>
+        </DocColumn>
+      </DocColumns>
 
       {dialog?.kind === "slabs" && (
-        <SlabsDialog line={dialog.line} pending={pending} onClose={() => setDialog(null)} onSave={(rows) => run(() => addSlabs(dialog.line.id, rows), tr("{rows} placa{s} en tránsito", { rows: rows.length, s: rows.length === 1 ? "" : "s" }))} />
+        <SlabsDialog line={dialog.line} pending={pending} onClose={() => setDialog(null)} onSave={(rows) => run(() => addSlabs(dialog.line.id, rows), rows.length === 1 ? tr("1 placa en tránsito") : tr("{n} placas en tránsito", { n: rows.length }))} />
       )}
-      {dialog?.kind === "shipment" && <ShipmentDialog sipl={s} pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => updateSipl(s.id, v), "Embarque guardado")} />}
-      {dialog?.kind === "cancel" && <CancelDialog folio={s.folio} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => cancelSipl(s.id, t), "SIPL cancelada")} />}
+      {dialog?.kind === "shipment" && <ShipmentDialog sipl={s} pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => updateSipl(s.id, v), tr("Embarque guardado"))} />}
+      {dialog?.kind === "cancel" && <CancelDialog folio={s.folio} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => cancelSipl(s.id, t), tr("SIPL cancelada"))} />}
     </div>
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-(--ink-muted)">{label}</p>
-      <p className="mt-0.5 whitespace-pre-line font-medium text-(--ink)">{value}</p>
-    </div>
-  );
-}
-function Num({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-(--ink-muted)">{label}</dt>
-      <dd className="font-medium tabular-nums text-(--ink)">{value}</dd>
-    </div>
-  );
-}
 function MeasureCell({ m, unit }: { m: { length_cm: number | null; width_cm: number | null; qty: number | null }; unit: string }) {
   return unit === "M2" ? (
     <>{formatDims(m.length_cm, m.width_cm)}<span className="block text-(--ink-muted)">{formatQty(m.qty, unit)}</span></>
@@ -482,9 +506,9 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
   );
   const th = "px-3 py-2 font-medium";
   return (
-    <section className="space-y-4 rounded-2xl border border-(--border-card) p-4">
+    <section className={cn(CARD, "space-y-4 px-5 pb-5 pt-4")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-(--ink)">Fletes y gastos ({landed.bills.length + (Number(landed.other_charges) ? 1 : 0)})</h2>
+        <h2 className="text-base font-medium text-(--ink)">{tr("Fletes y gastos ({n})", { n: landed.bills.length + (Number(landed.other_charges) ? 1 : 0) })}</h2>
         {canBills && sipl.status !== "cancelada" && (
           <Link href={`/erp/purchases/gastos/nueva?sipl=${sipl.id}`} className="rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium text-white">{tr("+ Agregar factura de flete")}</Link>
         )}

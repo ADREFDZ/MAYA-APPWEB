@@ -27,10 +27,10 @@ export function DocPaymentsCard({ docType, docId, data, canManage }: { docType: 
   );
   const paidOff = data.balance <= 0;
   return (
-    <section className="space-y-3 rounded-2xl border border-(--border-card) p-4 text-sm">
+    <section className="space-y-3 rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 text-sm shadow-(--shadow-card)">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-(--ink)">{tr("Pagos")}</h2>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Pagos")}</h2>
           <p className="mt-1 text-(--ink-muted)">
             {tr("Total")} <span className="font-medium tabular-nums text-(--ink)">{money(data.total, data.currency)}</span>
             {" · "}{tr("Pagado")} <span className="font-medium tabular-nums text-(--ink)">{money(data.paid, data.currency)}</span>

@@ -132,10 +132,10 @@ export function ReconCard({ siplId, data, people, userId, canManage }: Props) {
   };
 
   return (
-    <section className="rounded-2xl border border-(--border-card) bg-(--surface-card) p-4">
+    <section className="rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 shadow-(--shadow-card)">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-(--ink)">{tr("Conciliación de la importación")}</h2>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Conciliación de la importación")}</h2>
           <p className="text-xs text-(--ink-muted)">
             {ped
               ? [
