@@ -22,6 +22,7 @@ import {
   FilterSelect,
   LineField,
   MoneyInput,
+  PagerFooter,
   NUM_INPUT,
   Kpi,
   KpiRow,
@@ -236,6 +237,9 @@ export function BaseShowcase() {
           <span className="w-44"><MoneyInput value={usd} currency="USD" unit="m²" label="Precio USD de ejemplo" placeholder="Sin precio" saved={okKey === "usd"} onCommit={(n) => { setUsd(n); setOkKey("usd"); }} /></span>
           <MoreMenu quiet label="Acciones del renglón">{(close) => <><MenuItem onClick={close}>Editar</MenuItem><MenuItem onClick={close}>Quitar precio</MenuItem></>}</MoreMenu>
         </div>
+      </Block>
+      <Block n={16} title="Pie de lista con páginas" note="usePager + PagerFooter: 50 por página; cambiar de búsqueda, filtro o pestaña regresa a la primera; Anterior / Siguiente suben al inicio de la lista. A la derecha cabe un resumen (p. ej. sumas por moneda).">
+        <div className="text-xs text-(--ink-muted)"><PagerFooter current={1} pages={5} size={50} total={248} goPage={() => {}}><span>Total $ 1,112,546</span></PagerFooter></div>
       </Block>
     </div>
   );

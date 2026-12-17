@@ -38,4 +38,7 @@ export const UI = definePhrases({
   "Guardar cambios": "Save changes",
   "Guardando…": "Saving…",
   "Quitar filtro": "Clear filter",
+  "{from} – {to} de {n}": "{from} – {to} of {n}",
+  "Anterior": "Previous",
+  "Siguiente": "Next",
 });

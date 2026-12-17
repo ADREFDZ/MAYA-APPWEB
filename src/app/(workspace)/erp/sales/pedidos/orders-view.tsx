@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Badge, DataTable, EmptyState, SearchInput, SlabStrip, ViewTabs, useListView, viewFromParams, type DataColumn, type ListView } from "@/components/ui";
+import { Badge, Button, DataTable, EmptyState, FilterSelect, PageHeader, PagerFooter, SearchInput, SlabStrip, ViewTabs, useListView, usePager, viewFromParams, type DataColumn, type FacetOption, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../shared";
 import { ORDER_SELECT, ORDER_STATUS_TONE, orderBalance, type OrderRow } from "../orders-shared";
@@ -27,6 +27,7 @@ export function OrdersView({
   userId,
   topics,
   params,
+  loadError,
 }: {
   initialRows: OrderRow[];
   /** Avance por pedido (vista `sales_order_progress`); vacío si la vista aún no existe. */
@@ -36,11 +37,14 @@ export function OrdersView({
   /** Canales del pedido y de sus remisiones (para que el avance se mueva al surtir o entregar). */
   topics: string[];
   params: { estado?: string; mias?: string };
+  loadError?: boolean;
 }) {
   const tr = useTr(ERP_SALES);
   const [rows, setRows] = useState(initialRows);
   const [progress, setProgress] = useState(initialProgress);
   const [query, setQuery] = useState("");
+  const [sellerF, setSellerF] = useState("");
+  const [currency, setCurrency] = useState("");
   const [flash, setFlash] = useState<Set<string>>(new Set());
 
   // La marca de «cambió» dura lo que la animación (1.8 s) y se quita sola.
@@ -96,18 +100,32 @@ export function OrdersView({
   ];
   const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
 
+  const seller = (id: string | null) => (!id ? null : id === userId ? tr("Tú") : (people[id] ?? null));
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => {
       if (!inView(r)) return false;
+      if (sellerF && seller(r.owner_id) !== sellerF) return false;
+      if (currency && r.currency_code !== currency) return false;
       if (!q) return true;
       return [r.folio, r.accounts?.legal_name, r.accounts?.trade_name, r.project_name, r.customer_po, r.quotes?.folio, r.deals?.name].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, query, inView]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seller depende de people y userId, que no cambian
+  }, [rows, query, inView, sellerF, currency]);
+  const { top, shown, footer } = usePager(visible, `${query}|${sellerF}|${currency}|${view}`);
+  const facet = (get: (r: OrderRow) => string | null): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = get(r);
+      if (inView(r) && v) m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es")).map(([v, n]) => ({ value: v, label: v, count: n }));
+  };
+  const anyFilter = !!(query.trim() || sellerF || currency);
+  const clearAll = () => { setQuery(""); setSellerF(""); setCurrency(""); };
 
   const prog = (r: OrderRow) => progress[r.id] ?? NO_PROGRESS;
   const steps = ORDER_STEPS.map((s) => tr(s));
-  const seller = (id: string | null) => (!id ? null : id === userId ? tr("Tú") : (people[id] ?? null));
   const customer = (r: OrderRow) => r.accounts?.trade_name || r.accounts?.legal_name || "—";
 
   const columns: DataColumn<OrderRow>[] = [
@@ -213,33 +231,41 @@ export function OrdersView({
   }, [visible]);
 
   return (
-    <div className="space-y-4">
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader title={tr("Pedidos de venta")} count={counts[view]} lead={tr("Un pedido nace al aceptar la cotización; con el primer anticipo queda confirmado.")} />
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar los pedidos.")} />}
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de pedidos")} />
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por pedido, cliente, obra, OC del cliente o cotización…")} aria-label={tr("Buscar pedidos")} />
+      {rows.length > 0 && (
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-80">
+          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Pedido, cliente, obra, OC o cotización…")} aria-label={tr("Buscar pedidos")} />
+        </div>
+        <FilterSelect label={tr("Vendedor")} value={sellerF} options={facet((r) => seller(r.owner_id))} onChange={setSellerF} />
+        <FilterSelect label={tr("Moneda")} value={currency} options={facet((r) => r.currency_code)} onChange={setCurrency} />
+        {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
+      </div>
+      )}
       <DataTable
-        rows={visible}
+        rows={shown}
         columns={columns}
         rowKey={(r) => r.id}
         href={(r) => `/erp/sales/pedidos/${r.id}`}
         rowClassName={(r) => flash.has(r.id) && "maya-row-flash"}
         empty={
           rows.length ? (
-            <EmptyState variant="search" title={tr("Nada coincide con el filtro.")} compact />
+            <EmptyState variant="search" title={tr("Nada coincide con el filtro.")} compact action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
             <EmptyState title={tr("Aún no hay pedidos.")} description={tr("Se crean al aceptar una cotización.")} />
           )
         }
         footer={
-          sums.length > 0 && (
-            <span className="flex flex-wrap gap-x-5 gap-y-1">
-              <span>{visible.length} {visible.length === 1 ? tr("pedido") : tr("pedidos")}</span>
-              {sums.map(([cur, s]) => (
-                <span key={cur} className="tabular-nums">
-                  {tr("Total")} {money(s.total, cur)} {cur !== "MXN" && cur} · {tr("Saldo")} <span className="font-medium text-(--ink)">{money(s.balance, cur)}</span> {cur !== "MXN" && cur}
-                </span>
-              ))}
-            </span>
-          )
+          <PagerFooter {...footer}>
+            {sums.map(([cur, s]) => (
+              <span key={cur} className="tabular-nums">
+                {tr("Total")} {money(s.total, cur)} {cur !== "MXN" && cur} · {tr("Saldo")} <span className="font-medium text-(--ink)">{money(s.balance, cur)}</span> {cur !== "MXN" && cur}
+              </span>
+            ))}
+          </PagerFooter>
         }
       />
     </div>
