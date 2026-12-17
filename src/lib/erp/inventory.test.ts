@@ -83,7 +83,16 @@ describe("generador de SKU", () => {
   it("un producto nuevo sin SKU exige las 5 partes", () => {
     const r = productSchema.safeParse({ name: "Nuevo", product_type: "accesorio", unit_code: "PZA", sku_material: "14" });
     expect(r.success).toBe(false);
-    const ok = productSchema.safeParse({ name: "Nuevo", product_type: "accesorio", unit_code: "PZA", sku_material: "14", sku_origin: "104", sku_supplier: "025", sku_finish: "15", sku_format: "04" });
-    expect(ok.success).toBe(true);
+    const parts = { name: "Nuevo", product_type: "accesorio", unit_code: "PZA", sku_material: "14", sku_origin: "104", sku_supplier: "025", sku_finish: "15", sku_format: "04" };
+    // Como SPS, también pide la clave SAT (ADR-117).
+    const noSat = productSchema.safeParse(parts);
+    expect(noSat.success).toBe(false);
+    expect(noSat.error?.issues.map((i) => i.path[0])).toEqual(["sat_product_key"]);
+    expect(productSchema.safeParse({ ...parts, sat_product_key: "1111160" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...parts, sat_product_key: "11111605" }).success).toBe(true);
+  });
+
+  it("un producto existente (con SKU) no exige la clave SAT", () => {
+    expect(productSchema.safeParse({ sku: "011010110501002", name: "Existente", product_type: "accesorio", unit_code: "PZA" }).success).toBe(true);
   });
 });

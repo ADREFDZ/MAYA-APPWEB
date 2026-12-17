@@ -227,3 +227,46 @@ export async function saveBankAccount(id: string | null, values: unknown): Promi
   if (error || !data) return { ok: false, error: error?.code === "42501" ? "Sin permiso para cambiar cuentas bancarias." : (error?.message ?? "No se pudo guardar.") };
   return { ok: true, data: { id: (data as { id: string }).id } };
 }
+
+// ---------------------------------------------------------------------------
+// Datos fiscales del catálogo (ADR-117)
+// ---------------------------------------------------------------------------
+const taxRowsSchema = z
+  .array(z.object({
+    material: z.string().trim().min(2, "Cada renglón necesita su material").max(80),
+    sat_product_key: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^[0-9]{8}$/, "La clave SAT lleva 8 dígitos").nullable()),
+    sat_description: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : null), z.string().max(120).nullable()),
+    tariff_code: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?$/).nullable()),
+    confirmed: z.boolean(),
+  }))
+  .max(80)
+  .refine((rows) => new Set(rows.map((r) => r.material.toLocaleLowerCase("es"))).size === rows.length, "Hay un material repetido.");
+
+export async function saveMaterialTax(values: unknown): Promise<ErpResult> {
+  const parsed = taxRowsSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos fiscales." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_material_tax_save", { p: parsed.data });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+/** Llena material (desde el SKU), clave SAT y fracción en los productos que no los tienen. Nunca cambia lo capturado. */
+export async function fillMaterialTax(): Promise<ErpResult<{ material: number; sat: number; fraction: number }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_material_tax_fill");
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data as { material: number; sat: number; fraction: number } };
+}
+
+export async function saveUnitSat(values: unknown): Promise<ErpResult> {
+  const parsed = z
+    .array(z.object({ code: z.string().regex(/^[A-Z0-9]{1,10}$/), sat_unit_key: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^[A-Z0-9]{2,3}$/, "La clave de unidad lleva 2 o 3 letras o números (p. ej. MTK)").nullable()) }))
+    .max(50)
+    .safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa las claves de unidad." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_unit_sat_save", { p: parsed.data });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}

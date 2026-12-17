@@ -1,5 +1,6 @@
 "use client";
 
+import { knownSatKeys, taxForMaterial, type MaterialTax } from "@/lib/erp/tax";
 import { ORIGIN_COUNTRIES, OriginMap } from "@/components/erp/origin-map";
 import { imageVariantPath, productImageUrl } from "@/lib/erp/product-image";
 import { PHOTO_COPIES, makeCopy } from "@/lib/erp/image-optimize";
@@ -92,7 +93,7 @@ const facetValue = (p: ProductRow, k: FacetKey): string | null => {
   }
 };
 
-export type Missing = "" | "precio" | "foto" | "categoria";
+export type Missing = "" | "precio" | "foto" | "categoria" | "sat" | "fraccion";
 type Draft = { query: string; type: TypeFilter; facets: Record<FacetKey, string>; missing: Missing };
 type View = "todos" | Kind | "inactivos";
 /** Filtros que van en «Más filtros» (los de uso diario van en la barra). */
@@ -130,7 +131,7 @@ const MATERIAL_TONE: Record<string, string> = {
 const toneOf = (p: ProductRow) => (p.material && MATERIAL_TONE[p.material]) || "#ebe9e4";
 
 const FORM_KEYS = [
-  "sku", "name", "product_type", "stock_kind", "unit_code", "category", "collection", "material", "color", "finish", "origin", "tariff_code",
+  "sku", "name", "product_type", "stock_kind", "unit_code", "category", "collection", "material", "color", "finish", "origin", "tariff_code", "sat_product_key",
   "thickness_mm", "default_length_cm", "default_width_cm", "weight_kg", "reorder_min_qty", "notes",
   "legacy_sku", "sku_material", "sku_origin", "sku_supplier", "sku_finish", "sku_format",
 ] as const;
@@ -138,7 +139,7 @@ type FormState = Record<(typeof FORM_KEYS)[number], string> & { is_active: boole
 
 const emptyForm = (): FormState => ({
   sku: "", name: "", product_type: "placa", stock_kind: "existencia", unit_code: "M2", category: "", collection: "", material: "",
-  color: "", finish: "", origin: "", tariff_code: "", thickness_mm: "", default_length_cm: "", default_width_cm: "", weight_kg: "",
+  color: "", finish: "", origin: "", tariff_code: "", sat_product_key: "", thickness_mm: "", default_length_cm: "", default_width_cm: "", weight_kg: "",
   reorder_min_qty: "", notes: "", is_active: true,
   legacy_sku: "", sku_material: "", sku_origin: "", sku_supplier: "", sku_finish: "", sku_format: "",
 });
@@ -162,6 +163,7 @@ export function ProductsView({
   initialNew = false,
   skuCodes = [],
   fractions = [],
+  taxDefaults = [],
   initialType = "todos",
   initialQuery = "",
   initialMissing = "",
@@ -179,6 +181,7 @@ export function ProductsView({
   initialNew?: boolean;
   skuCodes?: SkuCode[];
   fractions?: { code: string; description: string; igi_rate: number }[];
+  taxDefaults?: MaterialTax[];
   initialType?: TypeFilter;
   initialQuery?: string;
   /** «Le falta…» (precio de lista, foto o categoría): llega del Resumen de Catálogos. */
@@ -297,6 +300,8 @@ export function ProductsView({
       if (applied.missing === "precio" && canSeePrices && priceOf.has(p.id)) return false;
       if (applied.missing === "foto" && p.image_path) return false;
       if (applied.missing === "categoria" && p.category) return false;
+      if (applied.missing === "sat" && p.sat_product_key) return false;
+      if (applied.missing === "fraccion" && p.tariff_code) return false;
       for (const f of FACETS) {
         const want = applied.facets[f.key];
         if (want && facetValue(p, f.key) !== want) return false;
@@ -331,11 +336,14 @@ export function ProductsView({
     }
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true })).map(([v, n]) => ({ value: v, label: v, count: n }));
   };
-  const missingCount = (k: Exclude<Missing, "">) => products.filter((p) => inView(p) && (k === "precio" ? !priceOf.has(p.id) : k === "foto" ? !p.image_path : !p.category)).length;
+  const missingCount = (k: Exclude<Missing, "">) =>
+    products.filter((p) => inView(p) && (k === "precio" ? !priceOf.has(p.id) : k === "foto" ? !p.image_path : k === "sat" ? !p.sat_product_key : k === "fraccion" ? !p.tariff_code : !p.category)).length;
   const missingOptions: FacetOption[] = [
     ...(canSeePrices ? [{ value: "precio", label: tr("Precio de lista"), count: missingCount("precio") }] : []),
     { value: "foto", label: tr("Foto"), count: missingCount("foto") },
     { value: "categoria", label: tr("Categoría"), count: missingCount("categoria") },
+    { value: "sat", label: tr("Clave SAT"), count: missingCount("sat") },
+    { value: "fraccion", label: tr("Fracción arancelaria"), count: missingCount("fraccion") },
   ];
   const setFacet = (k: FacetKey, v: string) => setDraft((d) => ({ ...d, facets: { ...d.facets, [k]: v } }));
   const clearAll = () => setDraft({ query: "", type: "todos", facets: { ...NO_FACETS }, missing: "" });
@@ -535,6 +543,7 @@ export function ProductsView({
           canSeePrices={canSeePrices}
           skuCodes={skuCodes}
           fractions={fractions}
+          taxDefaults={taxDefaults}
           remoteNotice={remoteNotice}
           onClose={() => { setEditing(null); setUrlParam("nuevo", null); }}
           onSaved={(row, isNew) => {
@@ -562,6 +571,7 @@ export function ProductDialog({
   skuCodes,
   remoteNotice,
   fractions = [],
+  taxDefaults = [],
   onClose,
   onSaved,
   onPrice,
@@ -577,6 +587,8 @@ export function ProductDialog({
   remoteNotice: boolean;
   /** Fracciones arancelarias activas (ADR-116); la del producto aunque esté inactiva. */
   fractions?: { code: string; description: string; igi_rate: number }[];
+  /** Clave SAT y fracción que se proponen por material (ADR-117). */
+  taxDefaults?: MaterialTax[];
   onClose: () => void;
   onSaved: (row: ProductRow, isNew: boolean) => void;
   onPrice: (row: PriceRow, removed?: boolean) => void;
@@ -591,6 +603,10 @@ export function ProductDialog({
   const required = new Set<string>(REQUIRED_BY_TYPE[form.product_type as ProductType] ?? []);
   const set = (k: keyof FormState, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   const unitShort = UNIT_SHORT[form.unit_code] ?? form.unit_code.toLowerCase();
+  const proposed = taxForMaterial(taxDefaults, form.material);
+  const satHint = form.sat_product_key && form.sat_product_key === proposed?.sat_product_key
+    ? tr("La del material ({m}): {d}. Va en cada factura.", { m: proposed.material, d: proposed.sat_description ?? form.sat_product_key })
+    : tr("8 dígitos del catálogo del SAT. Va en cada factura; en SPS es «Series Name».");
   const state = product ? stockState(product, stock?.qty_available) : null;
 
   const submit = () =>
@@ -649,7 +665,16 @@ export function ProductDialog({
         )}
 
         {product && <PhotoEditor product={product} canManage={canManage} onSaved={(path) => onSaved({ ...product, image_path: path }, false)} />}
-        {!product && <SkuGenerator form={form} codes={skuCodes} errors={errors} disabled={readOnly} onChange={(k, v, name) => setForm((f) => fillFromSku({ ...f, [k]: v }, k, name))} />}
+        {!product && <SkuGenerator form={form} codes={skuCodes} errors={errors} disabled={readOnly} onChange={(k, v, name) => setForm((f) => {
+          // Lo que se llenó con la opción anterior del SKU sigue a la nueva; lo que se escribió a mano se respeta.
+          const kind = SKU_PARTS.find((x) => x.key === k)?.kind;
+          const prev = skuCodes.find((c) => c.kind === kind && c.code === f[k])?.name ?? null;
+          const field = k === "sku_material" ? "material" : k === "sku_origin" ? "origin" : k === "sku_finish" ? "finish" : null;
+          const base = field && prev && f[field] === prev ? { ...f, [field]: "" } : f;
+          const prevTax = k === "sku_material" ? taxForMaterial(taxDefaults, prev) : null;
+          const cleared = prevTax ? { ...base, sat_product_key: base.sat_product_key === prevTax.sat_product_key ? "" : base.sat_product_key, tariff_code: base.tariff_code === prevTax.tariff_code ? "" : base.tariff_code } : base;
+          return fillTax(fillFromSku({ ...cleared, [k]: v }, k, name), taxDefaults);
+        })} />}
 
         <div className="grid gap-4 sm:grid-cols-2">
           {product ? (
@@ -696,12 +721,6 @@ export function ProductDialog({
           </Field>
           {text("origin", "Origen", { placeholder: tr("País"), list: "maya-countries" })}
           <datalist id="maya-countries">{ORIGIN_COUNTRIES.map((c) => <option key={c.label} value={c.label} />)}</datalist>
-          <Field label={tr("Fracción arancelaria")} htmlFor="p-tariff" error={errors.tariff_code} hint={tr("Con su tasa se reparte el IGI de cada embarque. Se dan de alta en Configuración → Compras.")}>
-            <Select id="p-tariff" value={form.tariff_code} disabled={readOnly} onChange={(e) => set("tariff_code", e.target.value)}>
-              <option value="">{tr("Sin fracción")}</option>
-              {fractions.map((x) => <option key={x.code} value={x.code}>{`${x.code} · ${x.description} · ${Math.round(Number(x.igi_rate) * 1000) / 10}%`}</option>)}
-            </Select>
-          </Field>
           {text("thickness_mm", "Espesor (mm)", { inputMode: "decimal" })}
           {text("color", "Color")}
           {text("category", "Categoría")}
@@ -710,6 +729,26 @@ export function ProductDialog({
           {text("default_width_cm", tr("Ancho típico (cm)"), { inputMode: "decimal" })}
         </div>
         <OriginMap origin={form.origin} />
+        <div>
+          <p className="mb-3 text-sm font-medium text-(--ink)">{tr("Datos fiscales")}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={product ? tr("Clave SAT") : tr("Clave SAT *")}
+              htmlFor="p-sat"
+              error={errors.sat_product_key}
+              hint={satHint}
+            >
+              <Input id="p-sat" inputMode="numeric" maxLength={8} list="maya-sat-keys" placeholder="11111605" value={form.sat_product_key} disabled={readOnly} onChange={(e) => set("sat_product_key", e.target.value.replace(/\D/g, ""))} aria-invalid={!!errors.sat_product_key} className="tabular-nums" />
+              <datalist id="maya-sat-keys">{knownSatKeys(taxDefaults).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</datalist>
+            </Field>
+            <Field label={tr("Fracción arancelaria")} htmlFor="p-tariff" error={errors.tariff_code} hint={tr("Con su tasa se reparte el IGI de cada embarque. Se dan de alta en Configuración → Compras.")}>
+              <Select id="p-tariff" value={form.tariff_code} disabled={readOnly} onChange={(e) => set("tariff_code", e.target.value)}>
+                <option value="">{tr("Sin fracción")}</option>
+                {fractions.map((x) => <option key={x.code} value={x.code}>{`${x.code} · ${x.description} · ${Math.round(Number(x.igi_rate) * 1000) / 10}%`}</option>)}
+              </Select>
+            </Field>
+          </div>
+        </div>
         <Field label={tr("Notas")} htmlFor="p-notes" error={errors.notes}>
           <Textarea id="p-notes" value={form.notes} disabled={readOnly} onChange={(e) => set("notes", e.target.value)} />
         </Field>
@@ -868,6 +907,13 @@ function SkuGenerator({
 }
 
 /** Al elegir material, origen o acabado en el generador, llena esos datos del producto si están vacíos. */
+/** Clave SAT y fracción propuestas por el material (ADR-117); nunca reemplaza lo ya escrito. */
+function fillTax(f: FormState, defaults: MaterialTax[]): FormState {
+  const d = taxForMaterial(defaults, f.material);
+  if (!d) return f;
+  return { ...f, sat_product_key: f.sat_product_key || d.sat_product_key || "", tariff_code: f.tariff_code || d.tariff_code || "" };
+}
+
 function fillFromSku(f: FormState, key: SkuPartKey, name: string): FormState {
   if (!name) return f;
   if (key === "sku_material" && !f.material) return { ...f, material: name };

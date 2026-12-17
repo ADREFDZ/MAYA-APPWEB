@@ -1,3 +1,4 @@
+import type { MaterialTax } from "@/lib/erp/tax";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
@@ -33,7 +34,7 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
 
   const supabase = await createClient();
   const none = Promise.resolve({ data: [] as never[], error: null });
-  const [product, prices, stock, units, holds, quotes, orders, pos, sipl, custPrices, unitOpts, currencies, skuCodes, fractions] = await Promise.all([
+  const [product, prices, stock, units, holds, quotes, orders, pos, sipl, custPrices, unitOpts, currencies, skuCodes, fractions, taxDefaults] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle(),
     canSeePrices ? supabase.from("product_prices").select(PRICE_COLUMNS).eq("product_id", id).eq("is_active", true) : none,
     supabase.rpc("erp_product_stock"),
@@ -78,10 +79,11 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
     canSeePrices
       ? supabase.from("customer_prices").select("id, price, currency_code, unit_code, valid_from, valid_to, notes, accounts(legal_name, trade_name)").eq("product_id", id).eq("is_active", true)
       : none,
-    supabase.from("units_of_measure").select("code, name").eq("is_active", true).order("code"),
+    supabase.from("units_of_measure").select("code, name, sat_unit_key").eq("is_active", true).order("code"),
     supabase.from("currencies").select("code").eq("is_active", true).order("code"),
     canManage ? supabase.from("sku_codes").select("kind, code, name").eq("is_active", true).order("kind").order("position") : none,
     supabase.from("tariff_fractions").select("code, description, igi_rate, is_active").order("position").order("code"),
+    supabase.from("material_tax_defaults").select("material, sat_product_key, sat_description, tariff_code, confirmed").order("position"),
   ]);
   if (!product.data) notFound();
 
@@ -142,6 +144,8 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
       units={(unitOpts.data ?? []).map((u) => ({ value: u.code as string, label: `${u.code} · ${u.name}` }))}
       currencies={(currencies.data ?? []).map((c) => c.code as string)}
       skuCodes={(skuCodes.data ?? []) as SkuCode[]}
+      taxDefaults={(taxDefaults.data ?? []) as MaterialTax[]}
+      satUnit={((unitOpts.data ?? []) as { code: string; sat_unit_key: string | null }[]).find((u) => u.code === (product.data as unknown as ProductRow).unit_code)?.sat_unit_key ?? null}
       fractions={fractionRows.filter((x) => x.is_active || x.code === (product.data as unknown as ProductRow).tariff_code)}
       perms={{ canManage, canSeePrices, canSeeInventory, canSeeSales, canSeePurchases, canSeeCosts }}
     />

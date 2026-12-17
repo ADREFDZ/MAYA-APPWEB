@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FlowBand, FlowCard, FlowMap, FlowStage, FlowTicks, FlowWideCard, MayaLogo } from "@/components/ui";
+import { ButtonLink, FlowBand, FlowCard, FlowMap, FlowStage, FlowTicks, FlowWideCard, MayaLogo } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { spaceAccess } from "@/config/navigation";
 import { ERP_MAP, mapLink } from "@/config/erp-menu";
@@ -21,12 +21,21 @@ export default async function ErpHome() {
   const access = spaceAccess(user.permissions);
   const can = (p?: string | string[]) => user.permissions.has("admin.users.manage") || access.has(p);
   const en = locale === "en";
+  const canProduct = user.permissions.has("erp.catalog.manage");
+  const canPo = user.permissions.has("erp.purchasing.manage");
   const L = (items: (typeof ERP_MAP)["compras"]) => items.map((i) => mapLink(i, can, locale));
   const icon = (name: Parameters<typeof Icon>[0]["name"]) => <Icon name={name} className="size-[18px]" />;
 
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{en ? "ERP Home" : "Inicio del ERP"}</h1>
+      {/* Atajos para crear, según lo que el rol puede hacer (ADR-117). */}
+      {(canProduct || canPo) && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {canPo && <ButtonLink href="/erp/purchases/ordenes/nueva" variant="secondary" size="sm">{en ? "New purchase order" : "Nueva orden de compra"}</ButtonLink>}
+          {canProduct && <ButtonLink href="/erp/lists/productos?nuevo=1" size="sm">{en ? "New product" : "Nuevo producto"}</ButtonLink>}
+        </div>
+      )}
       <FlowMap aside={<FlowCard muted icon={icon("chart")} title={en ? "Reports" : "Reportes"} links={L(ERP_MAP.reportes)} />}>
         <FlowBand icon={icon("catalog")} title={en ? "Catalogs" : "Catálogos"} links={L(ERP_MAP.catalogos)} />
         <FlowTicks at={[0, 1, 2]} />

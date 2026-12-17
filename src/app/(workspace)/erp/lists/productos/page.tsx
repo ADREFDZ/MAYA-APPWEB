@@ -1,3 +1,4 @@
+import type { MaterialTax } from "@/lib/erp/tax";
 import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +27,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
   const canManage = user.permissions.has("erp.catalog.manage");
 
   const supabase = await createClient();
-  const [products, prices, stock, units, currencies, skuCodes, fractions] = await Promise.all([
+  const [products, prices, stock, units, currencies, skuCodes, fractions, taxDefaults] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLUMNS).order("name").limit(5000),
     canSeePrices
       ? supabase.from("product_prices").select(PRICE_COLUMNS).eq("is_active", true).limit(10000)
@@ -36,6 +37,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
     supabase.from("currencies").select("code").eq("is_active", true).order("code"),
     canManage ? supabase.from("sku_codes").select("kind, code, name").eq("is_active", true).order("kind").order("position") : null,
     supabase.from("tariff_fractions").select("code, description, igi_rate").eq("is_active", true).order("position").order("code"),
+    supabase.from("material_tax_defaults").select("material, sat_product_key, sat_description, tariff_code, confirmed").order("position"),
   ]);
 
   return (
@@ -44,12 +46,13 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
       <ProductsView
         key={`${kind ?? ""}-${nuevo ?? ""}-${tipo ?? ""}-${q ?? ""}-${falta ?? ""}-${categoria ?? ""}`}
         initialCategory={(categoria ?? "").slice(0, 100)}
-        initialMissing={falta === "precio" || falta === "foto" || falta === "categoria" ? falta : ""}
+        initialMissing={falta === "precio" || falta === "foto" || falta === "categoria" || falta === "sat" || falta === "fraccion" ? falta : ""}
         initialType={tipo && (PRODUCT_TYPES as readonly string[]).includes(tipo) ? (tipo as ProductType) : "todos"}
         initialQuery={(q ?? "").slice(0, 100)}
         initialNew={nuevo === "1" && canManage}
         skuCodes={(skuCodes?.data ?? []) as SkuCode[]}
         fractions={(fractions.data ?? []) as { code: string; description: string; igi_rate: number }[]}
+        taxDefaults={(taxDefaults.data ?? []) as MaterialTax[]}
         initialKind={kind === "existencia" || kind === "sobre_pedido" || kind === "insumo" || kind === "archivados" ? kind : "todos"}
         initialProducts={(products.data ?? []) as ProductRow[]}
         initialPrices={(prices.data ?? []) as PriceRow[]}

@@ -42,6 +42,7 @@ export type ProductRow = {
   sku_generated: boolean;
   image_path: string | null;
   tariff_code: string | null;
+  sat_product_key: string | null;
 };
 export type SkuCode = { kind: "material" | "origen" | "proveedor" | "acabado" | "formato"; code: string; name: string };
 export type PriceRow = { id: string; product_id: string; price_list: string; currency_code: string; unit_code: string; price: number; is_active: boolean };

@@ -31,6 +31,7 @@ import { ProductDialog, productImageUrl } from "../products-view";
 import type { PriceRow, ProductRow, SkuCode, StockRow } from "../actions";
 import { PriceAnalysis } from "./price-analysis";
 import { pct, type PriceSettings, type ProductPricing } from "@/lib/erp/pricing";
+import { satLabel, type MaterialTax } from "@/lib/erp/tax";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
@@ -92,7 +93,12 @@ function MoveRow({ href, title, sub, right, badge }: { href?: string; title: Rea
  * el movimiento del material (cotizaciones, pedidos, apartadas, compras, tránsito y precios especiales) y, a la
  * derecha, existencia, precio y resurtido. Cada parte aparece según los permisos.
  */
-export function ProductDetail({ initial, units, currencies, skuCodes, fractions, perms }: { initial: DetailData; units: { value: string; label: string }[]; currencies: string[]; skuCodes: SkuCode[]; fractions: { code: string; description: string; igi_rate: number }[]; perms: Perms }) {
+export function ProductDetail({ initial, units, currencies, skuCodes, fractions, taxDefaults, satUnit, perms }: {
+  initial: DetailData; units: { value: string; label: string }[]; currencies: string[]; skuCodes: SkuCode[];
+  fractions: { code: string; description: string; igi_rate: number }[];
+  /** Datos fiscales por material (ADR-117) y la clave SAT de la unidad del producto. */
+  taxDefaults: MaterialTax[]; satUnit: string | null; perms: Perms;
+}) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
   const router = useRouter();
@@ -203,7 +209,6 @@ export function ProductDetail({ initial, units, currencies, skuCodes, fractions,
     [tr("Medida típica"), p.default_length_cm && p.default_width_cm ? formatDims(p.default_length_cm, p.default_width_cm) : null],
     [tr("Se vende por"), isSlab ? tr("Placa completa, en m²") : `${p.unit_code} (${unit})`],
     [tr("Origen"), p.origin],
-    ...(p.tariff_code ? ([[tr("Fracción arancelaria"), p.tariff_code, d.fraction ? `${d.fraction.description} · IGI ${pct(Number(d.fraction.igi_rate))}` : null]] as [string, React.ReactNode, React.ReactNode][]) : []),
     ...(p.weight_kg ? ([[tr("Peso"), `${p.weight_kg} kg`]] as [string, React.ReactNode][]) : []),
   ];
 
@@ -440,6 +445,19 @@ export function ProductDetail({ initial, units, currencies, skuCodes, fractions,
           )}
 
           <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-6")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Datos fiscales")}</h2>
+            <Totals rows={[
+              { key: "sat", label: tr("Clave SAT"), value: p.sat_product_key ? satLabel(p.sat_product_key, taxDefaults) : tr("Falta"), kind: p.sat_product_key ? undefined : ("muted" as const) },
+              { key: "unit", label: tr("Unidad SAT"), value: satUnit ? [satUnit, units.find((u) => u.value === p.unit_code)?.label.split(" · ")[1]].filter(Boolean).join(" · ") : "—" },
+              { key: "frac", label: tr("Fracción arancelaria"), value: p.tariff_code ? `${p.tariff_code}${d.fraction ? ` · IGI ${pct(Number(d.fraction.igi_rate))}` : ""}` : "—" },
+              { key: "sku", label: tr("SKU (NoIdentificación)"), value: p.sku },
+            ]} />
+            {!p.sat_product_key && perms.canManage && (
+              <p className="mt-2 text-xs text-(--ink-muted)">{tr("Sin clave SAT no se puede facturar este material. Edítalo o llénalo desde Configuración → Datos fiscales del catálogo.")}</p>
+            )}
+          </section>
+
+          <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-7")}>
             <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Resurtido")}</h2>
             <Totals rows={[
               { key: "sup", label: tr("Proveedor preferido"), value: p.sps_supplier_name || "—" },
@@ -461,6 +479,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, fractions,
           canSeePrices={perms.canSeePrices}
           skuCodes={skuCodes}
           fractions={fractions}
+          taxDefaults={taxDefaults}
           remoteNotice={false}
           onClose={() => setEditing(false)}
           onSaved={(row) => {

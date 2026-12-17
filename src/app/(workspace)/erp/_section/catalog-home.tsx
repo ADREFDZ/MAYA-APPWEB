@@ -7,7 +7,7 @@ import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 import { PURCHASING_PERMS } from "../purchases/shared";
 import { missingFiscal } from "../lists/clientes/shared";
 
-type P = { id: string; stock_kind: string; category: string | null; image_path: string | null };
+type P = { id: string; stock_kind: string; category: string | null; image_path: string | null; sat_product_key: string | null };
 type C = { is_generic: boolean | null; rfc: string | null; tax_regime: string | null; fiscal_postal_code: string | null };
 type S = { supplier_kind: string | null };
 
@@ -30,7 +30,7 @@ export async function CatalogHome({ user }: { user: CurrentUser }) {
 
   const supabase = await createClient();
   const [products, prices, customers, suppliers] = await Promise.all([
-    seeProducts ? supabase.from("products").select("id, stock_kind, category, image_path").eq("is_active", true).limit(10000) : null,
+    seeProducts ? supabase.from("products").select("id, stock_kind, category, image_path, sat_product_key").eq("is_active", true).limit(10000) : null,
     seePrices ? supabase.from("product_prices").select("product_id").eq("is_active", true).limit(20000) : null,
     seeCustomers ? supabase.from("accounts").select("is_generic, rfc, tax_regime, fiscal_postal_code").eq("is_customer", true).eq("is_active", true).limit(10000) : null,
     seeSuppliers ? supabase.from("accounts").select("supplier_kind").eq("is_supplier", true).eq("is_active", true).limit(5000) : null,
@@ -42,6 +42,7 @@ export async function CatalogHome({ user }: { user: CurrentUser }) {
   const noPrice = list.length - withPrice;
   const noPhoto = list.filter((x) => !x.image_path).length;
   const noCategory = list.filter((x) => !x.category).length;
+  const noSat = list.filter((x) => !x.sat_product_key).length;
   const kind = (k: string) => list.filter((x) => x.stock_kind === k).length;
   const kinds = [
     { key: "existencia", label: tr("Stock"), n: kind("existencia") },
@@ -67,6 +68,9 @@ export async function CatalogHome({ user }: { user: CurrentUser }) {
       : []),
     ...(seeCustomers && noFiscal > 0
       ? [{ key: "fiscal", icon: "accounts" as const, tone: "warning" as const, title: noFiscal === 1 ? tr("1 cliente sin datos fiscales") : tr("{n} clientes sin datos fiscales", { n: noFiscal }), sub: tr("Para facturar hacen falta RFC, régimen y código postal fiscal."), href: "/erp/lists/clientes?falta=fiscales", action: tr("Ver") }]
+      : []),
+    ...(seeProducts && noSat > 0
+      ? [{ key: "sat", icon: "invoice" as const, tone: "warning" as const, title: noSat === 1 ? tr("1 producto sin clave SAT") : tr("{n} productos sin clave SAT", { n: noSat }), sub: tr("Sin clave SAT no se puede facturar. Se llena por material en Datos fiscales del catálogo."), href: "/erp/lists/productos?falta=sat", action: tr("Ver") }]
       : []),
     ...(seeProducts && noPhoto > 0
       ? [{ key: "photo", icon: "image" as const, tone: "neutral" as const, title: noPhoto === 1 ? tr("1 producto sin foto") : tr("{n} productos sin foto", { n: noPhoto }), sub: tr("La foto sale en la cotización y en la hoja de selección."), href: "/erp/lists/productos?falta=foto", action: tr("Ver") }]

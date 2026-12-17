@@ -31,6 +31,7 @@ export const TITLES = definePhrases({
   "Autorización de compras": "PO approvals",
   "Configuración de compras": "Purchasing setup",
   "Precios y márgenes": "Pricing & margins",
+  "Datos fiscales del catálogo": "Catalog tax data",
   "Nueva factura de flete": "New freight bill",
   "Nueva cuenta": "New account",
   "Listas del CRM": "CRM lists",

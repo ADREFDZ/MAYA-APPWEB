@@ -197,6 +197,7 @@ export const productSchema = z
     color: optText(80),
     finish: optText(60),
     origin: optText(80),
+    sat_product_key: z.preprocess(empty, z.string().regex(/^[0-9]{8}$/, "La clave SAT lleva 8 dígitos").optional()),
     tariff_code: z.preprocess(empty, z.string().regex(/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?$/, "Fracción inválida").optional()),
     thickness_mm: optPositive("Espesor"),
     default_length_cm: optPositive("Largo"),
@@ -212,6 +213,8 @@ export const productSchema = z
       for (const k of ["sku_material", "sku_origin", "sku_supplier", "sku_finish", "sku_format"] as const) {
         if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: "Elige una opción para generar el SKU" });
       }
+      // Como SPS («Series Name (SAT ClaveProdServ)»): un producto nuevo sale con su clave SAT (ADR-117).
+      if (!v.sat_product_key) ctx.addIssue({ code: "custom", path: ["sat_product_key"], message: "Escribe la clave SAT (8 dígitos)" });
     }
     for (const f of REQUIRED_BY_TYPE[v.product_type]) {
       if (v[f] === undefined) ctx.addIssue({ code: "custom", path: [f], message: `${FIELD_LABEL[f]} es obligatorio para ${PRODUCT_TYPE_LABEL[v.product_type].toLowerCase()}` });
