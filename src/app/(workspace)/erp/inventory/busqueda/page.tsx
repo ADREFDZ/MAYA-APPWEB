@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTr(TITLES))("Inventario por placa") };
+  return { title: (await getTr(TITLES))("Búsqueda de inventario") };
 }
 
 export default async function InventarioPage({ searchParams }: { searchParams: Promise<{ filtro?: string; vista?: string; placa?: string; tipo?: string; almacen?: string; q?: string }> }) {

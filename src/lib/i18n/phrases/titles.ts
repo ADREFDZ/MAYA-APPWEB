@@ -36,6 +36,7 @@ export const TITLES = definePhrases({
   "Lista de precios": "Price list",
   "Inventario": "Inventory",
   "Inventario por placa": "Inventory by slab",
+  "Búsqueda de inventario": "Inventory search",
   "Importar inventario desde SPS": "Import inventory from SPS",
   "Importar catálogo desde SPS": "Import catalog from SPS",
   "Facturas y packing lists": "Bills and packing lists",

@@ -393,3 +393,21 @@ export function ListRow({ href, title, sub, right, delay = 0 }: { href: string; 
 export function EmptyLine({ children }: { children: React.ReactNode }) {
   return <EmptyState compact className="rounded-[14px] bg-(--surface-canvas)" title={children} />;
 }
+
+/** Acceso a una pantalla en un panel de inicio (Administración, Configuración del ERP): ícono, nombre y para qué sirve. */
+export function LinkTile({ href, icon, title, description, openLabel, delay = 0 }: { href: string; icon: React.ReactNode; title: string; description?: string; openLabel: string; delay?: number }) {
+  return (
+    <Link
+      href={href}
+      className="maya-stagger group flex flex-col rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card) transition-all duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow-floating)"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <span className="flex size-11 items-center justify-center rounded-2xl bg-(--surface-subtle) text-(--ink) transition-colors group-hover:bg-(--maya-neutral-black) group-hover:!text-white">{icon}</span>
+      <p className="mt-4 text-sm font-medium text-(--ink)">{title}</p>
+      {description && <p className="mt-1 flex-1 text-xs text-(--ink-muted)">{description}</p>}
+      <p className="mt-4 text-xs font-medium text-(--ink)">
+        {openLabel} <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
+      </p>
+    </Link>
+  );
+}

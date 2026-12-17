@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
       { source: "/erp/setup/ajustes", destination: "/admin/catalogos", permanent: true },
       { source: "/admin/erp", destination: "/erp/setup/avance", permanent: true },
       { source: "/admin/ventas", destination: "/admin/equipos", permanent: true },
+      // Menú del ERP por área (ADR-089): los «Home» de los menús de SPS ya no existen.
+      ...["lists", "presales", "purchases", "sales", "accounting", "reports"].map((k) => ({ source: `/erp/${k}`, destination: "/erp", permanent: false })),
     ];
   },
 };

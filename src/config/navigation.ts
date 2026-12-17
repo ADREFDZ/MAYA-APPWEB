@@ -103,16 +103,8 @@ export const SPACES: Space[] = [
     icon: "erp",
     match: ["/erp"],
     items: [
-      // Los mismos ocho menús de Stone Profit, en su orden; el detalle de cada uno vive en `sps-nav.ts`.
+      // El menú del ERP se arma por área en `erp-menu.ts` (ADR-089); aquí solo queda su inicio.
       { href: "/erp", label: "Inicio del ERP", labelEn: "ERP Home", ready: true, icon: "erp", mobileLabel: "ERP" },
-      { href: "/erp/setup", label: "Configuración", labelEn: "Setup", ready: true, icon: "admin" },
-      { href: "/erp/lists", label: "Listas", labelEn: "Lists", ready: true, icon: "lists", mobileLabel: "Listas" },
-      { href: "/erp/presales", label: "Preventa", labelEn: "Pre Sales", ready: true, icon: "deals" },
-      { href: "/erp/purchases", label: "Compras", labelEn: "Purchases", ready: true, icon: "ship" },
-      { href: "/erp/inventory", label: "Inventario", labelEn: "Inventory", ready: true, icon: "stock", mobileLabel: "Inventario" },
-      { href: "/erp/sales", label: "Ventas", labelEn: "Sales", ready: true, icon: "orders", mobileLabel: "Ventas" },
-      { href: "/erp/accounting", label: "Contabilidad", labelEn: "Accounting", ready: true, icon: "finance" },
-      { href: "/erp/reports", label: "Reportes", labelEn: "Reports", ready: true, icon: "chart" },
     ],
   },
 ];
@@ -147,6 +139,17 @@ export const ADMIN_ITEMS: NavItem[] = [
     icon: "catalog",
     description: "Monedas y tipo de cambio, unidades, condiciones de pago, impuestos, folios y motivos de ajuste.",
     descriptionEn: "Currencies and exchange rates, units, payment terms, taxes, folios and adjustment reasons.",
+  },
+  {
+    // El engranaje lleva aquí; la configuración del ERP vive en su espacio (/erp/setup), ADR-089.
+    href: "/erp/setup",
+    label: "Configuración del ERP",
+    labelEn: "ERP setup",
+    ready: true,
+    permission: ["erp.config.manage", "admin.config.manage"],
+    icon: "erp",
+    description: "Ubicaciones, reglas de recepción, documentos impresos, compras, importación desde SPS y avance.",
+    descriptionEn: "Locations, receiving rules, printed documents, purchasing, SPS import and progress.",
   },
   {
     href: "/admin/notificaciones",
@@ -202,7 +205,7 @@ export function spaceAccess(perms: Set<string>) {
   const erp = Array.from(perms).some((p) => p.startsWith("erp.") || p.startsWith("finance."));
   const whatsapp = perms.has("crm.inbox.manage") || perms.has("crm.whatsapp.manage");
   // Con el ERP apagado se ocultan también sus catálogos en Administración.
-  const allowItem = (i: NavItem) => (ERP_ENABLED || i.href !== "/admin/catalogos") && (sysAdmin || has(i.permission));
+  const allowItem = (i: NavItem) => (ERP_ENABLED || (i.href !== "/admin/catalogos" && !i.href.startsWith("/erp"))) && (sysAdmin || has(i.permission));
   return {
     crm: sysAdmin || crm,
     whatsapp: sysAdmin || whatsapp,

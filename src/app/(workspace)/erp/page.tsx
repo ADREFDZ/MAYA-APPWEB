@@ -2,7 +2,6 @@ import Link from "next/link";
 import { MayaLogo, cn } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { spaceAccess } from "@/config/navigation";
-import { sectionHref, type SectionKey } from "@/config/sps-nav";
 import { pick, t, type Locale, type Localized } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/session";
@@ -33,7 +32,7 @@ const PURCHASING: FlowItem[] = [
 const COMPANY: FlowItem[] = [
   { es: "Ubicaciones", en: "Locations", href: "/erp/setup/ubicaciones" },
   { es: "Inventario", en: "Inventory", href: "/erp/inventory" },
-  { es: "Usuarios", en: "Users", href: "/erp/setup/usuarios" },
+  { es: "Usuarios", en: "Users", href: "/admin/usuarios" },
 ];
 const SALES: FlowItem[] = [
   { es: "Apartados", en: "Holds", href: "/erp/inventory/apartados" },
@@ -61,13 +60,13 @@ function Item({ item, locale, className }: { item: FlowItem; locale: Locale; cla
   );
 }
 
-function Block({ title, section, locale, children, className }: { title?: Localized; section?: SectionKey; locale: Locale; children: React.ReactNode; className?: string }) {
+function Block({ title, locale, children, className }: { title?: Localized; locale: Locale; children: React.ReactNode; className?: string }) {
   const heading = title ? pick(title, locale) : null;
   return (
     <section className={cn("rounded-2xl border border-(--border-card) bg-white p-4 shadow-(--shadow-card)", className)}>
       {heading && (
         <h2 className="mb-3 text-center text-sm font-medium text-(--ink)">
-          {section ? <Link href={sectionHref(section)} className="hover:underline">{heading}</Link> : heading}
+          {heading}
         </h2>
       )}
       {children}
@@ -77,7 +76,7 @@ function Block({ title, section, locale, children, className }: { title?: Locali
 
 const Arrow = () => <span aria-hidden className="hidden items-center justify-center text-lg text-(--ink-muted) lg:flex">→</span>;
 
-/** Inicio del ERP: el mismo diagrama de flujo que la pantalla de inicio de SPS. */
+/** Inicio del ERP: el diagrama de flujo de la operación (como el inicio de SPS); cada recuadro abre su pantalla. */
 export default async function ErpHome() {
   const tr = await getTr(ERP_INVENTORY);
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
@@ -96,40 +95,40 @@ export default async function ErpHome() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_140px]">
         <div className="space-y-4">
-          <Block title={{ es: "Listas maestras", en: "Master List" }} section="lists" locale={locale}>
+          <Block title={{ es: "Listas maestras", en: "Master List" }} locale={locale}>
             <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-5">
               {MASTER.map((i) => <Item key={i.en} item={i} locale={locale} />)}
             </div>
           </Block>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
-            <Block title={{ es: "Compras", en: "Purchasing Home" }} section="purchases" locale={locale}>
+            <Block title={{ es: "Compras", en: "Purchasing Home" }} locale={locale}>
               <div className="grid gap-2">{PURCHASING.map((i) => <Item key={i.en} item={i} locale={locale} />)}</div>
             </Block>
             <Arrow />
-            <Block section="inventory" locale={locale} className="flex flex-col justify-center">
+            <Block locale={locale} className="flex flex-col justify-center">
               <MayaLogo tone="dark" className="mx-auto mb-4 mt-1 w-24" />
               <div className="grid gap-2">{COMPANY.map((i) => <Item key={i.en} item={i} locale={locale} />)}</div>
             </Block>
             <Arrow />
-            <Block title={{ es: "Ventas", en: "Sales Home" }} section="sales" locale={locale}>
+            <Block title={{ es: "Ventas", en: "Sales Home" }} locale={locale}>
               <div className="grid gap-2">{SALES.map((i) => <Item key={i.en} item={i} locale={locale} />)}</div>
             </Block>
           </div>
 
-          <Block title={{ es: "Contabilidad", en: "Accounting" }} section="accounting" locale={locale}>
+          <Block title={{ es: "Contabilidad", en: "Accounting" }} locale={locale}>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {ACCOUNTING.map((i) => <Item key={i.en} item={i} locale={locale} />)}
             </div>
           </Block>
         </div>
 
-        <Link
-          href={sectionHref("reports")}
-          className="flex items-center justify-center rounded-2xl border border-(--border-card) bg-white p-4 text-center text-sm font-medium text-(--ink) shadow-(--shadow-card) transition-colors hover:bg-(--surface-subtle)"
+        <div
+          title={t(locale, "soon")}
+          className="flex cursor-default items-center justify-center rounded-2xl border border-dashed border-(--border-card) p-4 text-center text-sm font-medium text-(--ink-muted)/70"
         >
           {locale === "en" ? "Reports & Analysis" : tr("Reportes y análisis")}
-        </Link>
+        </div>
       </div>
 
     </div>

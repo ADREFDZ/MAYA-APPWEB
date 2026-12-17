@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SupplierRequestsPage({ searchParams }: { searchParams: Promise<{ solicitud?: string }> }) {
   const tr = await getTr(ERP_PURCHASES);
   const [user, sp] = await Promise.all([getCurrentUser(), searchParams]);
-  if (!user.permissions.has("erp.purchasing.manage")) redirect("/erp/purchases");
+  if (!user.permissions.has("erp.purchasing.manage")) redirect("/erp");
   const supabase = await createClient();
   // Las de Compras: el responsable asignado (o, si aún no se asigna, el sugerido) es del área de Compras.
   const { data: contacts } = await supabase.from("routing_contacts").select("id").eq("kind", "compras");

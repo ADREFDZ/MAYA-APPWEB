@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/components/ui";
-import { activeHref, erpMenu, flatMenu, type NavLink, type NavSection } from "@/config/nav-model";
-import { activeSection } from "@/config/sps-nav";
+import { activeHref, erpMenu, flatMenu, type NavSection } from "@/config/nav-model";
+import { ALL_ERP_LINKS, ERP_PROGRESS, areaOf } from "@/config/erp-menu";
 import { findScreen, isTabActive } from "@/config/erp-screens";
 import type { NavItem, SpaceKey } from "@/config/navigation";
 import { pick, t, type Locale } from "@/lib/i18n";
@@ -21,13 +21,13 @@ const rowCls = (active: boolean) =>
 
 /**
  * Menú de la sección (rediseño, ADR-082): siempre visible y con la misma forma en todos los espacios.
- * CRM, WhatsApp y Administración: lista plana. ERP: sus ocho secciones (como SPS); la sección actual abierta
- * con sus grupos y, bajo la pantalla actual, sus pestañas.
+ * CRM, WhatsApp y Administración: lista plana. ERP: sus áreas de trabajo (ADR-089); el área actual abierta y,
+ * bajo la pantalla actual, sus vistas.
  */
 const SUBTITLE: Partial<Record<SpaceKey, { es: string; en: string }>> = {
   crm: { es: "Leads, deals, agenda y cuentas", en: "Leads, deals, agenda and accounts" },
   whatsapp: { es: "Bandeja, solicitudes y asistente", en: "Inbox, requests and assistant" },
-  erp: { es: "Ventas, compras, inventario y contabilidad", en: "Sales, purchasing, inventory and accounting" },
+  erp: { es: "Ventas, inventario, compras y finanzas", en: "Sales, inventory, purchasing and finance" },
   admin: { es: "Usuarios, permisos y catálogos", en: "Users, permissions and catalogs" },
 };
 
@@ -73,92 +73,96 @@ function FlatNav({ space, access, locale, onNavigate }: { space: SpaceKey; acces
 function ErpNav({ access, locale, onNavigate }: { access: Access; locale: Locale; onNavigate?: () => void }) {
   const pathname = usePathname();
   const search = useSearchParams();
-  const sections = erpMenu(access, locale);
-  // La sección es la dueña de la ruta (/erp/sales/… → Ventas): así el menú y las migas siempre coinciden.
-  const current = activeSection(pathname)?.key;
+  const current = areaOf(pathname)?.key;
+  // Configuración no vive en el menú (se entra por el engranaje); estando dentro, se muestra para moverse entre sus pantallas.
+  const sections = erpMenu(access, locale, current === "configuracion");
   const [open, setOpen] = useState<Set<string>>(new Set(current ? [current] : []));
-  // Al cambiar de sección se abre solo la nueva (acordeón) y la pantalla actual queda a la vista.
+  // Al cambiar de área se abre la nueva sin cerrar las que la persona abrió.
   useEffect(() => {
-    if (current) setOpen(new Set([current]));
+    if (current) setOpen((o) => (o.has(current) ? o : new Set([...o, current])));
   }, [current]);
   useEffect(() => {
-    const id = window.setTimeout(() => document.querySelector<HTMLElement>("[data-section-nav] [aria-current='page']")?.scrollIntoView({ block: "center" }), 220);
+    const id = window.setTimeout(() => document.querySelector<HTMLElement>("[data-section-nav] [aria-current='page']")?.scrollIntoView({ block: "nearest" }), 220);
     return () => window.clearTimeout(id);
-  }, [pathname, current, open]);
+  }, [pathname]);
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   return (
-    <>
-      <Link href="/erp" onClick={onNavigate} aria-current={pathname === "/erp" ? "page" : undefined} className={rowCls(pathname === "/erp")}>
-        <Icon name="erp" className="size-[18px] shrink-0" />
-        <span className="flex-1">{locale === "en" ? "ERP Home" : "Inicio del ERP"}</span>
-      </Link>
-      {sections.map((s) => (
-        <SectionBlock key={s.key} section={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} locale={locale} onNavigate={onNavigate} />
-      ))}
-    </>
+    <div className="flex min-h-full flex-col">
+      <div className="space-y-1">
+        <Link href="/erp" onClick={onNavigate} aria-current={pathname === "/erp" ? "page" : undefined} className={rowCls(pathname === "/erp")}>
+          <Icon name="erp" className="size-[18px] shrink-0" />
+          <span className="flex-1">{t(locale, "erpHome")}</span>
+        </Link>
+        {sections.map((s) => (
+          <AreaBlock key={s.key} area={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} locale={locale} onNavigate={onNavigate} />
+        ))}
+      </div>
+      <div className="mt-auto px-3 pt-6 text-xs leading-relaxed text-(--ink-muted)">
+        <p>{t(locale, "erpSoon")}</p>
+        {access.has(ERP_PROGRESS.permission) && (
+          <Link href={ERP_PROGRESS.href} onClick={onNavigate} className="mt-1 inline-block font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">
+            {t(locale, "viewProgress")}
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }
 
-function SectionBlock({ section, isCurrent, open, onToggle, pathname, search, locale, onNavigate }: {
-  section: NavSection; isCurrent: boolean; open: boolean; onToggle: () => void; pathname: string; search: URLSearchParams; locale: Locale; onNavigate?: () => void;
+const pathOf = (href: string) => href.split("?")[0];
+
+function AreaBlock({ area, isCurrent, open, onToggle, pathname, search, locale, onNavigate }: {
+  area: NavSection; isCurrent: boolean; open: boolean; onToggle: () => void; pathname: string; search: URLSearchParams; locale: Locale; onNavigate?: () => void;
 }) {
-  const links = section.groups.flatMap((g) => g.links);
-  const active = isCurrent ? activeHref(links.map((l) => l.href), pathname, search) : undefined;
+  const active = isCurrent ? activeHref(area.links.map((l) => l.href), pathname, search) : undefined;
   const screen = isCurrent ? findScreen(pathname) : undefined;
-  const tabs = (screen?.tabs ?? []).filter((t) => t.href && !links.some((l) => l.href === t.href));
+  // Vistas de la pantalla actual: solo las de esa misma pantalla (no saltos a otras, que ya están en el menú).
+  const viewsOf = (href: string) =>
+    (screen?.tabs ?? []).filter((tab) => {
+      if (!tab.href || ALL_ERP_LINKS.includes(tab.href)) return false;
+      const p = pathOf(tab.href);
+      return p === pathOf(href) || p.startsWith(`${pathOf(href)}/`);
+    });
+  const panel = `erp-area-${area.key}`;
   return (
     <div className="pt-1">
-      <div className="flex items-center">
-        <Link
-          href={section.href}
-          onClick={onNavigate}
-          aria-current={pathname === section.href ? "page" : undefined}
-          className={cn(rowCls(pathname === section.href), "flex-1", isCurrent && pathname !== section.href && "text-(--ink)")}
-        >
-          <Icon name={section.icon ?? "lists"} className="size-[18px] shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{section.label}</span>
-        </Link>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          aria-label={open ? t(locale, "hideMenu") : t(locale, "showMenu")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-white hover:text-(--ink)"
-        >
-          <Icon name="chevron" className={cn("size-3.5 transition-transform duration-200", open ? "" : "-rotate-90")} />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={panel}
+        className={cn(rowCls(false), "w-full text-left", isCurrent && "font-medium text-(--ink)")}
+      >
+        <Icon name={area.icon ?? "lists"} className="size-[18px] shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{area.label}</span>
+        <Icon name="chevron" className={cn("size-3.5 shrink-0 transition-transform duration-200", open ? "" : "-rotate-90")} />
+      </button>
       {open && (
-        <div className="ml-[24px] mt-1 space-y-0.5 border-l border-(--border-card) pl-2" style={{ animation: "maya-fade-up 180ms ease-out" }}>
-          {section.groups.map((g, gi) => (
-            <div key={`${section.key}-${gi}`}>
-              {section.groups.length > 1 && g.title && <p className="px-3 pb-1 pt-2 text-xs text-(--ink-muted)">{g.title}</p>}
-              {g.links.map((l: NavLink) => {
-                const on = l.href === active;
-                return (
-                  <div key={`${section.key}-${l.href}`}>
-                    <Link href={l.href} onClick={onNavigate} aria-current={on ? "page" : undefined} className={rowCls(on)}>
-                      <span className="min-w-0 flex-1 leading-snug">{l.label}</span>
-                      {l.crm && <span className="shrink-0 rounded-full bg-(--surface-subtle) px-1.5 text-xs text-(--ink-muted)">CRM</span>}
-                    </Link>
-                    {on && tabs.length > 0 && (
-                      <div className="ml-3 space-y-0.5 py-0.5">
-                        {tabs.map((tab) => {
-                          const tOn = screen ? isTabActive(screen, tab, pathname, search) : false;
-                          return (
-                            <Link key={tab.href} href={tab.href!} onClick={onNavigate} aria-current={tOn ? "page" : undefined} className={cn("block rounded-[10px] px-3 py-1.5 text-table leading-snug", tOn ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}>
-                              {pick(tab, locale)}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
+        <div id={panel} className="ml-[21px] mt-0.5 space-y-0.5 border-l border-(--border-card) pl-2" style={{ animation: "maya-fade-up 180ms ease-out" }}>
+          {area.links.map((l) => {
+            const on = l.href === active;
+            const views = on ? viewsOf(l.href) : [];
+            return (
+              <div key={l.href}>
+                <Link href={l.href} onClick={onNavigate} aria-current={on ? "page" : undefined} className={cn(rowCls(on), "min-h-9 py-1.5")}>
+                  <span className="min-w-0 flex-1 leading-snug">{l.label}</span>
+                </Link>
+                {views.length > 0 && screen && (
+                  <div className="ml-3 space-y-0.5 py-0.5">
+                    {views.map((tab) => {
+                      const tOn = isTabActive(screen, tab, pathname, search);
+                      return (
+                        <Link key={tab.href} href={tab.href!} onClick={onNavigate} aria-current={tOn ? "page" : undefined} className={cn("block rounded-[10px] px-3 py-1.5 text-table leading-snug", tOn ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}>
+                          {pick(tab, locale)}
+                        </Link>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
