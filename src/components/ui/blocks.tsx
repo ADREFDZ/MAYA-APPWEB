@@ -339,6 +339,20 @@ export function DocSub({ children }: { children: React.ReactNode }) {
   return <span className="mt-0.5 block whitespace-pre-line text-table font-normal text-(--ink-muted)">{children}</span>;
 }
 
+/**
+ * Documento a dos columnas (pedido, cotización, remisión): a la izquierda datos y contenido, a la derecha resumen y
+ * actividad. Cada columna crece por su cuenta (sin huecos). En celular es una sola columna y el orden lo dan las
+ * clases `max-lg:order-N` de cada tarjeta: datos, resumen, contenido, actividad.
+ */
+export function DocColumns({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start">{children}</div>;
+}
+
+/** Una columna de `DocColumns`; `sticky` deja la columna a la vista al bajar (p. ej. el resumen al editar). */
+export function DocColumn({ sticky, children }: { sticky?: boolean; children: React.ReactNode }) {
+  return <div className={cn("contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5", sticky && "lg:sticky lg:top-4")}>{children}</div>;
+}
+
 export type TotalRow = {
   key: string;
   label: React.ReactNode;

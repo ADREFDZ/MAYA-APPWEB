@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Checkbox, Dialog, Field, Input, Select, Textarea, cn, useToast } from "@/components/ui";
+import { DocColumn, DocColumns, Badge, Button, ButtonLink, buttonClasses, Checkbox, DataTable, Dialog, DocField, DocSub, Field, Input, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, Select, SlabStrip, Textarea, Timeline, Totals, cn, useToast, type DataColumn, type TimelineItem } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { useRealtime } from "@/lib/realtime";
-import { BackLink } from "@/components/layout/back-link";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { money } from "../../shared";
 import { FULFILLMENT_LABEL } from "../../orders-shared";
@@ -26,6 +26,8 @@ import type { ActLine, DeliveryAct, DeliveryPhoto } from "../../acts-shared";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const whenFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+/** Tarjeta del documento (mismo molde que el pedido). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 
 /**
@@ -125,202 +127,274 @@ export function DeliveryView({
       router.refresh();
     });
 
+  const isSlip = d.status === "entregada";
+  const docName = isSlip ? tr("Remisión") : tr("Hoja de surtido");
+  const slabCount = lines.filter((l) => l.stock_unit_id).length;
+  const canCancelInvoice = !!inv && canCollect && d.status !== "entregada" && Number(inv.paid) <= 0;
+  const canReturn = isSlip && canWarehouse && lines.some((l) => !returned[l.id]);
+
+  // Pasos de la entrega (surtir → facturar → cobrar → cargar → recibir), en la franja de «la placa».
+  const STEP_DONE = [
+    true,
+    d.status !== "por_surtir",
+    !!inv || isSlip,
+    (!!inv && invBalance <= 0.005) || isSlip || !!d.authorized_at,
+    isSlip,
+    actSigned,
+  ];
+  const steps = [tr("Hoja de surtido"), tr("Surtida"), tr("Facturada"), tr("Saldo cobrado"), tr("Salió"), tr("Recibida")];
+  const firstOpen = STEP_DONE.findIndex((x) => !x);
+  const current = firstOpen < 0 ? steps.length : firstOpen;
+
+  /** El botón negro: lo que sigue con esta entrega, si quien ve puede hacerlo. */
+  const primary = (() => {
+    if (d.status === "cancelada") return null;
+    if (d.status === "por_surtir") return canWarehouse ? <Button disabled={pending} onClick={() => run(() => prepareDelivery(d.id), tr("Marcada como surtida"))}>{tr("Marcar como surtida")}</Button> : null;
+    if (open && missingInvoice) return canCollect && statementRow ? <Button onClick={() => setDialog("invoice")}>{tr("Registrar factura")}</Button> : null;
+    if (open && needsAuth) {
+      if (canCollect && inv) return <ButtonLink href={`/erp/sales/pedidos/${d.order_id}?cobrar=${inv.id}`}>{tr("Registrar cobro")}</ButtonLink>;
+      return canAuthorize ? <Button onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</Button> : null;
+    }
+    if (open && missingPhoto) return canWarehouse ? <ButtonLink href="#fotos">{tr("Tomar foto de la carga")}</ButtonLink> : null;
+    if (open) return canWarehouse ? <Button disabled={pending} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button> : null;
+    if (isSlip && !actSigned && canAct) return <ButtonLink href="#acta">{tr("Acta de entrega")}</ButtonLink>;
+    return null;
+  })();
+  const hasMenu = canReturn || canCancelInvoice || (open && canCancel) || (needsAuth && canAuthorize && canCollect);
+
+  const activity = (() => {
+    const ev: (TimelineItem & { t: number })[] = [];
+    const at = (x: string) => Date.parse(x.length === 10 ? `${x}T12:00:00` : x);
+    const when = (x: string) => (x.length === 10 ? fmtDate(x) : whenFmt.format(new Date(x)));
+    const push = (date: string, it: Omit<TimelineItem, "when">) => ev.push({ ...it, when: when(date), t: at(date) });
+    push(d.created_at, { key: "new", icon: "document", title: tr("Hoja de surtido pedida"), sub: d.created_by ? name(d.created_by) : undefined });
+    if (d.prepared_at) push(d.prepared_at, { key: "prep", icon: "stock", tone: "info", title: tr("Surtida por Almacén"), sub: d.prepared_by ? name(d.prepared_by) : undefined });
+    if (inv) push(inv.cfdi_date, { key: "inv", icon: "invoice", tone: "info", title: tr("Factura registrada"), sub: `${inv.payment_method} · ${shortUuid(inv.cfdi_uuid)} · ${money(inv.total, cur)}` });
+    if (d.authorized_at) push(d.authorized_at, { key: "auth", icon: "shield", tone: "warning", title: tr("Salida con saldo autorizada"), sub: [d.authorized_by ? name(d.authorized_by) : null, d.balance_at_release !== null ? tr("Saldo {amount}", { amount: money(d.balance_at_release, cur) }) : null, d.authorization_note].filter(Boolean).join(" · ") });
+    if (d.delivered_on) push(d.delivered_on, { key: "out", icon: "ship", tone: "ok", title: tr("Salió el material"), sub: [d.received_by_name ? tr("Recibió {name}", { name: d.received_by_name }) : null, [d.vehicle, d.driver].filter(Boolean).join(" · ") || null, d.delivered_by ? tr("Confirmó {name}", { name: name(d.delivered_by) }) : null].filter(Boolean).join("\n") });
+    if (act?.signed_at) push(act.signed_at, { key: "act", icon: "document", tone: "ok", title: tr("Acta de entrega firmada"), sub: act.signed_name ? tr("Firmó {name}", { name: act.signed_name }) : undefined });
+    for (const r of Object.values(returned)) if (r.sales_returns) push(r.sales_returns.returned_on, { key: `ret-${r.sales_returns.folio}-${r.delivery_line_id}`, icon: "transfer", tone: "warning", title: tr("Devolución {folio}", { folio: r.sales_returns.folio }), sub: [tl(RETURN_REASON_LABEL[r.sales_returns.reason]) ?? r.sales_returns.reason, tl(RETURN_CONDITION_LABEL[r.condition_status]) ?? r.condition_status].join(" · ") });
+    if (d.cancelled_at) push(d.cancelled_at, { key: "cancel", icon: "document", tone: "danger", title: tr("Hoja cancelada"), sub: d.cancel_reason ?? undefined });
+    // Una devolución con varias placas aparece una sola vez.
+    const seen = new Set<string>();
+    return ev
+      .sort((a, b) => b.t - a.t)
+      .filter((e) => {
+        const k = typeof e.title === "string" ? e.title : e.key;
+        if (e.key.startsWith("ret-") && seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .map((e) => {
+        const it: TimelineItem & { t?: number } = { ...e };
+        delete it.t;
+        return it;
+      });
+  })();
+
+  const columns: DataColumn<DeliveryLine>[] = [
+    {
+      key: "producto",
+      header: tr("Placa"),
+      card: "title",
+      cell: (l) => {
+        const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null;
+        return (
+          <span className="block min-w-0">
+            <span className="block truncate font-medium text-(--ink)">{l.sales_order_lines?.description ?? "—"}</span>
+            <span className="block truncate text-xs font-normal text-(--ink-muted)">{[s?.serial, s?.barcode, l.sales_order_lines?.products?.sku].filter(Boolean).join(" · ")}</span>
+          </span>
+        );
+      },
+    },
+    { key: "bloque", header: tr("Bloque · bundle"), card: "sub", cell: (l) => { const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null; return [s?.block, s?.bundle].filter(Boolean).join(" · ") || "—"; } },
+    { key: "ubicacion", header: tr("Ubicación"), card: "meta", className: "whitespace-nowrap", cell: (l) => { const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null; return [s?.warehouse_code, s?.location_code].filter(Boolean).join(" · ") || "—"; } },
+    { key: "medidas", header: tr("Medidas"), align: "right", className: "whitespace-nowrap", cell: (l) => { const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null; return s ? formatDims(s.length_cm, s.width_cm) : "—"; } },
+    { key: "cantidad", header: tr("Cantidad"), align: "right", card: "amount", className: "whitespace-nowrap", cell: (l) => formatQty(l.qty, l.unit_code) },
+    ...(isSlip
+      ? [{
+          key: "devolucion",
+          header: tr("Devolución"),
+          card: "status" as const,
+          cell: (l: DeliveryLine) =>
+            returned[l.id] ? (
+              <span title={returned[l.id].sales_returns?.notes ?? undefined}>
+                <Badge tone="warning">{tr("Devuelta {folio}", { folio: returned[l.id].sales_returns?.folio ?? "" })}</Badge>
+              </span>
+            ) : (
+              <span className="text-(--ink-muted)">—</span>
+            ),
+        }]
+      : []),
+  ];
+
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/sales/remisiones" fallbackLabel="Remisiones" />
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">
-            {d.status === "entregada" ? tr("Remisión") : tr("Hoja de surtido")} <span className="font-mono">{d.folio}</span>
-            {d.warehouses?.code && <span className="text-(--ink-muted)"> @ {d.warehouses.code}</span>}
-          </h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">
-            Pedida {whenFmt.format(new Date(d.created_at))} por {name(d.created_by)} ·{" "}
-            <Link href={`/erp/sales/pedidos/${d.order_id}`} className="font-medium text-(--ink) hover:underline">Pedido {o?.folio}</Link>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={DELIVERY_STATUS_TONE[d.status]}>{tl(DELIVERY_STATUS_LABEL[d.status])}</Badge>
-          <a href={`/imprimir/remision/${d.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir")}</a>
-          {open && canCancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{tr("Cancelar")}</Button>}
-        </div>
-      </div>
-
-      {/* Pasos: surtir → facturar → cobrar el saldo → cargar */}
-      {d.status !== "cancelada" ? (
-        <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            { label: tr("Hoja de surtido"), done: true, when: d.created_at },
-            { label: tr("Surtida por Almacén"), done: d.status !== "por_surtir", when: d.prepared_at },
-            { label: tr("Facturada"), done: !!inv || d.status === "entregada", when: inv?.cfdi_date ?? null },
-            { label: tr("Saldo cobrado"), done: (!!inv && invBalance <= 0.005) || d.status === "entregada", when: null, note: inv && invBalance > 0.005 && d.authorized_at ? tr("salida autorizada") : null },
-            { label: tr("Salió (remisión)"), done: d.status === "entregada", when: d.delivered_on },
-            { label: tr("Recibida por el cliente"), done: actSigned, when: act?.signed_at ?? null, note: d.status === "entregada" && !actSigned ? tr("falta el acta firmada") : null },
-          ].map((s, i) => (
-            <li key={i} className={cn("rounded-xl border px-3 py-2", s.done ? "border-(--ink) bg-(--surface-subtle) text-(--ink)" : "border-(--border-card) text-(--ink-muted)")}>
-              <span className="font-medium">{i + 1}. {s.label}</span>
-              {s.done && s.when && <span className="block text-(--ink-muted)">{fmtDate(s.when)}</span>}
-              {s.note && <span className="block text-warning">{s.note}</span>}
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <Alert tone="danger">Cancelada{d.cancel_reason ? `: ${d.cancel_reason}` : "."}</Alert>
-      )}
-
-      {stale && <Alert tone="info">{tr("Otra persona actualizó esta hoja; ya ves la versión más reciente.")}</Alert>}
-      {missingInvoice && (
-        <Alert tone="warning">
-          {tr("Falta registrar la factura de esta entrega: se factura antes de cargar.")}
-          {d.status === "por_surtir" && <span className="block text-xs">{tr("Primero Almacén la marca como surtida.")}</span>}
-          {canCollect && d.status === "surtida" && statementRow && <Button size="sm" className="ml-3" onClick={() => setDialog("invoice")}>{tr("Registrar factura")}</Button>}
-        </Alert>
-      )}
-      {needsAuth && (
-        <Alert tone="warning">
-          {tr("La factura tiene saldo por cobrar de {amount}. Para que salga el material, se cobra o Gerencia o Cobranza lo autoriza.", { amount: money(invBalance, cur) })}
-          {canCollect && inv && <Link href={`/erp/sales/pedidos/${d.order_id}?cobrar=${inv.id}`} className="ml-3 rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium !text-white">{tr("Registrar cobro")}</Link>}
-          {canAuthorize && <Button size="sm" variant="secondary" className="ml-2" onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</Button>}
-        </Alert>
-      )}
-      {d.authorized_at && (
-        <Alert tone="info">
-          Salida con saldo autorizada por {name(d.authorized_by)} el {whenFmt.format(new Date(d.authorized_at))}
-          {d.balance_at_release !== null ? ` (saldo ${money(d.balance_at_release, cur)})` : ""}: {d.authorization_note}
-        </Alert>
-      )}
-
-      {/* Cabecera */}
-      <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Info label={tr("Cliente")} value={customer} />
-        <Info label={tr("Obra")} value={o?.project_name ?? "—"} />
-        <Info label={tr("OC del cliente")} value={o?.customer_po ?? "—"} />
-        <Info label={tr("Tipo")} value={tl(FULFILLMENT_LABEL[d.fulfillment_type])} />
-        <Info label={tr("Fecha solicitada")} value={d.requested_date ? fmtDate(d.requested_date) : "—"} />
-        <Info label={tr("Enviar a")} value={d.fulfillment_type === "recoge" ? tr("Recoge en bodega") : (d.ship_to ?? "—")} />
-        <Info label={tr("Saldo del pedido")} value={money(balance, cur)} />
-        <Info label={tr("Notas")} value={d.notes ?? "—"} />
-        {d.status === "entregada" && (
+      <PageHeader
+        title={<>{docName} <span className="tabular-nums">{d.folio}</span></>}
+        status={<Badge tone={DELIVERY_STATUS_TONE[d.status]}>{tl(DELIVERY_STATUS_LABEL[d.status])}</Badge>}
+        lead={
           <>
-            <Info label={tr("Salió el")} value={d.delivered_on ? fmtDate(d.delivered_on) : "—"} />
-            <Info label={tr("Recibió")} value={d.received_by_name ?? "—"} />
-            <Info label={tr("Vehículo · chofer")} value={[d.vehicle, d.driver].filter(Boolean).join(" · ") || "—"} />
-            <Info label={tr("Confirmó (Almacén)")} value={name(d.delivered_by)} />
+            {[o?.project_name, customer].filter(Boolean).join(" · ")}
+            {" · "}
+            {tr("pedido")}{" "}
+            <Link href={`/erp/sales/pedidos/${d.order_id}`} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">{o?.folio}</Link>
+            {d.warehouses?.code && <> · {d.warehouses.code}</>}
           </>
+        }
+        actions={
+          <>
+            <a href={`/imprimir/remision/${d.id}`} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary" })}>
+              <Icon name="print" className="size-4" />
+              {tr("Imprimir")}
+            </a>
+            {hasMenu && (
+              <MoreMenu label={tr("Más acciones de la entrega")}>
+                {() => (
+                  <>
+                    {needsAuth && canAuthorize && canCollect && <MenuItem onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</MenuItem>}
+                    {canReturn && <MenuItem onClick={() => setDialog("return")}>{tr("Registrar devolución")}</MenuItem>}
+                    {canCancelInvoice && <MenuItem onClick={() => setDialog("cancelInvoice")}>{tr("Cancelar factura")}</MenuItem>}
+                    {open && canCancel && (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem tone="danger" onClick={() => setDialog("cancel")}>{tr("Cancelar hoja")}</MenuItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </MoreMenu>
+            )}
+            {primary && <div className="max-sm:order-first max-sm:w-full max-sm:[&>*]:w-full">{primary}</div>}
+          </>
+        }
+      />
+
+      {d.status !== "cancelada" && <SlabStrip steps={steps} current={current} label={current >= steps.length ? tr("Entregada y recibida") : `${tr("Paso")} ${current + 1}/${steps.length} · ${steps[current]}`} />}
+
+      <NoticeStack max={1}>
+        {d.status === "cancelada" && (
+          <Notice tone="danger" title={tr("Hoja cancelada")}>
+            {d.cancel_reason ?? tr("Las placas siguen asignadas al pedido.")}
+          </Notice>
         )}
-      </section>
+        {missingInvoice && (
+          <Notice tone="warning" title={tr("Falta la factura de esta entrega")}>
+            {d.status === "por_surtir" ? tr("Se factura antes de cargar. Primero Almacén la marca como surtida.") : tr("Se factura antes de cargar.")}
+          </Notice>
+        )}
+        {needsAuth && (
+          <Notice tone="warning" title={tr("Falta cobrar {amount}", { amount: money(invBalance, cur) })}>
+            {tr("Para que salga el material, se cobra el saldo de la factura o Gerencia o Cobranza autoriza la salida.")}
+          </Notice>
+        )}
+        {open && !missingInvoice && !needsAuth && missingPhoto && (
+          <Notice tone="warning" title={tr("Falta la foto de la carga")}>
+            {tr("Almacén toma al menos una foto de las placas y el vehículo antes de confirmar la salida.")}
+          </Notice>
+        )}
+        {isSlip && !actSigned && (
+          <Notice tone="info" title={tr("Falta el acta firmada")}>
+            {tr("Quien recibe revisa cada placa y firma, en persona o por enlace.")}
+          </Notice>
+        )}
+        {stale && (
+          <Notice tone="info" title={tr("Otra persona actualizó esta hoja")} onDismiss={() => setStale(false)}>
+            {tr("Ya ves la versión más reciente.")}
+          </Notice>
+        )}
+      </NoticeStack>
 
-      {/* Fotos de la carga: Almacén toma al menos una antes de confirmar la salida */}
-      {d.status !== "cancelada" && (
-        <section className="space-y-2 rounded-2xl border border-(--border-card) p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-(--ink)">{tr("Fotos de la carga")}</p>
-              <p className="text-xs text-(--ink-muted)">{tr("Las placas y el vehículo cargado. Si el cliente reclama después, es la prueba de cómo salió el material.")}</p>
-            </div>
-            {missingPhoto && <Badge tone="warning">{tr("Falta al menos una")}</Badge>}
+      <DocColumns>
+        <DocColumn>
+          <section className={cn(CARD, "max-lg:order-1")}>
+            <h2 className="px-5 pb-1 pt-4 text-base font-medium text-(--ink)">{tr("Datos de la entrega")}</h2>
+            <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <DocField label={tr("Cliente")}>
+                {customer}
+                <DocSub>{o?.customer_po ? tr("OC del cliente {po}", { po: o.customer_po }) : null}</DocSub>
+              </DocField>
+              <DocField label={tr("Entrega")}>
+                {tl(FULFILLMENT_LABEL[d.fulfillment_type])}
+                <DocSub>{d.fulfillment_type === "recoge" ? tr("Recoge en bodega") : (d.ship_to ?? null)}</DocSub>
+                <DocSub>{d.requested_date ? tr("Fecha solicitada {date}", { date: fmtDate(d.requested_date) }) : null}</DocSub>
+              </DocField>
+              {isSlip && (
+                <DocField label={tr("Salida")}>
+                  {d.delivered_on ? fmtDate(d.delivered_on) : "—"}
+                  <DocSub>{[d.received_by_name ? tr("Recibió {name}", { name: d.received_by_name }) : null, [d.vehicle, d.driver].filter(Boolean).join(" · ") || null].filter(Boolean).join("\n") || null}</DocSub>
+                </DocField>
+              )}
+              {(d.notes || d.delivery_notes) && (
+                <DocField label={tr("Notas")}>
+                  <span className="whitespace-pre-line text-table font-normal">{[d.notes, d.delivery_notes].filter(Boolean).join("\n")}</span>
+                </DocField>
+              )}
+            </dl>
+          </section>
+
+          <div className="min-w-0 space-y-5 max-lg:order-3">
+            <section className={CARD}>
+              <header className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+                <h2 className="text-base font-medium text-(--ink)">{tr("Placas")}</h2>
+                <span className="text-xs text-(--ink-muted)">{slabCount === 1 ? tr("1 placa") : tr("{n} placas", { n: slabCount })}{totalM2 ? ` · ${formatQty(totalM2, "M2")}` : ""}</span>
+              </header>
+              <div className="px-3 pb-3 md:px-0 md:pb-0">
+                <DataTable rows={lines} columns={columns} rowKey={(l) => l.id} className="md:[&>div]:rounded-none md:[&>div]:border-x-0 md:[&>div]:border-b-0 md:[&>div]:shadow-none" />
+              </div>
+            </section>
+
+            {/* Fotos de la carga: Almacén toma al menos una antes de confirmar la salida */}
+            {d.status !== "cancelada" && (
+              <section id="fotos" className={cn(CARD, "scroll-mt-24 space-y-3 px-5 pb-5 pt-4")}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-base font-medium text-(--ink)">{tr("Fotos de la carga")}</h2>
+                    <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("Las placas y el vehículo cargado. Si el cliente reclama después, es la prueba de cómo salió el material.")}</p>
+                  </div>
+                  {missingPhoto && <Badge tone="warning">{tr("Falta al menos una")}</Badge>}
+                </div>
+                <DeliveryPhotos deliveryId={d.id} kind="carga" photos={cargaPhotos} canAdd={canWarehouse && !actSigned} canRemove={canWarehouse && open} onOwnChange={markOwn} />
+              </section>
+            )}
+
+            {isSlip && (
+              <div id="acta" className="scroll-mt-24">
+                <ActCard deliveryId={d.id} folio={d.folio} act={act} draftLines={actLines} photos={photos.filter((p) => p.kind === "acta")} canManage={canAct} onOwnChange={markOwn} />
+              </div>
+            )}
           </div>
-          <DeliveryPhotos deliveryId={d.id} kind="carga" photos={cargaPhotos} canAdd={canWarehouse && !actSigned} canRemove={canWarehouse && open} onOwnChange={markOwn} />
-        </section>
-      )}
+        </DocColumn>
+        <DocColumn>
+          {/* Resumen: la factura de esta entrega y lo que falta cobrar antes de cargar */}
+          <aside className={cn(CARD, "p-5 max-lg:order-2")}>
+            <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Resumen")}</h2>
+            <Totals
+              rows={[
+                { key: "slabs", label: tr("Placas"), value: totalM2 ? `${slabCount} · ${formatQty(totalM2, "M2")}` : String(slabCount) },
+                ...(inv
+                  ? [
+                      { key: "inv", label: `${tr("Factura")} ${inv.payment_method}`, value: shortUuid(inv.cfdi_uuid), kind: "muted" as const },
+                      { key: "tot", label: `${tr("Total")} ${cur}`, value: money(inv.total, cur), kind: "total" as const },
+                      ...(Number(inv.advance_applied) > 0 ? [{ key: "adv", label: tr("Anticipo aplicado"), value: money(inv.advance_applied, cur), kind: "ok" as const }] : []),
+                      ...(Number(inv.paid) > 0 ? [{ key: "paid", label: tr("Cobrado"), value: money(inv.paid, cur), kind: "ok" as const }] : []),
+                      { key: "bal", label: tr("Saldo de la factura"), value: money(invBalance, cur) },
+                    ]
+                  : [
+                      ...(statementRow ? [{ key: "val", label: `${tr("Valor de la entrega")} ${cur}`, value: money(statementRow.total, cur), kind: "total" as const }] : []),
+                      { key: "obal", label: tr("Saldo del pedido"), value: money(balance, cur) },
+                    ]),
+              ]}
+              meter={inv && Number(inv.total) > 0 ? { pct: ((Number(inv.total) - invBalance) / Number(inv.total)) * 100, label: tr("Cobrado"), hint: invBalance <= 0.005 ? tr("Factura pagada: puede cargarse.") : d.authorized_at ? tr("Salida autorizada con saldo.") : tr("El saldo se cobra antes de cargar.") } : undefined}
+            />
+          </aside>
 
-      {d.status === "entregada" && (
-        <ActCard deliveryId={d.id} folio={d.folio} act={act} draftLines={actLines} photos={photos.filter((p) => p.kind === "acta")} canManage={canAct} onOwnChange={markOwn} />
-      )}
-
-      {inv && (
-        <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Info label={tr("Factura")} value={`${inv.payment_method} · ${shortUuid(inv.cfdi_uuid)} · ${fmtDate(inv.cfdi_date)}`} />
-          <Info label={tr("Total de la factura")} value={money(inv.total, cur)} />
-          <Info label={tr("Anticipo aplicado")} value={`${money(inv.advance_applied, cur)}${inv.credit_note_uuid ? ` · ${tr("egreso")} ${shortUuid(inv.credit_note_uuid)}` : ""}`} />
-          <Info label={tr("Cobrado · saldo")} value={`${money(inv.paid, cur)} · ${money(inv.balance, cur)}`} />
-          {canCollect && d.status !== "entregada" && Number(inv.paid) <= 0 && (
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Button size="sm" variant="ghost" onClick={() => setDialog("cancelInvoice")}>{tr("Cancelar factura")}</Button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Renglones */}
-      <section className="overflow-x-auto rounded-2xl border border-(--border-card)">
-        <table className="w-full min-w-[860px] text-xs">
-          <thead className="bg-(--surface-subtle) text-(--ink-muted)">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium">{tr("Producto")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Serie")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Código")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Bloque")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Bundle")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Ubicación")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Rack")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Medidas")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
-              {d.status === "entregada" && <th className="px-3 py-2 text-left font-medium">{tr("Devolución")}</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-(--border-card)">
-            {lines.map((l) => {
-              const s = l.stock_unit_id ? slabs[l.stock_unit_id] : null;
-              return (
-                <tr key={l.id}>
-                  <td className="px-3 py-2">
-                    <span className="font-medium text-(--ink)">{l.sales_order_lines?.description ?? "—"}</span>
-                    {l.sales_order_lines?.products?.sku && <span className="block font-mono text-(--ink-muted)">{l.sales_order_lines.products.sku}</span>}
-                  </td>
-                  <td className="px-3 py-2 font-mono">{s?.serial ?? ""}</td>
-                  <td className="px-3 py-2 font-mono">{s?.barcode ?? ""}</td>
-                  <td className="px-3 py-2">{s?.block ?? ""}</td>
-                  <td className="px-3 py-2">{s?.bundle ?? ""}</td>
-                  <td className="px-3 py-2">{s?.warehouse_code ?? ""}</td>
-                  <td className="px-3 py-2">{s?.location_code ?? ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{s ? formatDims(s.length_cm, s.width_cm) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatQty(l.qty, l.unit_code)}</td>
-                  {d.status === "entregada" && (
-                    <td className="px-3 py-2">
-                      {returned[l.id] ? (
-                        <span title={returned[l.id].sales_returns?.notes ?? undefined}>
-                          <Badge tone="warning">Devuelta {returned[l.id].sales_returns?.folio}</Badge>
-                          <span className="block text-(--ink-muted)">{tl(RETURN_REASON_LABEL[returned[l.id].sales_returns?.reason ?? ""]) ?? ""} · {tl(RETURN_CONDITION_LABEL[returned[l.id].condition_status]) ?? ""}</span>
-                        </span>
-                      ) : (
-                        ""
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-(--border-card) font-medium">
-              <td className="px-3 py-2" colSpan={8}>{lines.filter((l) => l.stock_unit_id).length} placas</td>
-              <td className="px-3 py-2 text-right tabular-nums">{totalM2 ? formatQty(totalM2, "M2") : ""}</td>
-              {d.status === "entregada" && <td />}
-            </tr>
-          </tfoot>
-        </table>
-      </section>
-
-      {d.status === "entregada" && canWarehouse && lines.some((l) => !returned[l.id]) && (
-        <div className="flex justify-end">
-          <Button size="sm" variant="secondary" onClick={() => setDialog("return")}>{tr("Registrar devolución")}</Button>
-        </div>
-      )}
-
-      {/* Acciones de Almacén */}
-      {open && (
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <p className="text-xs text-(--ink-muted)">{canWarehouse ? tr("Almacén: prepara el material y confirma la salida al entregarlo.") : tr("Almacén prepara y confirma la salida.")}</p>
-          {canWarehouse && (
-            <div className="flex gap-2">
-              {d.status === "por_surtir" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => prepareDelivery(d.id), "Marcada como surtida")}>{tr("Marcar como surtida")}</Button>}
-              <Button size="sm" disabled={pending || needsAuth || missingInvoice || missingPhoto} title={missingInvoice ? tr("Falta la factura de la entrega") : needsAuth ? tr("Falta cobrar el saldo o la autorización") : missingPhoto ? tr("Falta la foto de la carga") : undefined} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button>
-            </div>
-          )}
-        </div>
-      )}
+          <aside className={cn(CARD, "p-5 max-lg:order-4")}>
+            <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Actividad")}</h2>
+            <Timeline items={activity} moreLabel={tr("Ver todo ({n})", { n: activity.length })} lessLabel={tr("Ver menos")} empty={tr("Sin actividad todavía.")} />
+          </aside>
+        </DocColumn>
+      </DocColumns>
 
       {dialog === "return" && (
         <ReturnDialog
@@ -333,7 +407,7 @@ export function DeliveryView({
       )}
       {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), tr("Salida confirmada: el material ya no está en existencia"))} />}
       {dialog === "authorize" && (
-        <TextDialog title={tr("Autorizar salida con saldo")} description={tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(inv ? invBalance : balance, cur) })} label={tr("Motivo")} pending={pending} confirm="Autorizar" onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), "Salida autorizada")} />
+        <TextDialog title={tr("Autorizar salida con saldo")} description={tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(inv ? invBalance : balance, cur) })} label={tr("Motivo")} pending={pending} confirm={tr("Autorizar")} onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), tr("Salida autorizada"))} />
       )}
       {dialog === "invoice" && statementRow && (
         <InvoiceDialog row={statementRow} cur={cur} available={available} pending={pending} onClose={() => setDialog(null)}
@@ -345,15 +419,6 @@ export function DeliveryView({
       {dialog === "cancel" && (
         <TextDialog title={tr("Cancelar {folio}", { folio: d.folio })} description={tr("Las placas siguen asignadas al pedido.")} label={tr("Motivo")} pending={pending} confirm={tr("Cancelar hoja")} danger onClose={() => setDialog(null)} onSave={(t) => run(() => cancelDelivery(d.id, t), tr("Hoja de surtido cancelada"))} />
       )}
-    </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-(--ink-muted)">{label}</p>
-      <p className="mt-0.5 whitespace-pre-line font-medium text-(--ink)">{value}</p>
     </div>
   );
 }

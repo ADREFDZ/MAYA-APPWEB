@@ -42,10 +42,10 @@ export function ActCard({ deliveryId, folio, act, draftLines, photos, canManage,
   const details = signed ? lines.filter((l) => l.condition === "detalle").length : 0;
 
   return (
-    <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
+    <section className="space-y-3 rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 shadow-(--shadow-card)">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-(--ink)">{tr("Acta de entrega")}</p>
+          <h2 className="text-base font-medium text-(--ink)">{tr("Acta de entrega")}</h2>
           <p className="text-xs text-(--ink-muted)">{tr("Quien recibe revisa cada renglón, anota si algo llegó con detalle y firma. Se firma en el celular del chofer o con un enlace.")}</p>
         </div>
         {signed ? (
