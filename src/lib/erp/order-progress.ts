@@ -77,3 +77,23 @@ export function progressFrom(sheets: { status: string }[], deliveries: { status:
     ready_to_ship: deliveries.some((d) => d.status === "surtida"),
   };
 }
+
+/** Pasos de una cotización (rediseño fase 2): borrador → lista → enviada → aceptada. */
+export const QUOTE_STEPS = ["Borrador", "Lista para enviar", "Enviada", "Aceptada"] as const;
+
+/** Paso actual de la cotización; 4 = aceptada (franja completa); `null` si ya no sigue (rechazada, cancelada, reemplazada). */
+export function quoteStep(status: string): number | null {
+  switch (status) {
+    case "borrador":
+    case "por_aprobar":
+      return 0;
+    case "aprobada":
+      return 1;
+    case "enviada":
+      return 2;
+    case "aceptada":
+      return 4;
+    default:
+      return null;
+  }
+}

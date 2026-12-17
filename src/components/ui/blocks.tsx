@@ -324,6 +324,21 @@ export function ActionList({ items, empty }: { items: ActionItem[]; empty: strin
   );
 }
 
+/** Un dato del documento: etiqueta gris, valor y líneas de detalle (DocSub). */
+export function DocField({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <dt className="text-xs text-(--ink-muted)">{label}</dt>
+      <dd className="mt-1 text-base font-medium text-(--ink)">{children}</dd>
+    </div>
+  );
+}
+
+export function DocSub({ children }: { children: React.ReactNode }) {
+  if (children === null || children === undefined || children === "") return null;
+  return <span className="mt-0.5 block whitespace-pre-line text-table font-normal text-(--ink-muted)">{children}</span>;
+}
+
 export type TotalRow = {
   key: string;
   label: React.ReactNode;

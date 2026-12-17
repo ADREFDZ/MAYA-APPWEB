@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_PROGRESS, nextStep, orderStep, progressFrom } from "./order-progress";
+import { NO_PROGRESS, nextStep, orderStep, progressFrom, quoteStep } from "./order-progress";
 
 const p = (x: Partial<typeof NO_PROGRESS> = {}) => ({ ...NO_PROGRESS, ...x });
 
@@ -31,5 +31,12 @@ describe("avance del pedido", () => {
   it("calcula el avance igual que la vista", () => {
     const r = progressFrom([{ status: "reemplazada" }, { status: "firmada" }], [{ status: "entregada" }, { status: "surtida" }, { status: "cancelada" }], true);
     expect(r).toEqual({ selection_signed: true, selection_sent: false, invoiced: true, delivered_count: 1, open_deliveries: 1, ready_to_ship: true });
+  });
+  it("avance de la cotización", () => {
+    expect(quoteStep("por_aprobar")).toBe(0);
+    expect(quoteStep("aprobada")).toBe(1);
+    expect(quoteStep("enviada")).toBe(2);
+    expect(quoteStep("aceptada")).toBe(4);
+    expect(quoteStep("reemplazada")).toBeNull();
   });
 });

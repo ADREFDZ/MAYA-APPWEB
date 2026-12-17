@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Badge, Button, Checkbox, cn, Combobox, Dialog, Field, HoldButton, Input, Select, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, ButtonLink, buttonClasses, Checkbox, cn, Combobox, Dialog, DocField, DocSub, Field, HoldButton, Input, MenuItem, MenuLabel, MenuSeparator, MoreMenu, PageHeader, SaveBar, Select, SlabStrip, Textarea, Thumb, Totals, useToast } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
+import { productImageUrl } from "@/lib/erp/product-image";
+import { QUOTE_STEPS, quoteStep } from "@/lib/erp/order-progress";
+import { dateFormat } from "@/lib/i18n/format";
 import { realtimeClient } from "@/lib/realtime";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { Notice, NoticeStack } from "@/components/ui";
@@ -17,11 +21,38 @@ import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 
-export type ProductOpt = { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string; prices: Record<string, number>; special: Record<string, number> };
+export type ProductOpt = { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string; image_path?: string | null; prices: Record<string, number>; special: Record<string, number> };
 type Slab = { id: string; serial: string; block: string | null; bundle: string | null; length_cm: number | null; width_cm: number | null; qty_on_hand: number; location_code: string | null; status: string; hold_by: string | null; hold_customer: string | null };
 
 const kindFor = (p: ProductOpt): LineKind =>
   p.stock_kind === "sobre_pedido" ? "sobre_pedido" : p.product_type === "accesorio" || p.product_type === "tarja" ? "accesorio" : "piedra";
+
+/** Encabezado editable de la cotización (lo que se guarda con «Guardar cotización»). */
+const headOf = (quote: QuoteRow) => ({
+  currency_code: quote.currency_code,
+  tax_code: quote.tax_code,
+  payment_terms_code: quote.payment_terms_code ?? "",
+  contact_id: quote.contact_id ?? "",
+  notes: quote.notes ?? "",
+  internal_notes: quote.internal_notes ?? "",
+  expiry_date: quote.expiry_date ?? "",
+  customer_po: quote.customer_po ?? "",
+  project_name: quote.project_name ?? "",
+  fulfillment_type: quote.fulfillment_type ?? "entrega",
+  ship_to: quote.ship_to ?? "",
+  end_use_segment: quote.end_use_segment ?? "",
+  project_type: quote.project_type ?? "stock",
+  secondary_owner_id: quote.secondary_owner_id ?? "",
+});
+
+/** Tarjeta del documento (mismo molde que el pedido). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
+/** Columnas de «Material»: concepto, cantidad, precio, descuento, importe y menú. */
+const QLINE_GRID = "sm:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_5.5rem_8rem_2.5rem] sm:gap-x-3";
+/** Campo numérico alineado a la derecha y sin flechas (en columnas angostas tapaban la cifra). */
+const NUM_INPUT = "h-9 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
+const dayFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+const fmtDay = (d: string) => dayFmt.format(new Date(`${d}T12:00:00`));
 
 export function QuoteEditor({
   quote,
@@ -68,22 +99,12 @@ export function QuoteEditor({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [lines, setLines] = useState<QuoteLine[]>(initialLines);
-  const [head, setHead] = useState({
-    currency_code: quote.currency_code,
-    tax_code: quote.tax_code,
-    payment_terms_code: quote.payment_terms_code ?? "",
-    contact_id: quote.contact_id ?? "",
-    notes: quote.notes ?? "",
-    internal_notes: quote.internal_notes ?? "",
-    expiry_date: quote.expiry_date ?? "",
-    customer_po: quote.customer_po ?? "",
-    project_name: quote.project_name ?? "",
-    fulfillment_type: quote.fulfillment_type ?? "entrega",
-    ship_to: quote.ship_to ?? "",
-    end_use_segment: quote.end_use_segment ?? "",
-    project_type: quote.project_type ?? "stock",
-    secondary_owner_id: quote.secondary_owner_id ?? "",
-  });
+  const [head, setHead] = useState(() => headOf(quote));
+  const discard = () => {
+    setLines(initialLines);
+    setHead(headOf(quote));
+    setDirty(false);
+  };
   const [openLine, setOpenLine] = useState<number | null>(null);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   const expired = !!quote.expiry_date && quote.expiry_date < today;
@@ -94,6 +115,7 @@ export function QuoteEditor({
   const [adding, setAdding] = useState<string | null>(null);
   const [slabsFor, setSlabsFor] = useState<number | null>(null);
   const [decision, setDecision] = useState("");
+  const [duplicating, setDuplicating] = useState(false);
   const [dupCurrency, setDupCurrency] = useState(quote.currency_code === "MXN" ? "USD" : "MXN");
 
   const editable = canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status);
@@ -253,42 +275,78 @@ export function QuoteEditor({
     });
 
   const customer = quote.accounts?.trade_name || quote.accounts?.legal_name || "—";
+  const step = quoteStep(quote.status);
+  const steps = QUOTE_STEPS.map((x) => tr(x));
+  const taxName = taxes.find((t) => t.code === head.tax_code)?.name ?? tr("IVA");
+  const otherVersions = siblings.filter((x) => x.id !== quote.id);
+  const canCancel = canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status);
+  const canReject = canEdit && quote.status === "enviada";
+
+  /** El botón negro: lo que sigue con la cotización. */
+  const primary = (() => {
+    if (order) return <ButtonLink href={`/erp/sales/pedidos/${order.id}`}>{tr("Ver pedido {folio}", { folio: order.folio })}</ButtonLink>;
+    if (editable && quote.status !== "aprobada") return <Button disabled={pending || !lines.length} onClick={submit}>{totals.needsApproval ? tr("Pedir aprobación") : tr("Lista para enviar")}</Button>;
+    if (canEdit && quote.status === "aprobada" && !dirty) return <Button disabled={pending} onClick={() => run(() => markQuoteSent(quote.id), tr("Marcada como enviada; el deal pasó a «Cotización enviada»"))}>{tr("Marcar como enviada")}</Button>;
+    if (canEdit && quote.status === "enviada") return <Button disabled={pending || provisional} title={provisional ? tr("Primero cambia al cliente real") : undefined} onClick={accept}>{tr("El cliente la aceptó: crear pedido")}</Button>;
+    return null;
+  })();
+  // En «lista para enviar» también se puede aceptar directo (sin marcarla como enviada).
+  const acceptFromMenu = canEdit && quote.status === "aprobada" && !dirty && !order;
 
   return (
-    <div className="space-y-6">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-2xl font-semibold tracking-tight text-(--ink) sm:text-3xl">{quote.folio}</h1>
-            <Badge tone={QUOTE_STATUS_TONE[quote.status]}>{tl(QUOTE_STATUS_LABEL[quote.status])}</Badge>
-          </div>
-          <p className="mt-1 text-sm text-(--ink-muted)">
-            <Link href={`/crm/cuentas/${quote.account_id}`} className="font-medium text-(--ink) hover:underline">{customer}</Link>
-            {" · "}
-            <Link href={`/crm/deals?deal=${quote.deal_id}`} className="hover:underline">Deal {quote.deals?.code} {quote.deals?.name}</Link>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a href={`/imprimir/cotizacion/${quote.id}`} target="_blank" rel="noreferrer" className="rounded-full border border-(--border-card) px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Imprimir / PDF")}</a>
-          {siblings.length > 1 && (
-            <Select aria-label={tr("Otras versiones")} value={quote.id} onChange={(e) => router.push(`/erp/sales/cotizaciones/${e.target.value}`)} className="h-9 w-48 text-xs">
-              {siblings.map((s) => <option key={s.id} value={s.id}>{s.folio} · {s.currency_code}</option>)}
-            </Select>
-          )}
-          {canEdit && (
-            <div className="flex items-center gap-1">
-              <Select aria-label={tr("Moneda de la copia")} value={dupCurrency} onChange={(e) => setDupCurrency(e.target.value)} className="h-9 w-20 text-xs">
-                <option value="MXN">{tr("MXN")}</option>
-                <option value="USD">{tr("USD")}</option>
-              </Select>
-              <Button variant="secondary" size="sm" disabled={pending} onClick={duplicate}>{tr("Duplicar como nueva versión")}</Button>
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={<>{tr("Cotización")} <span className="tabular-nums">{quote.folio}</span></>}
+        status={<Badge tone={QUOTE_STATUS_TONE[quote.status]}>{tl(QUOTE_STATUS_LABEL[quote.status])}</Badge>}
+        lead={
+          <>
+            {head.project_name && <>{head.project_name} · </>}
+            <Link href={`/crm/cuentas/${quote.account_id}`} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">{customer}</Link>
+            {quote.deals && <> · {tr("deal")} <Link href={`/crm/deals?deal=${quote.deal_id}`} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">{quote.deals.code}</Link></>}
+          </>
+        }
+        actions={
+          <>
+            <a href={`/imprimir/cotizacion/${quote.id}`} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary" })}>
+              <Icon name="print" className="size-4" />
+              {tr("Imprimir / PDF")}
+            </a>
+            <MoreMenu label={tr("Más acciones de la cotización")}>
+              {() => (
+                <>
+                  {acceptFromMenu && <MenuItem onClick={accept} disabled={pending || provisional}>{tr("El cliente la aceptó: crear pedido")}</MenuItem>}
+                  {canEdit && <MenuItem onClick={() => setDuplicating(true)}>{tr("Duplicar como nueva versión")}</MenuItem>}
+                  {otherVersions.length > 0 && (
+                    <>
+                      <MenuSeparator />
+                      <MenuLabel>{tr("Otras versiones")}</MenuLabel>
+                      {otherVersions.map((v) => (
+                        <MenuItem key={v.id} onClick={() => router.push(`/erp/sales/cotizaciones/${v.id}`)} hint={v.currency_code}>{v.folio} · {tl(QUOTE_STATUS_LABEL[v.status as keyof typeof QUOTE_STATUS_LABEL] ?? v.status)}</MenuItem>
+                      ))}
+                    </>
+                  )}
+                  <MenuSeparator />
+                  <MenuItem onClick={() => router.push(`/crm/deals?deal=${quote.deal_id}`)}>{tr("Ver deal {code}", { code: quote.deals?.code ?? "" })}</MenuItem>
+                  {(canReject || canCancel) && <MenuSeparator />}
+                  {canReject && <MenuItem onClick={() => run(() => closeQuote(quote.id, "rechazada"), tr("Marcada como rechazada por el cliente"))} disabled={pending}>{tr("El cliente la rechazó")}</MenuItem>}
+                  {canCancel && <MenuItem tone="danger" onClick={() => run(() => closeQuote(quote.id, "cancelada"), tr("Cotización cancelada"))} disabled={pending}>{tr("Cancelar cotización")}</MenuItem>}
+                </>
+              )}
+            </MoreMenu>
+            {primary && <div className="max-sm:order-first max-sm:w-full max-sm:[&>*]:w-full">{primary}</div>}
+          </>
+        }
+      />
 
-      <NoticeStack>
+      {step !== null && (
+        <SlabStrip
+          steps={steps}
+          current={step}
+          label={step >= steps.length ? tr("Cotización aceptada") : quote.status === "por_aprobar" ? `${tr("Paso")} 1/${steps.length} · ${tl(QUOTE_STATUS_LABEL.por_aprobar)}` : `${tr("Paso")} ${step + 1}/${steps.length} · ${steps[step]}`}
+        />
+      )}
+
+      <NoticeStack max={1}>
         {quote.status === "por_aprobar" && (
           <Notice
             tone="warning"
@@ -299,14 +357,14 @@ export function QuoteEditor({
                   <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => approveQuote(quote.id, false, decision), tr("Descuento rechazado; regresó a borrador"))}>
                     {tr("Rechazar")}
                   </Button>
-                  <Button size="sm" disabled={pending} onClick={() => run(() => approveQuote(quote.id, true, decision), "Descuento aprobado")}>
+                  <Button size="sm" disabled={pending} onClick={() => run(() => approveQuote(quote.id, true, decision), tr("Descuento aprobado"))}>
                     {tr("Aprobar")}
                   </Button>
                 </>
               ) : undefined
             }
           >
-            Hay un descuento mayor a {discountMax}%: lo aprueba Gerencia de ventas o Dirección.
+            {tr("Hay un descuento mayor a {pct}%: lo aprueba Gerencia de ventas o Dirección.", { pct: discountMax })}
             {canApprove && (
               <Input aria-label={tr("Comentario")} placeholder={tr("Comentario (obligatorio para rechazar)")} value={decision} onChange={(e) => setDecision(e.target.value)} className="mt-2 h-8 w-full max-w-sm text-xs" />
             )}
@@ -323,7 +381,7 @@ export function QuoteEditor({
           </Notice>
         )}
         {expired && !order && (
-          <Notice tone="warning" title={tr("Venció el {expiry_date}", { expiry_date: quote.expiry_date ?? "" })}>
+          <Notice tone="warning" title={tr("Venció el {expiry_date}", { expiry_date: quote.expiry_date ? fmtDay(quote.expiry_date) : "" })}>
             {tr("Para aceptarla, duplícala como nueva versión y revisa los precios.")}
           </Notice>
         )}
@@ -332,217 +390,284 @@ export function QuoteEditor({
             {tr("Esta queda como historial y ya no se puede aceptar.")}
           </Notice>
         )}
-        {!editable && quote.status !== "por_aprobar" && quote.status !== "aprobada" && quote.status !== "reemplazada" && (
+        {!editable && !["por_aprobar", "aprobada", "reemplazada", "aceptada"].includes(quote.status) && (
           <Notice tone="info" title={tr("Esta cotización ya no se edita")}>
             {tr("Para cambiar algo, duplícala como nueva versión.")}
           </Notice>
         )}
       </NoticeStack>
 
-      {/* Datos */}
-      <section className="grid gap-3 rounded-2xl border border-(--border-card) p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label={tr("Moneda")} htmlFor="q-cur" hint={tr("Cambiarla no convierte los precios: para otra moneda usa «Duplicar».")}>
-          <Select id="q-cur" value={head.currency_code} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, currency_code: e.target.value })))}>
-            <option value="MXN">{tr("MXN")}</option>
-            <option value="USD">{tr("USD")}</option>
-          </Select>
-        </Field>
-        <Field label={tr("IVA")} htmlFor="q-tax">
-          <Select id="q-tax" value={head.tax_code} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, tax_code: e.target.value })))}>
-            {taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Condiciones de pago")} htmlFor="q-terms">
-          <Select id="q-terms" value={head.payment_terms_code} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, payment_terms_code: e.target.value })))}>
-            <option value="">—</option>
-            {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Contacto")} htmlFor="q-contact">
-          <Select id="q-contact" value={head.contact_id} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, contact_id: e.target.value })))}>
-            <option value="">—</option>
-            {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
-        </Field>
-        <Field label={tr("Obra (job name)")} htmlFor="q-job" className="sm:col-span-2">
-          <Input id="q-job" maxLength={200} {...hd("project_name")} />
-        </Field>
-        <Field label={tr("OC del cliente")} htmlFor="q-po"><Input id="q-po" maxLength={80} {...hd("customer_po")} /></Field>
-        <Field label={tr("Vence")} htmlFor="q-exp" hint={tr("Vacío = sin vencimiento.")}><Input id="q-exp" type="date" {...hd("expiry_date")} /></Field>
-        <Field label={tr("Entrega")} htmlFor="q-ful">
-          <Select id="q-ful" {...hd("fulfillment_type")}>{Object.entries(FULFILLMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </Field>
-        <Field label={tr("Tipo de proyecto")} htmlFor="q-ptype">
-          <Select id="q-ptype" {...hd("project_type")}>{Object.entries(PROJECT_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </Field>
-        <Field label={tr("Segmento")} htmlFor="q-seg">
-          <Select id="q-seg" {...hd("end_use_segment")}><option value="">—</option>{Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </Field>
-        <Field label={tr("Vendedor 2")} htmlFor="q-rep2">
-          <Select id="q-rep2" {...hd("secondary_owner_id")}><option value="">—</option>{Object.entries(people).sort((a, b) => a[1].localeCompare(b[1], "es")).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</Select>
-        </Field>
-        {head.fulfillment_type !== "recoge" && (
-          <Field label={tr("Enviar a")} htmlFor="q-ship" className="sm:col-span-2 lg:col-span-4"><Input id="q-ship" maxLength={500} {...hd("ship_to")} /></Field>
-        )}
-      </section>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:grid-rows-[auto_1fr]">
+        {/* Datos de la cotización: campos mientras se edita; lectura cuando ya no */}
+        <section className={cn(CARD, "lg:col-start-1 lg:row-start-1")}>
+          <h2 className="px-5 pb-1 pt-4 text-base font-medium text-(--ink)">{tr("Datos de la cotización")}</h2>
+          {editable ? (
+            <div className="grid gap-x-4 gap-y-3 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <Field label={tr("Obra (job name)")} htmlFor="q-job" className="sm:col-span-2"><Input id="q-job" maxLength={200} {...hd("project_name")} /></Field>
+              <Field label={tr("Contacto")} htmlFor="q-contact">
+                <Select id="q-contact" {...hd("contact_id")}>
+                  <option value="">—</option>
+                  {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("Vendedor 2")} htmlFor="q-rep2">
+                <Select id="q-rep2" {...hd("secondary_owner_id")}><option value="">—</option>{Object.entries(people).sort((a, b) => a[1].localeCompare(b[1], "es")).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</Select>
+              </Field>
+              <Field label={tr("Entrega")} htmlFor="q-ful">
+                <Select id="q-ful" {...hd("fulfillment_type")}>{Object.entries(FULFILLMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}</Select>
+              </Field>
+              <Field label={tr("Vence")} htmlFor="q-exp" hint={tr("Vacío = sin vencimiento.")}><Input id="q-exp" type="date" {...hd("expiry_date")} /></Field>
+              {head.fulfillment_type !== "recoge" && (
+                <Field label={tr("Enviar a")} htmlFor="q-ship" className="sm:col-span-2"><Input id="q-ship" maxLength={500} {...hd("ship_to")} /></Field>
+              )}
+              <Field label={tr("Moneda")} htmlFor="q-cur" hint={tr("Cambiarla no convierte los precios: para otra moneda usa «Duplicar».")}>
+                <Select id="q-cur" {...hd("currency_code")}>
+                  <option value="MXN">{tr("MXN")}</option>
+                  <option value="USD">{tr("USD")}</option>
+                </Select>
+              </Field>
+              <Field label={tr("IVA")} htmlFor="q-tax">
+                <Select id="q-tax" {...hd("tax_code")}>{taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Select>
+              </Field>
+              <Field label={tr("Condiciones de pago")} htmlFor="q-terms">
+                <Select id="q-terms" {...hd("payment_terms_code")}>
+                  <option value="">—</option>
+                  {terms.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={tr("OC del cliente")} htmlFor="q-po"><Input id="q-po" maxLength={80} {...hd("customer_po")} /></Field>
+              <Field label={tr("Tipo de proyecto")} htmlFor="q-ptype">
+                <Select id="q-ptype" {...hd("project_type")}>{Object.entries(PROJECT_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}</Select>
+              </Field>
+              <Field label={tr("Segmento")} htmlFor="q-seg">
+                <Select id="q-seg" {...hd("end_use_segment")}><option value="">—</option>{Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}</Select>
+              </Field>
+            </div>
+          ) : (
+            <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <DocField label={tr("Cliente")}>
+                {quote.accounts?.legal_name ?? customer}
+                <DocSub>{contacts.find((c) => c.id === quote.contact_id)?.name ?? null}</DocSub>
+              </DocField>
+              <DocField label={tr("Entrega")}>
+                {tl(FULFILLMENT_LABEL[quote.fulfillment_type ?? "entrega"])}
+                <DocSub>{quote.fulfillment_type !== "recoge" ? (quote.ship_to ?? null) : null}</DocSub>
+              </DocField>
+              <DocField label={tr("Vendedor")}>
+                {people[quote.owner_id] ?? "—"}
+                <DocSub>{quote.secondary_owner_id ? tr("Con {name}", { name: people[quote.secondary_owner_id] ?? "—" }) : null}</DocSub>
+                <DocSub>{[quote.project_type ? tl(PROJECT_TYPE_LABEL[quote.project_type]) : null, quote.end_use_segment ? tl(SEGMENT_LABEL[quote.end_use_segment]) : null].filter(Boolean).join(" · ") || null}</DocSub>
+              </DocField>
+              <DocField label={tr("Condiciones")}>
+                {terms.find((t) => t.code === quote.payment_terms_code)?.name ?? `${quote.currency_code} · ${taxName}`}
+                <DocSub>{[quote.expiry_date ? tr("Vence el {date}", { date: fmtDay(quote.expiry_date) }) : tr("Sin vencimiento"), quote.customer_po ? tr("OC del cliente {po}", { po: quote.customer_po }) : null].filter(Boolean).join(" · ")}</DocSub>
+              </DocField>
+            </dl>
+          )}
+        </section>
 
-      {/* Próximo paso (Agenda del deal ligada a esta cotización) */}
-      {quote.deal_id && !["reemplazada", "cancelada", "rechazada", "aceptada"].includes(quote.status) && (
-        <DocNextStep
-          dealId={quote.deal_id}
-          dealCode={quote.deals?.code}
-          doc={{ type: "cotizacion", id: quote.id, label: tr("Cotización {folio}", { folio: quote.folio }) }}
-          status={quote.status}
-          today={today}
-          canEdit={canEdit}
-          realtimeTopic={taskTopic}
-        />
-      )}
+        {/* Resumen: cifras en vivo mientras se edita; se queda a la vista al bajar */}
+        <aside className={cn(CARD, "p-5 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1")}>
+          <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Resumen")}</h2>
+          <Totals
+            rows={[
+              { key: "sub", label: tr("Subtotal"), value: money(totals.sub, cur) },
+              ...(totals.dis > 0 ? [{ key: "dis", label: tr("Descuento"), value: `−${money(totals.dis, cur)}`, kind: "muted" as const }] : []),
+              { key: "tax", label: taxName, value: money(totals.tax, cur) },
+              { key: "total", label: `${tr("Total")} ${cur}`, value: money(totals.total, cur), kind: "total" as const },
+            ]}
+          />
+          {(quote.approved_by || (totals.needsApproval && editable)) && (
+            <p className="mt-4 text-xs text-(--ink-muted)">
+              {quote.approved_by ? tr("Descuento aprobado por {approved_by}. ", { approved_by: people[quote.approved_by] ?? "—" }) : ""}
+              {totals.needsApproval && editable ? tr("Algún descuento pasa de {discountMax}%: se pedirá aprobación. ", { discountMax: discountMax }) : ""}
+            </p>
+          )}
+        </aside>
 
-      {/* Líneas */}
-      <section className="space-y-2">
-        <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="bg-(--surface-subtle) text-xs text-(--ink-muted)">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium">{tr("Concepto")}</th>
-                <th className="w-28 px-3 py-2 text-right font-medium">{tr("Cantidad")}</th>
-                <th className="w-32 px-3 py-2 text-right font-medium">Precio ({cur})</th>
-                <th className="w-24 px-3 py-2 text-right font-medium">{tr("Desc. %")}</th>
-                <th className="w-32 px-3 py-2 text-right font-medium">{tr("Importe")}</th>
-                <th className="w-10" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-(--border-card)">
-              {lines.map((l, i) => {
-                const a = lineAmounts(l);
-                const p = l.product_id ? productById.get(l.product_id) : null;
-                const over = Number(l.discount_pct) > discountMax;
-                return (
-                  <tr key={i} className="align-top">
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <Badge className="shrink-0 px-2 py-0 text-xs">{tl(LINE_KIND_LABEL[l.line_kind])}</Badge>
-                        <Input aria-label={tr("Descripción")} value={l.description} disabled={!editable} onChange={(e) => setLine(i, { description: e.target.value })} className="h-8 text-sm" />
-                      </div>
-                      <p className="mt-1 text-xs text-(--ink-muted)">
-                        {p ? `${p.sku} · ` : ""}{l.unit_code === "M2" ? "m²" : l.unit_code}
-                        {l.line_kind === "piedra" && canSeeStock && (
+        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
+          {/* Material: cada concepto con cantidad, precio, descuento e importe */}
+          <section className={CARD}>
+            <h2 className="px-5 pb-2 pt-4 text-base font-medium text-(--ink)">{tr("Material")}</h2>
+            <div className={cn(QLINE_GRID, "hidden border-b border-(--border-card) px-5 pb-2 text-xs text-(--ink-muted) sm:grid")}>
+              <span>{tr("Concepto")}</span>
+              <span className="text-right">{tr("Cantidad")}</span>
+              <span className="text-right">{tr("Precio ({cur})", { cur })}</span>
+              <span className="text-right">{tr("Desc. %")}</span>
+              <span className="text-right">{tr("Importe")}</span>
+              <span />
+            </div>
+            {lines.length === 0 ? (
+              <p className="px-5 py-5 text-table text-(--ink-muted)">{tr("Agrega materiales, accesorios u otros conceptos.")}</p>
+            ) : (
+              <ul className="divide-y divide-(--border-card)">
+                {lines.map((l, i) => {
+                  const a = lineAmounts(l);
+                  const p = l.product_id ? productById.get(l.product_id) : null;
+                  const over = Number(l.discount_pct) > discountMax;
+                  return (
+                    <li key={l.id ?? `new-${i}`} className="px-5 py-3.5">
+                      <div className={cn(QLINE_GRID, "grid gap-y-3 sm:items-start")}>
+                        <div className="flex min-w-0 gap-3">
+                          <Thumb src={productImageUrl(p?.image_path, "sm")} size={40} className="mt-0.5 hidden sm:flex" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <Badge className="shrink-0 px-2 py-0 text-xs">{tl(LINE_KIND_LABEL[l.line_kind])}</Badge>
+                              {editable ? (
+                                <Input aria-label={tr("Descripción")} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} className="h-9 text-sm" />
+                              ) : (
+                                <span className="min-w-0 text-table font-medium text-(--ink)">{l.description}</span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-(--ink-muted)">
+                              {[p?.sku, l.unit_code === "M2" ? "m²" : l.unit_code, l.notes, l.sold_as ? tr("Se imprime como se escribió") : null, l.hide_line ? tr("No se imprime") : null, l.purchasing_note ? tr("Compras: {note}", { note: l.purchasing_note }) : null].filter(Boolean).join(" · ")}
+                              {l.line_kind === "piedra" && canSeeStock && (editable || l.stock_unit_ids.length > 0) && (
+                                <>
+                                  {" · "}
+                                  <button type="button" onClick={() => setSlabsFor(i)} className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)">
+                                    {l.stock_unit_ids.length === 1 ? tr("1 placa elegida") : l.stock_unit_ids.length ? tr("{n} placas elegidas", { n: l.stock_unit_ids.length }) : tr("Elegir placas")}
+                                  </button>
+                                </>
+                              )}
+                            </p>
+                            {openLine === i && (
+                              <div className="mt-2 flex flex-wrap items-center gap-4 rounded-[12px] bg-(--surface-canvas) px-3 py-2.5 text-xs">
+                                <Checkbox label={tr("Imprimir la descripción escrita (Sold as)")} checked={l.sold_as} disabled={!editable} onChange={(e) => setLine(i, { sold_as: e.target.checked })} />
+                                <Checkbox label={tr("No imprimir esta línea")} checked={l.hide_line} disabled={!editable} onChange={(e) => setLine(i, { hide_line: e.target.checked })} />
+                                <Input aria-label={tr("Nota para Compras")} placeholder={tr("Nota para Compras (proveedor, medidas a pedir…)")} maxLength={300} value={l.purchasing_note ?? ""} disabled={!editable} onChange={(e) => setLine(i, { purchasing_note: e.target.value || null })} className="h-8 max-w-md text-xs" />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {/* En celular: tres campos en fila; en escritorio cada uno es su columna */}
+                        {editable ? (
+                        <div className="grid grid-cols-3 gap-2 sm:contents">
+                          <NumCell label={tr("Cantidad")}>
+                            <Input aria-label={tr("Cantidad")} type="number" inputMode="decimal" min="0" step="0.01" value={l.qty} disabled={!editable || l.stock_unit_ids.length > 0} onChange={(e) => setLine(i, { qty: e.target.value as unknown as number })} className={NUM_INPUT} />
+                          </NumCell>
+                          <NumCell label={tr("Precio")}>
+                            <Input aria-label={tr("Precio")} type="number" inputMode="decimal" min="0" step="0.01" value={l.unit_price} disabled={!editable} onChange={(e) => setLine(i, { unit_price: e.target.value as unknown as number })} className={NUM_INPUT} />
+                          </NumCell>
+                          <NumCell label={tr("Desc. %")}>
+                            <Input aria-label={tr("Descuento")} type="number" inputMode="decimal" min="0" max="100" step="0.5" value={l.discount_pct} disabled={!editable} onChange={(e) => setLine(i, { discount_pct: e.target.value as unknown as number })} className={cn(NUM_INPUT, over && "border-warning")} />
+                          </NumCell>
+                        </div>
+                        ) : (
                           <>
-                            {" · "}
-                            <button type="button" onClick={() => setSlabsFor(i)} className="font-medium text-(--ink) underline">
-                              {l.stock_unit_ids.length ? `${l.stock_unit_ids.length} placas elegidas` : "Elegir placas"}
-                            </button>
+                            <p className="text-xs tabular-nums text-(--ink-muted) sm:hidden">
+                              {formatQty(l.qty, l.unit_code)} × {money(l.unit_price, cur)}{Number(l.discount_pct) > 0 ? ` · −${Number(l.discount_pct)}%` : ""}
+                            </p>
+                            <span className="hidden pt-0.5 text-right text-table tabular-nums text-(--ink) sm:block">{formatQty(l.qty, l.unit_code)}</span>
+                            <span className="hidden pt-0.5 text-right text-table tabular-nums text-(--ink) sm:block">{money(l.unit_price, cur)}</span>
+                            <span className="hidden pt-0.5 text-right text-table tabular-nums text-(--ink) sm:block">{Number(l.discount_pct) > 0 ? `${Number(l.discount_pct)}%` : "—"}</span>
                           </>
                         )}
-                        {l.notes ? ` · ${l.notes}` : ""}
-                        {l.sold_as && tr(" · Se imprime como se escribió")}
-                        {l.hide_line && tr(" · No se imprime")}
-                        {l.purchasing_note && ` · Compras: ${l.purchasing_note}`}
-                        {" · "}
-                        <button type="button" onClick={() => setOpenLine(openLine === i ? null : i)} className="underline">{openLine === i ? tr("Cerrar opciones") : "Opciones"}</button>
-                      </p>
-                      {openLine === i && (
-                        <div className="mt-2 flex flex-wrap items-center gap-4 rounded-xl bg-(--surface-subtle) px-3 py-2 text-xs">
-                          <Checkbox label={tr("Imprimir la descripción escrita (Sold as)")} checked={l.sold_as} disabled={!editable} onChange={(e) => setLine(i, { sold_as: e.target.checked })} />
-                          <Checkbox label={tr("No imprimir esta línea")} checked={l.hide_line} disabled={!editable} onChange={(e) => setLine(i, { hide_line: e.target.checked })} />
-                          <Input aria-label={tr("Nota para Compras")} placeholder={tr("Nota para Compras (proveedor, medidas a pedir…)")} maxLength={300} value={l.purchasing_note ?? ""} disabled={!editable} onChange={(e) => setLine(i, { purchasing_note: e.target.value || null })} className="h-8 max-w-md text-xs" />
+                        <div className="flex items-center justify-between gap-3 sm:contents">
+                          <p className={cn("text-right text-table tabular-nums text-(--ink)", editable ? "sm:pt-2" : "sm:pt-0.5")}>
+                            <span className="font-medium">{money(a.total, cur)}</span>
+                            {a.dis > 0 && <span className="block text-xs text-(--ink-muted)">−{money(a.dis, cur)}</span>}
+                          </p>
+                          <div className="flex justify-end sm:pt-0.5">
+                            {editable && (
+                              <MoreMenu label={tr("Opciones de {name}", { name: l.description || tr("la línea") })}>
+                                {() => (
+                                  <>
+                                    {l.line_kind === "piedra" && canSeeStock && <MenuItem onClick={() => setSlabsFor(i)}>{tr("Elegir placas")}</MenuItem>}
+                                    <MenuItem onClick={() => setOpenLine(openLine === i ? null : i)}>{openLine === i ? tr("Cerrar opciones de impresión") : tr("Opciones de impresión y Compras")}</MenuItem>
+                                    <MenuSeparator />
+                                    <MenuItem tone="danger" onClick={() => change(() => setLines((ls) => ls.filter((_, j) => j !== i)))}>{tr("Quitar línea")}</MenuItem>
+                                  </>
+                                )}
+                              </MoreMenu>
+                            )}
+                          </div>
                         </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Input aria-label={tr("Cantidad")} type="number" inputMode="decimal" min="0" step="0.01" value={l.qty} disabled={!editable || l.stock_unit_ids.length > 0} onChange={(e) => setLine(i, { qty: e.target.value as unknown as number })} className="h-8 text-right tabular-nums" />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Input aria-label={tr("Precio")} type="number" inputMode="decimal" min="0" step="0.01" value={l.unit_price} disabled={!editable} onChange={(e) => setLine(i, { unit_price: e.target.value as unknown as number })} className="h-8 text-right tabular-nums" />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Input aria-label={tr("Descuento")} type="number" inputMode="decimal" min="0" max="100" step="0.5" value={l.discount_pct} disabled={!editable} onChange={(e) => setLine(i, { discount_pct: e.target.value as unknown as number })} className={cn("h-8 text-right tabular-nums", over && "border-warning")} />
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {money(a.total, cur)}
-                      {a.dis > 0 && <span className="block text-xs text-(--ink-muted)">−{money(a.dis, cur)}</span>}
-                    </td>
-                    <td className="px-1 py-2 text-center">
-                      {editable && (
-                        <button type="button" aria-label={tr("Quitar línea")} onClick={() => change(() => setLines((ls) => ls.filter((_, j) => j !== i)))} className="rounded-full px-2 py-1 text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-danger">✕</button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-              {!lines.length && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-sm text-(--ink-muted)">{tr("Agrega materiales, accesorios u otros conceptos.")}</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {editable && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-full max-w-md">
-              <Combobox
-                label={tr("Agregar producto")}
-                placeholder={tr("+ Agregar producto del catálogo…")}
-                searchable
-                value={adding}
-                onChange={addProduct}
-                options={products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))}
-              />
-            </div>
-            <Button size="sm" variant="ghost" onClick={addFree}>{tr("+ Concepto libre")}</Button>
-          </div>
-        )}
-      </section>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {editable && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-(--border-card) px-5 py-3.5">
+                <div className="w-full max-w-md">
+                  <Combobox
+                    label={tr("Agregar producto")}
+                    placeholder={tr("+ Agregar producto del catálogo…")}
+                    searchable
+                    value={adding}
+                    onChange={addProduct}
+                    options={products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))}
+                  />
+                </div>
+                <Button size="sm" variant="ghost" onClick={addFree}>{tr("+ Concepto libre")}</Button>
+              </div>
+            )}
+          </section>
 
-      {/* Notas y totales */}
-      <section className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={tr("Notas para el cliente")} htmlFor="q-notes">
-            <Textarea id="q-notes" value={head.notes} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, notes: e.target.value })))} />
-          </Field>
-          <Field label={tr("Notas internas")} htmlFor="q-inotes" hint={tr("No salen en la cotización.")}>
-            <Textarea id="q-inotes" value={head.internal_notes} disabled={!editable} onChange={(e) => change(() => setHead((h) => ({ ...h, internal_notes: e.target.value })))} />
-          </Field>
-        </div>
-        <dl className="space-y-1.5 rounded-2xl border border-(--border-card) p-4 text-sm tabular-nums">
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Subtotal")}</dt><dd>{money(totals.sub, cur)}</dd></div>
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Descuento")}</dt><dd>−{money(totals.dis, cur)}</dd></div>
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">{tr("Sin IVA")}</dt><dd>{money(totals.base, cur)}</dd></div>
-          <div className="flex justify-between"><dt className="text-(--ink-muted)">{taxes.find((t) => t.code === head.tax_code)?.name ?? "IVA"}</dt><dd>{money(totals.tax, cur)}</dd></div>
-          <div className="flex justify-between border-t border-(--border-card) pt-2 text-base font-semibold"><dt>Total {cur}</dt><dd>{money(totals.total, cur)}</dd></div>
-        </dl>
-      </section>
+          {/* Notas */}
+          <section className={cn(CARD, "grid gap-4 p-5 sm:grid-cols-2")}>
+            {editable ? (
+              <>
+                <Field label={tr("Notas para el cliente")} htmlFor="q-notes" hint={tr("Salen en la cotización.")}>
+                  <Textarea id="q-notes" rows={4} {...hd("notes")} />
+                </Field>
+                <Field label={tr("Notas internas")} htmlFor="q-inotes" hint={tr("No salen en la cotización.")}>
+                  <Textarea id="q-inotes" rows={4} {...hd("internal_notes")} />
+                </Field>
+              </>
+            ) : (
+              <>
+                <DocField label={tr("Notas para el cliente")}><span className="whitespace-pre-line text-table font-normal">{quote.notes || "—"}</span></DocField>
+                <DocField label={tr("Notas internas")}><span className="whitespace-pre-line text-table font-normal">{quote.internal_notes || "—"}</span></DocField>
+              </>
+            )}
+          </section>
 
-      {/* Acciones */}
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-card) bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <p className="text-xs text-(--ink-muted)">
-          {quote.approved_by ? tr("Descuento aprobado por {approved_by}. ", { approved_by: people[quote.approved_by] ?? "—" }) : ""}
-          {totals.needsApproval && editable ? tr("Algún descuento pasa de {discountMax}%: se pedirá aprobación. ", { discountMax: discountMax }) : ""}
-          {dirty ? tr("Hay cambios sin guardar.") : ""}
-        </p>
-        <div className="flex flex-wrap gap-2">
+          {/* Próximo paso (Agenda del deal ligada a esta cotización) */}
+          {quote.deal_id && !["reemplazada", "cancelada", "rechazada", "aceptada"].includes(quote.status) && (
+            <DocNextStep
+              dealId={quote.deal_id}
+              dealCode={quote.deals?.code}
+              doc={{ type: "cotizacion", id: quote.id, label: tr("Cotización {folio}", { folio: quote.folio }) }}
+              status={quote.status}
+              today={today}
+              canEdit={canEdit}
+              realtimeTopic={taskTopic}
+            />
+          )}
+
           {canEdit && quote.status === "borrador" && !quote.sent_at && (
-            <HoldButton disabled={pending} onConfirm={removeDraft} doneLabel={tr("Eliminado")}>{tr("Mantén para eliminar el borrador")}</HoldButton>
-          )}
-          {canEdit && ["borrador", "por_aprobar", "aprobada"].includes(quote.status) && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "cancelada"), tr("Cotización cancelada"))}>{tr("Cancelar cotización")}</Button>
-          )}
-          {canEdit && quote.status === "enviada" && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => closeQuote(quote.id, "rechazada"), tr("Marcada como rechazada por el cliente"))}>{tr("El cliente la rechazó")}</Button>
-          )}
-          {editable && <Button variant="secondary" size="sm" disabled={pending || !dirty} onClick={() => save()}>{tr("Guardar")}</Button>}
-          {editable && quote.status !== "aprobada" && (
-            <Button size="sm" disabled={pending || !lines.length} onClick={submit}>{totals.needsApproval ? tr("Pedir aprobación") : tr("Lista para enviar")}</Button>
-          )}
-          {canEdit && ["aprobada", "enviada"].includes(quote.status) && !dirty && !order && (
-            <Button size="sm" variant={quote.status === "enviada" ? "primary" : "secondary"} disabled={pending || provisional} title={provisional ? tr("Primero cambia al cliente real") : undefined} onClick={accept}>{tr("El cliente la aceptó: crear pedido")}</Button>
-          )}
-          {order && <Button size="sm" variant="secondary" onClick={() => router.push(`/erp/sales/pedidos/${order.id}`)}>Ver pedido {order.folio}</Button>}
-          {canEdit && quote.status === "aprobada" && !dirty && (
-            <Button size="sm" disabled={pending} onClick={() => run(() => markQuoteSent(quote.id), tr("Marcada como enviada; el deal pasó a «Cotización enviada»"))}>{tr("Marcar como enviada")}</Button>
+            <div className="flex justify-end">
+              <HoldButton disabled={pending} onConfirm={removeDraft} doneLabel={tr("Eliminado")}>{tr("Mantén para eliminar el borrador")}</HoldButton>
+            </div>
           )}
         </div>
       </div>
+
+      <SaveBar changes={dirty && editable} onSave={() => save()} onDiscard={discard} saving={pending} saveLabel={tr("Guardar cotización")} />
+
+      {duplicating && (
+        <Dialog
+          open
+          onClose={() => setDuplicating(false)}
+          title={tr("Duplicar como nueva versión")}
+          description={tr("La copia queda en borrador con los mismos conceptos; revisa los precios antes de enviarla.")}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setDuplicating(false)}>{tr("Cancelar")}</Button>
+              <Button disabled={pending} onClick={duplicate}>{tr("Crear versión")}</Button>
+            </div>
+          }
+        >
+          <Field label={tr("Moneda de la copia")} htmlFor="q-dup-cur">
+            <Select id="q-dup-cur" value={dupCurrency} onChange={(e) => setDupCurrency(e.target.value)}>
+              <option value="MXN">{tr("MXN")}</option>
+              <option value="USD">{tr("USD")}</option>
+            </Select>
+          </Field>
+        </Dialog>
+      )}
 
       {slabsFor !== null && lines[slabsFor] && (
         <SlabPicker
@@ -557,6 +682,16 @@ export function QuoteEditor({
         />
       )}
     </div>
+  );
+}
+
+/** Campo numérico de una línea: en celular lleva su etiqueta arriba; en escritorio la columna ya lo dice. */
+function NumCell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-xs text-(--ink-muted) sm:sr-only">{label}</span>
+      {children}
+    </label>
   );
 }
 

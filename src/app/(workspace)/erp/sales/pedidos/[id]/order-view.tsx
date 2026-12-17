@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
-import { MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, SlabStrip, Thumb, Timeline, Totals, ButtonLink, buttonClasses, type TimelineItem } from "@/components/ui";
+import { DocField, DocSub, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, SlabStrip, Thumb, Timeline, Totals, ButtonLink, buttonClasses, type TimelineItem } from "@/components/ui";
 import { productImageUrl } from "@/lib/erp/product-image";
 import { Icon } from "@/components/layout/icons";
 import { ORDER_STEPS, nextStep, orderStep, progressFrom } from "@/lib/erp/order-progress";
@@ -891,21 +891,6 @@ export function OrderView({
       {cancelling && <ReasonDialog title={tr("Cancelar pedido {folio}", { folio: order.folio })} description={tr("Las placas regresan al apartado que tenían antes del pedido o quedan disponibles. Si tiene anticipos, Cobranza debe anularlos primero.")} pending={pending} onClose={() => setCancelling(false)} onSave={(reason) => run(() => cancelOrder(order.id, reason), tr("Pedido cancelado"), () => setCancelling(false))} />}
     </div>
   );
-}
-
-/** Un dato del documento: etiqueta gris, valor y líneas de detalle (DocSub). */
-function DocField({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={cn("min-w-0", className)}>
-      <dt className="text-xs text-(--ink-muted)">{label}</dt>
-      <dd className="mt-1 text-base font-medium text-(--ink)">{children}</dd>
-    </div>
-  );
-}
-
-function DocSub({ children }: { children: React.ReactNode }) {
-  if (children === null || children === undefined || children === "") return null;
-  return <span className="mt-0.5 block whitespace-pre-line text-table font-normal text-(--ink-muted)">{children}</span>;
 }
 
 function SlabTable({ allocations, slabs, unit, selectable, selected, setSelected }: { allocations: Allocation[]; slabs: Record<string, AllocatedSlab>; unit: string; selectable: boolean; selected: Set<string>; setSelected: (fn: (s: Set<string>) => Set<string>) => void }) {

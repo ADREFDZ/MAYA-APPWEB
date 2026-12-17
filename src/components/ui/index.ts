@@ -32,7 +32,7 @@ export { SegmentedControl, type SegmentOption } from "./segmented";
 export { ViewTabs, useListView, viewFromParams, type ListView } from "./view-tabs";
 export { Switch, SearchField, HoldButton, Tooltip, SaveBar } from "./controls";
 export { FlowBand, FlowCard, FlowMap, FlowStage, FlowTicks, FlowWideCard, type FlowLink } from "./flow-map";
-export { SlabStrip, Thumb, Kpi, KpiRow, DataTable, SectionCard, ActionList, Meter, ColumnChart, ListRow, EmptyLine, LinkTile, Totals, type DataColumn, type TotalRow, type ActionItem, type BlockTone } from "./blocks";
+export { SlabStrip, Thumb, Kpi, KpiRow, DataTable, SectionCard, ActionList, Meter, ColumnChart, ListRow, EmptyLine, LinkTile, Totals, DocField, DocSub, type DataColumn, type TotalRow, type ActionItem, type BlockTone } from "./blocks";
 export { PageSkeleton, type SkeletonKind } from "./skeletons";
 export { Timeline, type TimelineItem } from "./timeline";
 export { AnimatedNumber, MetricCard, Avatar, AvatarGroup, Skeleton, SkeletonRows, EmptyState, StatFilter, SegmentBar, SelectionBar, type StatTone } from "./display";

@@ -31,7 +31,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order, dealContacts] = await Promise.all([
     supabase.from("quote_lines").select("id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, notes, sold_as, hide_line, purchasing_note, quote_line_units(stock_unit_id)").eq("quote_id", id).order("position"),
     supabase.from("units_of_measure").select("code").eq("is_active", true).order("code"),
-    supabase.from("products").select("id, sku, name, unit_code, product_type, stock_kind").eq("is_active", true).order("name").limit(5000),
+    supabase.from("products").select("id, sku, name, unit_code, product_type, stock_kind, image_path").eq("is_active", true).order("name").limit(5000),
     supabase.from("product_prices").select("product_id, currency_code, price").eq("price_list", "lista").eq("is_active", true).limit(10000),
     supabase.from("tax_rates").select("code, name, rate").eq("is_active", true).order("code"),
     supabase.from("payment_terms").select("code, name").eq("is_active", true).order("position"),
@@ -63,7 +63,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   for (const r of (prices.data ?? []) as { product_id: string; currency_code: string; price: number }[]) {
     priceMap.set(r.product_id, { ...(priceMap.get(r.product_id) ?? {}), [r.currency_code]: Number(r.price) });
   }
-  const productOpts: ProductOpt[] = ((products.data ?? []) as { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string }[]).map((x) => ({
+  const productOpts: ProductOpt[] = ((products.data ?? []) as { id: string; sku: string; name: string; unit_code: string; product_type: string; stock_kind: string; image_path: string | null }[]).map((x) => ({
     ...x,
     prices: priceMap.get(x.id) ?? {},
     special: specialMap.get(x.id) ?? {},
