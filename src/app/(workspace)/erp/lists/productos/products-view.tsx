@@ -1,7 +1,6 @@
 "use client";
 
 import { ORIGIN_COUNTRIES, OriginMap } from "@/components/erp/origin-map";
-import Link from "next/link";
 import { imageVariantPath, productImageUrl } from "@/lib/erp/product-image";
 import { PHOTO_COPIES, makeCopy } from "@/lib/erp/image-optimize";
 import { useRouter } from "next/navigation";
@@ -11,23 +10,29 @@ import {
   Badge,
   Button,
   Checkbox,
+  DataTable,
   Dialog,
-  EmptyRow,
-  Card,
+  Drawer,
+  EmptyState,
   Field,
+  FilterSelect,
+  filterPillClasses,
   Input,
+  MenuItem,
+  MoreMenu,
+  PageHeader,
   SearchInput,
-  SegmentedControl,
   Select,
-  Table,
-  TD,
-  TH,
-  THead,
-  TR,
   Textarea,
+  ViewTabs,
   cn,
+  useListView,
   useToast,
+  type DataColumn,
+  type FacetOption,
+  type ListView,
 } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { setUrlParam } from "@/lib/url-params";
 import {
@@ -64,10 +69,7 @@ export type KindFilter = "todos" | "existencia" | "sobre_pedido" | "insumo" | "a
 const PAGE = 50;
 
 type Kind = "existencia" | "sobre_pedido" | "insumo";
-const KINDS: Kind[] = ["existencia", "sobre_pedido", "insumo"];
 const KIND_LABEL: Record<Kind, string> = { existencia: "Stock", sobre_pedido: "Sobre pedido", insumo: "Insumo" };
-const KIND_TITLE: Record<Kind, string> = { existencia: "Productos de stock", sobre_pedido: "Sobre pedido", insumo: "Insumos" };
-const kindsFrom = (k: KindFilter): Kind[] => (k === "existencia" || k === "sobre_pedido" || k === "insumo" ? [k] : [...KINDS]);
 
 type FacetKey = "category" | "material" | "collection" | "origin" | "thickness" | "finish" | "color" | "supplier";
 /** Filtros del panel de arriba, en el orden de SPS (Category, Sub Category, Group, Origin, Thickness, Finish, Base Color) + proveedor. */
@@ -91,32 +93,10 @@ const facetValue = (p: ProductRow, k: FacetKey): string | null => {
 };
 
 export type Missing = "" | "precio" | "foto" | "categoria";
-type Draft = { query: string; type: TypeFilter; facets: Record<FacetKey, string>; status: "activos" | "inactivos" | "ambos"; kinds: Kind[]; missing: Missing };
-
-const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
-
-type ColField = "name" | "sku" | "legacy_sku" | "category" | "material" | "collection" | "origin" | "finish" | "supplier" | "price";
-type ColOp = "contiene" | "igual" | "empieza" | "no_contiene";
-/** Filtro por columna (la fila de filtro de la tabla en SPS). */
-const COL_FIELDS: { value: ColField; label: string }[] = [
-  { value: "name", label: "Nombre" },
-  { value: "sku", label: "SKU" },
-  { value: "legacy_sku", label: "SKU anterior" },
-  { value: "category", label: "Categoría" },
-  { value: "material", label: "Subcategoría" },
-  { value: "collection", label: "Grupo" },
-  { value: "origin", label: "Origen" },
-  { value: "finish", label: "Acabado" },
-  { value: "supplier", label: "Proveedor" },
-  { value: "price", label: "Precio" },
-];
-const COL_OPS: { value: ColOp; label: string }[] = [
-  { value: "contiene", label: "Contiene" },
-  { value: "igual", label: "Es igual a" },
-  { value: "empieza", label: "Empieza con" },
-  { value: "no_contiene", label: "No contiene" },
-];
-const colValue = (p: ProductRow, f: ColField): string | null => (f === "supplier" ? p.sps_supplier_name : f === "price" ? null : (p[f] as string | null));
+type Draft = { query: string; type: TypeFilter; facets: Record<FacetKey, string>; missing: Missing };
+type View = "todos" | Kind | "inactivos";
+/** Filtros que van en «Más filtros» (los de uso diario van en la barra). */
+const MORE_FACETS: FacetKey[] = ["material", "collection", "thickness", "finish", "color"];
 
 export { productImageUrl };
 
@@ -206,20 +186,21 @@ export function ProductsView({
 }) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
+  const tlist = useTrLoose(ERP_LISTS);
   const toast = useToast();
   const router = useRouter();
   const [products, setProducts] = useState(initialProducts);
   const [prices, setPrices] = useState(initialPrices);
   const [stockRows, setStockRows] = useState(initialStock);
-  // Panel de filtros (como el de arriba en SPS), pero reactivo: cada cambio filtra al momento.
-  // useDeferredValue mantiene la escritura fluida aunque el catálogo tenga miles de productos.
-  const emptyDraft = (): Draft => ({ query: initialQuery, type: initialType, facets: { ...NO_FACETS, category: initialCategory }, status: initialKind === "archivados" ? "inactivos" : "activos", kinds: kindsFrom(initialKind), missing: initialMissing });
+  // Filtros reactivos: cada cambio filtra al momento; useDeferredValue mantiene fluida la escritura con miles de productos.
+  const emptyDraft = (): Draft => ({ query: initialQuery, type: initialType, facets: { ...NO_FACETS, category: initialCategory }, missing: initialMissing });
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const applied = useDeferredValue(draft);
-  const [letter, setLetter] = useState<string>("");
-  const [colFilter, setColFilter] = useState<{ field: ColField; op: ColOp; value: string }>({ field: "name", op: "contiene", value: "" });
-  const colApplied = useDeferredValue(colFilter);
+  const [more, setMore] = useState(false);
   const [page, setPage] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+  /** Cambiar de página regresa al inicio de la lista. */
+  const goPage = (n: number) => { setPage(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
   const [flash, setFlash] = useState<string | null>(null);
   const [editing, setEditing] = useState<ProductRow | "new" | null>(initialNew ? "new" : null);
   const [remoteNotice, setRemoteNotice] = useState(false);
@@ -296,13 +277,20 @@ export function ProductsView({
     return min === max ? `${formatMoney(min, cur)} / ${unit}` : `${formatMoney(min, cur)} – ${formatMoney(max, cur)} / ${unit}`;
   };
 
+  // Vistas (pestañas): activos por manejo e inactivos. Dejan ?kind= en la dirección.
+  const views: ListView<View, ProductRow>[] = [
+    { value: "todos", label: tr("Todos"), test: (p) => p.is_active },
+    { value: "existencia", label: tr("Stock"), params: { kind: "existencia" }, test: (p) => p.is_active && p.stock_kind === "existencia" },
+    { value: "sobre_pedido", label: tr("Sobre pedido"), params: { kind: "sobre_pedido" }, test: (p) => p.is_active && p.stock_kind === "sobre_pedido" },
+    { value: "insumo", label: tr("Muestras e insumos"), params: { kind: "insumo" }, test: (p) => p.is_active && p.stock_kind === "insumo" },
+    { value: "inactivos", label: tr("Inactivos"), params: { kind: "archivados" }, test: (p) => !p.is_active },
+  ];
+  const { view, setView, counts, inView } = useListView(views, initialKind === "archivados" ? "inactivos" : initialKind, products);
+
   const visible = useMemo(() => {
     const q = applied.query.trim().toLowerCase();
-    const cv = colApplied.value.trim().toLowerCase();
     return products.filter((p) => {
-      if (applied.status === "activos" && !p.is_active) return false;
-      if (applied.status === "inactivos" && p.is_active) return false;
-      if (!applied.kinds.includes(p.stock_kind as Kind)) return false;
+      if (!inView(p)) return false;
       if (applied.type !== "todos" && p.product_type !== applied.type) return false;
       if (applied.missing === "precio" && canSeePrices && priceOf.has(p.id)) return false;
       if (applied.missing === "foto" && p.image_path) return false;
@@ -311,24 +299,15 @@ export function ProductsView({
         const want = applied.facets[f.key];
         if (want && facetValue(p, f.key) !== want) return false;
       }
-      if (letter && !(letter === "#" ? /^[^a-záéíóúñ]/i.test(p.name) : p.name.toLowerCase().startsWith(letter.toLowerCase()))) return false;
       if (q && ![p.sku, p.legacy_sku, p.name, ...(p.aliases ?? [])].some((v) => v?.toLowerCase().includes(q))) return false;
-      if (cv) {
-        const raw = String((colApplied.field === "price" ? priceRange(p) : colValue(p, colApplied.field)) ?? "").toLowerCase();
-        if (colApplied.op === "contiene" && !raw.includes(cv)) return false;
-        if (colApplied.op === "igual" && raw !== cv) return false;
-        if (colApplied.op === "empieza" && !raw.startsWith(cv)) return false;
-        if (colApplied.op === "no_contiene" && raw.includes(cv)) return false;
-      }
       return true;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, applied, letter, colApplied, priceOf]);
+  }, [products, applied, inView, priceOf, canSeePrices]);
 
   const pages = Math.max(1, Math.ceil(visible.length / PAGE));
   const current = Math.min(page, pages - 1);
   const rows = visible.slice(current * PAGE, current * PAGE + PAGE);
-  useEffect(() => setPage(0), [applied, letter, colApplied]);
+  useEffect(() => setPage(0), [applied, view]);
 
   const upsertLocal = (row: ProductRow) => {
     setProducts((list) => {
@@ -341,25 +320,26 @@ export function ProductsView({
     setFlash(row.id);
   };
 
-  const facetOptions = (key: FacetKey) => {
+  /** Opciones de un filtro con su conteo, sobre los productos de la vista actual. */
+  const facetOptions = (key: FacetKey): FacetOption[] => {
     const m = new Map<string, number>();
     for (const p of products) {
       const v = facetValue(p, key);
-      if (p.is_active && v) m.set(v, (m.get(v) ?? 0) + 1);
+      if (inView(p) && v) m.set(v, (m.get(v) ?? 0) + 1);
     }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }));
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true })).map(([v, n]) => ({ value: v, label: v, count: n }));
   };
+  const missingCount = (k: Exclude<Missing, "">) => products.filter((p) => inView(p) && (k === "precio" ? !priceOf.has(p.id) : k === "foto" ? !p.image_path : !p.category)).length;
+  const missingOptions: FacetOption[] = [
+    ...(canSeePrices ? [{ value: "precio", label: tr("Precio de lista"), count: missingCount("precio") }] : []),
+    { value: "foto", label: tr("Foto"), count: missingCount("foto") },
+    { value: "categoria", label: tr("Categoría"), count: missingCount("categoria") },
+  ];
   const setFacet = (k: FacetKey, v: string) => setDraft((d) => ({ ...d, facets: { ...d.facets, [k]: v } }));
-  const toggleKind = (k: Kind) =>
-    setDraft((d) => ({ ...d, kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }));
-  const listAll = () => {
-    const all: Draft = { query: "", type: "todos", facets: { ...NO_FACETS }, status: "activos", kinds: [...KINDS], missing: "" };
-    setDraft(all);
-    setLetter("");
-    setColFilter((c) => ({ ...c, value: "" }));
-  };
-  const anyFilter = !!(draft.query.trim() || draft.type !== "todos" || Object.values(draft.facets).some(Boolean) || draft.status !== "activos" || draft.kinds.length !== KINDS.length || draft.missing || letter || colFilter.value.trim());
-  const tabTitle = applied.status === "inactivos" ? "Inactivos" : applied.kinds.length === 1 ? KIND_TITLE[applied.kinds[0]] : "Todos";
+  const clearAll = () => setDraft({ query: "", type: "todos", facets: { ...NO_FACETS }, missing: "" });
+  const extra = MORE_FACETS.filter((k) => draft.facets[k]).length + (draft.type !== "todos" ? 1 : 0);
+  const allFilters = extra + (["category", "origin", "supplier"] as FacetKey[]).filter((k) => draft.facets[k]).length + (draft.missing ? 1 : 0);
+  const anyFilter = !!(draft.query.trim() || draft.type !== "todos" || Object.values(draft.facets).some(Boolean) || draft.missing);
 
   const exportCsv = () => {
     const head = ["Nombre", "AKA", "SKU", "SKU anterior", "Manejo", "Tipo/Forma", "Categoría", "Subcategoría", "Grupo", "Origen", "Espesor", "Acabado", "Color", ...(canSeePrices ? [tr("Rango de precio")] : []), "Proveedor preferido", "Estado"];
@@ -369,7 +349,7 @@ export function ProductsView({
       thicknessText(p.thickness_mm) ?? "", p.finish ?? "", p.color ?? "", ...(canSeePrices ? [priceRange(p)] : []), p.sps_supplier_name ?? "", p.is_active ? "Activo" : "Inactivo",
     ]);
     const csv = [head, ...body].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `productos-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -377,197 +357,170 @@ export function ProductsView({
     URL.revokeObjectURL(url);
   };
 
-  const colSpan = 12 + (canSeeInventory ? 1 : 0);
+  const availability = (p: ProductRow) => {
+    const s = stockOf.get(p.id);
+    const state = stockState(p, s?.qty_available);
+    if (state !== "sobre_pedido" && Number(s?.qty_available ?? 0) > 0)
+      return (
+        <span className="whitespace-nowrap tabular-nums">
+          {formatQty(s?.qty_available, p.unit_code)}
+          {p.product_type === "placa" && <span className="block text-xs text-(--ink-muted)">{s?.units_available === 1 ? tr("1 placa") : tr("{n} placas", { n: s?.units_available ?? 0 })}</span>}
+        </span>
+      );
+    return <Badge tone={STOCK_STATE_TONE[state]}>{tl(STOCK_STATE_LABEL[state])}</Badge>;
+  };
+
+  const columns: DataColumn<ProductRow>[] = [
+    {
+      key: "producto",
+      header: tr("Producto"),
+      card: "title",
+      className: "min-w-64",
+      cell: (p) => (
+        <span className="block min-w-0">
+          <span className="block font-medium text-(--ink)">{p.name}</span>
+          <span className="block text-xs text-(--ink-muted) md:mt-0.5">
+            <span className="font-mono">{p.sku}</span>
+            {p.aliases?.length ? ` · ${p.aliases.join(", ")}` : ""}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "categoria",
+      header: tr("Categoría"),
+      card: "sub",
+      cell: (p) =>
+        p.category ? (
+          <span className="md:block">
+            {p.category}
+            {p.material && <><span className="md:hidden"> · </span><span className="md:block md:text-xs md:text-(--ink-muted)">{p.material}</span></>}
+          </span>
+        ) : (
+          <span className="text-(--ink-muted)">{tr("Sin categoría")}</span>
+        ),
+    },
+    { key: "origen", header: tr("Origen"), card: "meta", cell: (p) => p.origin ?? <span className="text-(--ink-muted)">—</span> },
+    ...(canSeePrices
+      ? [{ key: "precio", header: tr("Precio de lista"), align: "right" as const, card: "amount" as const, className: "whitespace-nowrap", cell: (p: ProductRow) => priceRange(p) || <span className="font-normal text-(--ink-muted)">{tr("Sin precio")}</span> }]
+      : []),
+    ...(canSeeInventory ? [{ key: "disponible", header: tr("Disponible"), align: "right" as const, card: "status" as const, cell: availability }] : []),
+  ];
 
   return (
-    <div className="space-y-4">
-      {/* Panel de búsqueda (arriba, como en SPS) */}
-      <Card className="space-y-4 p-5 print:hidden">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
-          <Field label={tr("Nombre, AKA, SKU o SKU anterior")} htmlFor="f-q" className="sm:col-span-2">
-            <SearchInput
-              id="f-q"
-              value={draft.query}
-              onChange={(e) => setDraft((d) => ({ ...d, query: e.target.value }))}
-              placeholder={tr("Buscar…")}
-              aria-label={tr("Buscar productos")}
-            />
-          </Field>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Productos")}
+        count={counts[view]}
+        lead={tr("Cada material con su foto, su precio de lista y lo que hay en bodega.")}
+        actions={
+          <>
+            <MoreMenu label={tr("Más acciones de productos")}>
+              {(close) => (
+                <>
+                  {canManage && <MenuItem onClick={() => { close(); router.push("/erp/lists/productos/importar"); }}>{tr("Importar desde SPS")}</MenuItem>}
+                  <div className="sm:hidden"><MenuItem onClick={() => { close(); exportCsv(); }} disabled={!visible.length}>{tr("Exportar a Excel")}</MenuItem></div>
+                  <MenuItem onClick={() => { close(); window.print(); }}>{tr("Imprimir la lista")}</MenuItem>
+                </>
+              )}
+            </MoreMenu>
+            <Button variant="secondary" className="max-sm:hidden" onClick={exportCsv} disabled={!visible.length}>{tr("Exportar a Excel")}</Button>
+            {canManage && <Button onClick={() => { setRemoteNotice(false); setEditing("new"); }}>{tr("Nuevo producto")}</Button>}
+          </>
+        }
+      />
+
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de productos")} className="print:hidden" />
+
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="min-w-0 flex-1 sm:w-80 sm:flex-none">
+          <SearchInput
+            value={draft.query}
+            onChange={(e) => setDraft((d) => ({ ...d, query: e.target.value }))}
+            placeholder={tr("Buscar por nombre, AKA o SKU…")}
+            aria-label={tr("Buscar productos")}
+          />
+        </div>
+        <div className="hidden sm:contents">
+          <FilterSelect label={tr("Categoría")} value={draft.facets.category} options={facetOptions("category")} onChange={(v) => setFacet("category", v)} />
+          <FilterSelect label={tr("Origen")} value={draft.facets.origin} options={facetOptions("origin")} onChange={(v) => setFacet("origin", v)} />
+          <FilterSelect label={tr("Proveedor")} value={draft.facets.supplier} options={facetOptions("supplier")} onChange={(v) => setFacet("supplier", v)} />
+          <FilterSelect label={tr("Le falta")} value={draft.missing} options={missingOptions} onChange={(v) => setDraft((d) => ({ ...d, missing: v as Missing }))} />
+        </div>
+        <button type="button" className={cn(filterPillClasses(extra > 0), allFilters > 0 && "max-sm:border-transparent max-sm:bg-(--maya-neutral-black) max-sm:!text-white")} onClick={() => setMore(true)} aria-haspopup="dialog">
+          <Icon name="filter" className="size-3.5" />
+          <span className="sm:hidden">{allFilters ? tr("Filtros · {n}", { n: allFilters }) : tr("Filtros")}</span>
+          <span className="max-sm:hidden">{extra ? tr("Más filtros · {n}", { n: extra }) : tr("Más filtros")}</span>
+        </button>
+        {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
+      </div>
+
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(p) => p.id}
+        href={(p) => `/erp/lists/productos/${p.id}`}
+        thumb={(p) => productImageUrl(p.image_path)}
+        rowClassName={(p) => cn(flash === p.id && "maya-row-flash", !p.is_active && "opacity-60")}
+        empty={
+          products.length ? (
+            <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay productos")} description={canManage ? tr("Crea el primero o impórtalos desde SPS.") : undefined} />
+          )
+        }
+        footer={
+          <span className="flex flex-wrap items-center gap-3 print:hidden">
+            <span className="tabular-nums">{tr("{from} – {to} de {n}", { from: current * PAGE + 1, to: Math.min((current + 1) * PAGE, visible.length), n: visible.length })}</span>
+            {pages > 1 && (
+              <span className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => goPage(current - 1)}>{tr("Anterior")}</Button>
+                <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => goPage(current + 1)}>{tr("Siguiente")}</Button>
+              </span>
+            )}
+          </span>
+        }
+      />
+
+      <Drawer open={more} onClose={() => setMore(false)} label={tr("Filtros")} title={<><span className="sm:hidden">{tr("Filtros")}</span><span className="max-sm:hidden">{tr("Más filtros")}</span></>} width="max-w-md"
+        footer={<div className="flex justify-between gap-2"><Button variant="ghost" onClick={clearAll}>{tr("Limpiar filtros")}</Button><Button onClick={() => setMore(false)}>{tr("Ver {n} productos", { n: visible.length })}</Button></div>}>
+        <div className="space-y-4">
+          {/* En celular los filtros de la barra también viven aquí */}
+          <div className="space-y-4 sm:hidden">
+            {(["category", "origin", "supplier"] as FacetKey[]).map((k) => (
+              <Field key={k} label={tlist(FACETS.find((x) => x.key === k)!.label)} htmlFor={`m-${k}`}>
+                <Select id={`m-${k}`} value={draft.facets[k]} onChange={(e) => setFacet(k, e.target.value)}>
+                  <option value="">{tr("Todos")}</option>
+                  {facetOptions(k).map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
+                </Select>
+              </Field>
+            ))}
+            <Field label={tr("Le falta")} htmlFor="m-missing">
+              <Select id="m-missing" value={draft.missing} onChange={(e) => setDraft((d) => ({ ...d, missing: e.target.value as Missing }))}>
+                <option value="">{tr("Nada en particular")}</option>
+                {missingOptions.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
+              </Select>
+            </Field>
+          </div>
           <Field label={tr("Tipo / Forma")} htmlFor="f-type">
             <Select id="f-type" value={draft.type} onChange={(e) => setDraft((d) => ({ ...d, type: e.target.value as TypeFilter }))}>
               <option value="todos">{tr("Todos")}</option>
               {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{tl(PRODUCT_TYPE_LABEL[t])}</option>)}
             </Select>
           </Field>
-          <Field label={tr("Le falta")} htmlFor="f-missing">
-            <Select id="f-missing" value={draft.missing} onChange={(e) => setDraft((d) => ({ ...d, missing: e.target.value as Missing }))}>
-              <option value="">{tr("Nada en particular")}</option>
-              {canSeePrices && <option value="precio">{tr("Precio de lista")}</option>}
-              <option value="foto">{tr("Foto")}</option>
-              <option value="categoria">{tr("Categoría")}</option>
-            </Select>
-          </Field>
-          {FACETS.map((f) => (
-            <Field key={f.key} label={f.label} htmlFor={`f-${f.key}`}>
-              <Select id={`f-${f.key}`} value={draft.facets[f.key]} onChange={(e) => setFacet(f.key, e.target.value)}>
-                <option value="">{tr("Todos")}</option>
-                {facetOptions(f.key).map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
-              </Select>
-            </Field>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <SegmentedControl
-              label={tr("Estado")}
-              size="sm"
-              value={draft.status}
-              onChange={(v) => setDraft((d) => ({ ...d, status: v }))}
-              options={[{ value: "activos", label: "Activos" }, { value: "inactivos", label: "Inactivos" }, { value: "ambos", label: "Ambos" }]}
-            />
-            <div className="flex flex-wrap items-center gap-4" role="group" aria-label={tr("Manejo")}>
-              {KINDS.map((k) => <Checkbox key={k} label={KIND_LABEL[k]} checked={draft.kinds.includes(k)} onChange={() => toggleKind(k)} />)}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {anyFilter && <Button variant="ghost" size="sm" onClick={listAll}>{tr("Limpiar filtros")}</Button>}
-          </div>
-        </div>
-        {/* Letras A–Z */}
-        <nav className="flex flex-wrap gap-1" aria-label={tr("Filtrar por letra")}>
-          {["", ...LETTERS].map((l) => (
-            <button
-              key={l || "all"}
-              type="button"
-              onClick={() => setLetter(l)}
-              aria-pressed={letter === l}
-              className={cn(
-                "min-w-7 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors",
-                letter === l ? "bg-(--maya-neutral-black) text-white" : "text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)",
-              )}
-            >
-              {l || "Todas"}
-            </button>
-          ))}
-        </nav>
-      </Card>
-
-      {/* Barra de resultados: conteo, páginas, filtro por columna, exportar e imprimir */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-(--ink)">
-          <span className="font-medium">{tabTitle}:</span>{" "}
-          <span className="tabular-nums text-(--ink-muted)">
-            {visible.length ? `${current * PAGE + 1} – ${Math.min((current + 1) * PAGE, visible.length)} (${visible.length})` : "0"}
-          </span>
-        </p>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <Select aria-label={tr("Columna")} className="w-40" value={colFilter.field} onChange={(e) => setColFilter((c) => ({ ...c, field: e.target.value as ColField }))}>
-            {COL_FIELDS.filter((c) => canSeePrices || c.value !== "price").map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </Select>
-          <Select aria-label={tr("Condición")} className="w-36" value={colFilter.op} onChange={(e) => setColFilter((c) => ({ ...c, op: e.target.value as ColOp }))}>
-            {COL_OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </Select>
-          <Input
-            aria-label={tr("Valor")}
-            className="w-40"
-            value={colFilter.value}
-            onChange={(e) => setColFilter((c) => ({ ...c, value: e.target.value }))}
-          />
-          <Button variant="ghost" size="sm" onClick={exportCsv} disabled={!visible.length}>{tr("Excel")}</Button>
-          <Button variant="ghost" size="sm" onClick={() => window.print()}>{tr("Imprimir")}</Button>
-          {canManage && <Button size="sm" onClick={() => { setRemoteNotice(false); setEditing("new"); }}>{tr("+ Nuevo producto")}</Button>}
-        </div>
-      </div>
-
-      <Table>
-        <THead>
-          <tr>
-            <TH className="w-14">{tr("Foto")}</TH>
-            <TH>{tr("Nombre")}</TH>
-            <TH>{tr("SKU")}</TH>
-            <TH>{tr("Manejo")}</TH>
-            <TH>{tr("Tipo / Forma")}</TH>
-            <TH>{tr("Categoría")}</TH>
-            <TH>{tr("Subcategoría")}</TH>
-            <TH>{tr("Grupo")}</TH>
-            <TH>{tr("Origen")}</TH>
-            {canSeePrices ? <TH className="text-right">{tr("Rango de precio")}</TH> : <TH>{tr("Espesor")}</TH>}
-            {canSeeInventory && <TH className="text-right">{tr("Disponible")}</TH>}
-            <TH>{tr("Proveedor preferido")}</TH>
-            <TH>{tr("Estado")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {rows.map((p) => {
-            const s = stockOf.get(p.id);
-            const state = stockState(p, s?.qty_available);
+          {MORE_FACETS.map((k) => {
+            const f = FACETS.find((x) => x.key === k)!;
             return (
-              <TR
-                key={p.id}
-                className={cn("cursor-pointer", flash === p.id && "maya-row-flash", !p.is_active && "opacity-60")}
-                onAnimationEnd={() => flash === p.id && setFlash(null)}
-                onClick={() => router.push(`/erp/lists/productos/${p.id}`)}
-              >
-                <TD><ProductPhoto product={p} className="size-11 rounded-lg" small /></TD>
-                <TD>
-                  <Link href={`/erp/lists/productos/${p.id}`} className="font-medium text-(--ink) hover:underline" onClick={(e) => e.stopPropagation()}>{p.name}</Link>
-                  {p.aliases?.length ? <span className="block text-xs text-(--ink-muted)">AKA: {p.aliases.join(", ")}</span> : null}
-                </TD>
-                <TD className="font-mono text-xs text-(--ink-muted)">
-                  {p.sku}
-                  {p.product_type === "placa" && <span className="ml-1.5 rounded bg-(--surface-subtle) px-1 font-sans text-xs text-(--ink-muted)" title={tr("Se controla por placa con número de serie")}>S</span>}
-                </TD>
-                <TD className="text-sm">{KIND_LABEL[p.stock_kind as Kind] ?? p.stock_kind}</TD>
-                <TD className="text-sm">{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type}</TD>
-                <TD className="text-sm">{p.category ?? ""}</TD>
-                <TD className="text-sm">{p.material ?? ""}</TD>
-                <TD className="text-sm">{p.collection ?? ""}</TD>
-                <TD className="text-sm">{p.origin ?? ""}</TD>
-                {canSeePrices ? (
-                  <TD className="whitespace-nowrap text-right text-sm tabular-nums">{priceRange(p) || <span className="text-(--ink-muted)">—</span>}</TD>
-                ) : (
-                  <TD className="text-sm">{thicknessText(p.thickness_mm) ?? ""}</TD>
-                )}
-                {canSeeInventory && (
-                  <TD className="whitespace-nowrap text-right text-sm tabular-nums">
-                    {state === "sobre_pedido" ? (
-                      <span className="text-xs text-(--ink-muted)">{tr("Sobre pedido")}</span>
-                    ) : Number(s?.qty_available ?? 0) > 0 ? (
-                      <>
-                        {formatQty(s?.qty_available, p.unit_code)}
-                        {p.product_type === "placa" && <span className="block text-xs text-(--ink-muted)">{s?.units_available} {s?.units_available === 1 ? "placa" : "placas"}</span>}
-                      </>
-                    ) : (
-                      <Badge tone={STOCK_STATE_TONE[state]}>{tl(STOCK_STATE_LABEL[state])}</Badge>
-                    )}
-                  </TD>
-                )}
-                <TD className="text-sm">{p.sps_supplier_name ?? ""}</TD>
-                <TD>{p.is_active ? <Badge tone="ok">{tr("Activo")}</Badge> : <Badge tone="neutral">{tr("Inactivo")}</Badge>}</TD>
-              </TR>
+              <Field key={k} label={tlist(f.label)} htmlFor={`f-${k}`}>
+                <Select id={`f-${k}`} value={draft.facets[k]} onChange={(e) => setFacet(k, e.target.value)}>
+                  <option value="">{tr("Todos")}</option>
+                  {facetOptions(k).map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
+                </Select>
+              </Field>
             );
           })}
-          {!rows.length && (
-            <EmptyRow colSpan={colSpan}>
-              {products.length ? tr("Ningún producto coincide con la búsqueda.") : canManage ? tr("Aún no hay productos. Crea el primero o impórtalos desde SPS.") : tr("Aún no hay productos en el catálogo.")}
-            </EmptyRow>
-          )}
-        </tbody>
-      </Table>
-
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-1 text-sm text-(--ink-muted) print:hidden">
-          <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>{tr("Anterior")}</Button>
-          <label className="flex items-center gap-2">
-            {tr("Página")}
-            <Select aria-label={tr("Página")} className="w-20" value={current} onChange={(e) => setPage(Number(e.target.value))}>
-              {Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{i + 1}</option>)}
-            </Select>
-            de {pages}
-          </label>
-          <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>{tr("Siguiente")}</Button>
         </div>
-      )}
+      </Drawer>
       {editing && (
         <ProductDialog
           key={editing === "new" ? "new" : editing.id}

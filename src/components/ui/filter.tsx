@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { cn } from "./cn";
+import { Popover } from "./menu";
 import { SPRING } from "@/lib/motion";
 import { useTr } from "@/lib/i18n/client";
 import { UI } from "@/lib/i18n/phrases/ui";
@@ -135,5 +136,86 @@ export function PillInput({ className, ...props }: React.InputHTMLAttributes<HTM
         className,
       )}
     />
+  );
+}
+
+/** Forma de las píldoras de filtro (FilterSelect y botones como «Más filtros»): blanca, o negra si está activa. */
+export const filterPillClasses = (active: boolean) =>
+  cn(
+    "inline-flex h-9 max-w-64 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors",
+    active ? "border-transparent bg-(--maya-neutral-black) !text-white" : "border-(--border-card) bg-white text-(--ink) hover:bg-(--surface-subtle)",
+  );
+
+/**
+ * Filtro de una lista como píldora («Categoría ▾»): al abrirlo muestra las opciones con su conteo (y un buscador si
+ * son muchas). Con un valor elegido la píldora se pone negra y dice «Categoría: Mármol»; «Quitar filtro» la limpia.
+ */
+export function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+  searchAfter = 8,
+}: {
+  label: string;
+  value: string;
+  options: FacetOption[];
+  onChange: (value: string) => void;
+  searchAfter?: number;
+}) {
+  const tr = useTr(UI);
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => (q ? options.filter((o) => norm(o.label).includes(norm(q))) : options), [options, q]);
+  const current = options.find((o) => o.value === value);
+  const active = !!value;
+  return (
+    <Popover
+      label={label}
+      trigger={(open) => (
+        <span className={cn(filterPillClasses(active), open && !active && "bg-(--surface-subtle)")}>
+          <span className="min-w-0 truncate">{active ? `${label}: ${current?.label ?? value}` : label}</span>
+          <svg className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-180")} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      )}
+    >
+      {(close) => (
+        <div className="w-64 py-1">
+          {options.length > searchAfter && (
+            <div className="px-2 pb-1.5 pt-1">
+              <input
+                autoFocus
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={tr("Buscar…")}
+                aria-label={tr("Buscar en {title}", { title: label })}
+                className="h-8 w-full rounded-full bg-(--surface-subtle) px-3 text-sm text-(--ink) outline-none placeholder:text-(--ink-muted) focus-visible:ring-2 focus-visible:ring-(--maya-neutral-black)/15"
+              />
+            </div>
+          )}
+          <div className="max-h-72 overflow-y-auto">
+            {active && (
+              <button type="button" onClick={() => { onChange(""); setQ(""); close(); }} className="flex w-full items-center px-3 py-2 text-left text-sm text-(--ink-muted) hover:bg-(--surface-subtle) hover:text-(--ink)">
+                {tr("Quitar filtro")}
+              </button>
+            )}
+            {shown.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                aria-pressed={o.value === value}
+                onClick={() => { onChange(o.value); setQ(""); close(); }}
+                className={cn("flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-(--ink) hover:bg-(--surface-subtle)", o.value === value && "font-medium")}
+              >
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                <span className="shrink-0 tabular-nums text-xs text-(--ink-muted)">{o.count}</span>
+              </button>
+            ))}
+            {!shown.length && <p className="px-3 py-2 text-sm text-(--ink-muted)">{tr("Sin resultados")}</p>}
+          </div>
+        </div>
+      )}
+    </Popover>
   );
 }

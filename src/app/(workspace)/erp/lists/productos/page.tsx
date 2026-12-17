@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { Alert, PageHeader } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
-import { getLocale } from "@/lib/i18n/server";
 import { ProductsView } from "./products-view";
 import { PRICE_COLUMNS, PRODUCT_COLUMNS } from "./shared";
 import { PRODUCT_TYPES, type ProductType } from "@/lib/erp/inventory";
@@ -21,8 +20,7 @@ const READERS = ["erp.catalog.read", "erp.catalog.manage", "erp.inventory.read",
 export default async function CatalogoPage({ searchParams }: { searchParams: Promise<{ kind?: string; nuevo?: string; tipo?: string; q?: string; falta?: string; categoria?: string }> }) {
   const tr = await getTr(ERP_LISTS);
   const { kind, nuevo, tipo, q, falta, categoria } = await searchParams;
-  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
-  const en = locale === "en";
+  const user = await getCurrentUser();
   if (!READERS.some((p) => user.permissions.has(p))) redirect("/");
   const canSeePrices = user.permissions.has("erp.catalog.read") || user.permissions.has("erp.catalog.manage");
   const canManage = user.permissions.has("erp.catalog.manage");
@@ -40,11 +38,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
   ]);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={en ? "Products" : "Productos"}
-        description={en ? "Every material with its data and list price. Status comes from stock: in stock, to reorder, out of stock or non stock." : tr("Cada material con sus datos y su precio de lista. El estado sale de la existencia: con existencia, por resurtir, sin existencia o sobre pedido.")}
-      />
+    <div className="space-y-4">
       {products.error && <Alert tone="danger">{tr("No se pudo cargar el catálogo. Intenta de nuevo.")}</Alert>}
       <ProductsView
         key={`${kind ?? ""}-${nuevo ?? ""}-${tipo ?? ""}-${q ?? ""}-${falta ?? ""}-${categoria ?? ""}`}
@@ -54,7 +48,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
         initialQuery={(q ?? "").slice(0, 100)}
         initialNew={nuevo === "1" && canManage}
         skuCodes={(skuCodes?.data ?? []) as SkuCode[]}
-        initialKind={kind === "existencia" || kind === "sobre_pedido" || kind === "insumo" ? kind : "todos"}
+        initialKind={kind === "existencia" || kind === "sobre_pedido" || kind === "insumo" || kind === "archivados" ? kind : "todos"}
         initialProducts={(products.data ?? []) as ProductRow[]}
         initialPrices={(prices.data ?? []) as PriceRow[]}
         initialStock={(stock.data ?? []) as StockRow[]}

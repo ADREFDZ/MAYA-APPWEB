@@ -19,6 +19,7 @@ import {
   EmptyState,
   Field,
   Input,
+  FilterSelect,
   LineField,
   NUM_INPUT,
   Kpi,
@@ -66,6 +67,7 @@ export function BaseShowcase() {
   const [dirty, setDirty] = useState(0);
   const [saving, setSaving] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [cat, setCat] = useState("");
   return (
     <div className="space-y-5">
       <h2 className="text-xl font-medium text-(--ink)">Componentes base (rediseño, ADR-084)</h2>
@@ -216,6 +218,12 @@ export function BaseShowcase() {
             <LineField label="Unidad"><Input defaultValue="m²" className="h-9" /></LineField>
             <LineField label="Precio"><Input type="number" defaultValue="1450" className={NUM_INPUT} /></LineField>
           </div>
+        </div>
+      </Block>
+      <Block n={14} title="Filtro en píldora" note="FilterSelect: opciones con su conteo (buscador si son muchas); elegido se pone negro y dice el valor. «Quitar filtro» lo limpia.">
+        <div className="flex flex-wrap gap-2">
+          <FilterSelect label="Categoría" value={cat} onChange={setCat} options={[{ value: "Piedra natural", label: "Piedra natural", count: 245 }, { value: "Cuarzo", label: "Cuarzo", count: 15 }, { value: "Accesorios", label: "Accesorios", count: 8 }]} />
+          <FilterSelect label="Origen" value="" onChange={() => {}} options={[{ value: "Italia", label: "Italia", count: 40 }, { value: "Brasil", label: "Brasil", count: 22 }]} />
         </div>
       </Block>
     </div>
