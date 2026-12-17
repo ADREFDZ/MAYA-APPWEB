@@ -197,6 +197,7 @@ export const productSchema = z
     color: optText(80),
     finish: optText(60),
     origin: optText(80),
+    tariff_code: z.preprocess(empty, z.string().regex(/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?$/, "Fracción inválida").optional()),
     thickness_mm: optPositive("Espesor"),
     default_length_cm: optPositive("Largo"),
     default_width_cm: optPositive("Ancho"),

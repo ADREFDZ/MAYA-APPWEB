@@ -1,5 +1,6 @@
 "use client";
 
+import { marginOf, pct, type ProductPricing } from "@/lib/erp/pricing";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   Alert,
@@ -49,7 +50,7 @@ export type PriceProduct = {
 /** 50 por página, como Productos y SPS. */
 const PAGE = 50;
 const CURRENCIES = ["MXN", "USD"] as const;
-export type View = "todos" | "con" | "sin";
+export type View = "todos" | "con" | "sin" | "bajo";
 type Filters = { category: string; supplier: string; kind: string };
 const NO_FILTERS: Filters = { category: "", supplier: "", kind: "" };
 
@@ -58,7 +59,11 @@ const NO_FILTERS: Filters = { category: "", supplier: "", kind: "" };
  * categoría, proveedor y manejo, y el precio de lista MXN/USD escrito en su lugar. En celular, tarjetas con los
  * dos precios al pie. Tiempo real fila por fila (canal del catálogo).
  */
-export function PriceListView({ products, initialPrices, canManage, loadError, initialView = "todos" }: { products: PriceProduct[]; initialPrices: PriceRow[]; canManage: boolean; loadError?: boolean; initialView?: View }) {
+export function PriceListView({ products, initialPrices, canManage, loadError, initialView = "todos", pricing = null }: {
+  products: PriceProduct[]; initialPrices: PriceRow[]; canManage: boolean; loadError?: boolean; initialView?: View;
+  /** Costo final, mínimo y sugerido por producto (ADR-116); solo llega a quien ve costos. */
+  pricing?: Record<string, ProductPricing> | null;
+}) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
@@ -104,14 +109,21 @@ export function PriceListView({ products, initialPrices, canManage, loadError, i
     return m;
   }, [prices]);
 
+  /** Precio de lista en pesos por debajo del mínimo (solo con costos). */
+  const isBelow = (p: PriceProduct) => {
+    const pr = pricing?.[p.id];
+    const mxn = priceOf.get(p.id)?.MXN;
+    return !!pr && !!mxn && mxn.unit_code === p.unit_code && Number(mxn.price) < pr.min_price;
+  };
   const views: ListView<View, PriceProduct>[] = [
     { value: "todos", label: tr("Todos") },
     { value: "con", label: tr("Con precio"), params: { precio: "con" }, test: (p) => priceOf.has(p.id) },
     { value: "sin", label: tr("Sin precio"), params: { precio: "sin" }, test: (p) => !priceOf.has(p.id) },
+    ...(pricing ? [{ value: "bajo" as const, label: tr("Debajo del mínimo"), params: { precio: "bajo" }, test: isBelow }] : []),
   ];
   const { view, setView, counts } = useListView(views, initialView, products);
   // La pestaña depende de los precios, que cambian al escribir: se evalúa con los de este momento.
-  const inView = (p: PriceProduct) => view === "todos" || (view === "con") === priceOf.has(p.id);
+  const inView = (p: PriceProduct) => view === "todos" || (view === "bajo" ? isBelow(p) : (view === "con") === priceOf.has(p.id));
 
   const facet = (p: PriceProduct, k: keyof Filters) => (k === "category" ? p.category : k === "supplier" ? p.sps_supplier_name : p.stock_kind);
   const visible = useMemo(() => {
@@ -187,6 +199,21 @@ export function PriceListView({ products, initialPrices, canManage, loadError, i
     );
   };
 
+  /** Margen del precio en pesos contra el costo final, con el mínimo y el sugerido debajo (solo con costos). */
+  const marginCell = (p: PriceProduct) => {
+    const pr = pricing?.[p.id];
+    if (!pr) return <span className="text-xs text-(--ink-muted)">{tr("Sin costo")}</span>;
+    const mxn = priceOf.get(p.id)?.MXN;
+    const mg = mxn && mxn.unit_code === p.unit_code ? marginOf(Number(mxn.price), pr.cost) : null;
+    const below = isBelow(p);
+    return (
+      <span className="block text-right">
+        <span className={cn("tabular-nums", below ? "text-warning" : "text-(--ink)")}>{mg == null ? "—" : pct(mg)}</span>
+        <span className="block text-xs text-(--ink-muted)">{below ? tr("mínimo {p}", { p: formatMoney(pr.min_price, "MXN") }) : tr("sugerido {p}", { p: formatMoney(pr.suggested_price, "MXN") })}</span>
+      </span>
+    );
+  };
+
   const kindText = (p: PriceProduct) => tl(STOCK_KIND_LABEL[p.stock_kind as StockKind] ?? p.stock_kind);
   const columns: DataColumn<PriceProduct>[] = [
     {
@@ -214,6 +241,7 @@ export function PriceListView({ products, initialPrices, canManage, loadError, i
       cell: (p) => p.sps_supplier_name ?? <span className="text-(--ink-muted)"><span className="max-md:hidden">—</span><span className="md:hidden">{tr("Sin proveedor")}</span></span>,
     },
     ...CURRENCIES.map((c) => ({ key: c, header: tr(c === "MXN" ? "Precio MXN" : "Precio USD"), align: "right" as const, className: "w-44 min-w-40", cell: (p: PriceProduct) => priceField(p, c) })),
+    ...(pricing ? [{ key: "margen", header: tr("Margen"), align: "right" as const, className: "w-36 whitespace-nowrap", cell: (p: PriceProduct) => marginCell(p) }] : []),
     { key: "m-precios", header: "", className: "hidden", card: "foot", cell: (p) => <span className="grid grid-cols-2 gap-1.5">{CURRENCIES.map((c) => <span key={c}>{priceField(p, c)}</span>)}</span> },
   ];
 
@@ -274,7 +302,9 @@ export function PriceListView({ products, initialPrices, canManage, loadError, i
         thumb={(p) => productImageUrl(p.image_path)}
         rowClassName={(p) => cn(flash === p.id && "maya-row-flash")}
         empty={
-          products.length ? (
+          view === "bajo" && !anyFilter ? (
+            <EmptyState compact title={tr("Ningún precio de lista está debajo del mínimo")} description={tr("Se compara el precio en pesos contra el costo final de cada material.")} />
+          ) : products.length ? (
             <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
           ) : (
             <EmptyState title={tr("Aún no hay productos")} description={tr("Crea los productos en Catálogos › Productos y aquí les pones su precio.")} />

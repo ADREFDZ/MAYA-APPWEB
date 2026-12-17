@@ -383,10 +383,40 @@ const typesSchema = z
     code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).nullable(),
     name: z.string().trim().min(2, "Cada tipo necesita nombre").max(80),
     at_cost: z.boolean(),
-    allocation: z.enum(["m2", "valor"]).nullable(),
+    allocation: z.enum(["m2", "valor", "igi"]).nullable(),
     is_active: z.boolean(),
   }))
   .max(40);
+
+// ---------------------------------------------------------------- fracciones arancelarias (ADR-116)
+const fractionsSchema = z
+  .array(z.object({
+    code: z.string().trim().regex(/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?$/, "Escribe la fracción como 6802.91.01"),
+    description: z.string().trim().min(2, "Cada fracción necesita descripción").max(160),
+    igi_rate: z.number().min(0, "La tasa de IGI no puede ser negativa").max(1, "La tasa de IGI va de 0% a 100%"),
+    is_active: z.boolean(),
+  }))
+  .max(200)
+  .refine((rows) => new Set(rows.map((r) => r.code)).size === rows.length, "Hay una fracción repetida.");
+
+export async function saveTariffFractions(values: unknown): Promise<ActionResult> {
+  const parsed = fractionsSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa las fracciones." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_tariff_fractions_save", { p: parsed.data });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudieron guardar las fracciones.") };
+  return { ok: true };
+}
+
+/** Fracción y tasa de IGI de un renglón de la SIPL (tasa null = la de la fracción). */
+export async function setSiplLineTariff(lineId: string, code: string | null, rate: number | null): Promise<ActionResult> {
+  if (!uuid.safeParse(lineId).success) return bad;
+  if (rate != null && !(rate >= 0 && rate <= 1)) return { ok: false, error: "La tasa de IGI va de 0% a 100%." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_sipl_line_tariff", { p_line: lineId, p_code: code ?? "", p_rate: rate });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo cambiar la fracción.") };
+  return { ok: true };
+}
 
 export async function saveExpenseTypes(values: unknown): Promise<ActionResult> {
   const parsed = typesSchema.safeParse(values);

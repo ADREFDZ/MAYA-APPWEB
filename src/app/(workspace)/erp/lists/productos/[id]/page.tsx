@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { PRICE_COLUMNS, PRODUCT_COLUMNS } from "../shared";
 import type { PriceRow, ProductRow, SkuCode, StockRow } from "../actions";
 import { ProductDetail, type DetailData } from "./product-detail";
+import { toPricing } from "@/lib/erp/pricing";
 import { getTr } from "@/lib/i18n/server";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
@@ -32,7 +33,7 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
 
   const supabase = await createClient();
   const none = Promise.resolve({ data: [] as never[], error: null });
-  const [product, prices, stock, units, holds, quotes, orders, pos, sipl, custPrices, unitOpts, currencies, skuCodes] = await Promise.all([
+  const [product, prices, stock, units, holds, quotes, orders, pos, sipl, custPrices, unitOpts, currencies, skuCodes, fractions] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle(),
     canSeePrices ? supabase.from("product_prices").select(PRICE_COLUMNS).eq("product_id", id).eq("is_active", true) : none,
     supabase.rpc("erp_product_stock"),
@@ -80,6 +81,7 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
     supabase.from("units_of_measure").select("code, name").eq("is_active", true).order("code"),
     supabase.from("currencies").select("code").eq("is_active", true).order("code"),
     canManage ? supabase.from("sku_codes").select("kind, code, name").eq("is_active", true).order("kind").order("position") : none,
+    supabase.from("tariff_fractions").select("code, description, igi_rate, is_active").order("position").order("code"),
   ]);
   if (!product.data) notFound();
 
@@ -103,6 +105,20 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
       : { currency: "USD", avgLanded: null, lastLanded: null, avgFob: null, lastFob: null };
   }
 
+  // Costo final y precios sugeridos (ADR-116): misma función que la cotización; solo con permiso de ver costos.
+  let pricing: DetailData["pricing"] = null;
+  let priceSettings: DetailData["priceSettings"] = null;
+  if (canSeeCosts) {
+    const [pr, st] = await Promise.all([
+      supabase.rpc("erp_product_pricing", { p_ids: [id] }),
+      supabase.from("sales_settings").select("min_margin_imported, min_margin_national, list_margin, commission_pct").limit(1).maybeSingle(),
+    ]);
+    const row = ((pr.data ?? []) as Record<string, unknown>[])[0];
+    pricing = row ? toPricing(row) : null;
+    if (st.data) priceSettings = Object.fromEntries(Object.entries(st.data).map(([k, v]) => [k, Number(v)])) as DetailData["priceSettings"];
+  }
+  const fractionRows = (fractions.data ?? []) as { code: string; description: string; igi_rate: number; is_active: boolean }[];
+
   const data: DetailData = {
     product: product.data as unknown as ProductRow,
     prices: (prices.data ?? []) as PriceRow[],
@@ -115,6 +131,9 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
     sipl: (sipl.data ?? []) as unknown as DetailData["sipl"],
     customerPrices: (custPrices.data ?? []) as unknown as DetailData["customerPrices"],
     costs,
+    pricing,
+    priceSettings,
+    fraction: fractionRows.find((x) => x.code === (product.data as unknown as ProductRow).tariff_code) ?? null,
   };
 
   return (
@@ -123,6 +142,7 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
       units={(unitOpts.data ?? []).map((u) => ({ value: u.code as string, label: `${u.code} · ${u.name}` }))}
       currencies={(currencies.data ?? []).map((c) => c.code as string)}
       skuCodes={(skuCodes.data ?? []) as SkuCode[]}
+      fractions={fractionRows.filter((x) => x.is_active || x.code === (product.data as unknown as ProductRow).tariff_code)}
       perms={{ canManage, canSeePrices, canSeeInventory, canSeeSales, canSeePurchases, canSeeCosts }}
     />
   );

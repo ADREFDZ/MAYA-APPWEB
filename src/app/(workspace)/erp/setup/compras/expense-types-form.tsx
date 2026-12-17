@@ -8,7 +8,7 @@ import { ALLOCATION_LABEL, type ExpenseType } from "../../purchases/shared";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
-type Row = { key: number; code: string | null; name: string; treatment: "m2" | "valor" | "acredita"; is_active: boolean };
+type Row = { key: number; code: string | null; name: string; treatment: "m2" | "valor" | "igi" | "acredita"; is_active: boolean };
 let seq = 0;
 
 /** Tipos de gasto de importación: si van al costo de las placas y cómo se reparten (como «por cantidad» y «por arancel» de SPS). */
@@ -31,7 +31,7 @@ export function ExpenseTypesForm({ initial, canEdit }: { initial: ExpenseType[];
     <section className="max-w-4xl space-y-4 rounded-2xl border border-(--border-card) p-5 text-sm">
       <div>
         <h2 className="font-semibold text-(--ink)">{tr("Tipos de gasto de importación")}</h2>
-        <p className="mt-1 text-xs text-(--ink-muted)">{tr("Cada renglón de una factura de flete o gasto lleva su tipo. Los que van al costo se reparten entre las placas por m² recibido o por valor; el IVA de importación no va al costo: se acredita (1104-002).")}</p>
+        <p className="mt-1 text-xs text-(--ink-muted)">{tr("Cada renglón de una factura de flete o gasto lleva su tipo. Los que van al costo se reparten entre las placas por m² recibido, por valor o, el IGI, por valor × la tasa de la fracción de cada material; el IVA de importación no va al costo: se acredita (1104-002).")}</p>
       </div>
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-(--ink-muted)">
@@ -45,6 +45,7 @@ export function ExpenseTypesForm({ initial, canEdit }: { initial: ExpenseType[];
                 <Select aria-label={tr("Cómo entra")} disabled={!canEdit} value={r.treatment} onChange={(e) => set(r.key, { treatment: e.target.value as Row["treatment"] })}>
                   <option value="m2">{tr("Al costo")} · {tr(ALLOCATION_LABEL.m2)}</option>
                   <option value="valor">{tr("Al costo")} · {tr(ALLOCATION_LABEL.valor)}</option>
+                  <option value="igi">{tr("Al costo")} · {tr(ALLOCATION_LABEL.igi)}</option>
                   <option value="acredita">{tr("Se acredita (IVA de importación)")}</option>
                 </Select>
               </td>

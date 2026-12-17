@@ -28,7 +28,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const q = quote as unknown as QuoteRow;
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order, dealContacts] = await Promise.all([
+  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order, dealContacts, priceCfg] = await Promise.all([
     supabase.from("quote_lines").select("id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, notes, sold_as, hide_line, purchasing_note, quote_line_units(stock_unit_id)").eq("quote_id", id).order("position"),
     supabase.from("units_of_measure").select("code").eq("is_active", true).order("code"),
     supabase.from("products").select("id, sku, name, unit_code, product_type, stock_kind, image_path").eq("is_active", true).order("name").limit(5000),
@@ -45,6 +45,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     supabase.from("sales_orders").select("id, folio").eq("quote_id", id).maybeSingle(),
     // Contactos del proyecto (deal): pueden ser de otra empresa o sin empresa, p. ej. el arquitecto (ADR-057).
     supabase.from("deal_contacts").select("is_primary, contact:contacts(id, first_name, last_name)").eq("deal_id", q.deal_id).order("is_primary", { ascending: false }),
+    // Comisión de venta para la rentabilidad estimada (ADR-116); aparte para no afectar lo demás si falta la columna.
+    supabase.from("sales_settings").select("commission_pct").maybeSingle(),
   ]);
   type ContactRow = { id: string; first_name: string; last_name: string | null };
   const contactOptions = new Map<string, string>();
@@ -96,6 +98,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       siblings={(siblings.data ?? []) as { id: string; folio: string; status: string; currency_code: string }[]}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
       discountMax={Number(settings.data?.discount_max_pct ?? 0)}
+      commissionPct={Number((priceCfg.data as { commission_pct?: number } | null)?.commission_pct ?? 0.1)}
       canEdit={p.has("erp.orders.manage")}
       canApprove={p.has("erp.discounts.approve")}
       canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}

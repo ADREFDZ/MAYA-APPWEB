@@ -26,7 +26,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
   const canManage = user.permissions.has("erp.catalog.manage");
 
   const supabase = await createClient();
-  const [products, prices, stock, units, currencies, skuCodes] = await Promise.all([
+  const [products, prices, stock, units, currencies, skuCodes, fractions] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLUMNS).order("name").limit(5000),
     canSeePrices
       ? supabase.from("product_prices").select(PRICE_COLUMNS).eq("is_active", true).limit(10000)
@@ -35,6 +35,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
     supabase.from("units_of_measure").select("code, name").eq("is_active", true).order("code"),
     supabase.from("currencies").select("code").eq("is_active", true).order("code"),
     canManage ? supabase.from("sku_codes").select("kind, code, name").eq("is_active", true).order("kind").order("position") : null,
+    supabase.from("tariff_fractions").select("code, description, igi_rate").eq("is_active", true).order("position").order("code"),
   ]);
 
   return (
@@ -48,6 +49,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
         initialQuery={(q ?? "").slice(0, 100)}
         initialNew={nuevo === "1" && canManage}
         skuCodes={(skuCodes?.data ?? []) as SkuCode[]}
+        fractions={(fractions.data ?? []) as { code: string; description: string; igi_rate: number }[]}
         initialKind={kind === "existencia" || kind === "sobre_pedido" || kind === "insumo" || kind === "archivados" ? kind : "todos"}
         initialProducts={(products.data ?? []) as ProductRow[]}
         initialPrices={(prices.data ?? []) as PriceRow[]}

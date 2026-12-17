@@ -130,7 +130,7 @@ const MATERIAL_TONE: Record<string, string> = {
 const toneOf = (p: ProductRow) => (p.material && MATERIAL_TONE[p.material]) || "#ebe9e4";
 
 const FORM_KEYS = [
-  "sku", "name", "product_type", "stock_kind", "unit_code", "category", "collection", "material", "color", "finish", "origin",
+  "sku", "name", "product_type", "stock_kind", "unit_code", "category", "collection", "material", "color", "finish", "origin", "tariff_code",
   "thickness_mm", "default_length_cm", "default_width_cm", "weight_kg", "reorder_min_qty", "notes",
   "legacy_sku", "sku_material", "sku_origin", "sku_supplier", "sku_finish", "sku_format",
 ] as const;
@@ -138,7 +138,7 @@ type FormState = Record<(typeof FORM_KEYS)[number], string> & { is_active: boole
 
 const emptyForm = (): FormState => ({
   sku: "", name: "", product_type: "placa", stock_kind: "existencia", unit_code: "M2", category: "", collection: "", material: "",
-  color: "", finish: "", origin: "", thickness_mm: "", default_length_cm: "", default_width_cm: "", weight_kg: "",
+  color: "", finish: "", origin: "", tariff_code: "", thickness_mm: "", default_length_cm: "", default_width_cm: "", weight_kg: "",
   reorder_min_qty: "", notes: "", is_active: true,
   legacy_sku: "", sku_material: "", sku_origin: "", sku_supplier: "", sku_finish: "", sku_format: "",
 });
@@ -161,6 +161,7 @@ export function ProductsView({
   initialKind = "todos",
   initialNew = false,
   skuCodes = [],
+  fractions = [],
   initialType = "todos",
   initialQuery = "",
   initialMissing = "",
@@ -177,6 +178,7 @@ export function ProductsView({
   initialKind?: KindFilter;
   initialNew?: boolean;
   skuCodes?: SkuCode[];
+  fractions?: { code: string; description: string; igi_rate: number }[];
   initialType?: TypeFilter;
   initialQuery?: string;
   /** «Le falta…» (precio de lista, foto o categoría): llega del Resumen de Catálogos. */
@@ -532,6 +534,7 @@ export function ProductsView({
           canManage={canManage}
           canSeePrices={canSeePrices}
           skuCodes={skuCodes}
+          fractions={fractions}
           remoteNotice={remoteNotice}
           onClose={() => { setEditing(null); setUrlParam("nuevo", null); }}
           onSaved={(row, isNew) => {
@@ -558,6 +561,7 @@ export function ProductDialog({
   canSeePrices,
   skuCodes,
   remoteNotice,
+  fractions = [],
   onClose,
   onSaved,
   onPrice,
@@ -571,6 +575,8 @@ export function ProductDialog({
   canSeePrices: boolean;
   skuCodes: SkuCode[];
   remoteNotice: boolean;
+  /** Fracciones arancelarias activas (ADR-116); la del producto aunque esté inactiva. */
+  fractions?: { code: string; description: string; igi_rate: number }[];
   onClose: () => void;
   onSaved: (row: ProductRow, isNew: boolean) => void;
   onPrice: (row: PriceRow, removed?: boolean) => void;
@@ -690,6 +696,12 @@ export function ProductDialog({
           </Field>
           {text("origin", "Origen", { placeholder: tr("País"), list: "maya-countries" })}
           <datalist id="maya-countries">{ORIGIN_COUNTRIES.map((c) => <option key={c.label} value={c.label} />)}</datalist>
+          <Field label={tr("Fracción arancelaria")} htmlFor="p-tariff" error={errors.tariff_code} hint={tr("Con su tasa se reparte el IGI de cada embarque. Se dan de alta en Configuración → Compras.")}>
+            <Select id="p-tariff" value={form.tariff_code} disabled={readOnly} onChange={(e) => set("tariff_code", e.target.value)}>
+              <option value="">{tr("Sin fracción")}</option>
+              {fractions.map((x) => <option key={x.code} value={x.code}>{`${x.code} · ${x.description} · ${Math.round(Number(x.igi_rate) * 1000) / 10}%`}</option>)}
+            </Select>
+          </Field>
           {text("thickness_mm", "Espesor (mm)", { inputMode: "decimal" })}
           {text("color", "Color")}
           {text("category", "Categoría")}

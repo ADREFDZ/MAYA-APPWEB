@@ -501,9 +501,12 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
   const m = (v: number | null | undefined) => (v == null ? "—" : money(v, "MXN"));
   const totQty = landed.bills.reduce((t, b) => t + Number(b.by_qty), 0) + Number(landed.other_charges);
   const totTariff = landed.bills.reduce((t, b) => t + Number(b.by_tariff), 0);
+  const totIgi = landed.bills.reduce((t, b) => t + Number(b.by_igi ?? 0), 0);
+  // La columna de IGI (por fracción, ADR-116) solo aparece si alguna factura lo trae: sin IGI se ve igual que SPS.
+  const igi = totIgi !== 0;
   const tot = landed.lines.reduce(
-    (a, l) => ({ fob: a.fob + Number(l.fob_ext), qty: a.qty + Number(l.by_qty), tariff: a.tariff + Number(l.by_tariff), freight: a.freight + Number(l.freight), landed: a.landed + Number(l.landed_ext) }),
-    { fob: 0, qty: 0, tariff: 0, freight: 0, landed: 0 },
+    (a, l) => ({ fob: a.fob + Number(l.fob_ext), qty: a.qty + Number(l.by_qty), tariff: a.tariff + Number(l.by_tariff), igi: a.igi + Number(l.by_igi ?? 0), freight: a.freight + Number(l.freight), landed: a.landed + Number(l.landed_ext) }),
+    { fob: 0, qty: 0, tariff: 0, igi: 0, freight: 0, landed: 0 },
   );
   const th = "px-3 py-2 font-medium";
   return (
@@ -519,7 +522,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
           <thead className="text-(--ink-muted)">
             <tr>
               <th className={`${th} text-left`}>{tr("Factura")}</th><th className={`${th} text-left`}>{tr("Fecha")}</th><th className={`${th} text-left`}>{tr("Proveedor")}</th>
-              <th className={`${th} text-right`}>{tr("Por cantidad/peso")}</th><th className={`${th} text-right`}>{tr("Por arancel")}</th><th className={`${th} text-right`}>{tr("Flete extendido")}</th>
+              <th className={`${th} text-right`}>{tr("Por cantidad/peso")}</th><th className={`${th} text-right`}>{tr("Por arancel")}</th>{igi && <th className={`${th} text-right`}>{tr("IGI por fracción")}</th>}<th className={`${th} text-right`}>{tr("Flete extendido")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-(--border-card)">
@@ -530,6 +533,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
                 <td className="px-3 py-2">{b.vendor}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(b.by_qty)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(b.by_tariff)}</td>
+                {igi && <td className="px-3 py-2 text-right tabular-nums">{m(b.by_igi ?? 0)}</td>}
                 <td className="px-3 py-2 text-right tabular-nums">{m(b.extended)}</td>
               </tr>
             ))}
@@ -540,11 +544,12 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
                 <td className="px-3 py-2">{supplierName(sipl.accounts)} <span className="text-(--ink-muted)">{tr("(otros cargos de esta SIPL)")}</span></td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(landed.other_charges)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(0)}</td>
+                {igi && <td className="px-3 py-2 text-right tabular-nums">{m(0)}</td>}
                 <td className="px-3 py-2 text-right tabular-nums">{m(landed.other_charges)}</td>
               </tr>
             )}
             {!landed.bills.length && !Number(landed.other_charges) && (
-              <tr><td colSpan={6} className="px-3 py-4 text-center text-(--ink-muted)">{tr("Sin gastos todavía. Agrega las facturas del agente, maniobras, fletes y seguro.")}</td></tr>
+              <tr><td colSpan={igi ? 7 : 6} className="px-3 py-4 text-center text-(--ink-muted)">{tr("Sin gastos todavía. Agrega las facturas del agente, maniobras, fletes y seguro.")}</td></tr>
             )}
           </tbody>
           <tfoot>
@@ -552,7 +557,8 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
               <td className="px-3 py-2" colSpan={3}>{tr("Totales")}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(totQty)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(totTariff)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{m(totQty + totTariff)}</td>
+              {igi && <td className="px-3 py-2 text-right tabular-nums">{m(totIgi)}</td>}
+              <td className="px-3 py-2 text-right tabular-nums">{m(totQty + totTariff + totIgi)}</td>
             </tr>
           </tfoot>
         </table>
@@ -572,6 +578,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
               <th className={`${th} text-right`}>{tr("Costo neto unitario")}<br />(C = B/A)</th>
               <th className={`${th} text-right`}>{tr("Por cantidad/peso")}</th>
               <th className={`${th} text-right`}>{tr("Por arancel")}</th>
+              {igi && <th className={`${th} text-right`}>{tr("IGI por fracción")}</th>}
               <th className={`${th} text-right`}>{tr("Flete total")}<br />(D)</th>
               <th className={`${th} text-right`}>{tr("Flete unitario")}<br />(E = D/A)</th>
               <th className={`${th} text-right`}>{tr("Costo aterrizado unitario")}<br />(F = C+E)</th>
@@ -588,6 +595,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
                 <td className="px-3 py-2 text-right tabular-nums">{m(l.net_unit)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(l.by_qty)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(l.by_tariff)}</td>
+                {igi && <td className="px-3 py-2 text-right tabular-nums">{m(l.by_igi ?? 0)}</td>}
                 <td className="px-3 py-2 text-right tabular-nums">{m(l.freight)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{m(l.unit_freight)}</td>
                 <td className="px-3 py-2 text-right font-semibold tabular-nums">{m(l.unit_landed)}</td>
@@ -602,6 +610,7 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
               <td />
               <td className="px-3 py-2 text-right tabular-nums">{m(tot.qty)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{m(tot.tariff)}</td>
+              {igi && <td className="px-3 py-2 text-right tabular-nums">{m(tot.igi)}</td>}
               <td className="px-3 py-2 text-right tabular-nums">{m(tot.freight)}</td>
               <td colSpan={2} />
               <td className="px-3 py-2 text-right tabular-nums">{m(tot.landed)}</td>

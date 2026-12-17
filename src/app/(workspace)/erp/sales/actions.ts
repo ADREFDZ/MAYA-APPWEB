@@ -154,3 +154,34 @@ export async function accountLabel(id: string): Promise<string | null> {
   const { data } = await supabase.from("accounts").select("legal_name, trade_name").eq("id", id).maybeSingle();
   return data ? ((data.trade_name as string | null) || (data.legal_name as string)) : null;
 }
+
+// ---------------------------------------------------------------------------
+// Precio mínimo en la cotización (ADR-116)
+// ---------------------------------------------------------------------------
+export type FloorCheck = {
+  /** Quien ve costos recibe costo y mínimo; el vendedor solo «debajo del mínimo». */
+  costs: boolean;
+  items: { key: string; below: boolean; min: number | null; cost: number | null }[];
+};
+const floorSchema = z.object({
+  currency: z.enum(["MXN", "USD"]),
+  items: z.array(z.object({ key: z.string().max(80), product_id: z.uuid(), price: z.number().min(0).max(1e9) })).max(300),
+});
+
+/** Revisa los precios netos de la cotización contra el mínimo de cada material. Nunca bloquea: solo avisa. */
+export async function checkPriceFloors(currency: string, items: unknown): Promise<ActionResult<FloorCheck>> {
+  const parsed = floorSchema.safeParse({ currency, items });
+  if (!parsed.success) return { ok: false, error: "Datos inválidos." };
+  if (!parsed.data.items.length) return { ok: true, data: { costs: false, items: [] } };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("erp_price_floor_check", { p_currency: parsed.data.currency, p_items: parsed.data.items });
+  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo revisar el precio mínimo.") };
+  const d = (data ?? {}) as { costs?: boolean; items?: { key: string; below: boolean; min: number | null; cost: number | null }[] };
+  return {
+    ok: true,
+    data: {
+      costs: !!d.costs,
+      items: (d.items ?? []).map((x) => ({ key: x.key, below: !!x.below, min: x.min == null ? null : Number(x.min), cost: x.cost == null ? null : Number(x.cost) })),
+    },
+  };
+}

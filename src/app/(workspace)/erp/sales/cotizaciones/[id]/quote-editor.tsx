@@ -12,7 +12,8 @@ import { realtimeClient } from "@/lib/realtime";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { Notice, NoticeStack } from "@/components/ui";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
-import { approveQuote, closeQuote, deleteDraftQuote, createQuote, markQuoteSent, saveQuote, submitQuote } from "../../actions";
+import { approveQuote, checkPriceFloors, closeQuote, deleteDraftQuote, createQuote, markQuoteSent, saveQuote, submitQuote, type FloorCheck } from "../../actions";
+import { netPrice, pct, profitability } from "@/lib/erp/pricing";
 import { acceptQuote } from "../../orders-actions";
 import { FULFILLMENT_LABEL, PROJECT_TYPE_LABEL, SEGMENT_LABEL } from "../../orders-shared";
 import { LINE_KIND_LABEL, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, lineAmounts, money, type LineKind, type QuoteLine, type QuoteRow } from "../../shared";
@@ -64,6 +65,7 @@ export function QuoteEditor({
   siblings,
   people,
   discountMax,
+  commissionPct = 0.1,
   canEdit,
   canApprove,
   canSeeStock,
@@ -82,6 +84,8 @@ export function QuoteEditor({
   siblings: { id: string; folio: string; status: string; currency_code: string }[];
   people: Record<string, string>;
   discountMax: number;
+  /** Comisión de venta sobre la rentabilidad (Configuración → Precios), para la estimada del resumen. */
+  commissionPct?: number;
   canEdit: boolean;
   canApprove: boolean;
   canSeeStock: boolean;
@@ -133,6 +137,41 @@ export function QuoteEditor({
   }, [lines, rate, discountMax]);
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const cur = head.currency_code;
+
+  // Precio mínimo (ADR-116): se revisa en el servidor al cambiar precios; el vendedor solo recibe «debajo del mínimo».
+  const floorSig = useMemo(
+    () => JSON.stringify(lines.flatMap((l, i) => {
+      const p = l.product_id ? productById.get(l.product_id) : null;
+      if (!p || p.unit_code !== l.unit_code || !(Number(l.unit_price) > 0)) return [];
+      return [{ key: l.id ?? `new-${i}`, product_id: p.id, price: netPrice(Number(l.unit_price), Number(l.discount_pct)) }];
+    })),
+    [lines, productById],
+  );
+  const [floors, setFloors] = useState<FloorCheck | null>(null);
+  useEffect(() => {
+    const items = JSON.parse(floorSig) as { key: string; product_id: string; price: number }[];
+    let alive = true;
+    const t = setTimeout(async () => {
+      if (!items.length) return void setFloors(null);
+      const r = await checkPriceFloors(cur, items);
+      if (alive && r.ok) setFloors(r.data ?? null);
+    }, 450);
+    return () => { alive = false; clearTimeout(t); };
+  }, [floorSig, cur]);
+  const floorOf = useMemo(() => new Map((floors?.items ?? []).map((x) => [x.key, x])), [floors]);
+  const belowCount = (floors?.items ?? []).filter((x) => x.below).length;
+  const profit = useMemo(() => {
+    if (!floors?.costs) return null;
+    let revenue = 0, cost = 0, missing = 0;
+    lines.forEach((l, i) => {
+      const a = lineAmounts(l);
+      const f = floorOf.get(l.id ?? `new-${i}`);
+      if (f?.cost != null) { revenue += a.total; cost += f.cost * Number(l.qty); }
+      else if (a.total > 0) missing += 1;
+    });
+    if (!(revenue > 0)) return null;
+    return { ...profitability(revenue, Math.round(cost * 100) / 100, commissionPct), cost: Math.round(cost * 100) / 100, missing };
+  }, [floors, floorOf, lines, commissionPct]);
 
   const change = (fn: () => void) => { fn(); setDirty(true); };
   const setLine = (i: number, patch: Partial<QuoteLine>) => change(() => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l))));
@@ -512,6 +551,17 @@ export function QuoteEditor({
                                   </>
                                 )}
                               </p>
+                              {floorOf.get(l.id ?? `new-${i}`)?.below && (() => {
+                                const f = floorOf.get(l.id ?? `new-${i}`)!;
+                                return (
+                                  <p className="mt-1 flex items-center gap-1.5 text-xs text-warning">
+                                    <span className="inline-block size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
+                                    {floors?.costs && f.min != null
+                                      ? tr("Debajo del precio mínimo · neto {net}, mínimo {min}", { net: money(netPrice(Number(l.unit_price), Number(l.discount_pct)), cur), min: money(f.min, cur) })
+                                      : tr("Debajo del precio mínimo")}
+                                  </p>
+                                );
+                              })()}
                               {openLine === i && (
                                 <div className="mt-2 flex flex-wrap items-center gap-4 rounded-[12px] bg-(--surface-canvas) px-3 py-2.5 text-xs">
                                   <Checkbox label={tr("Imprimir la descripción escrita (Sold as)")} checked={l.sold_as} disabled={!editable} onChange={(e) => setLine(i, { sold_as: e.target.checked })} />
@@ -639,6 +689,27 @@ export function QuoteEditor({
                 { key: "total", label: `${tr("Total")} ${cur}`, value: money(totals.total, cur), kind: "total" as const },
               ]}
             />
+            {profit && (
+              <>
+                <p className="mb-2 mt-4 text-xs text-(--ink-muted)">{tr("Rentabilidad · solo con permiso de ver costos")}</p>
+                <Totals
+                  rows={[
+                    { key: "cost", label: tr("Costo final"), value: money(profit.cost, cur) },
+                    { key: "profit", label: tr("Rentabilidad ({m})", { m: pct(profit.margin) }), value: money(profit.profit, cur) },
+                    { key: "com", label: tr("Comisión estimada ({p})", { p: pct(commissionPct) }), value: money(profit.commission, cur) },
+                    { key: "net", label: tr("Queda para MAYA"), value: money(profit.net, cur), kind: "total" as const },
+                  ]}
+                />
+                {profit.missing > 0 && <p className="mt-2 text-xs text-(--ink-muted)">{profit.missing === 1 ? tr("1 línea sin costo no entra en la rentabilidad.") : tr("{n} líneas sin costo no entran en la rentabilidad.", { n: profit.missing })}</p>}
+              </>
+            )}
+            {belowCount > 0 && (
+              <div className="mt-4">
+                <Notice tone="warning" title={belowCount === 1 ? tr("1 línea debajo del precio mínimo") : tr("{n} líneas debajo del precio mínimo", { n: belowCount })}>
+                  {tr("Se puede guardar y enviar; Gerencia lo ve en la cotización.")}
+                </Notice>
+              </div>
+            )}
             {(quote.approved_by || (totals.needsApproval && editable)) && (
               <p className="mt-4 text-xs text-(--ink-muted)">
                 {quote.approved_by ? tr("Descuento aprobado por {approved_by}. ", { approved_by: people[quote.approved_by] ?? "—" }) : ""}

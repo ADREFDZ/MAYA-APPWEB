@@ -29,6 +29,8 @@ import { QUOTE_STATUS_LABEL } from "../../../sales/shared";
 import { PO_STATUS_LABEL, TRANSIT_LABEL } from "../../../purchases/shared";
 import { ProductDialog, productImageUrl } from "../products-view";
 import type { PriceRow, ProductRow, SkuCode, StockRow } from "../actions";
+import { PriceAnalysis } from "./price-analysis";
+import { pct, type PriceSettings, type ProductPricing } from "@/lib/erp/pricing";
 import { useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { useTr } from "@/lib/i18n/client";
@@ -54,6 +56,10 @@ export type DetailData = {
   sipl: { id: string; billed_qty: number; unit_code: string; supplier_invoices: { id: string; folio: string; transit_status: keyof typeof TRANSIT_LABEL; eta: string | null; container_number: string | null; invoice_number: string | null; accounts: Acc } }[];
   customerPrices: { id: string; price: number; currency_code: string; unit_code: string; valid_from: string | null; valid_to: string | null; notes: string | null; accounts: Acc }[];
   costs: { currency: string; avgLanded: number | null; lastLanded: number | null; avgFob: number | null; lastFob: number | null } | null;
+  /** Costo final y precios sugeridos (ADR-116); solo con permiso de ver costos. */
+  pricing: ProductPricing | null;
+  priceSettings: PriceSettings | null;
+  fraction: { code: string; description: string; igi_rate: number } | null;
 };
 type Perms = { canManage: boolean; canSeePrices: boolean; canSeeInventory: boolean; canSeeSales: boolean; canSeePurchases: boolean; canSeeCosts: boolean };
 const thickness = (mm: number | null) => (mm ? (Number(mm) % 10 === 0 ? `${Number(mm) / 10} cm` : `${Number(mm)} mm`) : null);
@@ -86,7 +92,7 @@ function MoveRow({ href, title, sub, right, badge }: { href?: string; title: Rea
  * el movimiento del material (cotizaciones, pedidos, apartadas, compras, tránsito y precios especiales) y, a la
  * derecha, existencia, precio y resurtido. Cada parte aparece según los permisos.
  */
-export function ProductDetail({ initial, units, currencies, skuCodes, perms }: { initial: DetailData; units: { value: string; label: string }[]; currencies: string[]; skuCodes: SkuCode[]; perms: Perms }) {
+export function ProductDetail({ initial, units, currencies, skuCodes, fractions, perms }: { initial: DetailData; units: { value: string; label: string }[]; currencies: string[]; skuCodes: SkuCode[]; fractions: { code: string; description: string; igi_rate: number }[]; perms: Perms }) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
   const router = useRouter();
@@ -197,6 +203,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
     [tr("Medida típica"), p.default_length_cm && p.default_width_cm ? formatDims(p.default_length_cm, p.default_width_cm) : null],
     [tr("Se vende por"), isSlab ? tr("Placa completa, en m²") : `${p.unit_code} (${unit})`],
     [tr("Origen"), p.origin],
+    ...(p.tariff_code ? ([[tr("Fracción arancelaria"), p.tariff_code, d.fraction ? `${d.fraction.description} · IGI ${pct(Number(d.fraction.igi_rate))}` : null]] as [string, React.ReactNode, React.ReactNode][]) : []),
     ...(p.weight_kg ? ([[tr("Peso"), `${p.weight_kg} kg`]] as [string, React.ReactNode][]) : []),
   ];
 
@@ -417,15 +424,17 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
                 { key: "esp", label: tr("Precios especiales"), value: !d.customerPrices.length ? tr("Ninguno") : d.customerPrices.length === 1 ? tr("1 cliente") : tr("{n} clientes", { n: d.customerPrices.length }) },
               ]} />
               {perms.canSeeCosts && d.costs && (
-                <>
-                  <p className="mb-2 mt-4 text-xs text-(--ink-muted)">{tr("Costo por {unit} · solo con permiso de ver costos", { unit })}</p>
-                  <Totals rows={[
-                    { key: "al", label: tr("Aterrizado promedio"), value: d.costs.avgLanded != null ? formatMoney(d.costs.avgLanded, d.costs.currency) : "—" },
-                    { key: "ll", label: tr("Último aterrizado"), value: d.costs.lastLanded != null ? formatMoney(d.costs.lastLanded, d.costs.currency) : "—" },
-                    { key: "af", label: tr("FOB promedio"), value: d.costs.avgFob != null ? formatMoney(d.costs.avgFob, d.costs.currency) : "—" },
-                    { key: "lf", label: tr("Último FOB"), value: d.costs.lastFob != null ? formatMoney(d.costs.lastFob, d.costs.currency) : "—" },
-                  ]} />
-                </>
+                <PriceAnalysis
+                  pricing={d.pricing}
+                  settings={d.priceSettings}
+                  costs={d.costs}
+                  listMxn={d.prices.find((x) => x.currency_code === "MXN" && x.unit_code === p.unit_code)?.price ?? null}
+                  unit={unit}
+                  unitCode={p.unit_code}
+                  productId={p.id}
+                  canManage={perms.canManage}
+                  onSaved={() => router.refresh()}
+                />
               )}
             </section>
           )}
@@ -451,6 +460,7 @@ export function ProductDetail({ initial, units, currencies, skuCodes, perms }: {
           canManage={perms.canManage}
           canSeePrices={perms.canSeePrices}
           skuCodes={skuCodes}
+          fractions={fractions}
           remoteNotice={false}
           onClose={() => setEditing(false)}
           onSaved={(row) => {

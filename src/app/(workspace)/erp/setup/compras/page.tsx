@@ -6,8 +6,9 @@ import type { ApprovalRule } from "../../purchases/shared";
 import { ApprovalRulesForm } from "./approval-rules-form";
 import { ExpenseTypesForm } from "./expense-types-form";
 import { DocumentTypesForm } from "./document-types-form";
+import { FractionsForm } from "./fractions-form";
 import { DOC_TYPE_SELECT, type DocType } from "../../purchases/shared";
-import type { ExpenseType } from "../../purchases/shared";
+import type { ExpenseType, TariffFraction } from "../../purchases/shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import type { Metadata } from "next";
@@ -29,18 +30,19 @@ export default async function ComprasSetupPage() {
   const supabase = await createClient();
   // Lo gastado hoy en lecturas (hora de León).
   const dayStart = new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })}T00:00:00-06:00`).toISOString();
-  const [{ data, error }, types, docTypes, docCfg, spent] = await Promise.all([
+  const [{ data, error }, types, docTypes, docCfg, spent, fractions] = await Promise.all([
     supabase.from("purchase_approval_rules").select("min_mxn, approver_role").order("min_mxn"),
     supabase.from("import_expense_types").select("code, name, at_cost, allocation, is_active").order("position"),
     supabase.from("import_document_types").select(DOC_TYPE_SELECT).order("position"),
     supabase.from("import_document_settings").select("ai_enabled, daily_budget_usd, po_close_reminder_days").maybeSingle(),
     supabase.from("sipl_documents").select("read_cost_usd").gte("read_at", dayStart).gt("read_cost_usd", 0),
+    supabase.from("tariff_fractions").select("code, description, igi_rate, is_active").order("position").order("code"),
   ]);
   return (
     <div className="space-y-6">
       <PageHeader
         title={tr("Configuración de compras")}
-        description={tr("Quién autoriza las órdenes de compra, cómo entran los gastos de importación al costo y qué documentos se piden a la OC y a cada embarque.")}
+        description={tr("Quién autoriza las órdenes de compra, cómo entran los gastos de importación al costo, las fracciones arancelarias y qué documentos se piden a la OC y a cada embarque.")}
       />
       {error && <Alert tone="danger">{tr("No se pudo cargar. Revisa que se haya corrido la migración 20261217220000.")}</Alert>}
       <ApprovalRulesForm initial={((data ?? []) as ApprovalRule[]).map((r) => ({ ...r, min_mxn: Number(r.min_mxn) }))} canEdit={canEdit} />
@@ -48,6 +50,11 @@ export default async function ComprasSetupPage() {
         <Alert tone="danger">{tr("No se pudieron cargar los tipos de gasto. Revisa que se haya corrido la migración 20261217240000.")}</Alert>
       ) : (
         <ExpenseTypesForm key={((types.data ?? []) as ExpenseType[]).map((t) => `${t.code}:${t.name}:${t.is_active}`).join("|")} initial={(types.data ?? []) as ExpenseType[]} canEdit={canTypes} />
+      )}
+      {fractions.error ? (
+        <Alert tone="danger">{tr("No se pudieron cargar las fracciones. Revisa que se haya corrido la migración 20261222090000.")}</Alert>
+      ) : (
+        <FractionsForm key={((fractions.data ?? []) as TariffFraction[]).map((f) => `${f.code}:${f.igi_rate}:${f.is_active}:${f.description}`).join("|")} initial={(fractions.data ?? []) as TariffFraction[]} canEdit={canTypes || canDocs} />
       )}
       {docTypes.error ? (
         <Alert tone="danger">{tr("No se pudieron cargar los documentos de compras. Revisa que se haya corrido la migración 20261221090000.")}</Alert>

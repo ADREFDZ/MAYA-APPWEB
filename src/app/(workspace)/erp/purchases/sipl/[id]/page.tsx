@@ -6,7 +6,9 @@ import { SiplView } from "./sipl-view";
 import { DocPaymentsCard } from "../../doc-payments-card";
 import { SiplDocsCard, ShipmentTimeline } from "./docs-card";
 import { ReconCard } from "./recon-card";
-import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, type DocType, type Recon, type SiplDoc } from "../../shared";
+import { FinalCostCard } from "./final-cost-card";
+import { DEFAULT_PRICE_SETTINGS, type PriceSettings } from "@/lib/erp/pricing";
+import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, type DocType, type Recon, type SiplDoc, type TariffFraction } from "../../shared";
 import { canManagePayments, canReadPayments, type DocPayments } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import type { Metadata } from "next";
@@ -53,6 +55,24 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
   const payments = canReadPayments(p) ? ((await supabase.rpc("erp_doc_payments", { p_doc_type: "sipl", p_doc: id })).data as DocPayments | null) : null;
   // Conciliación de la importación (pedimento): quien ve costos de compra.
   const recon = showCosts && siplRow.status !== "cancelada" ? ((await supabase.rpc("erp_sipl_reconcile", { p_sipl: id })).data as Recon | null) : null;
+  // Costo final y precio sugerido (ADR-116): fracciones, márgenes, precio de lista en pesos y origen de cada material.
+  const productIds = Array.from(new Set((landed?.lines ?? []).map((l) => l.product_id).filter((x): x is string => !!x)));
+  const pricingData = showCosts && landed && productIds.length
+    ? await Promise.all([
+        supabase.from("tariff_fractions").select("code, description, igi_rate, is_active").order("position").order("code"),
+        supabase.from("sales_settings").select("min_margin_imported, min_margin_national, list_margin, commission_pct").limit(1).maybeSingle(),
+        supabase.from("product_prices").select("product_id, unit_code, price").eq("price_list", "lista").eq("currency_code", "MXN").eq("is_active", true).in("product_id", productIds),
+        supabase.from("products").select("id, origin, unit_code").in("id", productIds),
+      ])
+    : null;
+  const priceSettings: PriceSettings = pricingData?.[1].data
+    ? (Object.fromEntries(Object.entries(pricingData[1].data).map(([k, v]) => [k, Number(v)])) as PriceSettings)
+    : DEFAULT_PRICE_SETTINGS;
+  const productUnit = Object.fromEntries(((pricingData?.[3].data ?? []) as { id: string; unit_code: string }[]).map((x) => [x.id, x.unit_code]));
+  const listMxn = Object.fromEntries(
+    ((pricingData?.[2].data ?? []) as { product_id: string; unit_code: string; price: number }[]).filter((x) => x.unit_code === productUnit[x.product_id]).map((x) => [x.product_id, Number(x.price)]),
+  );
+  const national = Object.fromEntries(((pricingData?.[3].data ?? []) as { id: string; origin: string | null }[]).map((x) => [x.id, x.origin === "México" || x.origin === "Mexico"]));
   const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   return (
     <SiplView
@@ -97,6 +117,19 @@ export default async function SiplDetailPage({ params }: { params: Promise<{ id:
               existing: ((slabs.data ?? []) as unknown as SiplSlab[]).filter((u) => u.supplier_invoice_line_id === l.id).length,
             }))}
           />
+          {pricingData && landed && !pricingData[0].error && (
+            <FinalCostCard
+              lines={landed.lines}
+              fractions={(pricingData[0].data ?? []) as TariffFraction[]}
+              settings={priceSettings}
+              listMxn={listMxn}
+              national={national}
+              pedimentoFraction={recon?.pedimento?.fraccion ?? null}
+              reconciled={!!recon?.reconciled_at}
+              canEdit={canPurchase || p.has("erp.landed_cost.manage")}
+              open={siplRow.status !== "cancelada"}
+            />
+          )}
           {recon && (
             <ReconCard
               siplId={id}

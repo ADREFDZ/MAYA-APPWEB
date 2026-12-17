@@ -183,6 +183,28 @@ export async function saveStorageSettings(values: unknown): Promise<ErpResult> {
   return { ok: true };
 }
 
+/** Márgenes para el precio (ADR-116): mínimos por origen, lista sugerida y comisión. Llegan como fracción (0.3). */
+export async function savePriceSettings(values: unknown): Promise<ErpResult> {
+  if (!(await canManageErp())) return { ok: false, error: "Solo quien administra el ERP cambia los márgenes." };
+  const m = (label: string) => z.coerce.number({ message: `Escribe ${label}` }).min(0, `${label} no puede ser negativo`).max(0.95, `${label} debe ser menor a 95%`);
+  const parsed = z
+    .object({
+      min_margin_imported: m("el margen mínimo de importado"),
+      min_margin_national: m("el margen mínimo de nacional"),
+      list_margin: m("el margen de lista"),
+      commission_pct: z.coerce.number({ message: "Escribe la comisión" }).min(0, "La comisión no puede ser negativa").max(1, "La comisión va de 0% a 100%"),
+    })
+    .safeParse(values);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los márgenes." };
+  if (parsed.data.list_margin < Math.max(parsed.data.min_margin_imported, parsed.data.min_margin_national)) {
+    return { ok: false, error: "El margen de lista no puede ser menor que los mínimos." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("sales_settings").update(parsed.data).eq("id", true);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 const bankSchema = z.object({
   bank_name: z.string().trim().min(2, "Escribe el banco").max(80),
   currency_code: z.enum(["MXN", "USD", "EUR"]),

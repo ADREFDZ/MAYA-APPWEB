@@ -303,9 +303,11 @@ export type BillLine = { id: string; bill_id: string; position: number; account_
 /** Reparto del costo aterrizado de una SIPL (pestaña «Fletes y gastos», como SPS). Importes en MXN. */
 export type LandedData = {
   status: string;
-  bills: { id: string; folio: string; invoice_number: string | null; invoice_date: string; vendor: string; currency_code: string; by_qty: number; by_tariff: number; extended: number }[];
+  bills: { id: string; folio: string; invoice_number: string | null; invoice_date: string; vendor: string; currency_code: string; by_qty: number; by_tariff: number; by_igi?: number; extended: number }[];
   other_charges: number;
-  lines: { line_id: string; description: string; unit_code: string; billed_qty: number; unit_cost: number; received_qty: number; fob_ext: number; net_unit: number | null; by_qty: number; by_tariff: number; freight: number; unit_freight: number | null; unit_landed: number | null; landed_ext: number }[];
+  lines: { line_id: string; description: string; unit_code: string; billed_qty: number; unit_cost: number; received_qty: number; fob_ext: number; net_unit: number | null; by_qty: number; by_tariff: number; freight: number; unit_freight: number | null; unit_landed: number | null; landed_ext: number;
+    /** ADR-116: IGI repartido por valor × tasa de la fracción, y la fracción y tasa que se usaron. */
+    by_igi?: number; tariff_code?: string | null; igi_rate?: number | null; product_id?: string | null }[];
 };
 
 /** Roles que pueden autorizar OC (tienen erp.purchasing.approve). Dirección además autoriza cualquiera. */
@@ -318,8 +320,11 @@ export const APPROVER_ROLE_LABEL: Record<string, string> = {
 export const approverName = (code: string | null) => (code ? (APPROVER_ROLE_LABEL[code] ?? code) : "—");
 
 /** Tipos de gasto de importación (Configuración → Compras). allocation: por m² recibido o por valor (arancel). */
-export type ExpenseType = { code: string; name: string; at_cost: boolean; allocation: "m2" | "valor" | null; is_active: boolean };
-export const ALLOCATION_LABEL = { m2: "Por m² recibido", valor: "Por valor (arancel)" } as const;
+export type ExpenseType = { code: string; name: string; at_cost: boolean; allocation: "m2" | "valor" | "igi" | null; is_active: boolean };
+export const ALLOCATION_LABEL = { m2: "Por m² recibido", valor: "Por valor (arancel)", igi: "Por valor × IGI de la fracción" } as const;
+
+/** Fracción arancelaria con su tasa de IGI (ADR-116). */
+export type TariffFraction = { code: string; description: string; igi_rate: number; is_active: boolean };
 
 // ---------------------------------------------------------------- documentos del embarque
 export type DocStage = "antes" | "recibir";

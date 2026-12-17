@@ -102,15 +102,16 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people, r
   const typeOf = (code: string) => data.expenseTypes.find((t) => t.code === code) ?? null;
   const typed = used.some((r) => r.expense_type_code);
   const split = useMemo(() => {
-    let m2 = 0, value = 0, nonCost = 0, untyped = 0;
+    let m2 = 0, value = 0, igi = 0, nonCost = 0, untyped = 0;
     for (const r of used) {
       const t = data.expenseTypes.find((x) => x.code === r.expense_type_code);
       if (!t) untyped += amountOf(r);
       else if (!t.at_cost) nonCost += amountOf(r);
       else if (t.allocation === "valor") value += amountOf(r);
+      else if (t.allocation === "igi") igi += amountOf(r);
       else m2 += amountOf(r);
     }
-    return { m2, value, nonCost, untyped };
+    return { m2, value, igi, nonCost, untyped };
   }, [used, data.expenseTypes]);
   const vendorOpts = data.suppliers.map((s) => ({ value: s.id, label: s.name + (s.kind === "servicios" ? "" : ` (${tr("inventario")})`) }));
   const vendorLabel = vendorOpts.find((v) => v.value === f.vendor_id)?.label ?? (bill ? supplierName(bill.accounts) : "—");
@@ -154,6 +155,7 @@ export function BillEditor({ bill, lines, data, canManage, presetSipl, people, r
     ? [
         { key: "m2", label: tr("Al costo, por m² recibido"), value: money(split.m2 + split.untyped, cur) },
         { key: "val", label: tr("Al costo, por valor (arancel)"), value: money(split.value, cur) },
+        ...(split.igi > 0 ? [{ key: "igi", label: tr("Al costo, IGI por fracción"), value: money(split.igi, cur) }] : []),
         { key: "non", label: tr("Se acredita (IVA de importación)"), value: money(split.nonCost, cur), kind: "muted" },
       ]
     : [
