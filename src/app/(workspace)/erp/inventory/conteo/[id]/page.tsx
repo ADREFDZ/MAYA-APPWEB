@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { CountView, type CountDetail, type ExpectedRow, type ScanRow } from "./count-view";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

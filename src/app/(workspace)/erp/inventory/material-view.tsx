@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * Inventario por material (rediseño UX-1, ADR-067). Conserva la lógica de «Current Inventory Search» de SPS
+ * Inventario por material (ADR-067, molde «Lista» ADR-110). Conserva la lógica de «Current Inventory Search» de SPS
  * (materiales que se abren en placas por bloque, bundle o núm. del proveedor; estados de la placa; remanentes),
- * con: tarjetas de estado que filtran, un solo buscador (material, serie, bloque o lectura del escáner), foto y
- * barra de existencias por material, placas como tarjetas que dicen quién las tiene y hasta cuándo, y selección
- * de varias placas para apartarlas o agregarlas a una cotización.
+ * con: pestañas por estado (las pone la página), un solo buscador (material, serie, bloque o lectura del escáner),
+ * filtros en píldora, 50 materiales por página, placas como renglones que dicen quién las tiene y hasta cuándo, y
+ * selección de varias placas para apartarlas o agregarlas a una cotización.
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -13,17 +13,24 @@ import {
   Badge,
   Button,
   Dialog,
+  Drawer,
+  EmptyState,
   Field,
+  FilterSelect,
   Input,
+  PagerFooter,
   SearchInput,
-  SegmentBar,
   Select,
   SelectionBar,
-  StatFilter,
   Textarea,
+  Thumb,
   cn,
+  filterPillClasses,
+  usePager,
   useToast,
+  type FacetOption,
 } from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient } from "@/lib/realtime";
 import {
   CONDITION_LABEL,
@@ -35,7 +42,7 @@ import {
   type ProductType,
   type StockKind,
 } from "@/lib/erp/inventory";
-import { exactSlab, holdEndsSoon, isCurrent, isTransit, pickable, productMatches, slabMatches, slabQty, slabState, stateCounts, type SlabState } from "@/lib/erp/inventory-search";
+import { exactSlab, holdEndsSoon, isCurrent, pickable, productMatches, slabMatches, slabQty, slabState, type SlabState } from "@/lib/erp/inventory-search";
 import { productImageUrl } from "@/lib/erp/product-image";
 import { holdStockUnit } from "./actions";
 import type { ProductInfo, StockRow } from "./shared";
@@ -63,6 +70,21 @@ function distinct(values: (string | number | null | undefined)[]): string[] {
   return [...new Set(values.filter((v) => v !== null && v !== undefined && v !== "").map(String))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
 }
 
+/** Pestaña de la búsqueda de inventario: todas las placas vigentes o solo las de un estado. */
+export type InvTab = "todas" | SlabState;
+export const tabTest = (tab: InvTab) => (r: StockRow) => isCurrent(r) && (tab === "todas" || slabState(r) === tab);
+
+/** Opciones de un filtro con su conteo (los valores vacíos no cuentan). */
+export function facetOf(rows: StockRow[], get: (r: StockRow) => string | number | null | undefined, label: (v: string) => string = (v) => v): FacetOption[] {
+  const m = new Map<string, number>();
+  for (const r of rows) {
+    const v = get(r);
+    if (v === null || v === undefined || v === "") continue;
+    m.set(String(v), (m.get(String(v)) ?? 0) + 1);
+  }
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true })).map(([v, n]) => ({ value: v, label: label(v), count: n }));
+}
+
 export type MaterialViewProps = {
   rows: StockRow[];
   catalog: ProductInfo[];
@@ -73,29 +95,34 @@ export type MaterialViewProps = {
   people: Record<string, string>;
   canHold: boolean;
   canQuote: boolean;
+  tab: InvTab;
   initialQuery?: string;
+  initialType?: string | null;
+  initialWarehouse?: string | null;
 };
 
-export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, people, canHold, canQuote, initialQuery = "" }: MaterialViewProps) {
+const SLABS_SHOWN = 12;
+
+export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, people, canHold, canQuote, tab, initialQuery = "", initialType = null, initialWarehouse = null }: MaterialViewProps) {
   const tl = useTrLoose(ERP_LABELS);
   const tr = useTr(ERP_INVENTORY);
   const [query, setQuery] = useState(initialQuery);
-  const [f, setF] = useState<Filters>(EMPTY);
-  const [states, setStates] = useState<Set<SlabState>>(new Set());
+  const [f, setF] = useState<Filters>({ ...EMPTY, type: initialType ?? "" });
+  const [location, setLocation] = useState("");
+  const [warehouse, setWarehouse] = useState(initialWarehouse ?? "");
   const [remnants, setRemnants] = useState<Remnants>("todas");
   const [groupBy, setGroupBy] = useState<GroupBy>("block");
   const [openProducts, setOpenProducts] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState<Set<string>>(new Set());
   const [more, setMore] = useState(false);
+  const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [holding, setHolding] = useState(false);
-  const [quoting, setQuoting] = useState(false);
   const set = (k: keyof Filters, v: string) => setF((s) => ({ ...s, [k]: v }));
   const info = useMemo(() => new Map(catalog.map((p) => [p.id, p])), [catalog]);
   const today = todayMx();
   const canPick = canHold || canQuote;
-
-  const counts = useMemo(() => stateCounts(rows, userId, today), [rows, userId, today]);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const inTab = useMemo(() => rows.filter(tabTest(tab)), [rows, tab]);
 
   // Si una placa elegida cambia (otra persona la apartó o asignó) y ya no se puede elegir, sale de la selección.
   useEffect(() => {
@@ -113,17 +140,19 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
   }, [byId, userId]);
 
   const options = useMemo(() => {
-    const infos = [...new Set(rows.map((r) => r.product_id))].map((id) => info.get(id));
+    const infos = [...new Set(inTab.map((r) => r.product_id))].map((id) => info.get(id));
     return {
-      types: distinct(rows.map((r) => r.product_type)),
+      types: facetOf(inTab, (r) => r.product_type, (v) => tl(PRODUCT_TYPE_LABEL[v as ProductType]) ?? v),
+      origins: facetOf(inTab, (r) => info.get(r.product_id)?.origin),
+      finishes: facetOf(inTab, (r) => r.finish),
+      thicknesses: facetOf(inTab, (r) => (r.thickness_mm === null ? null : Number(r.thickness_mm)), (v) => `${v} mm`),
+      locations: facetOf(inTab, (r) => r.location_code),
+      warehouses: facetOf(inTab, (r) => r.warehouse_code),
       kinds: distinct(infos.map((p) => p?.stock_kind)),
-      origins: distinct(infos.map((p) => p?.origin)),
       categories: distinct(infos.map((p) => p?.category)),
       colors: distinct(infos.map((p) => p?.color)),
-      thicknesses: distinct(rows.map((r) => (r.thickness_mm === null ? null : Number(r.thickness_mm)))),
-      finishes: distinct(rows.map((r) => r.finish)),
     };
-  }, [rows, info]);
+  }, [inTab, info, tl]);
 
   const { materials, slabHits } = useMemo(() => {
     const minLength = Number(f.minLength) || 0;
@@ -132,10 +161,8 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
     const q = query.trim();
     const byProduct = new Map<string, StockRow[]>();
     const hits = new Set<string>();
-    for (const r of rows) {
-      if (!isCurrent(r)) continue;
+    for (const r of inTab) {
       const p = info.get(r.product_id);
-      if (states.size && !states.has(slabState(r))) continue;
       if (remnants === "solo" && !r.is_remnant) continue;
       if (remnants === "excluir" && r.is_remnant) continue;
       if (f.type && r.product_type !== f.type) continue;
@@ -145,6 +172,8 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
       if (f.color && p?.color !== f.color) continue;
       if (f.thickness && String(Number(r.thickness_mm)) !== f.thickness) continue;
       if (f.finish && r.finish !== f.finish) continue;
+      if (location && r.location_code !== location) continue;
+      if (warehouse && r.warehouse_code !== warehouse) continue;
       if (minLength && lengthOf(r) < minLength) continue;
       if (minWidth && widthOf(r) < minWidth) continue;
       if (minQty && slabQty(r) < minQty) continue;
@@ -179,7 +208,10 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
       })
       .sort((a, b) => a.first.product_name.localeCompare(b.first.product_name, "es"));
     return { materials: list, slabHits: hits };
-  }, [rows, info, f, states, remnants, query]);
+  }, [inTab, info, f, remnants, query, location, warehouse]);
+
+  const filterKey = `${tab}|${query}|${JSON.stringify(f)}|${location}|${warehouse}|${remnants}`;
+  const { top, shown, footer } = usePager(materials, filterKey);
 
   // Lo que coincide por placa abre su material solo (sin cerrar los que la persona abrió).
   const autoOpen = useMemo(() => new Set(materials.filter((m) => m.units.some((u) => slabHits.has(u.id))).map((m) => m.id)), [materials, slabHits]);
@@ -196,190 +228,218 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
   }, [materials]);
 
   const toggle = (id: string) => setOpenProducts((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const toggleState = (st: SlabState) => setStates((cur) => { const n = new Set(cur); if (n.has(st)) n.delete(st); else n.add(st); return n; });
-  const allOpen = materials.length > 0 && materials.every((m) => isOpen(m.id));
-  const filtering = JSON.stringify(f) !== JSON.stringify(EMPTY) || states.size > 0 || remnants !== "todas" || query.trim() !== "";
+  const allOpen = shown.length > 0 && shown.every((m) => isOpen(m.id));
+  const filtering = JSON.stringify(f) !== JSON.stringify(EMPTY) || remnants !== "todas" || query.trim() !== "" || !!location || !!warehouse;
   const extraFilters = [f.kind, f.category, f.color, f.minLength, f.minWidth, f.minQty].filter(Boolean).length + (remnants !== "todas" ? 1 : 0) + (groupBy !== "block" ? 1 : 0);
-
+  const clearAll = () => { setF(EMPTY); setRemnants("todas"); setQuery(""); setLocation(""); setWarehouse(""); };
   const pick = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
-  const sel = [...selected].map((id) => byId.get(id)).filter(Boolean) as StockRow[];
-  const selHold = sel.filter((r) => pickable(r, userId).hold);
-  const selQuote = sel.filter((r) => pickable(r, userId).quote);
-  const selQty = sel.reduce((t, r) => t + (r.unit_code === "M2" ? slabQty(r) : 0), 0);
 
-  const select = (k: keyof Filters, label: string, values: string[], render: (v: string) => string = (v) => v) => (
-    <Select aria-label={label} value={f[k]} onChange={(e) => set(k, e.target.value)} className={cn("h-9 w-auto min-w-[8.5rem] rounded-full text-xs", f[k] && "border-(--ink)/40 font-medium")}>
-      <option value="">{label}</option>
-      {values.map((v) => <option key={v} value={v}>{render(v)}</option>)}
-    </Select>
-  );
   const text = (k: keyof Filters, label: string) => (
     <Field label={label} htmlFor={`mf-${k}`}>
       <Input id={`mf-${k}`} value={f[k]} inputMode="decimal" onChange={(e) => set(k, e.target.value)} />
     </Field>
   );
 
+  const filterSelects = (
+    <>
+      <FilterSelect label={tr("Tipo")} value={f.type} options={options.types} onChange={(v) => set("type", v)} />
+      <FilterSelect label={tr("Origen")} value={f.origin} options={options.origins} onChange={(v) => set("origin", v)} />
+      <FilterSelect label={tr("Acabado")} value={f.finish} options={options.finishes} onChange={(v) => set("finish", v)} />
+      <FilterSelect label={tr("Espesor")} value={f.thickness} options={options.thicknesses} onChange={(v) => set("thickness", v)} />
+      <FilterSelect label={tr("Ubicación")} value={location} options={options.locations} onChange={setLocation} />
+      {(options.warehouses.length > 1 || warehouse) && <FilterSelect label={tr("Almacén")} value={warehouse} options={options.warehouses} onChange={setWarehouse} />}
+    </>
+  );
+  const moreFields = (
+    <>
+      <Field label={tr("Agrupar placas por")} htmlFor="mf-group">
+        <Select id="mf-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+          {(Object.keys(GROUP_LABEL) as GroupBy[]).map((g) => <option key={g} value={g}>{tl(GROUP_LABEL[g])}</option>)}
+        </Select>
+      </Field>
+      <Field label={tr("Clase")} htmlFor="mf-kind">
+        <Select id="mf-kind" value={f.kind} onChange={(e) => set("kind", e.target.value)}>
+          <option value="">{tr("Todas")}</option>
+          {options.kinds.map((v) => <option key={v} value={v}>{tl(STOCK_KIND_LABEL[v as StockKind]) ?? v}</option>)}
+        </Select>
+      </Field>
+      <Field label={tr("Categoría")} htmlFor="mf-category">
+        <Select id="mf-category" value={f.category} onChange={(e) => set("category", e.target.value)}>
+          <option value="">{tr("Todas")}</option>
+          {options.categories.map((v) => <option key={v} value={v}>{v}</option>)}
+        </Select>
+      </Field>
+      <Field label={tr("Remanentes")} htmlFor="mf-rem">
+        <Select id="mf-rem" value={remnants} onChange={(e) => setRemnants(e.target.value as Remnants)}>
+          <option value="todas">{tr("Todas las placas")}</option>
+          <option value="solo">{tr("Solo remanentes")}</option>
+          <option value="excluir">{tr("Sin remanentes")}</option>
+        </Select>
+      </Field>
+      {options.colors.length > 0 && (
+        <Field label={tr("Color")} htmlFor="mf-color">
+          <Select id="mf-color" value={f.color} onChange={(e) => set("color", e.target.value)}>
+            <option value="">{tr("Todos")}</option>
+            {options.colors.map((v) => <option key={v} value={v}>{v}</option>)}
+          </Select>
+        </Field>
+      )}
+      {text("minLength", tr("Largo ≥ (cm)"))}
+      {text("minWidth", tr("Ancho ≥ (cm)"))}
+      {text("minQty", tr("Cantidad ≥"))}
+    </>
+  );
+  const activeFilters = [f.type, f.origin, f.finish, f.thickness, location, warehouse].filter(Boolean).length + extraFilters;
+
   return (
-    <div className="space-y-4">
-      {/* Tarjetas de estado: también son el filtro de estado (como «Slab Status» de SPS). */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatFilter tone="ok" label={tr("Disponibles")} value={counts.disponible.n} hint={formatQty(counts.disponible.m2, "M2")} active={states.has("disponible")} onClick={() => toggleState("disponible")} />
-        <StatFilter tone="warning" label={tr("Apartadas")} value={counts.apartada.n} hint={counts.apartada.mine ? `${counts.apartada.mine} tuyas` : "Sin vencimiento"} active={states.has("apartada")} onClick={() => toggleState("apartada")} />
-        <StatFilter tone="info" label={tr("En pedido")} value={counts.pedido.n} hint={counts.pedido.soon ? `${counts.pedido.soon} vencen pronto` : counts.pedido.pending ? tr("{pending} por confirmar", { pending: counts.pedido.pending }) : "Todas confirmadas"} active={states.has("pedido")} onClick={() => toggleState("pedido")} />
-        <StatFilter tone="neutral" label={tr("En tránsito")} value={counts.transito.n} hint={counts.transito.n ? formatQty(counts.transito.m2, "M2") : tr("Nada en camino")} active={states.has("transito")} onClick={() => toggleState("transito")} />
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 sm:w-80 sm:flex-none">
+            <SearchInput
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // El lector de códigos escribe el código y manda Enter: si es una sola placa, se abre su ficha.
+                if (e.key !== "Enter") return;
+                const hit = exactSlab(rows.filter(isCurrent), query);
+                if (hit) { e.preventDefault(); onOpen(hit.id); }
+              }}
+              placeholder={tr("Material, serie, bloque o código…")}
+              aria-label={tr("Buscar en inventario")}
+            />
+          </div>
+          <div className="hidden sm:contents">{filterSelects}</div>
+          <button type="button" className={cn(filterPillClasses(activeFilters > 0), "sm:hidden")} onClick={() => setPanel(true)} aria-haspopup="dialog">
+            <Icon name="filter" className="size-3.5" />
+            {activeFilters ? tr("Filtros · {n}", { n: activeFilters }) : tr("Filtros")}
+          </button>
+          <Button variant={more ? "activePill" : "pill"} size="sm" className="max-sm:hidden" onClick={() => setMore((v) => !v)} aria-expanded={more}>
+            {more ? tr("Menos filtros") : extraFilters ? tr("Más filtros · {extraFilters}", { extraFilters: extraFilters }) : tr("+ Más filtros")}
+          </Button>
+          {filtering && <Button variant="ghost" size="sm" className="max-sm:hidden" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
+        </div>
+        {more && <div className="grid gap-3 rounded-(--radius-card) bg-(--surface-subtle) p-4 max-sm:hidden sm:grid-cols-3 lg:grid-cols-6">{moreFields}</div>}
       </div>
 
-      <div className="space-y-3">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            // El lector de códigos escribe el código y manda Enter: si es una sola placa, se abre su ficha.
-            if (e.key !== "Enter") return;
-            const hit = exactSlab(rows.filter(isCurrent), query);
-            if (hit) { e.preventDefault(); onOpen(hit.id); }
-          }}
-          placeholder={tr("Material, serie, bloque o escanea el código…")}
-          aria-label={tr("Buscar en inventario")}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          {select("type", "Tipo", options.types, (v) => tl(PRODUCT_TYPE_LABEL[v as ProductType]) ?? v)}
-          {select("origin", "Origen", options.origins)}
-          {select("thickness", "Espesor", options.thicknesses, (v) => `${v} mm`)}
-          {select("finish", "Acabado", options.finishes)}
-          <Button variant={more ? "activePill" : "pill"} size="sm" onClick={() => setMore((v) => !v)} aria-expanded={more}>
-            {more ? "Menos filtros" : extraFilters ? tr("Más filtros · {extraFilters}", { extraFilters: extraFilters }) : tr("+ Más filtros")}
-          </Button>
-          {filtering && <Button variant="ghost" size="sm" onClick={() => { setF(EMPTY); setStates(new Set()); setRemnants("todas"); setQuery(""); }}>{tr("Limpiar")}</Button>}
-          <p className="ml-auto text-xs text-(--ink-muted) tabular-nums">
-            {materials.length} {materials.length === 1 ? "material" : "materiales"} · {totals.units} {totals.units === 1 ? "placa o lote" : "placas o lotes"} · {formatQty(totals.m2, "M2")}
-            {totals.pieces ? ` · ${formatQty(totals.pieces, "PZA")}` : ""}
-          </p>
-        </div>
-        {more && (
-          <div className="grid gap-3 rounded-(--radius-card) bg-(--surface-subtle) p-4 sm:grid-cols-3 lg:grid-cols-6">
-            <Field label={tr("Agrupar placas por")} htmlFor="mf-group">
-              <Select id="mf-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-                {(Object.keys(GROUP_LABEL) as GroupBy[]).map((g) => <option key={g} value={g}>{tl(GROUP_LABEL[g])}</option>)}
-              </Select>
-            </Field>
-            <Field label={tr("Clase")} htmlFor="mf-kind">
-              <Select id="mf-kind" value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-                <option value="">{tr("Todas")}</option>
-                {options.kinds.map((v) => <option key={v} value={v}>{tl(STOCK_KIND_LABEL[v as StockKind]) ?? v}</option>)}
-              </Select>
-            </Field>
-            <Field label={tr("Categoría")} htmlFor="mf-category">
-              <Select id="mf-category" value={f.category} onChange={(e) => set("category", e.target.value)}>
-                <option value="">{tr("Todas")}</option>
-                {options.categories.map((v) => <option key={v} value={v}>{v}</option>)}
-              </Select>
-            </Field>
-            <Field label={tr("Remanentes")} htmlFor="mf-rem">
-              <Select id="mf-rem" value={remnants} onChange={(e) => setRemnants(e.target.value as Remnants)}>
-                <option value="todas">{tr("Todas las placas")}</option>
-                <option value="solo">{tr("Solo remanentes")}</option>
-                <option value="excluir">{tr("Sin remanentes")}</option>
-              </Select>
-            </Field>
-            {options.colors.length > 0 && (
-              <Field label={tr("Color")} htmlFor="mf-color">
-                <Select id="mf-color" value={f.color} onChange={(e) => set("color", e.target.value)}>
-                  <option value="">{tr("Todos")}</option>
-                  {options.colors.map((v) => <option key={v} value={v}>{v}</option>)}
-                </Select>
-              </Field>
-            )}
-            {text("minLength", "Largo ≥ (cm)")}
-            {text("minWidth", "Ancho ≥ (cm)")}
-            {text("minQty", "Cantidad ≥")}
+      <div className="overflow-hidden rounded-(--radius-card) bg-(--surface) shadow-(--shadow-card)">
+        {materials.length > 0 && (
+          <div className="hidden grid-cols-[minmax(0,1fr)_7rem_13rem_8rem_2.5rem] items-center gap-4 border-b border-(--border-card) px-4 py-3 text-xs font-medium text-(--ink-muted) md:grid">
+            <span>{tr("Material")}</span>
+            <span>{tr("Tipo")}</span>
+            <span>{tr("Placas")}</span>
+            <span className="text-right">{tab === "todas" || tab === "disponible" ? tr("Disponible") : tr("Cantidad")}</span>
+            <button type="button" onClick={() => setOpenProducts(allOpen ? new Set() : new Set(shown.map((m) => m.id)))} className="justify-self-end rounded-full p-1 hover:bg-(--surface-subtle) hover:text-(--ink)" aria-label={allOpen ? tr("Contraer todo") : tr("Expandir todo")} title={allOpen ? tr("Contraer todo") : tr("Expandir todo")}>
+              <svg className={cn("size-4 transition-transform", allOpen && "rotate-180")} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
           </div>
         )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Button variant="secondary" size="sm" disabled={!materials.length} onClick={() => setOpenProducts(allOpen ? new Set() : new Set(materials.map((m) => m.id)))}>
-          {allOpen ? "Contraer todo" : "Expandir todo"}
-        </Button>
-        {canPick && <span className="text-xs text-(--ink-muted)">Abre un material y marca placas para apartarlas{canQuote ? " o cotizarlas" : ""}.</span>}
-      </div>
-
-      <ul className="divide-y divide-(--border-card) overflow-hidden rounded-(--radius-card) border border-(--border-card) bg-(--surface)">
-        {materials.map((m) => {
-          const open = isOpen(m.id);
-          const unit = m.first.unit_code;
-          const photo = productImageUrl(m.info?.image_path);
-          const aliases = m.info?.aliases?.filter(Boolean) ?? [];
-          const facts = [m.first.sku, m.info?.origin, m.first.finish, m.first.thickness_mm ? `${Number(m.first.thickness_mm)} mm` : null].filter(Boolean).join(" · ");
-          const parts = [
-            m.disp.n && `${m.disp.n} ${m.disp.n === 1 ? "disponible" : "disponibles"}`,
-            m.apart.n && `${m.apart.n} ${m.apart.n === 1 ? "apartada" : "apartadas"}`,
-            m.ped.n && tr("{ped} en pedido", { ped: m.ped.n }),
-            m.tran.n && tr("{tran} en tránsito", { tran: m.tran.n }),
-          ].filter(Boolean).join(" · ");
-          return (
-            <li key={m.id}>
-              <button type="button" onClick={() => toggle(m.id)} aria-expanded={open} className={cn("flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-(--surface-subtle)", open && "bg-(--surface-subtle)")}>
-                <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-(--surface-subtle)">
-                  {photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo} alt="" loading="lazy" className="size-full object-cover" />
-                  ) : (
-                    <svg className="absolute inset-0 m-auto size-5 text-(--ink-muted)" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="m4 16 4.5-4.5 3.5 3.5 2.5-2.5L20 18" /></svg>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-medium text-(--ink)">{m.first.product_name}</span>
-                    <span className="text-xs text-(--ink-muted)">{tl(PRODUCT_TYPE_LABEL[m.first.product_type as ProductType]) ?? m.first.product_type}{m.info && m.info.stock_kind !== "existencia" ? ` · ${tl(STOCK_KIND_LABEL[m.info.stock_kind as StockKind]) ?? m.info.stock_kind}` : ""}</span>
+        <ul className="divide-y divide-(--border-card)">
+          {shown.map((m) => {
+            const open = isOpen(m.id);
+            const unit = m.first.unit_code;
+            const aliases = m.info?.aliases?.filter(Boolean) ?? [];
+            const facts = [m.info?.origin, m.first.finish, m.first.thickness_mm ? `${Number(m.first.thickness_mm)} mm` : null].filter(Boolean).join(" · ");
+            const isSlab = unit === "M2";
+            const count = isSlab ? (m.units.length === 1 ? tr("1 placa") : tr("{n} placas", { n: m.units.length })) : formatQty(m.total, unit);
+            const parts = [
+              tab !== "apartada" && m.apart.n ? tr("{n} apartadas", { n: m.apart.n }) : null,
+              tab !== "pedido" && m.ped.n ? tr("{ped} en pedido", { ped: m.ped.n }) : null,
+              tab !== "transito" && m.tran.n ? tr("{tran} en camino", { tran: m.tran.n }) : null,
+            ].filter(Boolean).join(" · ");
+            const typeText = `${tl(PRODUCT_TYPE_LABEL[m.first.product_type as ProductType]) ?? m.first.product_type}${m.info && m.info.stock_kind !== "existencia" ? ` · ${tl(STOCK_KIND_LABEL[m.info.stock_kind as StockKind]) ?? m.info.stock_kind}` : ""}`;
+            const all = showAll.has(m.id) || m.units.some((u) => slabHits.has(u.id));
+            const units = all ? m.units : m.units.slice(0, SLABS_SHOWN);
+            return (
+              <li key={m.id} className={cn(open && "bg-(--surface-subtle)")}>
+                <button type="button" onClick={() => toggle(m.id)} aria-expanded={open} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-(--surface-subtle) md:grid-cols-[minmax(0,1fr)_7rem_13rem_8rem_2.5rem] md:gap-4">
+                  <span className="contents md:flex md:min-w-0 md:items-center md:gap-3">
+                    <Thumb src={productImageUrl(m.info?.image_path)} size={44} className="row-span-2 md:row-auto" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-(--ink)">{m.first.product_name}</span>
+                      <span className="block truncate text-xs text-(--ink-muted)"><span className="font-mono">{m.first.sku}</span>{facts ? ` · ${facts}` : ""}</span>
+                      {aliases.length > 0 && <span className="block truncate text-xs text-(--ink-muted) max-md:hidden">{tr("También:")} {aliases.join(", ")}</span>}
+                      <span className="mt-0.5 block text-xs text-(--ink-muted) md:hidden">
+                        <span className="font-medium text-(--ink)">{formatQty(tab === "todas" ? m.disp.qty : m.total, unit)}</span>{isSlab ? ` · ${count}` : ""}{parts ? ` · ${parts}` : ""}
+                      </span>
+                    </span>
                   </span>
-                  <span className="block truncate font-mono text-xs text-(--ink-muted)">{facts}</span>
-                  {aliases.length > 0 && <span className="block truncate text-xs text-(--ink-muted)">También: {aliases.join(", ")}</span>}
-                  <SegmentBar
-                    className="mt-2 max-w-md"
-                    segments={[
-                      { value: m.disp.n, tone: "ok", label: "disponibles" },
-                      { value: m.apart.n, tone: "warning", label: "apartadas" },
-                      { value: m.ped.n, tone: "info", label: tr("en pedido") },
-                      { value: m.tran.n, tone: "neutral", label: tr("en tránsito") },
-                    ]}
-                  />
-                  <span className="mt-1 block text-xs text-(--ink-muted)">{parts} — <span className="tabular-nums">{formatQty(m.total, unit)}</span></span>
-                </span>
-                <span className="hidden text-right sm:block">
-                  <span className="block text-lg font-medium tabular-nums text-(--ink)">{formatQty(m.disp.qty, unit)}</span>
-                  <span className="block text-xs text-(--ink-muted)">disponible</span>
-                </span>
-                <svg className={cn("size-4 shrink-0 text-(--ink-muted) transition-transform", open && "rotate-180")} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </button>
-              {open && (
-                <div className="bg-(--surface-subtle) px-4 pb-4">
-                  <SlabGroups
-                    units={m.units}
-                    groupBy={groupBy}
-                    flash={flash}
-                    onOpen={onOpen}
-                    hits={slabHits}
-                    selected={selected}
-                    onPick={canPick ? pick : null}
-                    userId={userId}
-                    people={people}
-                    today={today}
-                  />
-                </div>
-              )}
-            </li>
-          );
-        })}
+                  <span className="hidden text-table text-(--ink-muted) md:block">{typeText}</span>
+                  <span className="hidden min-w-0 text-table md:block">
+                    <span className="block">{count}</span>
+                    {parts && <span className="block truncate text-xs text-(--ink-muted)">{parts}</span>}
+                  </span>
+                  <span className="hidden text-right text-table font-medium tabular-nums text-(--ink) md:block">{formatQty(tab === "todas" ? m.disp.qty : m.total, unit)}</span>
+                  <svg className={cn("size-4 shrink-0 justify-self-end text-(--ink-muted) transition-transform md:mr-1", open && "rotate-180")} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+                {open && (
+                  <div className="px-4 pb-4 md:pl-[4.75rem]">
+                    <SlabGroups
+                      units={units}
+                      groupBy={groupBy}
+                      flash={flash}
+                      onOpen={onOpen}
+                      hits={slabHits}
+                      selected={selected}
+                      onPick={canPick ? pick : null}
+                      userId={userId}
+                      people={people}
+                      today={today}
+                    />
+                    {!all && m.units.length > SLABS_SHOWN && (
+                      <button type="button" onClick={() => setShowAll((s) => new Set(s).add(m.id))} className="mt-2 rounded-full px-2 py-1 text-xs text-(--ink-muted) underline-offset-2 hover:text-(--ink) hover:underline">
+                        {tr("Ver las {n} placas restantes", { n: m.units.length - SLABS_SHOWN })}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
         {!materials.length && (
-          <li className="px-4 py-12 text-center text-sm text-(--ink-muted)">
-            {rows.length ? (filtering ? tr("Ningún material coincide. Prueba con menos filtros o busca por serie.") : tr("No hay placas con existencia.")) : tr("Aún no hay inventario registrado.")}
-          </li>
+          <EmptyState
+            variant={rows.length ? "search" : "empty"}
+            compact
+            title={rows.length ? (filtering ? tr("Ningún material coincide. Prueba con menos filtros o busca por serie.") : tr("No hay placas en esta pestaña.")) : tr("Aún no hay inventario registrado.")}
+            action={filtering ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined}
+          />
         )}
-      </ul>
+      </div>
+      <PagerFooter {...footer}>
+        {materials.length > 0 && (
+          <span className="tabular-nums">
+            {totals.units === 1 ? tr("1 placa o lote") : tr("{n} placas o lotes", { n: totals.units })} · {formatQty(totals.m2, "M2")}{totals.pieces ? ` · ${formatQty(totals.pieces, "PZA")}` : ""}
+          </span>
+        )}
+      </PagerFooter>
 
+      <Drawer open={panel} onClose={() => setPanel(false)} label={tr("Filtros")} title={tr("Filtros")} width="max-w-md"
+        footer={<div className="flex justify-between gap-2"><Button variant="ghost" onClick={clearAll}>{tr("Limpiar filtros")}</Button><Button onClick={() => setPanel(false)}>{tr("Ver {n} materiales", { n: materials.length })}</Button></div>}>
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-2">{filterSelects}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{moreFields}</div>
+        </div>
+      </Drawer>
+
+      <PickActions selected={selected} byId={byId} userId={userId} canHold={canHold} canQuote={canQuote} onClear={() => setSelected(new Set())} onHeld={(ids) => { setSelected((s) => { const n = new Set(s); ids.forEach((id) => n.delete(id)); return n; }); ids.forEach(onChanged); }} />
+    </div>
+  );
+}
+
+/** Barra de lo elegido (apartar o agregar a cotización) con sus diálogos; la usan las vistas por material y por placa. */
+export function PickActions({ selected, byId, userId, canHold, canQuote, onClear, onHeld }: { selected: Set<string>; byId: Map<string, StockRow>; userId: string; canHold: boolean; canQuote: boolean; onClear: () => void; onHeld: (ids: string[]) => void }) {
+  const tr = useTr(ERP_INVENTORY);
+  const [holding, setHolding] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const sel = [...selected].map((id) => byId.get(id)).filter(Boolean) as StockRow[];
+  const selHold = sel.filter((r) => pickable(r, userId).hold);
+  const selQuote = sel.filter((r) => pickable(r, userId).quote);
+  const selQty = sel.reduce((t, r) => t + (r.unit_code === "M2" ? slabQty(r) : 0), 0);
+  return (
+    <>
       {selected.size > 0 && (
-        <SelectionBar summary={`${selected.size} ${selected.size === 1 ? "placa" : "placas"}${selQty ? ` · ${formatQty(selQty, "M2")}` : ""}`} onClear={() => setSelected(new Set())}>
+        <SelectionBar summary={`${selected.size === 1 ? tr("1 placa") : tr("{n} placas", { n: selected.size })}${selQty ? ` · ${formatQty(selQty, "M2")}` : ""}`} onClear={onClear}>
           {canHold && (
             <button
               type="button"
@@ -388,7 +448,7 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
               onClick={() => setHolding(true)}
               className="h-8 rounded-full border border-white/40 px-4 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-40"
             >
-              Apartar{selHold.length && selHold.length < selected.size ? ` ${selHold.length}` : ""}
+              {selHold.length && selHold.length < selected.size ? tr("Apartar {n}", { n: selHold.length }) : tr("Apartar")}
             </button>
           )}
           {canQuote && (
@@ -403,20 +463,18 @@ export function MaterialView({ rows, catalog, flash, onOpen, onChanged, userId, 
           )}
         </SelectionBar>
       )}
-
       {holding && (
         <HoldDialog
           units={selHold}
           onClose={() => setHolding(false)}
           onDone={(ids) => {
             setHolding(false);
-            setSelected((s) => { const n = new Set(s); ids.forEach((id) => n.delete(id)); return n; });
-            ids.forEach(onChanged);
+            onHeld(ids);
           }}
         />
       )}
       {quoting && <QuotePickDialog units={selQuote} onClose={() => setQuoting(false)} />}
-    </div>
+    </>
   );
 }
 
@@ -459,40 +517,40 @@ function SlabGroups({
   }, [units, groupBy]);
 
   return (
-    <div className="space-y-4 pt-1">
-      {groups.map((g) => {
+    <div className="overflow-hidden rounded-xl bg-(--surface) shadow-[inset_0_0_0_1px_var(--border-card)]">
+      {groups.map((g, i) => {
         const withDims = g.list.filter((u) => lengthOf(u) > 0 && widthOf(u) > 0);
-        const avg = withDims.length ? `prom. ${Math.round(withDims.reduce((t, u) => t + lengthOf(u), 0) / withDims.length)} × ${Math.round(withDims.reduce((t, u) => t + widthOf(u), 0) / withDims.length)} cm` : null;
+        const avg = withDims.length > 1 ? tr("prom. {l} × {w} cm", { l: Math.round(withDims.reduce((t, u) => t + lengthOf(u), 0) / withDims.length), w: Math.round(withDims.reduce((t, u) => t + widthOf(u), 0) / withDims.length) }) : null;
         const total = g.list.reduce((t, u) => t + slabQty(u), 0);
         const free = g.list.filter((u) => pickable(u, userId).hold);
         const allFree = free.length > 0 && free.every((u) => selected.has(u.id));
         return (
-          <section key={g.key} aria-label={`${tl(GROUP_LABEL[groupBy])} ${g.key}`}>
-            <header className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+          <section key={g.key} aria-label={`${tl(GROUP_LABEL[groupBy])} ${g.key}`} className={cn(i > 0 && "border-t border-(--border-card)")}>
+            <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-(--surface-canvas) px-3 py-1.5 text-xs">
               <span className="font-medium text-(--ink)">{tl(GROUP_LABEL[groupBy])} {g.key}</span>
-              <span className="text-(--ink-muted) tabular-nums">{g.list.length} {g.list.length === 1 ? "placa" : "placas"} · {formatQty(total, g.list[0].unit_code)}{avg ? ` · ${avg}` : ""}</span>
+              <span className="text-(--ink-muted) tabular-nums">{g.list.length === 1 ? tr("1 placa") : tr("{n} placas", { n: g.list.length })} · {formatQty(total, g.list[0].unit_code)}{avg ? ` · ${avg}` : ""}</span>
               {onPick && free.length > 1 && (
                 <button type="button" className="ml-auto text-(--ink-muted) underline-offset-2 hover:text-(--ink) hover:underline" onClick={() => free.forEach((u) => onPick(u.id, !allFree))}>
-                  {allFree ? "Quitar disponibles" : tr("Elegir las {free} disponibles", { free: free.length })}
+                  {allFree ? tr("Quitar disponibles") : tr("Elegir las {free} disponibles", { free: free.length })}
                 </button>
               )}
             </header>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <ul className="divide-y divide-(--border-card)">
               {g.list.map((u) => (
-                <SlabCard
+                <SlabRow
                   key={u.id}
                   row={u}
                   flash={flash.has(u.id)}
                   hit={hits.has(u.id)}
                   selected={selected.has(u.id)}
-                  onPick={onPick && (pickable(u, userId).hold || pickable(u, userId).quote) ? (on) => onPick(u.id, on) : null}
+                  onPick={onPick && (pickable(u, userId).hold || pickable(u, userId).quote) ? (on) => onPick(u.id, on) : onPick ? undefined : null}
                   onOpen={() => onOpen(u.id)}
                   userId={userId}
                   people={people}
                   today={today}
                 />
               ))}
-            </div>
+            </ul>
           </section>
         );
       })}
@@ -500,8 +558,11 @@ function SlabGroups({
   );
 }
 
-/** Tarjeta de placa: medidas, cantidad y quién la tiene y hasta cuándo. Clic = ficha; casilla = elegir. */
-function SlabCard({
+/**
+ * Renglón de placa: serie, medidas, cantidad, ubicación y quién la tiene y hasta cuándo. Clic = ficha; casilla =
+ * elegir (undefined: no se puede elegir pero se deja el espacio; null: nadie elige en esta vista).
+ */
+function SlabRow({
   row: u,
   flash,
   hit,
@@ -516,7 +577,7 @@ function SlabCard({
   flash: boolean;
   hit: boolean;
   selected: boolean;
-  onPick: ((on: boolean) => void) | null;
+  onPick: ((on: boolean) => void) | null | undefined;
   onOpen: () => void;
   userId: string;
   people: Record<string, string>;
@@ -527,30 +588,20 @@ function SlabCard({
   const state = slabState(u);
   const dims = lengthOf(u) > 0 && widthOf(u) > 0 ? formatDims(lengthOf(u), widthOf(u)) : null;
   return (
-    <div
-      className={cn(
-        "group relative flex gap-3 rounded-xl border bg-(--surface) p-3 transition-[border-color,box-shadow]",
-        selected ? "border-(--ink) ring-1 ring-(--ink)" : "border-(--border-card) hover:border-(--ink)/25",
-        hit && !selected && "ring-2 ring-info/40",
-        flash && "maya-row-flash",
-      )}
-    >
-      {onPick && (
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={(e) => onPick(e.target.checked)}
-          aria-label={`Elegir placa ${u.serial}`}
-          className="mt-0.5 size-4 shrink-0 cursor-pointer accent-(--maya-neutral-black)"
-        />
-      )}
-      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left" aria-label={tr("Abrir ficha de la placa {serial}", { serial: u.serial })}>
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="font-mono text-sm font-medium text-(--ink)">{u.serial}</span>
-          <span className="text-sm tabular-nums text-(--ink)">{formatQty(slabQty(u), u.unit_code)}</span>
+    <li className={cn("relative flex items-center gap-3 px-3 py-2.5 text-table", selected && "bg-(--surface-subtle)", hit && !selected && "bg-info/5", flash && "maya-row-flash")}>
+      {onPick !== null && (
+        <span className="relative z-10 flex size-4 shrink-0">
+          {onPick && (
+            <input type="checkbox" checked={selected} onChange={(e) => onPick(e.target.checked)} aria-label={tr("Elegir placa {serial}", { serial: u.serial })} className="size-4 cursor-pointer accent-(--maya-neutral-black)" />
+          )}
         </span>
-        <span className="block truncate text-xs text-(--ink-muted)">{[dims, u.barcode, u.supplier_ref && `Prov. ${u.supplier_ref}`].filter(Boolean).join(" · ") || "—"}</span>
-        <span className="mt-2 flex flex-wrap items-center gap-1">
+      )}
+      <button type="button" onClick={onOpen} className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 text-left after:absolute after:inset-0 sm:grid-cols-[7rem_minmax(0,1fr)_6rem_5rem_minmax(0,14rem)]" aria-label={tr("Abrir ficha de la placa {serial}", { serial: u.serial })}>
+        <span className="font-mono text-xs font-medium text-(--ink)">{u.serial}</span>
+        <span className="truncate text-(--ink-muted) max-sm:col-span-2 max-sm:row-start-2">{[dims, u.barcode, u.supplier_ref && tr("Prov. {ref}", { ref: u.supplier_ref })].filter(Boolean).join(" · ") || "—"}</span>
+        <span className="text-right tabular-nums text-(--ink) max-sm:col-start-2 max-sm:row-start-1">{formatQty(slabQty(u), u.unit_code)}</span>
+        <span className="truncate text-(--ink-muted) max-sm:hidden">{u.location_code ?? "—"}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-1 max-sm:col-span-2">
           <StatePill row={u} state={state} userId={userId} people={people} today={today} />
           {u.condition_status !== "buena" && !(state === "transito" && u.condition_status === "pendiente_inspeccion") && (
             <Badge tone={CONDITION_TONE[u.condition_status]} className="px-2 py-0 text-xs">{tl(CONDITION_LABEL[u.condition_status])}</Badge>
@@ -558,7 +609,7 @@ function SlabCard({
           {u.is_remnant && <Badge tone="neutral" className="px-2 py-0 text-xs">{tr("Remanente")}</Badge>}
         </span>
       </button>
-    </div>
+    </li>
   );
 }
 

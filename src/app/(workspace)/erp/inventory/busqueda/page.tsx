@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
-import { Alert, PageHeader } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
-import { getLocale } from "@/lib/i18n/server";
 import { InventoryView } from "../inventory-view";
 import { STOCK_SELECT, type ProductInfo, type StockRow } from "../shared";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_INVENTORY } from "@/lib/i18n/phrases/erp-inventory";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
+
+const FILTERS = ["todas", "disponible", "apartada", "pedido", "transito", "agotadas"] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTr(TITLES))("Búsqueda de inventario") };
@@ -17,8 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function InventarioPage({ searchParams }: { searchParams: Promise<{ filtro?: string; vista?: string; placa?: string; tipo?: string; almacen?: string; q?: string }> }) {
   const tr = await getTr(ERP_INVENTORY);
   const sp = await searchParams;
-  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
-  const en = locale === "en";
+  const user = await getCurrentUser();
   const canRead = user.permissions.has("erp.inventory.read") || user.permissions.has("erp.inventory.manage");
   if (!canRead) redirect("/");
   const canManage = user.permissions.has("erp.inventory.manage");
@@ -36,11 +36,7 @@ export default async function InventarioPage({ searchParams }: { searchParams: P
   const { data: currencies } = await supabase.from("currencies").select("code").eq("is_active", true).order("code");
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={en ? "Current Inventory Search" : tr("Búsqueda de inventario")}
-        description={en ? "Search by material, serial or block (or scan a barcode). Tap a status to filter; select slabs to hold them or add them to a quote." : tr("Busca por material, serie o bloque (o escanea el código). Toca un estado para filtrar; elige placas para apartarlas o agregarlas a una cotización.")}
-      />
+    <div className="space-y-4">
       {stock.error && <Alert tone="danger">{tr("No se pudo cargar el inventario. Intenta de nuevo.")}</Alert>}
       <InventoryView
         key={`${sp.filtro ?? ""}-${sp.vista ?? ""}-${sp.tipo ?? ""}-${sp.almacen ?? ""}-${sp.q ?? ""}`}
@@ -63,8 +59,8 @@ export default async function InventarioPage({ searchParams }: { searchParams: P
           adjust: user.permissions.has("erp.inventory.adjust"),
           approve: user.permissions.has("erp.inventory.approve"),
         }}
-        initialFilter={sp.filtro === "transito" || sp.filtro === "todas" || sp.filtro === "agotadas" ? sp.filtro : "existencia"}
-        initialView={sp.vista === "placas" || sp.filtro || sp.tipo || sp.almacen ? "placa" : "material"}
+        initialFilter={FILTERS.includes(sp.filtro as (typeof FILTERS)[number]) ? (sp.filtro as (typeof FILTERS)[number]) : "todas"}
+        initialView={sp.vista === "placas" || sp.filtro === "agotadas" ? "placa" : "material"}
         initialType={sp.tipo && /^[a-z_]{2,20}$/.test(sp.tipo) ? sp.tipo : null}
         initialWarehouse={sp.almacen && /^[A-Za-z0-9_-]{1,30}$/.test(sp.almacen) ? sp.almacen : null}
         initialOpenId={sp.placa && /^[0-9a-f-]{36}$/.test(sp.placa) ? sp.placa : null}

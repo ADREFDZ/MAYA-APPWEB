@@ -8,17 +8,14 @@ import {
   Combobox,
   Dialog,
   Drawer,
-  EmptyRow,
+  MenuItem,
+  MoreMenu,
+  PageHeader,
+  ViewTabs,
   Field,
   Input,
-  SearchInput,
   SegmentedControl,
   Select,
-  Table,
-  TD,
-  TH,
-  THead,
-  TR,
   Textarea,
   cn,
   useToast,
@@ -44,6 +41,7 @@ import {
 import { receiveStockUnit, registerStockUnit, relocateStockUnit, setStockUnitCondition, setStockUnitMeasure, updateStockUnitInfo } from "./actions";
 import { KindBadge, QtyCell, formatWhen, whereText } from "./movement-ui";
 import { MaterialView } from "./material-view";
+import { PlacaView, placaTabTest, type PlacaTab } from "./placa-view";
 import { lifeSteps, type LifeStep } from "@/lib/erp/inventory-search";
 import { productImageUrl } from "@/lib/erp/product-image";
 import { MOVEMENT_SELECT, STOCK_SELECT, type MovementRow, type ProductInfo, type StockPerms, type StockRow } from "./shared";
@@ -57,7 +55,6 @@ import { dateFormat } from "@/lib/i18n/format";
 type Option = { value: string; label: string };
 type ProductOpt = { id: string; sku: string; name: string; unit_code: string };
 type LocationOpt = { id: string; code: string; name: string | null; warehouse_id: string };
-type StatusFilter = "existencia" | "transito" | "todas" | "agotadas";
 
 export function InventoryView({
   initialRows,
@@ -73,7 +70,7 @@ export function InventoryView({
   canQuote = false,
   people = {},
   initialQuery = "",
-  initialFilter = "existencia",
+  initialFilter = "todas",
   initialView = "material",
   initialOpenId = null,
   initialType = null,
@@ -94,24 +91,20 @@ export function InventoryView({
   people?: Record<string, string>;
   /** Texto inicial del buscador (?q= en la dirección). */
   initialQuery?: string;
-  initialFilter?: StatusFilter;
+  initialFilter?: PlacaTab;
   initialView?: "material" | "placa";
   initialOpenId?: string | null;
   initialType?: string | null;
   initialWarehouse?: string | null;
 }) {
-  const tl = useTrLoose(ERP_LABELS);
   const tr = useTr(ERP_INVENTORY);
   const toast = useToast();
   const [rows, setRows] = useState(initialRows);
-  const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState<StatusFilter>(initialFilter);
+  const [tab, setTab] = useState<PlacaTab>(initialFilter);
   const [view, setView] = useState<"material" | "placa">(initialView);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [adding, setAdding] = useState(false);
-  const [typeFilter, setTypeFilter] = useState<string | null>(initialType);
-  const [whFilter, setWhFilter] = useState<string | null>(initialWarehouse);
   const [movesVersion, setMovesVersion] = useState(0);
 
   /** Vuelve a pedir SOLO la placa que cambió (con su saldo recalculado) y la aplica en su lugar. */
@@ -127,6 +120,7 @@ export function InventoryView({
       return next;
     });
     setFlash((s) => new Set(s).add(id));
+    window.setTimeout(() => setFlash((s) => { const n = new Set(s); n.delete(id); return n; }), 1600);
   };
 
   const resync = async () => {
@@ -148,144 +142,51 @@ export function InventoryView({
     { onResync: () => void resync() },
   );
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      const qty = Number(r.qty_on_hand);
-      // Como en SPS: «en existencia» y «en packing list (tránsito)» son listas distintas.
-      const transit = r.logistics_status === "en_transito";
-      if (status === "transito") {
-        if (!transit) return false;
-      } else if (status !== "todas") {
-        if (transit) return false;
-        if (status === "existencia" && qty <= 0) return false;
-        if (status === "agotadas" && qty > 0) return false;
-      }
-      if (typeFilter && r.product_type !== typeFilter) return false;
-      if (whFilter && r.warehouse_code !== whFilter) return false;
-      if (!q) return true;
-      return [r.serial, r.barcode, r.sku, r.product_name, r.block, r.bundle, r.location_code, r.material].some((v) => v?.toLowerCase().includes(q));
-    });
-  }, [rows, query, status, typeFilter, whFilter]);
-
-  const totals = useMemo(() => {
-    const t = { units: 0, m2: 0, pieces: 0 };
-    for (const r of visible) {
-      const q = Number(r.qty_on_hand);
-      if (q <= 0) continue;
-      t.units++;
-      if (r.unit_code === "M2") t.m2 += q;
-      else t.pieces += q;
-    }
-    return t;
-  }, [visible]);
+  const tabs = useMemo(() => {
+    const all: { value: PlacaTab; label: string }[] = [
+      { value: "todas", label: tr("Todas") },
+      { value: "disponible", label: tr("Disponibles") },
+      { value: "apartada", label: tr("Apartadas") },
+      { value: "pedido", label: tr("En pedido") },
+      { value: "transito", label: tr("En tránsito") },
+      ...(view === "placa" ? [{ value: "agotadas" as const, label: tr("Sin existencia") }] : []),
+    ];
+    return all.map((t) => ({ ...t, test: placaTabTest(t.value) }));
+  }, [view, tr]);
+  const counts = useMemo(() => Object.fromEntries(tabs.map((t) => [t.value, rows.filter(t.test).length])) as Record<PlacaTab, number>, [tabs, rows]);
+  const changeTab = (t: PlacaTab) => { setTab(t); setUrlParam("filtro", t === "todas" ? null : t); };
+  const changeView = (v: "material" | "placa") => {
+    setView(v);
+    setUrlParam("vista", v === "placa" ? "placas" : null);
+    if (v === "material" && tab === "agotadas") changeTab("todas");
+  };
 
   const open = rows.find((r) => r.id === openId) ?? null;
+  const common = { rows, catalog, flash, onOpen: setOpenId, onChanged: (id: string) => void refreshRow(id), userId: perms.userId, people, canHold: perms.hold, canQuote, initialQuery, initialType, initialWarehouse };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[240px] flex-1">
-          <SegmentedControl
-            label={tr("Vista")}
-            size="sm"
-            value={view}
-            onChange={(v) => { setView(v); setUrlParam("vista", v === "placa" ? "placas" : null); if (v === "material") setUrlParam("filtro", null); }}
-            options={[
-              { value: "material", label: "Por material" },
-              { value: "placa", label: tr("Lista de placas") },
-            ]}
-          />
-        </div>
-        {canManage && (
-          <Button onClick={() => setAdding(true)} disabled={!products.length || !warehouses.length} title={!products.length ? tr("Primero crea productos en el catálogo") : undefined}>
-            {tr("+ Alta de placa")}
-          </Button>
-        )}
-      </div>
-      {canManage && !products.length && <Alert tone="info">{tr("Para dar de alta placas primero crea los productos en el Catálogo de productos.")}</Alert>}
-      {view === "material" ? (
-        <MaterialView
-          rows={rows}
-          catalog={catalog}
-          flash={flash}
-          onOpen={setOpenId}
-          onChanged={(id) => void refreshRow(id)}
-          userId={perms.userId}
-          people={people}
-          canHold={perms.hold}
-          canQuote={canQuote}
-          initialQuery={initialQuery}
-        />
-      ) : (
-      <>
-      <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por serie, producto, bloque, bundle o ubicación…")} aria-label={tr("Buscar en inventario")} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          label={tr("Existencia")}
-          size="sm"
-          value={status}
-          onChange={(v) => { setStatus(v); setUrlParam("filtro", v === "existencia" ? null : v); setUrlParam("vista", v === "existencia" ? "placas" : null); }}
-          options={[
-            { value: "existencia", label: "Con existencia" },
-            { value: "transito", label: tr("En tránsito") },
-            { value: "agotadas", label: "Sin existencia" },
-            { value: "todas", label: "Todas" },
-          ]}
-        />
-        {(typeFilter || whFilter) && (
-          <div className="flex gap-2">
-            {typeFilter && <Button size="sm" variant="pill" onClick={() => setTypeFilter(null)}>{tl(PRODUCT_TYPE_LABEL[typeFilter as ProductType]) ?? typeFilter} ✕</Button>}
-            {whFilter && <Button size="sm" variant="pill" onClick={() => setWhFilter(null)}>{whFilter} ✕</Button>}
-          </div>
-        )}
-        <p className="text-xs text-(--ink-muted) tabular-nums">
-          {totals.units} {totals.units === 1 ? "registro" : "registros"} con existencia · {formatQty(totals.m2, "M2")}
-          {totals.pieces ? ` · ${formatQty(totals.pieces, "PZA")}` : ""}
-        </p>
-      </div>
-
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Serie")}</TH>
-            <TH>{tr("Producto")}</TH>
-            <TH>{tr("Bloque / bundle")}</TH>
-            <TH>{tr("Medidas")}</TH>
-            <TH className="text-right">{tr("Existencia")}</TH>
-            <TH>{tr("Ubicación")}</TH>
-            <TH>{tr("Estado")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.map((r) => (
-            <TR
-              key={r.id}
-              className={cn("cursor-pointer", flash.has(r.id) && "maya-row-flash")}
-              onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}
-              onClick={() => setOpenId(r.id)}
-            >
-              <TD className="font-mono text-xs">{r.serial}</TD>
-              <TD>
-                <span className="font-medium text-(--ink)">{r.product_name}</span>
-                <span className="block text-xs text-(--ink-muted)">{r.sku}{r.finish ? ` · ${r.finish}` : ""}{r.thickness_mm ? ` · ${Number(r.thickness_mm)} mm` : ""}</span>
-              </TD>
-              <TD className="text-sm">{r.block || r.bundle ? `${r.block ?? "—"} / ${r.bundle ?? "—"}` : "—"}</TD>
-              <TD className="whitespace-nowrap text-sm">{formatDims(r.length_cm ?? r.pl_length_cm, r.width_cm ?? r.pl_width_cm)}</TD>
-              <TD className="text-right tabular-nums whitespace-nowrap">{formatQty(r.logistics_status === "en_transito" ? r.pl_qty : r.qty_on_hand, r.unit_code)}</TD>
-              <TD>{r.location_code ?? <span className="text-(--ink-muted)">{r.logistics_status === "en_transito" ? tr("En tránsito") : tr("Sin ubicación")}</span>}</TD>
-              <TD><StateBadges row={r} /></TD>
-            </TR>
-          ))}
-          {!visible.length && (
-            <EmptyRow colSpan={7}>
-              {rows.length ? tr("Nada coincide con la búsqueda o el filtro.") : canManage ? tr("Aún no hay placas. Usa «+ Alta de placa» con datos de ejemplo para probar.") : tr("Aún no hay placas registradas.")}
-            </EmptyRow>
-          )}
-        </tbody>
-      </Table>
-      </>
-      )}
+      <PageHeader
+        title={tr("Búsqueda de inventario")}
+        count={counts[tab]}
+        lead={tr("Placas en bodega y en camino. Abre un material para elegir placas y apartarlas o cotizarlas.")}
+        actions={
+          <>
+            <SegmentedControl label={tr("Vista")} value={view} onChange={changeView} options={[{ value: "material", label: tr("Por material") }, { value: "placa", label: tr("Por placa") }]} />
+            {canManage && (
+              <MoreMenu label={tr("Más acciones")}>
+                {(close) => (
+                  <MenuItem disabled={!products.length || !warehouses.length} hint={!products.length ? tr("Primero crea productos") : undefined} onClick={() => { close(); setAdding(true); }}>
+                    {tr("Alta de placa")}
+                  </MenuItem>
+                )}
+              </MoreMenu>
+            )}
+          </>
+        }
+      />
+      <ViewTabs views={tabs} value={tab} onChange={changeTab} counts={counts} label={tr("Estado de las placas")} />
+      {view === "material" ? <MaterialView {...common} tab={tab === "agotadas" ? "todas" : tab} /> : <PlacaView {...common} tab={tab} />}
 
       {adding && (
         <AddDialog
