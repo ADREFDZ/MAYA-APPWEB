@@ -37,7 +37,7 @@ describe("navegación única", () => {
   });
   it("migas de pan del CRM", () => {
     const c = breadcrumbs({ space: "crm", pathname: "/crm/deals", search: sp(), access: all, locale: "es" });
-    expect(c).toEqual([{ label: "CRM", href: undefined }, { label: "Deals" }]);
+    expect(c).toEqual([{ label: "CRM", href: "/crm/inicio" }, { label: "Deals" }]);
   });
   it("buscador de pantallas sin acentos", () => {
     const d = destinations({ crm: true, whatsapp: true, erp: true, admin: true }, all, "es");

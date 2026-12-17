@@ -66,7 +66,7 @@ export function activeHref(links: string[], pathname: string, search: URLSearchP
  */
 export function breadcrumbs(opts: { space: SpaceKey; pathname: string; search: URLSearchParams | null; access: Access; locale: Locale; detail?: string | null }): Crumb[] {
   const { space, pathname, search, access, locale, detail } = opts;
-  const home = { label: pick(SPACE_TITLE[space], locale), href: space === "inicio" ? "/" : space === "erp" ? "/erp" : space === "admin" ? "/admin" : undefined };
+  const home = { label: pick(SPACE_TITLE[space], locale), href: space === "inicio" ? "/" : space === "erp" ? "/erp" : space === "admin" ? "/admin" : space === "crm" ? "/crm/inicio" : undefined };
   if (space === "inicio") return [{ label: home.label }];
   const out: Crumb[] = [home];
   let matched: NavLink | undefined;

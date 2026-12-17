@@ -81,7 +81,7 @@ export function FlowBand({ icon, title, links }: { icon: React.ReactNode; title:
   return (
     <section className="flex flex-col gap-3 rounded-[20px] bg-(--surface-canvas) p-3 sm:flex-row sm:items-center sm:gap-4">
       <Title icon={icon} title={title} className="shrink-0 sm:w-36" />
-      <div className="grid flex-1 grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-6" style={links.length < 6 ? { maxWidth: `${links.length * 200}px` } : undefined}>
+      <div className={cn("grid flex-1 grid-cols-2 gap-1.5", links.length >= 6 ? "sm:grid-cols-3 xl:grid-cols-6" : "sm:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]")} style={links.length < 6 ? ({ "--n": links.length, maxWidth: `${links.length * 210}px` } as React.CSSProperties) : undefined}>
         {links.map((l) =>
           l.href ? (
             <Link key={l.label} href={l.href} className="flex min-h-10 items-center justify-center rounded-xl bg-white px-2 py-2 text-center text-table leading-tight text-(--ink) shadow-[inset_0_0_0_1px_var(--border-card)] transition-colors hover:shadow-[inset_0_0_0_1px_var(--ink)]">
