@@ -183,7 +183,7 @@ export function AvatarGroup({ names, max = 4, size = 28 }: { names: string[]; ma
 // ---------------------------------------------------------------------------
 /** Bloques que pulsan en ola mientras carga. */
 export function Skeleton({ className, delay = 0 }: { className?: string; delay?: number }) {
-  return <span aria-hidden className={cn("block animate-pulse rounded-lg bg-(--surface-subtle)", className)} style={{ animationDelay: `${delay}ms` }} />;
+  return <span aria-hidden className={cn("block animate-pulse rounded-lg bg-(--surface-subtle) motion-reduce:animate-none", className)} style={{ animationDelay: `${delay}ms` }} />;
 }
 
 export function SkeletonRows({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) {

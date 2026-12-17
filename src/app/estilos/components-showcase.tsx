@@ -32,6 +32,21 @@ import {
   useConfirm,
   ConfirmProvider,
   SignaturePad,
+  Alert,
+  FieldError,
+  PasswordInput,
+  SubmitButton,
+  ViewTabs,
+  useListView,
+  PageSkeleton,
+  LinkTile,
+  FlowCard,
+  FlowStage,
+  FlowBand,
+  FlowTicks,
+  type ListView,
+  type SkeletonKind,
+  cn,
 } from "@/components/ui";
 
 const CITIES = ["Mérida", "Cancún", "Monterrey", "CDMX", "Guadalajara", "Querétaro", "Puebla", "Tulum", "Playa del Carmen"].map((c) => ({ value: c, label: c }));
@@ -42,9 +57,9 @@ const LINES = [
   { value: "proyectos", label: "Proyectos" },
 ];
 
-function Demo({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function Demo({ title, note, children, wide }: { title: string; note: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)">
+    <div className={cn("rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)", wide && "lg:col-span-2")}>
       <p className="text-sm font-medium text-(--ink)">{title}</p>
       <p className="mt-0.5 text-xs text-(--ink-muted)">{note}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">{children}</div>
@@ -67,6 +82,14 @@ function Inner() {
   const [value, setValue] = useState(1_284_500);
   const [stat, setStat] = useState<string | null>(null);
   const [picked, setPicked] = useState(2);
+  const [kind, setKind] = useState<SkeletonKind>("list");
+  const sample = [{ s: "abierto" }, { s: "abierto" }, { s: "cerrado" }, { s: "cancelado" }];
+  const views: ListView<"todos" | "abiertos" | "cerrados", { s: string }>[] = [
+    { value: "todos", label: "Todos" },
+    { value: "abiertos", label: "Abiertos", params: { estado: "abiertos" }, test: (r) => r.s === "abierto" },
+    { value: "cerrados", label: "Cerrados", params: { estado: "cerrados" }, test: (r) => r.s === "cerrado" },
+  ];
+  const lv = useListView(views, "todos", sample);
 
   return (
     <section className="space-y-4">
@@ -174,6 +197,53 @@ function Inner() {
             <Skeleton className="h-4 w-1/2" delay={90} />
           </div>
           <EmptyState compact className="w-full rounded-xl border border-dashed border-(--border-card)" title="Sin registros" description="Mueve un registro a esta etapa." />
+        </Demo>
+
+        <Demo title="Avisos y errores (ADR-091)" note="Alert: ícono por tipo, título, explicación y acción o cierre. FieldError: el error junto al campo.">
+          <div className="grid w-full gap-2">
+            <Alert tone="info" title="El tipo de cambio de hoy aún no llega">Se usa el de ayer hasta que Banxico lo publique.</Alert>
+            <Alert tone="ok" title="Recepción cerrada" onClose={() => toast.ok("Cerrado")}>24 placas entraron al inventario.</Alert>
+            <Alert tone="warning" title="Faltan 2 documentos" action={<Button size="sm" variant="secondary">Subir documentos</Button>}>Sin el BL no se puede recibir.</Alert>
+            <Alert tone="danger">No se pudo guardar. Intenta de nuevo.</Alert>
+            <FieldError>El RFC lleva 12 o 13 caracteres</FieldError>
+          </div>
+        </Demo>
+
+        <Demo title="Borrar · Contraseña · Enviar" note="Borrar siempre manteniendo presionado (también la versión de ícono). Contraseña con ojo para verla. Botón de envío que se bloquea mientras guarda.">
+          <HoldButton onConfirm={() => toast.ok("Eliminado")}>Mantén para eliminar</HoldButton>
+          <HoldButton icon label="Quitar foto" onConfirm={() => toast.ok("Foto quitada")}>×</HoldButton>
+          <div className="w-64"><PasswordInput placeholder="Contraseña" /></div>
+          <form action={async () => { await new Promise((r) => setTimeout(r, 1200)); }}><SubmitButton size="sm" pendingLabel="Guardando…">Guardar</SubmitButton></form>
+        </Demo>
+
+        <Demo title="Vistas de una lista (ViewTabs)" note="Pestañas con conteo dentro de la pantalla; dejan la vista en la dirección (?estado=…). Datos de ejemplo.">
+          <ViewTabs views={views} value={lv.view} onChange={lv.setView} counts={lv.counts} label="Vista de ejemplo" />
+        </Demo>
+
+        <Demo wide title="Mapa-menú (ADR-090)" note="Tarjetas por área con flechas; en gris lo que no existe o no se puede abrir. Así se arman el Inicio del ERP y del CRM.">
+          <div className="w-full space-y-0">
+            <FlowBand icon={<span>▦</span>} title="Catálogos" links={[{ label: "Productos", href: "/estilos" }, { label: "Clientes", href: "/estilos" }, { label: "Servicios" }]} />
+            <FlowTicks at={[0, 1, 2]} />
+            <FlowStage>
+              <FlowCard icon={<span>⛴</span>} title="Compras" links={[{ label: "Órdenes de compra", href: "/estilos" }, { label: "Devoluciones" }]} />
+              <FlowCard featured icon={<span>▣</span>} title="Inventario" links={[{ label: "Búsqueda", href: "/estilos" }, { label: "Ajustes", href: "/estilos" }]} />
+              <FlowCard icon={<span>$</span>} title="Ventas" links={[{ label: "Pedidos", href: "/estilos" }, { label: "Facturas" }]} />
+            </FlowStage>
+          </div>
+          <div className="grid w-full gap-4 sm:grid-cols-2">
+            <LinkTile href="/estilos" icon={<span>⚙</span>} title="Ubicaciones" description="Bodegas y showroom donde vive el inventario." openLabel="Abrir" />
+          </div>
+        </Demo>
+
+        <Demo wide title="Esqueletos de carga (ADR-092)" note="Cada loading.tsx usa uno con la forma de su pantalla.">
+          <SegmentedControl<SkeletonKind>
+            label="Tipo de esqueleto"
+            size="sm"
+            value={kind}
+            onChange={setKind}
+            options={(["list", "board", "document", "form", "map", "tiles", "home", "dashboard", "calendar"] as SkeletonKind[]).map((k) => ({ value: k, label: k }))}
+          />
+          <div className="w-full rounded-xl border border-dashed border-(--border-card) p-4"><PageSkeleton kind={kind} /></div>
         </Demo>
       </div>
 
