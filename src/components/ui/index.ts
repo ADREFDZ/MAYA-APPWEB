@@ -9,6 +9,8 @@ export {
   Select,
   Textarea,
 } from "./form";
+export { PasswordInput } from "./password-input";
+export { SubmitButton } from "./submit-button";
 export {
   Alert,
   Badge,

@@ -2,19 +2,33 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Field, Input } from "@/components/ui";
+import { Alert, Button, ButtonLink, Field, PasswordInput } from "@/components/ui";
 import { PASSWORD_RULES } from "@/lib/validation/profile";
 import { changePassword, type ProfileFormState } from "./actions";
+import { resetPassword } from "@/app/restablecer/actions";
 import { OtpInput } from "@/components/security/otp-input";
 import { useTr } from "@/lib/i18n/client";
 import { PROFILE } from "@/lib/i18n/phrases/profile";
 
-/** `needsCode`: tiene verificación en dos pasos; además de la contraseña actual se pide el código de su app. */
-export function PasswordForm({ submitLabel, needsCode = false, onDone }: { submitLabel?: string; needsCode?: boolean; onDone?: () => void }) {
+/**
+ * Cambiar la contraseña (perfil) o restablecerla con el enlace del correo (`mode="reset"`, sin pedir la actual).
+ * `needsCode`: tiene verificación en dos pasos; además de la contraseña actual se pide el código de su app.
+ */
+export function PasswordForm({
+  submitLabel,
+  needsCode = false,
+  onDone,
+  mode = "change",
+}: {
+  submitLabel?: string;
+  needsCode?: boolean;
+  onDone?: () => void;
+  mode?: "change" | "reset";
+}) {
   const tr = useTr(PROFILE);
-  const [state, action, pending] = useActionState<ProfileFormState, FormData>(changePassword, {});
+  const reset = mode === "reset";
+  const [state, action, pending] = useActionState<ProfileFormState, FormData>(reset ? resetPassword : changePassword, {});
   const [next, setNext] = useState("");
-  const [show, setShow] = useState(false);
   const [code, setCode] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
@@ -32,17 +46,31 @@ export function PasswordForm({ submitLabel, needsCode = false, onDone }: { submi
     if (state.error) setCode("");
   }, [state, router]);
 
+  if (reset && state.ok) {
+    return (
+      <div className="space-y-5" role="status">
+        <Alert tone="ok">{tr("Listo, tu contraseña nueva quedó guardada. Por seguridad cerramos tus sesiones en otros dispositivos.")}</Alert>
+        <ButtonLink href="/" className="w-full">
+          {tr("Entrar a MAYA")}
+        </ButtonLink>
+      </div>
+    );
+  }
+
   return (
     <form ref={formRef} action={action} className="space-y-4">
-      <Field label={tr("Contraseña actual")} htmlFor="current" error={err("current")}>
-        <Input id="current" name="current" type={show ? "text" : "password"} autoComplete="current-password" required className="h-10" />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      {!reset && (
+        <Field label={tr("Contraseña actual")} htmlFor="current" error={err("current")}>
+          <PasswordInput id="current" name="current" autoComplete="current-password" required className="h-10" showLabel={tr("Mostrar contraseña")} hideLabel={tr("Ocultar contraseña")} />
+        </Field>
+      )}
+      <div className={reset ? "space-y-4" : "grid gap-4 sm:grid-cols-2"}>
         <Field label={tr("Nueva contraseña")} htmlFor="next" error={err("next")}>
-          <Input
+          <PasswordInput
             id="next"
             name="next"
-            type={show ? "text" : "password"}
+            showLabel={tr("Mostrar contraseña")}
+            hideLabel={tr("Ocultar contraseña")}
             autoComplete="new-password"
             required
             value={next}
@@ -51,7 +79,7 @@ export function PasswordForm({ submitLabel, needsCode = false, onDone }: { submi
           />
         </Field>
         <Field label={tr("Confirmar nueva contraseña")} htmlFor="confirm" error={err("confirm")}>
-          <Input id="confirm" name="confirm" type={show ? "text" : "password"} autoComplete="new-password" required className="h-10" />
+          <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required className="h-10" showLabel={tr("Mostrar contraseña")} hideLabel={tr("Ocultar contraseña")} />
         </Field>
       </div>
 
@@ -66,12 +94,7 @@ export function PasswordForm({ submitLabel, needsCode = false, onDone }: { submi
         })}
       </ul>
 
-      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
-        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="size-4 accent-(--maya-neutral-black)" />
-        {tr("Mostrar contraseñas")}
-      </label>
-
-      {needsCode && (
+      {needsCode && !reset && (
         <div className="space-y-2 rounded-xl border border-(--border-card) bg-(--surface-subtle)/60 p-4">
           <p className="text-sm font-medium text-ink">{tr("Código de tu app de verificación")}</p>
           <p className="text-xs text-ink-muted">{tr("Para confirmar que eres tú, escribe el código de 6 dígitos que muestra tu app en este momento.")}</p>
@@ -81,9 +104,9 @@ export function PasswordForm({ submitLabel, needsCode = false, onDone }: { submi
       )}
 
       {state.error && <Alert tone="danger">{state.error}</Alert>}
-      {state.ok && <Alert tone="ok">{tr("Contraseña actualizada. Se cerraron las sesiones en otros dispositivos.")}</Alert>}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={pending || (needsCode && code.length !== 6)}>
+      {state.ok && !reset && <Alert tone="ok">{tr("Contraseña actualizada. Se cerraron las sesiones en otros dispositivos.")}</Alert>}
+      <div className={reset ? undefined : "flex justify-end"}>
+        <Button type="submit" className={reset ? "w-full" : undefined} disabled={pending || (needsCode && !reset && code.length !== 6)}>
           {pending ? tr("Guardando…") : (submitLabel ?? tr("Cambiar contraseña"))}
         </Button>
       </div>

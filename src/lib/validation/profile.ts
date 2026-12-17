@@ -26,8 +26,21 @@ export function profileFromFormData(fd: FormData) {
   });
 }
 
-export function passwordSchema(email: string) {
+/** Reglas comunes de una contraseña nueva (cambiarla o restablecerla). */
+function checkNewPassword(ctx: z.RefinementCtx, email: string, next: string, confirm: string) {
   const local = email.split("@")[0]?.toLowerCase() ?? "";
+  for (const rule of PASSWORD_RULES) {
+    if (!rule.test(next)) ctx.addIssue({ code: "custom", path: ["next"], message: `Falta: ${rule.label.toLowerCase()}` });
+  }
+  if (local.length >= 4 && next.toLowerCase().includes(local)) {
+    ctx.addIssue({ code: "custom", path: ["next"], message: "No uses tu correo dentro de la contraseña" });
+  }
+  if (next !== confirm) {
+    ctx.addIssue({ code: "custom", path: ["confirm"], message: "Las contraseñas no coinciden" });
+  }
+}
+
+export function passwordSchema(email: string) {
   return z
     .object({
       current: z.string().min(1, "Escribe tu contraseña actual"),
@@ -35,17 +48,9 @@ export function passwordSchema(email: string) {
       confirm: z.string(),
     })
     .superRefine((v, ctx) => {
-      for (const rule of PASSWORD_RULES) {
-        if (!rule.test(v.next)) ctx.addIssue({ code: "custom", path: ["next"], message: `Falta: ${rule.label.toLowerCase()}` });
-      }
-      if (local.length >= 4 && v.next.toLowerCase().includes(local)) {
-        ctx.addIssue({ code: "custom", path: ["next"], message: "No uses tu correo dentro de la contraseña" });
-      }
+      checkNewPassword(ctx, email, v.next, v.confirm);
       if (v.next && v.next === v.current) {
         ctx.addIssue({ code: "custom", path: ["next"], message: "Debe ser distinta de la actual" });
-      }
-      if (v.next !== v.confirm) {
-        ctx.addIssue({ code: "custom", path: ["confirm"], message: "Las contraseñas no coinciden" });
       }
     });
 }
@@ -56,4 +61,12 @@ export function passwordFromFormData(fd: FormData, email: string) {
     next: String(fd.get("next") ?? ""),
     confirm: String(fd.get("confirm") ?? ""),
   });
+}
+
+/** Restablecer con el enlace del correo: no se pide la actual (se olvidó). */
+export function resetPasswordFromFormData(fd: FormData, email: string) {
+  return z
+    .object({ next: z.string().max(200), confirm: z.string().max(200) })
+    .superRefine((v, ctx) => checkNewPassword(ctx, email, v.next, v.confirm))
+    .safeParse({ next: String(fd.get("next") ?? ""), confirm: String(fd.get("confirm") ?? "") });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { HEADER_BTN } from "./header-btn";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { cn } from "@/components/ui";
@@ -154,7 +155,7 @@ export function NotificationsBell({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={unread ? tr("Avisos: {n} sin leer", { n: unread }) : tr("Avisos")}
-        className="relative flex size-9 items-center justify-center rounded-full text-(--ink-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--ink)"
+        className={HEADER_BTN}
       >
         <svg className={cn("size-5 origin-top", ring && "animate-[maya-bell_700ms_ease-in-out]")} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden>
           <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" strokeLinecap="round" strokeLinejoin="round" />

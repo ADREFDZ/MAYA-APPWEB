@@ -59,6 +59,8 @@ export default async function Home() {
   const L = (s: string) => trLoose(CRM_CONFIG, s, locale);
   const LE = (s: string) => trLoose(ERP_LABELS, s, locale);
   const P = user.permissions;
+  // Las metas las captura gerencia (pantalla Metas); quien no puede abrirla no ve el enlace.
+  const goalsLink = P.has("crm.config.manage") ? { href: "/crm/metas", linkLabel: tr("Ver metas") } : {};
   const access = spaceAccess(P);
   const persona = personaOf(new Set(user.roles.map((r) => r.code)));
   const first = user.fullName ? user.fullName.split(" ")[0] : "";
@@ -222,7 +224,7 @@ export default async function Home() {
           <SectionCard title={tr("Tu día")} sub={tr("Lo más urgente primero")} href="/crm/leads" linkLabel={tr("Ir a Seguimiento")} delay={80}>
             <ActionList items={day} empty={tr("Al día. No hay seguimientos pendientes.")} />
           </SectionCard>
-          <SectionCard title={tr("Tu meta del mes")} sub={tr("Día {d} de {total}", { d: dayOfMonth, total: daysInMonth })} href="/crm/metas" linkLabel={tr("Ver metas")} delay={140}>
+          <SectionCard title={tr("Tu meta del mes")} sub={tr("Día {d} de {total}", { d: dayOfMonth, total: daysInMonth })} {...goalsLink} delay={140}>
             {myGoals.length === 0 ? <EmptyLine>{tr("Gerencia aún no captura tu meta de este mes.")}</EmptyLine> : <GoalBars tr={tr} items={myGoals} money={money} />}
           </SectionCard>
         </div>
@@ -280,7 +282,7 @@ export default async function Home() {
           <SectionCard title={tr("Espera tu autorización")} sub={tr("Descuentos y órdenes de compra")} delay={80}>
             <ActionList items={approvals.slice(0, 7)} empty={tr("Nada pendiente de autorizar.")} />
           </SectionCard>
-          <SectionCard title={tr("Equipo")} sub={teamGoal ? tr("Vendido contra meta este mes") : tr("Vendido este mes (sin IVA)")} href="/crm/metas" linkLabel={tr("Ver metas")} delay={140}>
+          <SectionCard title={tr("Equipo")} sub={teamGoal ? tr("Vendido contra meta este mes") : tr("Vendido este mes (sin IVA)")} {...goalsLink} delay={140}>
             {team.length === 0 ? <EmptyLine>{tr("Agrega vendedores en Administración → Equipo de ventas.")}</EmptyLine> : team.map((s, i) => (
               <Meter key={s.id} label={<span className="flex items-center gap-2">{s.name}{s.overdue > 0 && <span className="rounded-full bg-danger/10 px-1.5 text-xs font-medium tabular-nums text-danger">{s.overdue}</span>}</span>} value={s.goal?.goal ? `${short(s.sold)} / ${short(s.goal.goal)}` : short(s.sold)} pct={s.goal?.goal ? (s.sold / s.goal.goal) * 100 : (s.sold / Math.max(1, team[0].sold)) * 100} tone={s.goal?.status === "cumplida" ? "ok" : s.goal?.status === "atrasada" ? "warning" : "ink"} delay={200 + i * 60} />
             ))}

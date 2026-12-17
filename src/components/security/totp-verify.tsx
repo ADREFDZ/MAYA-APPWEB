@@ -8,7 +8,7 @@ import { createBrowserClient } from "@/lib/supabase/browser";
 import { OtpInput } from "./otp-input";
 
 /** Paso 2 al entrar: el código de la app. Se verifica solo al escribir el sexto dígito. */
-export function TotpVerify({ firstName }: { firstName: string }) {
+export function TotpVerify({ firstName, next = "/" }: { firstName: string; next?: string }) {
   const tr = useTr(PROFILE);
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -31,7 +31,7 @@ export function TotpVerify({ firstName }: { firstName: string }) {
         setCode("");
         return void setError(tr("Código incorrecto o vencido. Escribe el que aparece ahora en tu app."));
       }
-      router.replace("/");
+      router.replace(next);
       router.refresh();
     });
 

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/erp/inventory";
+import { appOrigin } from "@/lib/app-origin";
 
 /** Aviso de material disponible: preparar, enviar, revocar y firmar. Las reglas viven en la base de datos. */
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -18,14 +19,6 @@ const signSchema = z.object({
 async function signer() {
   const h = await headers();
   return { ip: (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 120), ua: (h.get("user-agent") ?? "").slice(0, 300) };
-}
-async function appOrigin() {
-  const fixed = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-  if (fixed) return fixed;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
 }
 
 export async function createNotice(orderId: string): Promise<ActionResult> {

@@ -7,15 +7,17 @@ import { PROFILE } from "@/lib/i18n/phrases/profile";
 import { AuthCard } from "@/components/security/auth-card";
 import { TotpVerify } from "@/components/security/totp-verify";
 import { ToastProvider } from "@/components/ui/toast";
+import { safeNext } from "@/lib/safe-next";
 
 export async function generateMetadata() {
   return { title: (await getTr(PROFILE))("Verificación") };
 }
 
 /** Paso 2 al entrar: código de la app de verificación. */
-export default async function VerificarPage() {
-  const [user, locale, tr] = await Promise.all([getCurrentUser(), getLocale(), getTr(PROFILE)]);
-  if (!needsMfaCode(user.mfa)) redirect("/");
+export default async function VerificarPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const [user, locale, tr, sp] = await Promise.all([getCurrentUser(), getLocale(), getTr(PROFILE), searchParams]);
+  const next = safeNext(sp.next);
+  if (!needsMfaCode(user.mfa)) redirect(next);
   return (
     <I18nProvider locale={locale}>
       <ToastProvider>
@@ -32,7 +34,7 @@ export default async function VerificarPage() {
             </div>
           }
         >
-          <TotpVerify firstName={user.fullName.split(" ")[0] ?? ""} />
+          <TotpVerify firstName={user.fullName.split(" ")[0] ?? ""} next={next} />
         </AuthCard>
       </ToastProvider>
     </I18nProvider>

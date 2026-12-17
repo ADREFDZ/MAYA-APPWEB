@@ -11,6 +11,7 @@ import { SPACES, activeSpace, spaceAccess, type SpaceKey } from "@/config/naviga
 import { destinations } from "@/config/nav-model";
 import { SPRING } from "@/lib/motion";
 import { Icon } from "./icons";
+import { HEADER_BTN } from "./header-btn";
 import { LOCALES, LOCALE_NAME, t, type Locale } from "@/lib/i18n";
 import { setLanguage } from "@/lib/i18n/actions";
 import { hideLanguageCurtain, showLanguageCurtain } from "./language-curtain";
@@ -26,9 +27,11 @@ export type ShellUser = { id?: string; name: string; email: string; roles: strin
 
 const SIDEBAR_KEY = "maya.sidebar.collapsed";
 
+
 /**
- * Estructura de la app (rediseño, ADR-082): riel de espacios (logo, Inicio, CRM, WhatsApp, ERP, Admin, cuenta) ·
- * menú de la sección siempre visible (plegable) · barra con migas de pan, búsqueda (Ctrl K) y avisos · pantalla.
+ * Estructura de la app (rediseño, ADR-082/087): riel de espacios (logo, Inicio, CRM, WhatsApp, ERP) ·
+ * menú de la sección siempre visible (plegable) · barra con migas de pan, búsqueda (Ctrl K) y, arriba a la
+ * derecha, avisos, configuración (engranaje, solo con permiso de Admin) y perfil · pantalla.
  * En celular: barra inferior con los espacios y el menú de la sección en un panel. Cada quien ve solo lo de sus permisos.
  */
 export function AppShell({
@@ -85,7 +88,6 @@ export function AppShell({
       label: s.key === "inicio" ? t(locale, "home") : s.label,
       href: s.key === "inicio" ? "/" : s.key === "erp" ? "/erp" : (s.items.find((i) => i.ready && access.allowItem(i))?.href ?? "/"),
     })),
-    ...(access.admin ? [{ key: "admin" as SpaceKey, icon: "admin" as const, label: locale === "en" ? "Admin" : "Admin", href: "/admin" }] : []),
   ];
   const sectionTitle = current === "admin" ? t(locale, "admin") : current === "inicio" ? "" : ((locale === "en" ? SPACES.find((s) => s.key === current)?.titleEn : undefined) ?? SPACES.find((s) => s.key === current)?.title ?? "");
   const showSidebar = current !== "inicio";
@@ -101,9 +103,6 @@ export function AppShell({
         {rail.map((r) => (
           <RailItem key={r.key} icon={r.icon} label={r.label} href={r.href} active={current === r.key} />
         ))}
-        <div className="mt-auto">
-          <ProfileMenu user={user} locale={locale} />
-        </div>
       </nav>
 
       {/* Columna de trabajo: barra superior (migas, búsqueda, avisos) y debajo el menú de la sección y la pantalla, alineados */}
@@ -136,13 +135,18 @@ export function AppShell({
             <span className="flex-1 truncate text-left">{t(locale, "searchPlaceholder")}</span>
             <kbd className="rounded-md bg-(--surface-subtle) px-1.5 text-xs">Ctrl K</kbd>
           </button>
-          <button type="button" onClick={openSearch} aria-label={t(locale, "search")} className="flex size-9 shrink-0 items-center justify-center rounded-full text-(--ink-muted) hover:bg-white hover:text-(--ink) lg:hidden">
+          <button type="button" onClick={openSearch} aria-label={t(locale, "search")} className={cn(HEADER_BTN, "lg:hidden")}>
             <Icon name="search" className="size-[18px]" />
           </button>
           <NotificationsBell items={notifications} names={names} userId={user.id} sound={sound} />
-          <div className="md:hidden">
-            <ProfileMenu user={user} locale={locale} />
-          </div>
+          {access.admin && (
+            <Tooltip content={t(locale, "admin")} side="bottom">
+              <Link href="/admin" aria-label={t(locale, "admin")} aria-current={current === "admin" ? "page" : undefined} className={cn(HEADER_BTN, current === "admin" && "bg-(--maya-neutral-black) !text-white hover:!text-white")}>
+                <Icon name="admin" className="size-[18px]" />
+              </Link>
+            </Tooltip>
+          )}
+          <ProfileMenu user={user} locale={locale} />
         </header>
 
         <div className="flex min-h-0 flex-1 md:pb-3 md:pr-3">
@@ -229,7 +233,7 @@ function ProfileMenu({ user, locale }: { user: ShellUser; locale: Locale }) {
     }
   }, [locale, refreshing]);
   return (
-    <Popover label={t(locale, "myAccount")} align="right" className="w-64" trigger={() => <Avatar name={user.name || user.email} size={34} />}>
+    <Popover label={t(locale, "myAccount")} align="right" className="w-64" trigger={() => <span className="block rounded-full ring-2 ring-white shadow-sm"><Avatar name={user.name || user.email} size={38} /></span>}>
       {(close) => (
         <>
           <div className="flex items-center gap-3 px-2.5 pb-2 pt-1.5">
