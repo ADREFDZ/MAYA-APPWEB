@@ -1,15 +1,34 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Alert, Button, Dialog, EmptyRow, Input, SearchInput, Select, Table, TD, TH, THead, TR, cn, useToast } from "@/components/ui";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  Alert,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  FilterSelect,
+  MenuItem,
+  MoneyInput,
+  MoreMenu,
+  PageHeader,
+  SearchInput,
+  ViewTabs,
+  cn,
+  useListView,
+  useToast,
+  type DataColumn,
+  type FacetOption,
+  type ListView,
+} from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { PRODUCT_TYPE_LABEL, STOCK_KIND_LABEL, UNIT_SHORT, type ProductType } from "@/lib/erp/inventory";
+import { STOCK_KIND_LABEL, UNIT_SHORT, formatMoney, type StockKind } from "@/lib/erp/inventory";
+import { productImageUrl } from "@/lib/erp/product-image";
 import { parseSpsPriceList, type SpsPriceRow } from "@/lib/erp/sps-pricelist";
-import { importPriceList, savePrice, type PriceRow } from "../actions";
+import { deactivatePrice, importPriceList, savePrice, type PriceRow } from "../actions";
 import { PRICE_COLUMNS } from "../shared";
-import { useTrLoose } from "@/lib/i18n/client";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
-import { useTr } from "@/lib/i18n/client";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
 export type PriceProduct = {
@@ -24,145 +43,265 @@ export type PriceProduct = {
   collection: string | null;
   sps_supplier_name: string | null;
   unit_code: string;
+  image_path: string | null;
 };
 
-const fmt = (n: number | undefined) => (n === undefined ? "" : new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n));
+/** 50 por página, como Productos y SPS. */
+const PAGE = 50;
+const CURRENCIES = ["MXN", "USD"] as const;
+export type View = "todos" | "con" | "sin";
+type Filters = { category: string; supplier: string; kind: string };
+const NO_FILTERS: Filters = { category: "", supplier: "", kind: "" };
 
-export function PriceListView({ products, initialPrices, canManage }: { products: PriceProduct[]; initialPrices: PriceRow[]; canManage: boolean }) {
+/**
+ * Lista de precios (Price List de SPS) con el molde «Lista» (ADR-104): pestañas con/sin precio, filtros de
+ * categoría, proveedor y manejo, y el precio de lista MXN/USD escrito en su lugar. En celular, tarjetas con los
+ * dos precios al pie. Tiempo real fila por fila (canal del catálogo).
+ */
+export function PriceListView({ products, initialPrices, canManage, loadError, initialView = "todos" }: { products: PriceProduct[]; initialPrices: PriceRow[]; canManage: boolean; loadError?: boolean; initialView?: View }) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
   const [prices, setPrices] = useState(initialPrices);
   const [query, setQuery] = useState("");
-  const [only, setOnly] = useState<"todos" | "con" | "sin">("todos");
-  const [limit, setLimit] = useState(100);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [page, setPage] = useState(0);
   const [importing, setImporting] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
+  /** «productId:moneda» recién guardado: muestra la palomita un momento. */
+  const [saved, setSaved] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (savedTimer.current && clearTimeout(savedTimer.current)), []);
 
-  useRealtime<Record<string, unknown>>(["erp:catalog"], async ({ table, record }) => {
-    if (table !== "product_prices" || !record?.id) return;
-    const { data } = await realtimeClient().from("product_prices").select(PRICE_COLUMNS).eq("id", record.id as string).maybeSingle();
-    if (!data) return;
-    const row = data as PriceRow;
-    setPrices((l) => [...l.filter((x) => x.id !== row.id), row]);
-    setFlash(row.product_id);
-  });
+  const upsert = (row: PriceRow) => setPrices((l) => (row.is_active ? [...l.filter((x) => x.id !== row.id), row] : l.filter((x) => x.id !== row.id)));
+
+  useRealtime<Record<string, unknown>>(
+    ["erp:catalog"],
+    async ({ table, record, old }) => {
+      const id = (record?.id ?? old?.id) as string | undefined;
+      if (table !== "product_prices" || !id) return;
+      const { data } = await realtimeClient().from("product_prices").select(PRICE_COLUMNS).eq("id", id).maybeSingle();
+      if (!data) return void setPrices((l) => l.filter((x) => x.id !== id));
+      const row = data as PriceRow;
+      // Eco de mi propio guardado: ya está aplicado.
+      if (busy === `${row.product_id}:${row.currency_code}`) return;
+      upsert(row);
+      setFlash(row.product_id);
+    },
+    {
+      onResync: async () => {
+        const { data } = await realtimeClient().from("product_prices").select(PRICE_COLUMNS).eq("price_list", "lista").eq("is_active", true).limit(20000);
+        if (data) setPrices(data as PriceRow[]);
+      },
+    },
+  );
 
   const priceOf = useMemo(() => {
-    const m = new Map<string, Record<string, PriceRow>>();
+    const m = new Map<string, Partial<Record<string, PriceRow>>>();
     for (const p of prices) if (p.is_active && p.price_list === "lista") m.set(p.product_id, { ...(m.get(p.product_id) ?? {}), [p.currency_code]: p });
     return m;
   }, [prices]);
 
+  const views: ListView<View, PriceProduct>[] = [
+    { value: "todos", label: tr("Todos") },
+    { value: "con", label: tr("Con precio"), params: { precio: "con" }, test: (p) => priceOf.has(p.id) },
+    { value: "sin", label: tr("Sin precio"), params: { precio: "sin" }, test: (p) => !priceOf.has(p.id) },
+  ];
+  const { view, setView, counts } = useListView(views, initialView, products);
+  // La pestaña depende de los precios, que cambian al escribir: se evalúa con los de este momento.
+  const inView = (p: PriceProduct) => view === "todos" || (view === "con") === priceOf.has(p.id);
+
+  const facet = (p: PriceProduct, k: keyof Filters) => (k === "category" ? p.category : k === "supplier" ? p.sps_supplier_name : p.stock_kind);
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return products.filter((p) => {
-      const has = priceOf.has(p.id);
-      if (only === "con" && !has) return false;
-      if (only === "sin" && has) return false;
-      if (!q) return true;
-      return [p.sku, p.name, p.category, p.material, p.collection, p.sps_supplier_name, ...(p.aliases ?? [])].some((v) => v?.toLowerCase().includes(q));
+      if (!inView(p)) return false;
+      for (const k of Object.keys(filters) as (keyof Filters)[]) if (filters[k] && facet(p, k) !== filters[k]) return false;
+      return !q || [p.sku, p.name, p.category, p.material, p.collection, p.sps_supplier_name, ...(p.aliases ?? [])].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [products, priceOf, query, only]);
-  const withPrice = products.filter((p) => priceOf.has(p.id)).length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inView cambia con view y priceOf
+  }, [products, view, priceOf, filters, query]);
+  useEffect(() => setPage(0), [query, filters, view]);
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE));
+  const current = Math.min(page, pages - 1);
+  const rows = visible.slice(current * PAGE, current * PAGE + PAGE);
+  const goPage = (n: number) => { setPage(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+
+  const options = (k: keyof Filters): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const p of products) {
+      const v = facet(p, k);
+      if (inView(p) && v) m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }))
+      .map(([v, n]) => ({ value: v, label: k === "kind" ? tl(STOCK_KIND_LABEL[v as StockKind] ?? v) : v, count: n }));
+  };
+  const anyFilter = !!(query.trim() || Object.values(filters).some(Boolean));
+  const clearAll = () => { setQuery(""); setFilters(NO_FILTERS); };
+
+  /** Guardar (o quitar, si se borró) el precio de una moneda. Optimista: se ve al instante y se revierte si falla. */
+  const commit = async (p: PriceProduct, currency: string, n: number | null) => {
+    const row = priceOf.get(p.id)?.[currency];
+    if (n !== null && n <= 0) return void toast.error(tr("El precio debe ser mayor a 0."));
+    if (n === null && !row) return;
+    const key = `${p.id}:${currency}`;
+    const before = prices;
+    setBusy(key);
+    if (n === null) setPrices((l) => l.filter((x) => x.id !== row!.id));
+    else upsert({ id: row?.id ?? `tmp-${key}`, product_id: p.id, price_list: "lista", currency_code: currency, unit_code: p.unit_code, price: n, is_active: true });
+    const r = n === null ? await deactivatePrice(row!.id) : await savePrice(p.id, { currency_code: currency, unit_code: p.unit_code, price: n });
+    setBusy(null);
+    if (!r.ok) {
+      setPrices(before);
+      return void toast.error(r.error);
+    }
+    if (n !== null && "data" in r && r.data) setPrices((l) => [...l.filter((x) => x.id !== r.data!.id && x.id !== `tmp-${key}`), r.data!]);
+    setSaved(key);
+    if (savedTimer.current) clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setSaved(null), 1800);
+  };
+
+  const priceField = (p: PriceProduct, currency: string) => {
+    const row = priceOf.get(p.id)?.[currency];
+    const unit = UNIT_SHORT[p.unit_code] ?? p.unit_code;
+    if (!canManage)
+      return row ? (
+        <span className="whitespace-nowrap font-medium tabular-nums">{formatMoney(row.price, currency)} <span className="text-xs font-normal text-(--ink-muted)">/ {unit}</span></span>
+      ) : (
+        <span className="text-(--ink-muted)">{tr("Sin precio")}</span>
+      );
+    return (
+      <MoneyInput
+        value={row ? Number(row.price) : null}
+        currency={currency}
+        unit={unit}
+        placeholder={tr("Sin precio")}
+        label={tr("Precio {currency} de {name}", { currency, name: p.name })}
+        saved={saved === `${p.id}:${currency}`}
+        disabled={busy === `${p.id}:${currency}`}
+        onCommit={(n) => void commit(p, currency, n)}
+      />
+    );
+  };
+
+  const kindText = (p: PriceProduct) => tl(STOCK_KIND_LABEL[p.stock_kind as StockKind] ?? p.stock_kind);
+  const columns: DataColumn<PriceProduct>[] = [
+    {
+      key: "producto",
+      header: tr("Producto"),
+      card: "title",
+      className: "min-w-72",
+      cell: (p) => (
+        <span className="block min-w-0">
+          <span className="block font-medium text-(--ink)">{p.name}</span>
+          <span className="block text-xs text-(--ink-muted) max-md:hidden md:mt-0.5">
+            <span className="font-mono">{p.sku}</span>
+            {[p.category, p.material].filter(Boolean).map((v) => ` · ${v}`).join("")}
+          </span>
+        </span>
+      ),
+    },
+    // En la tarjeta: SKU · manejo, y el proveedor debajo.
+    { key: "m-sku", header: "", className: "hidden", card: "sub", cell: (p) => <><span className="font-mono">{p.sku}</span> · {kindText(p)}</> },
+    { key: "manejo", header: tr("Se maneja"), className: "whitespace-nowrap text-(--ink-muted)", cell: kindText },
+    {
+      key: "proveedor",
+      header: tr("Proveedor"),
+      card: "sub",
+      cell: (p) => p.sps_supplier_name ?? <span className="text-(--ink-muted)"><span className="max-md:hidden">—</span><span className="md:hidden">{tr("Sin proveedor")}</span></span>,
+    },
+    ...CURRENCIES.map((c) => ({ key: c, header: tr(c === "MXN" ? "Precio MXN" : "Precio USD"), align: "right" as const, className: "w-44 min-w-40", cell: (p: PriceProduct) => priceField(p, c) })),
+    { key: "m-precios", header: "", className: "hidden", card: "foot", cell: (p) => <span className="grid grid-cols-2 gap-1.5">{CURRENCIES.map((c) => <span key={c}>{priceField(p, c)}</span>)}</span> },
+  ];
+
+  const exportCsv = () => {
+    const head = [tr("Producto"), "SKU", tr("Categoría"), tr("Material"), tr("Se maneja"), tr("Proveedor"), tr("Unidad"), tr("Precio MXN"), tr("Precio USD")];
+    const body = visible.map((p) => {
+      const pr = priceOf.get(p.id);
+      return [p.name, p.sku, p.category ?? "", p.material ?? "", kindText(p), p.sps_supplier_name ?? "", UNIT_SHORT[p.unit_code] ?? p.unit_code, pr?.MXN ? Number(pr.MXN.price).toFixed(2) : "", pr?.USD ? Number(pr.USD.price).toFixed(2) : ""];
+    });
+    const csv = [head, ...body].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lista-de-precios-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[240px] flex-1">
-          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por nombre, SKU, categoría, grupo o proveedor…")} aria-label={tr("Buscar en la lista de precios")} />
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Lista de precios")}
+        count={counts[view]}
+        lead={canManage ? tr("Precio de lista sin IVA. Se escribe directo en la tabla y se guarda al salir del campo.") : tr("Precio de lista sin IVA. La cotización lo toma en la moneda que se cotiza.")}
+        actions={
+          <>
+            <MoreMenu label={tr("Más acciones de la lista de precios")}>
+              {(close) => (
+                <>
+                  {canManage && <MenuItem onClick={() => { close(); setImporting(true); }}>{tr("Importar lista de SPS")}</MenuItem>}
+                  <div className="sm:hidden"><MenuItem onClick={() => { close(); exportCsv(); }} disabled={!visible.length}>{tr("Exportar a Excel")}</MenuItem></div>
+                  <MenuItem onClick={() => { close(); window.print(); }}>{tr("Imprimir la lista")}</MenuItem>
+                </>
+              )}
+            </MoreMenu>
+            <Button variant="secondary" className="max-sm:hidden" onClick={exportCsv} disabled={!visible.length}>{tr("Exportar a Excel")}</Button>
+          </>
+        }
+      />
+      {loadError && <Alert tone="danger">{tr("No se pudo cargar la lista de precios. Si acabas de actualizar el sistema, revisa que se hayan corrido las migraciones.")}</Alert>}
+
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de la lista de precios")} className="print:hidden" />
+
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="w-full sm:w-80">
+          <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar producto o SKU…")} aria-label={tr("Buscar en la lista de precios")} />
         </div>
-        <Select aria-label={tr("Mostrar")} value={only} onChange={(e) => setOnly(e.target.value as typeof only)} className="h-10 w-52">
-          <option value="todos">Todos ({products.length})</option>
-          <option value="con">Con precio ({withPrice})</option>
-          <option value="sin">Sin precio ({products.length - withPrice})</option>
-        </Select>
-        {canManage && <Button variant="secondary" onClick={() => setImporting(true)}>{tr("Importar lista de SPS")}</Button>}
+        <FilterSelect label={tr("Categoría")} value={filters.category} options={options("category")} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} />
+        <FilterSelect label={tr("Proveedor")} value={filters.supplier} options={options("supplier")} onChange={(v) => setFilters((f) => ({ ...f, supplier: v }))} />
+        <FilterSelect label={tr("Se maneja")} value={filters.kind} options={options("kind")} onChange={(v) => setFilters((f) => ({ ...f, kind: v }))} />
+        {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
       </div>
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Producto")}</TH>
-            <TH>{tr("SKU")}</TH>
-            <TH>{tr("Categoría")}</TH>
-            <TH>{tr("Material")}</TH>
-            <TH>{tr("Tipo")}</TH>
-            <TH>{tr("Se maneja")}</TH>
-            <TH>{tr("Grupo")}</TH>
-            <TH>{tr("Proveedor")}</TH>
-            <TH className="w-36 text-right">{tr("Precio MXN")}</TH>
-            <TH className="w-32 text-right">{tr("Precio USD")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.slice(0, limit).map((p) => (
-            <TR key={p.id} className={cn(flash === p.id && "maya-row-flash")} onAnimationEnd={() => flash === p.id && setFlash(null)}>
-              <TD>
-                <span className="font-medium text-(--ink)">{p.name}</span>
-                {p.aliases?.length ? <span className="block text-xs text-(--ink-muted)">AKA: {p.aliases.join(", ")}</span> : null}
-              </TD>
-              <TD className="font-mono text-xs text-(--ink-muted)">{p.sku}</TD>
-              <TD className="text-sm">{p.category ?? ""}</TD>
-              <TD className="text-sm">{p.material ?? ""}</TD>
-              <TD className="text-sm">{tl(PRODUCT_TYPE_LABEL[p.product_type as ProductType]) ?? p.product_type}</TD>
-              <TD className="text-sm">{tl(STOCK_KIND_LABEL[p.stock_kind as keyof typeof STOCK_KIND_LABEL]) ?? p.stock_kind}</TD>
-              <TD className="text-sm">{p.collection ?? ""}</TD>
-              <TD className="text-sm">{p.sps_supplier_name ?? ""}</TD>
-              {(["MXN", "USD"] as const).map((cur) => (
-                <TD key={cur} className="text-right">
-                  <PriceCell product={p} currency={cur} row={priceOf.get(p.id)?.[cur]} canManage={canManage} onSaved={(row) => setPrices((l) => [...l.filter((x) => x.id !== row.id), row])} onError={toast.error} />
-                </TD>
-              ))}
-            </TR>
-          ))}
-          {!visible.length && <EmptyRow colSpan={10}>{products.length ? tr("Nada coincide con la búsqueda.") : "No hay productos."}</EmptyRow>}
-        </tbody>
-      </Table>
-      {visible.length > limit && (
-        <div className="flex justify-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setLimit((l) => l + 200)}>{tr("Ver más")}</Button>
-          <Button variant="ghost" size="sm" onClick={() => setLimit(visible.length)}>Ver todos ({visible.length})</Button>
-        </div>
-      )}
+
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(p) => p.id}
+        thumb={(p) => productImageUrl(p.image_path)}
+        rowClassName={(p) => cn(flash === p.id && "maya-row-flash")}
+        empty={
+          products.length ? (
+            <EmptyState variant="search" compact title={tr("Ningún producto coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay productos")} description={tr("Crea los productos en Catálogos › Productos y aquí les pones su precio.")} />
+          )
+        }
+        footer={
+          <span className="flex flex-wrap items-center gap-3 print:hidden">
+            <span className="tabular-nums">
+              {tr("{from} – {to} de {n}", { from: current * PAGE + 1, to: Math.min((current + 1) * PAGE, visible.length), n: visible.length })}
+              {canManage && <span className="max-sm:hidden"> · {tr("los cambios se guardan solos")}</span>}
+            </span>
+            {pages > 1 && (
+              <span className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => goPage(current - 1)}>{tr("Anterior")}</Button>
+                <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => goPage(current + 1)}>{tr("Siguiente")}</Button>
+              </span>
+            )}
+          </span>
+        }
+      />
       {importing && <ImportDialog products={products} priceOf={priceOf} onClose={() => setImporting(false)} onDone={() => { setImporting(false); window.location.reload(); }} />}
     </div>
   );
 }
 
-/** Precio editable en su lugar (quien administra el catálogo). Se guarda al salir del campo. */
-function PriceCell({ product, currency, row, canManage, onSaved, onError }: { product: PriceProduct; currency: string; row?: PriceRow; canManage: boolean; onSaved: (r: PriceRow) => void; onError: (m: string) => void }) {
-  const tr = useTr(ERP_LISTS);
-  const [value, setValue] = useState(row ? String(Number(row.price)) : "");
-  const [pending, start] = useTransition();
-  const unit = UNIT_SHORT[product.unit_code] ?? product.unit_code;
-  if (!canManage) return <span className="tabular-nums">{row ? `${fmt(Number(row.price))} / ${unit}` : <span className="text-(--ink-muted)">—</span>}</span>;
-  const save = () => {
-    const n = Number(value);
-    if (value === "" || !Number.isFinite(n) || n <= 0 || (row && Number(row.price) === n)) return;
-    start(async () => {
-      const r = await savePrice(product.id, { currency_code: currency, unit_code: product.unit_code, price: n });
-      if (!r.ok) return void onError(r.error);
-      onSaved(r.data!);
-    });
-  };
-  return (
-    <Input
-      aria-label={tr("Precio {currency} de {name}", { currency: currency, name: product.name })}
-      inputMode="decimal"
-      value={value}
-      placeholder="—"
-      disabled={pending}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={save}
-      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-      className="h-8 text-right tabular-nums"
-      title={`Por ${unit}`}
-    />
-  );
-}
-
 /** Importar el Excel «Price List» de SPS: vista previa y luego guardar (precio Retail en MXN por SKU). */
-function ImportDialog({ products, priceOf, onClose, onDone }: { products: PriceProduct[]; priceOf: Map<string, Record<string, PriceRow>>; onClose: () => void; onDone: () => void }) {
+function ImportDialog({ products, priceOf, onClose, onDone }: { products: PriceProduct[]; priceOf: Map<string, Partial<Record<string, PriceRow>>>; onClose: () => void; onDone: () => void }) {
   const tr = useTr(ERP_LISTS);
   const toast = useToast();
   const [rows, setRows] = useState<SpsPriceRow[] | null>(null);

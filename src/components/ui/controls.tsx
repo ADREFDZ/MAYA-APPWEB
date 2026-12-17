@@ -351,3 +351,103 @@ export function LineField({ label, className, children }: { label: string; class
     </label>
   );
 }
+
+// ---------------------------------------------------------------------------
+// MoneyInput — importe que se escribe en su lugar (lista de precios, tablas editables)
+// ---------------------------------------------------------------------------
+const MONEY_FMT = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Lo que la persona escribió → número; acepta «2,450.50» y «$2450». `null` si está vacío o no es número. */
+export const parseMoney = (s: string): number | null => {
+  const t = s.replace(/[$,\s]|US/gi, "");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Campo de importe con la moneda antes y la unidad después («$ 2,450.00 / m²»). Muestra la cifra con formato y
+ * al enfocarlo deja el número limpio para escribir. Guarda al salir del campo o con Enter (`onCommit` solo si
+ * cambió); Escape regresa al valor guardado. `saved` muestra la palomita un momento después de guardar.
+ */
+export function MoneyInput({
+  value,
+  onCommit,
+  currency = "MXN",
+  unit,
+  label,
+  placeholder,
+  disabled,
+  saved,
+  className,
+}: {
+  value: number | null;
+  onCommit: (n: number | null) => void;
+  currency?: string;
+  /** Unidad corta: «m²», «pza». */
+  unit?: string;
+  /** Texto para lectores de pantalla (la columna ya lo dice a la vista). */
+  label: string;
+  placeholder?: string;
+  disabled?: boolean;
+  saved?: boolean;
+  className?: string;
+}) {
+  const shown = value === null ? "" : MONEY_FMT.format(value);
+  const [draft, setDraft] = useState(shown);
+  const [editing, setEditing] = useState(false);
+  // Si el valor cambia desde fuera (tiempo real, otra persona) y no se está escribiendo, se muestra el nuevo.
+  useEffect(() => {
+    if (!editing) setDraft(shown);
+  }, [shown, editing]);
+  const cancelled = useRef(false);
+  const commit = () => {
+    setEditing(false);
+    if (cancelled.current) {
+      cancelled.current = false;
+      return setDraft(shown);
+    }
+    const n = parseMoney(draft);
+    if (n === value) return setDraft(shown);
+    onCommit(n);
+  };
+  // <label>: tocar cualquier parte del campo (también el espacio vacío) enfoca el número.
+  return (
+    <label
+      className={cn(
+        "inline-flex h-9 w-full min-w-0 cursor-text items-center justify-end gap-1 rounded-xl border border-(--maya-border-soft) bg-white px-2.5 text-table transition-all duration-200 focus-within:border-(--maya-neutral-black) focus-within:ring-2 focus-within:ring-(--maya-neutral-black)/10",
+        disabled && "opacity-50",
+        className,
+      )}
+    >
+      <span aria-hidden className={cn("shrink-0 text-xs text-(--ink-muted)", !draft && !editing && "invisible")}>{currency === "MXN" ? "$" : currency === "USD" ? "US$" : currency}</span>
+      <input
+        aria-label={label}
+        inputMode="decimal"
+        value={draft}
+        placeholder={placeholder}
+        disabled={disabled}
+        onFocus={(e) => {
+          setEditing(true);
+          setDraft(value === null ? "" : String(value));
+          requestAnimationFrame(() => e.target.select());
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        className="min-w-[3ch] max-w-full flex-initial bg-transparent text-right font-medium tabular-nums text-(--ink) outline-none [field-sizing:content] placeholder:font-normal placeholder:text-(--ink-muted)"
+      />
+      {unit && <span aria-hidden className="shrink-0 text-xs text-(--ink-muted)">/ {unit}</span>}
+      {saved && (
+        <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+      )}
+    </label>
+  );
+}

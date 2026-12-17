@@ -30,7 +30,7 @@ export { Dialog, Drawer } from "./overlay";
 export { Floating, Popover, MoreMenu, ContextMenu, MenuItem, MenuLabel, MenuSeparator, type Anchor } from "./menu";
 export { SegmentedControl, type SegmentOption } from "./segmented";
 export { ViewTabs, useListView, viewFromParams, type ListView } from "./view-tabs";
-export { Switch, SearchField, HoldButton, Tooltip, SaveBar, LineField, NUM_INPUT } from "./controls";
+export { Switch, SearchField, HoldButton, Tooltip, SaveBar, LineField, NUM_INPUT, MoneyInput, parseMoney } from "./controls";
 export { FlowBand, FlowCard, FlowMap, FlowStage, FlowTicks, FlowWideCard, type FlowLink } from "./flow-map";
 export { SlabStrip, Thumb, Kpi, KpiRow, DataTable, SectionCard, ActionList, Meter, ColumnChart, ListRow, EmptyLine, LinkTile, Totals, DocField, DocSub, DocColumns, DocColumn, type DataColumn, type TotalRow, type ActionItem, type BlockTone } from "./blocks";
 export { PageSkeleton, type SkeletonKind } from "./skeletons";

@@ -221,7 +221,7 @@ const customerPriceSchema = z.object({
   notes: z.preprocess((v) => (v === "" ? null : v), z.string().trim().max(500).nullable()),
 });
 
-export async function saveCustomerPrice(id: string | null, values: Record<string, unknown>): Promise<ActionResult> {
+export async function saveCustomerPrice(id: string | null, values: Record<string, unknown>): Promise<ActionResult<{ id: string }>> {
   const user = await getCurrentUser();
   if (!user.permissions.has("erp.catalog.manage") && !user.permissions.has("erp.discounts.approve")) return { ok: false, error: "No tienes permiso para dar precios especiales." };
   if (id && !z.uuid().safeParse(id).success) return { ok: false, error: "Precio inválido." };
@@ -229,11 +229,11 @@ export async function saveCustomerPrice(id: string | null, values: Record<string
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
   if (parsed.data.valid_to && parsed.data.valid_to < parsed.data.valid_from) return { ok: false, error: "El vencimiento es antes del inicio." };
   const supabase = await createClient();
-  const { error } = id
-    ? await supabase.from("customer_prices").update(parsed.data).eq("id", id)
-    : await supabase.from("customer_prices").insert(parsed.data);
-  if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar el precio especial.") };
-  return { ok: true };
+  const { data, error } = id
+    ? await supabase.from("customer_prices").update(parsed.data).eq("id", id).select("id").maybeSingle()
+    : await supabase.from("customer_prices").insert(parsed.data).select("id").single();
+  if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo guardar el precio especial.") };
+  return { ok: true, data: { id: data.id as string } };
 }
 
 export async function deactivateCustomerPrice(id: string): Promise<ActionResult> {

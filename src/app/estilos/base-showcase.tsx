@@ -21,6 +21,7 @@ import {
   Input,
   FilterSelect,
   LineField,
+  MoneyInput,
   NUM_INPUT,
   Kpi,
   KpiRow,
@@ -68,6 +69,9 @@ export function BaseShowcase() {
   const [saving, setSaving] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [cat, setCat] = useState("");
+  const [mxn, setMxn] = useState<number | null>(2450);
+  const [usd, setUsd] = useState<number | null>(null);
+  const [okKey, setOkKey] = useState("");
   return (
     <div className="space-y-5">
       <h2 className="text-xl font-medium text-(--ink)">Componentes base (rediseño, ADR-084)</h2>
@@ -224,6 +228,13 @@ export function BaseShowcase() {
         <div className="flex flex-wrap gap-2">
           <FilterSelect label="Categoría" value={cat} onChange={setCat} options={[{ value: "Piedra natural", label: "Piedra natural", count: 245 }, { value: "Cuarzo", label: "Cuarzo", count: 15 }, { value: "Accesorios", label: "Accesorios", count: 8 }]} />
           <FilterSelect label="Origen" value="" onChange={() => {}} options={[{ value: "Italia", label: "Italia", count: 40 }, { value: "Brasil", label: "Brasil", count: 22 }]} />
+        </div>
+      </Block>
+      <Block n={15} title="Importe en su lugar" note="MoneyInput: moneda antes y unidad después; al enfocarlo queda el número limpio. Guarda al salir o con Enter, Esc deshace; palomita al guardar. En tabla, DataTable con card «foot» los pone al pie de la tarjeta en celular; MoreMenu quiet para el «⋯» de cada renglón.">
+        <div className="flex max-w-md flex-wrap items-center gap-2">
+          <span className="w-44"><MoneyInput value={mxn} unit="m²" label="Precio MXN de ejemplo" placeholder="Sin precio" saved={okKey === "mxn"} onCommit={(n) => { setMxn(n); setOkKey("mxn"); }} /></span>
+          <span className="w-44"><MoneyInput value={usd} currency="USD" unit="m²" label="Precio USD de ejemplo" placeholder="Sin precio" saved={okKey === "usd"} onCommit={(n) => { setUsd(n); setOkKey("usd"); }} /></span>
+          <MoreMenu quiet label="Acciones del renglón">{(close) => <><MenuItem onClick={close}>Editar</MenuItem><MenuItem onClick={close}>Quitar precio</MenuItem></>}</MoreMenu>
         </div>
       </Block>
     </div>

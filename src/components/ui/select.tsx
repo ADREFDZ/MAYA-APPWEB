@@ -133,6 +133,7 @@ export function Combobox({
   searchable,
   className,
   emptyText,
+  onQueryChange,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
@@ -143,10 +144,16 @@ export function Combobox({
   searchable?: boolean;
   className?: string;
   emptyText?: string;
+  /** Búsqueda en el servidor: avisa lo que se escribe para traer opciones nuevas (p. ej. cuentas). */
+  onQueryChange?: (q: string) => void;
 }) {
   const tr = useTr(UI);
   const { btn, anchor, open, close } = useAnchor();
-  const [query, setQuery] = useState("");
+  const [query, setQueryState] = useState("");
+  const setQuery = (q: string) => {
+    setQueryState(q);
+    onQueryChange?.(q);
+  };
   const current = options.find((o) => o.value === value);
   return (
     <div className={cn("relative", className)}>

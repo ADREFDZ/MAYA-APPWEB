@@ -141,9 +141,10 @@ export type DataColumn<T> = {
   className?: string;
   /**
    * Lugar en la tarjeta del celular: title (arriba a la izquierda), amount (arriba a la derecha), sub (debajo del
-   * título), status (abajo), meta (abajo, en gris). Sin `card` la columna solo aparece en la tabla.
+   * título), status (abajo), meta (abajo, en gris), foot (al pie, a todo el ancho: controles como precios
+   * editables). Sin `card` la columna solo aparece en la tabla; con `className: "hidden"` solo en la tarjeta.
    */
-  card?: "title" | "amount" | "sub" | "status" | "meta";
+  card?: "title" | "amount" | "sub" | "status" | "meta" | "foot";
 };
 
 export function DataTable<T>({
@@ -234,24 +235,28 @@ export function DataTable<T>({
       {/* Celular: tarjetas */}
       <ul className="space-y-2 md:hidden">
         {rows.map((r) => {
-          const title = pick("title"), amount = pick("amount"), sub = pick("sub"), status = pick("status"), meta = pick("meta");
+          const title = pick("title"), amount = pick("amount"), sub = pick("sub"), status = pick("status"), meta = pick("meta"), foot = pick("foot");
           return (
             <li key={rowKey(r)}>
-              {cardWrap(r, "flex gap-3 rounded-[16px] border border-(--border-card) bg-white p-3.5 shadow-(--shadow-card)", <>
-                {thumb && <Thumb src={thumb(r)} size={44} />}
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 font-medium text-(--ink)">{title.map((c) => <span key={c.key} className="block truncate">{c.cell(r)}</span>)}</span>
-                    {amount.map((c) => <span key={c.key} className="shrink-0 font-medium tabular-nums text-(--ink)">{c.cell(r)}</span>)}
-                  </span>
-                  {sub.map((c) => <span key={c.key} className="block truncate text-xs text-(--ink-muted)">{c.cell(r)}</span>)}
-                  {(status.length > 0 || meta.length > 0) && (
-                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-(--ink-muted)">
-                      {status.map((c) => <span key={c.key}>{c.cell(r)}</span>)}
-                      {meta.map((c) => <span key={c.key}>{c.cell(r)}</span>)}
+              {cardWrap(r, "block rounded-[16px] border border-(--border-card) bg-white p-3.5 shadow-(--shadow-card)", <>
+                <span className="flex gap-3">
+                  {thumb && <Thumb src={thumb(r)} size={44} />}
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 font-medium text-(--ink)">{title.map((c) => <span key={c.key} className="block truncate">{c.cell(r)}</span>)}</span>
+                      {amount.map((c) => <span key={c.key} className="shrink-0 font-medium tabular-nums text-(--ink)">{c.cell(r)}</span>)}
                     </span>
-                  )}
+                    {sub.map((c) => <span key={c.key} className="block truncate text-xs text-(--ink-muted)">{c.cell(r)}</span>)}
+                    {(status.length > 0 || meta.length > 0) && (
+                      <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-(--ink-muted)">
+                        {status.map((c) => <span key={c.key}>{c.cell(r)}</span>)}
+                        {meta.map((c) => <span key={c.key}>{c.cell(r)}</span>)}
+                      </span>
+                    )}
+                  </span>
                 </span>
+                {/* Al pie, a todo el ancho de la tarjeta (debajo de la foto también). */}
+                {foot.map((c) => <span key={c.key} className="mt-3 block">{c.cell(r)}</span>)}
               </>)}
             </li>
           );
