@@ -102,10 +102,10 @@ export type OrderLine = {
   line_discount: number;
   line_total: number;
   notes: string | null;
-  products?: { sku: string } | null;
+  products?: { sku: string; image_path?: string | null } | null;
 };
 export const ORDER_LINE_SELECT =
-  "id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, line_subtotal, line_discount, line_total, notes, products(sku)";
+  "id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, line_subtotal, line_discount, line_total, notes, products(sku, image_path)";
 
 export type Allocation = {
   id: string;

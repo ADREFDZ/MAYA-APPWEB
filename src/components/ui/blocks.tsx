@@ -266,7 +266,7 @@ export function DataTable<T>({
 // Secciones, listas de acción, barras y columnas (Inicio por rol, ADR-086)
 // ---------------------------------------------------------------------------
 export type BlockTone = "danger" | "warning" | "info" | "ok" | "neutral";
-const TONE_BG: Record<BlockTone, string> = {
+export const TONE_BG: Record<BlockTone, string> = {
   danger: "bg-danger/10 text-danger",
   warning: "bg-warning/15 text-warning",
   info: "bg-info/10 text-info",

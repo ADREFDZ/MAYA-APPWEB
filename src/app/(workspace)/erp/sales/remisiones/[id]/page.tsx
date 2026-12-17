@@ -6,7 +6,6 @@ import { DeliveryView } from "./delivery-view";
 import { ACT_SELECT, PHOTO_SELECT, type ActLine, type DeliveryAct, type DeliveryPhoto } from "../../acts-shared";
 import type { Statement } from "../../invoices-shared";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

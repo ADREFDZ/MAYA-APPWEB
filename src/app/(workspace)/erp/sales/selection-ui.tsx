@@ -99,10 +99,10 @@ export function SelectionCard({ orderId, sheets, activeUnitIds, canManage }: {
     });
 
   return (
-    <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold text-(--ink)">{tr("Hoja de selección")}</p>
+    <section className="space-y-3 rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 shadow-(--shadow-card)">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-(--ink)">{tr("Hoja de selección")}</h2>
           <p className="text-xs text-(--ink-muted)">{tr("El cliente revisa y firma las placas apartadas. Sin firma no se registra la factura de la entrega.")}</p>
         </div>
         {canManage && !current && missing.length > 0 && (

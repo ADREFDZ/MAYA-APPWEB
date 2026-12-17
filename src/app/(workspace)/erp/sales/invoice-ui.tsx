@@ -3,115 +3,109 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Badge, Button, cn, Dialog, Field, FieldError, Input } from "@/components/ui";
-import { useTr } from "@/lib/i18n/client";
+import { Icon } from "@/components/layout/icons";
+import { useTr, useTrLoose } from "@/lib/i18n/client";
+import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { dateFormat } from "@/lib/i18n/format";
+import { DELIVERY_STATUS_LABEL, DELIVERY_STATUS_TONE, type DeliveryStatus } from "./deliveries-shared";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import { money } from "./shared";
 import { invoiceProblems, round2, shortUuid, type Statement, type StatementRow } from "./invoices-shared";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 
-/** Estado de cuenta del pedido por entrega: anticipo cobrado y aplicado, facturas, cobros y saldo antes de cargar. */
-export function StatementCard({ s, canCollect, onInvoice, onCollect }: {
-  s: Statement;
+export type DeliveryItem = { id: string; folio: string; status: DeliveryStatus; created_at: string; delivered_on: string | null; authorized_at: string | null; slabs: number };
+
+const dateFmt = dateFormat({ day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
+
+/**
+ * «Entregas» del pedido (ADR-095): cada hoja de surtido o remisión con su factura, anticipo aplicado, cobro y saldo
+ * antes de cargar, y el botón que toca (registrar factura o cobro). Abajo, lo que aún no está en ninguna entrega.
+ */
+export function DeliveriesCard({ deliveries, s, cur, canCollect, onNew, onInvoice, onCollect }: {
+  deliveries: DeliveryItem[];
+  s: Statement | null;
+  cur: string;
   canCollect: boolean;
+  /** Nueva hoja de surtido; sin ella no se ofrece el botón. */
+  onNew?: () => void;
   onInvoice: (row: StatementRow) => void;
   onCollect: (row: StatementRow) => void;
 }) {
   const tr = useTr(ERP_SALES);
-  const cur = s.currency;
-  const invoicedRows = s.rows.filter((r) => r.invoice).length;
-  const dueRow = s.rows.find((r) => r.invoice && r.invoice.balance > 0.005 && r.status !== "entregada");
+  const tl = useTrLoose(ERP_LABELS);
+  const rowOf = new Map((s?.rows ?? []).map((r) => [r.delivery_id, r]));
+  const notInDelivery = s?.not_in_delivery ?? 0;
   return (
-    <section className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi label={tr("Valor del pedido")} value={money(s.order_total, cur)} />
-        <Kpi label={tr("Anticipo cobrado")} value={money(s.collected, cur)} note={tr("{pct}% del pedido", { pct: Math.round(s.pct * 1000) / 10 })} />
-        <Kpi label={tr("Facturado")} value={money(s.invoiced, cur)} note={s.rows.length ? tr("{n} de {t} entregas", { n: invoicedRows, t: s.rows.length }) : undefined} />
-        <Kpi label={tr("Anticipo por aplicar")} value={money(s.available, cur)} />
-        <Kpi label={tr("Por cobrar antes de cargar")} value={money(s.due_before_load, cur)} note={dueRow ? tr("Entrega {folio}", { folio: dueRow.folio }) : undefined} tone={s.due_before_load > 0.005 ? "warning" : undefined} />
-      </div>
-      <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-          <p className="text-sm font-semibold text-(--ink)">{tr("Entregas y facturas")}</p>
-          <p className="text-xs text-(--ink-muted)">{tr("Anticipo aplicado = % cobrado del pedido × valor de la entrega, sin pasar del disponible.")}</p>
+    <section className="rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)">
+      <header className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-4">
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-(--ink)">{tr("Entregas")}</h2>
+          <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("Cada entrega lleva su factura y se cobra antes de cargar.")}</p>
         </div>
-        <table className="mt-2 w-full min-w-[880px] text-sm">
-          <thead className="text-xs text-(--ink-muted)">
-            <tr className="border-b border-(--border-card)">
-              <th className="px-4 py-2 text-left font-medium">{tr("Remisión")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Estado")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Valor entrega")}</th>
-              <th className="px-3 py-2 text-left font-medium">{tr("Factura")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Anticipo aplicado")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Cobrado")}</th>
-              <th className="px-3 py-2 text-right font-medium">{tr("Saldo")}</th>
-              <th className="w-40 px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-(--border-card)">
-            {s.rows.map((r) => {
-              const inv = r.invoice;
-              const state = inv
-                ? r.status === "entregada" ? { tone: "ok" as const, label: tr("Cargada") }
-                  : inv.balance > 0.005 ? { tone: "warning" as const, label: tr("Facturada · falta cobrar") }
-                  : { tone: "ok" as const, label: tr("Facturada · lista para cargar") }
-                : r.status === "surtida" ? { tone: "neutral" as const, label: tr("Surtida · sin factura") }
-                : r.status === "entregada" ? { tone: "danger" as const, label: tr("Salió sin factura") }
-                : { tone: "neutral" as const, label: tr("Por surtir") };
-              return (
-                <tr key={r.delivery_id}>
-                  <td className="px-4 py-2.5">
-                    <Link href={`/erp/sales/remisiones/${r.delivery_id}`} className="font-medium text-(--ink) hover:underline"><span className="font-mono">{r.folio}</span></Link>
-                    <span className="block text-xs text-(--ink-muted)">{tr("{n} placas", { n: r.slabs })}{r.qty_m2 ? ` · ${Number(r.qty_m2).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m²` : ""}</span>
-                  </td>
-                  <td className="px-3 py-2.5"><Badge tone={state.tone}>{state.label}</Badge></td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{money(inv?.total ?? r.total, cur)}</td>
-                  <td className="px-3 py-2.5">
-                    {inv ? (
-                      <>
-                        <span className="font-mono text-xs text-(--ink)">{inv.payment_method} · {shortUuid(inv.cfdi_uuid)}</span>
-                        {inv.credit_note_uuid && <span className="block font-mono text-xs text-(--ink-muted)">{tr("Egreso 07")} · {shortUuid(inv.credit_note_uuid)}</span>}
-                      </>
-                    ) : <span className="text-(--ink-muted)">—</span>}
-                  </td>
-                  <td className={cn("px-3 py-2.5 text-right tabular-nums", !inv && "text-(--ink-muted)")}>
-                    {inv ? money(inv.advance_applied, cur) : <>{money(r.suggested_advance, cur)} <span className="block text-xs">{tr("sugerido")}</span></>}
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{inv ? money(inv.paid, cur) : <span className="text-(--ink-muted)">—</span>}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{inv ? money(inv.balance, cur) : <span className="font-normal text-(--ink-muted)">—</span>}</td>
-                  <td className="px-4 py-2.5 text-right">
-                    {canCollect && !inv && r.status === "surtida" && <Button size="sm" variant="secondary" onClick={() => onInvoice(r)}>{tr("Registrar factura")}</Button>}
-                    {canCollect && inv && inv.balance > 0.005 && <Button size="sm" onClick={() => onCollect(r)}>{tr("Registrar cobro")}</Button>}
-                  </td>
-                </tr>
-              );
-            })}
-            {s.not_in_delivery > 0.005 && (
-              <tr className="text-(--ink-muted)">
-                <td className="px-4 py-2.5"><span className="font-medium text-(--ink)">{tr("Por entregar")}</span><span className="block text-xs">{tr("aún sin hoja de surtido")}</span></td>
-                <td className="px-3 py-2.5">—</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{money(s.not_in_delivery, cur)}</td>
-                <td colSpan={5} />
-              </tr>
-            )}
-            {!s.rows.length && s.not_in_delivery <= 0.005 && (
-              <tr><td colSpan={8} className="px-4 py-4 text-sm text-(--ink-muted)">{tr("Sin entregas todavía.")}</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+        {onNew && (
+          <Button size="sm" variant="secondary" onClick={onNew}>
+            <Icon name="plus" className="size-4" />
+            {tr("Nueva entrega")}
+          </Button>
+        )}
+      </header>
+      {deliveries.length === 0 && notInDelivery <= 0.005 ? (
+        <p className="px-5 pb-5 pt-1 text-table text-(--ink-muted)">{tr("Aún no hay entregas.")}</p>
+      ) : (
+        <ul className="divide-y divide-(--border-card) border-t border-(--border-card)">
+          {deliveries.map((d) => {
+            const r = rowOf.get(d.id);
+            const inv = r?.invoice ?? null;
+            const state = d.status === "cancelada" ? { tone: "neutral" as const, label: tl(DELIVERY_STATUS_LABEL.cancelada) } : r ? statementState(r, tr) : { tone: DELIVERY_STATUS_TONE[d.status], label: tl(DELIVERY_STATUS_LABEL[d.status]) };
+            const facts = [
+              d.status === "entregada" && d.delivered_on ? tr("Entregada el {date}", { date: dateFmt.format(new Date(`${d.delivered_on}T12:00:00`)) }) : tr("Creada el {date}", { date: dateFmt.format(new Date(d.created_at)) }),
+              r ? money(inv?.total ?? r.total, cur) : null,
+              inv ? `${tr("Factura")} ${inv.payment_method} · ${shortUuid(inv.cfdi_uuid)}` : null,
+              inv && inv.advance_applied > 0 ? tr("Anticipo aplicado {amount}", { amount: money(inv.advance_applied, cur) }) : null,
+              inv && inv.paid > 0 ? tr("Cobrado {amount}", { amount: money(inv.paid, cur) }) : null,
+              d.authorized_at ? tr("Salida con saldo autorizada") : null,
+            ].filter(Boolean);
+            return (
+              <li key={d.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5", d.status === "cancelada" && "opacity-60")}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-table text-(--ink)">
+                    <Link href={`/erp/sales/remisiones/${d.id}`} className="font-medium hover:underline">
+                      {d.status === "entregada" ? tr("Remisión") : tr("Hoja de surtido")} <span className="tabular-nums">{d.folio}</span>
+                    </Link>
+                    <span className="text-(--ink-muted)"> · {d.slabs === 1 ? tr("1 placa") : tr("{n} placas", { n: d.slabs })}{r?.qty_m2 ? ` · ${Number(r.qty_m2).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m²` : ""}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-(--ink-muted)">{facts.join(" · ")}</p>
+                </div>
+                {inv && inv.balance > 0.005 && <span className="text-table font-medium tabular-nums text-(--ink)">{tr("Saldo {amount}", { amount: money(inv.balance, cur) })}</span>}
+                <Badge tone={state.tone}>{state.label}</Badge>
+                {canCollect && r && !inv && r.status === "surtida" && <Button size="sm" variant="secondary" onClick={() => onInvoice(r)}>{tr("Registrar factura")}</Button>}
+                {canCollect && inv && inv.balance > 0.005 && <Button size="sm" onClick={() => onCollect(r!)}>{tr("Registrar cobro")}</Button>}
+              </li>
+            );
+          })}
+          {notInDelivery > 0.005 && (
+            <li className="flex items-center justify-between gap-3 px-5 py-3.5 text-table text-(--ink-muted)">
+              <span className="min-w-0">{tr("Por entregar")} <span className="text-xs">· {tr("aún sin hoja de surtido")}</span></span>
+              <span className="shrink-0 tabular-nums">{money(notInDelivery, cur)}</span>
+            </li>
+          )}
+        </ul>
+      )}
     </section>
   );
 }
 
-function Kpi({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "warning" }) {
-  return (
-    <div className={cn("rounded-2xl border px-4 py-3", tone === "warning" ? "border-warning/50 bg-warning/5" : "border-(--border-card)")}>
-      <p className={cn("text-xs", tone === "warning" ? "text-warning" : "text-(--ink-muted)")}>{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums text-(--ink)">{value}</p>
-      {note && <p className={cn("text-xs", tone === "warning" ? "text-warning" : "text-(--ink-muted)")}>{note}</p>}
-    </div>
-  );
+/** Estado de una entrega en el estado de cuenta (factura, cobro y carga). */
+function statementState(r: StatementRow, tr: (k: "Cargada" | "Facturada · falta cobrar" | "Facturada · lista para cargar" | "Surtida · sin factura" | "Salió sin factura" | "Por surtir") => string) {
+  const inv = r.invoice;
+  if (inv) {
+    if (r.status === "entregada") return { tone: "ok" as const, label: tr("Cargada") };
+    return inv.balance > 0.005 ? { tone: "warning" as const, label: tr("Facturada · falta cobrar") } : { tone: "ok" as const, label: tr("Facturada · lista para cargar") };
+  }
+  if (r.status === "surtida") return { tone: "neutral" as const, label: tr("Surtida · sin factura") };
+  if (r.status === "entregada") return { tone: "danger" as const, label: tr("Salió sin factura") };
+  return { tone: "neutral" as const, label: tr("Por surtir") };
 }
 
 /** Registrar el CFDI de una entrega: el sistema trae importes, anticipo sugerido y método; se capturan los UUID. */

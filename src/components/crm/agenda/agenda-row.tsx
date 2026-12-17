@@ -38,6 +38,7 @@ export function AgendaRow({
   const [pending, start] = useTransition();
   const overdue = !item.done_at && item.due_date < today;
   const isToday = item.due_date === today;
+  const dueTone = item.done_at ? "text-(--ink-muted)" : overdue ? "font-medium text-danger" : isToday ? "font-medium text-ok" : "text-(--ink-muted)";
   const stage = stageOf(item.record.kind, item.record.stage);
   const href = item.record.kind === "deal" ? `/crm/deals?deal=${item.record.id}` : `/crm/leads?lead=${item.record.id}`;
 
@@ -86,7 +87,12 @@ export function AgendaRow({
       )}
       <TaskIcon kind={item.kind} />
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-table font-medium text-(--ink)", item.done_at && "line-through")}>{item.source === "followup" ? tr("Sin actividad agendada") : item.title}</p>
+        <p className={cn("text-table font-medium text-(--ink) sm:truncate", item.done_at && "line-through")}>{item.source === "followup" ? tr("Sin actividad agendada") : item.title}</p>
+        {/* En celular la fecha va debajo del título para que el título se lea completo. */}
+        <p className={cn("mt-0.5 text-xs tabular-nums sm:hidden", dueTone)}>
+          {relativeDue(item.due_date, today)}
+          {item.due_time && ` · ${item.due_time}`}
+        </p>
         {showRecord ? (
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={href} className="flex min-w-0 items-center gap-1.5 text-xs text-(--ink-muted) hover:text-(--ink)">
@@ -110,12 +116,7 @@ export function AgendaRow({
           <Avatar name={ownerName ?? "?"} size={22} />
         </span>
       )}
-      <span
-        className={cn(
-          "w-24 shrink-0 text-right text-xs tabular-nums",
-          item.done_at ? "text-(--ink-muted)" : overdue ? "font-medium text-danger" : isToday ? "font-medium text-ok" : "text-(--ink-muted)",
-        )}
-      >
+      <span className={cn("hidden w-24 shrink-0 text-right text-xs tabular-nums sm:block", dueTone)}>
         {relativeDue(item.due_date, today)}
         {item.due_time && <span className="block text-xs">{item.due_time}</span>}
       </span>

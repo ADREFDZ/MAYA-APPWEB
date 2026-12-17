@@ -11,6 +11,7 @@ import {
   MenuSeparator,
   Meter,
   MoreMenu,
+  Timeline,
   Totals,
   SectionCard,
   DataTable,
@@ -186,6 +187,22 @@ export function BaseShowcase() {
               { key: "b", label: "Saldo", value: "$ 30,814.70" },
             ]}
             meter={{ pct: 70, label: "Cobrado", hint: "El saldo de cada entrega se cobra antes de cargar." }}
+          />
+        </div>
+      </Block>
+
+      <Block n={12} title="Actividad" note="Timeline: lo que pasó con un documento, lo más reciente arriba; muestra los primeros y «Ver todo».">
+        <div className="max-w-sm">
+          <Timeline
+            moreLabel="Ver todo (4)"
+            lessLabel="Ver menos"
+            limit={3}
+            items={[
+              { key: "a", icon: "finance", tone: "ok", title: "Anticipo 2041 · $71,900.98", sub: "Transferencia · SPEI 4471", when: "18 dic" },
+              { key: "b", icon: "document", tone: "ok", title: "Hoja de selección 88 firmada", sub: "Firmó Cliente de ejemplo", when: "17 dic 17:05" },
+              { key: "c", icon: "user", tone: "warning", title: "Pidió entrega por la mañana", sub: "Vendedor de ejemplo", when: "17 dic 12:40" },
+              { key: "d", icon: "document", title: "Pedido creado desde la cotización 1822-1", sub: "Vendedor de ejemplo", when: "17 dic 12:20" },
+            ]}
           />
         </div>
       </Block>

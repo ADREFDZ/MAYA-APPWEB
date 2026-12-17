@@ -50,10 +50,10 @@ export function NoticeCard({ orderId, notices, inWarehouse, fee, currency, canMa
     });
 
   return (
-    <section className="space-y-3 rounded-2xl border border-(--border-card) p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold text-(--ink)">{tr("Material disponible")}</p>
+    <section className="space-y-3 rounded-(--radius-card) border border-(--border-card) bg-white px-5 pb-5 pt-4 shadow-(--shadow-card)">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-(--ink)">{tr("Material disponible")}</h2>
           <p className="text-xs text-(--ink-muted)">{tr("Avisa al cliente que su material ya está en León. Desde el aviso corren los días sin costo de almacenaje.")}</p>
         </div>
         {canManage && canPrepare && !current && (
