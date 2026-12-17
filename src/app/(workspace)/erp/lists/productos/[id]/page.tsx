@@ -5,7 +5,6 @@ import { PRICE_COLUMNS, PRODUCT_COLUMNS } from "../shared";
 import type { PriceRow, ProductRow, SkuCode, StockRow } from "../actions";
 import { ProductDetail, type DetailData } from "./product-detail";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

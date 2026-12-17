@@ -90,7 +90,8 @@ const facetValue = (p: ProductRow, k: FacetKey): string | null => {
   }
 };
 
-type Draft = { query: string; type: TypeFilter; facets: Record<FacetKey, string>; status: "activos" | "inactivos" | "ambos"; kinds: Kind[] };
+export type Missing = "" | "precio" | "foto" | "categoria";
+type Draft = { query: string; type: TypeFilter; facets: Record<FacetKey, string>; status: "activos" | "inactivos" | "ambos"; kinds: Kind[]; missing: Missing };
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
 
@@ -182,6 +183,8 @@ export function ProductsView({
   skuCodes = [],
   initialType = "todos",
   initialQuery = "",
+  initialMissing = "",
+  initialCategory = "",
 }: {
   initialProducts: ProductRow[];
   initialPrices: PriceRow[];
@@ -196,6 +199,10 @@ export function ProductsView({
   skuCodes?: SkuCode[];
   initialType?: TypeFilter;
   initialQuery?: string;
+  /** «Le falta…» (precio de lista, foto o categoría): llega del Resumen de Catálogos. */
+  initialMissing?: Missing;
+  /** Categoría preseleccionada (llega del Resumen de Catálogos). */
+  initialCategory?: string;
 }) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
@@ -206,7 +213,7 @@ export function ProductsView({
   const [stockRows, setStockRows] = useState(initialStock);
   // Panel de filtros (como el de arriba en SPS), pero reactivo: cada cambio filtra al momento.
   // useDeferredValue mantiene la escritura fluida aunque el catálogo tenga miles de productos.
-  const emptyDraft = (): Draft => ({ query: initialQuery, type: initialType, facets: { ...NO_FACETS }, status: initialKind === "archivados" ? "inactivos" : "activos", kinds: kindsFrom(initialKind) });
+  const emptyDraft = (): Draft => ({ query: initialQuery, type: initialType, facets: { ...NO_FACETS, category: initialCategory }, status: initialKind === "archivados" ? "inactivos" : "activos", kinds: kindsFrom(initialKind), missing: initialMissing });
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const applied = useDeferredValue(draft);
   const [letter, setLetter] = useState<string>("");
@@ -297,6 +304,9 @@ export function ProductsView({
       if (applied.status === "inactivos" && p.is_active) return false;
       if (!applied.kinds.includes(p.stock_kind as Kind)) return false;
       if (applied.type !== "todos" && p.product_type !== applied.type) return false;
+      if (applied.missing === "precio" && canSeePrices && priceOf.has(p.id)) return false;
+      if (applied.missing === "foto" && p.image_path) return false;
+      if (applied.missing === "categoria" && p.category) return false;
       for (const f of FACETS) {
         const want = applied.facets[f.key];
         if (want && facetValue(p, f.key) !== want) return false;
@@ -343,12 +353,12 @@ export function ProductsView({
   const toggleKind = (k: Kind) =>
     setDraft((d) => ({ ...d, kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }));
   const listAll = () => {
-    const all: Draft = { query: "", type: "todos", facets: { ...NO_FACETS }, status: "activos", kinds: [...KINDS] };
+    const all: Draft = { query: "", type: "todos", facets: { ...NO_FACETS }, status: "activos", kinds: [...KINDS], missing: "" };
     setDraft(all);
     setLetter("");
     setColFilter((c) => ({ ...c, value: "" }));
   };
-  const anyFilter = !!(draft.query.trim() || draft.type !== "todos" || Object.values(draft.facets).some(Boolean) || draft.status !== "activos" || draft.kinds.length !== KINDS.length || letter || colFilter.value.trim());
+  const anyFilter = !!(draft.query.trim() || draft.type !== "todos" || Object.values(draft.facets).some(Boolean) || draft.status !== "activos" || draft.kinds.length !== KINDS.length || draft.missing || letter || colFilter.value.trim());
   const tabTitle = applied.status === "inactivos" ? "Inactivos" : applied.kinds.length === 1 ? KIND_TITLE[applied.kinds[0]] : "Todos";
 
   const exportCsv = () => {
@@ -387,6 +397,14 @@ export function ProductsView({
             <Select id="f-type" value={draft.type} onChange={(e) => setDraft((d) => ({ ...d, type: e.target.value as TypeFilter }))}>
               <option value="todos">{tr("Todos")}</option>
               {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{tl(PRODUCT_TYPE_LABEL[t])}</option>)}
+            </Select>
+          </Field>
+          <Field label={tr("Le falta")} htmlFor="f-missing">
+            <Select id="f-missing" value={draft.missing} onChange={(e) => setDraft((d) => ({ ...d, missing: e.target.value as Missing }))}>
+              <option value="">{tr("Nada en particular")}</option>
+              {canSeePrices && <option value="precio">{tr("Precio de lista")}</option>}
+              <option value="foto">{tr("Foto")}</option>
+              <option value="categoria">{tr("Categoría")}</option>
             </Select>
           </Field>
           {FACETS.map((f) => (

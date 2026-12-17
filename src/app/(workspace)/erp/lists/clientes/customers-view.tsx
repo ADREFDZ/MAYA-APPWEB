@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, ButtonLink, EmptyRow, Input, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { Badge, ButtonLink, Checkbox, EmptyRow, Input, Select, Table, TD, TH, THead, TR, cn } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { CUSTOMER_LIST_SELECT, PRICE_LEVELS, customerName, formatAddress, pickAddress, type CustomerListRow } from "./shared";
+import { CUSTOMER_LIST_SELECT, PRICE_LEVELS, customerName, formatAddress, missingFiscal, pickAddress, type CustomerListRow } from "./shared";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 
@@ -21,6 +21,7 @@ export function CustomersView({
   userId,
   topic,
   canCreate,
+  initialFiscal = false,
 }: {
   initialRows: CustomerListRow[];
   types: { id: string; name: string }[];
@@ -30,12 +31,14 @@ export function CustomersView({
   userId: string;
   topic: string;
   canCreate: boolean;
+  /** Solo los que no tienen datos para facturar (llega del Resumen de Catálogos). */
+  initialFiscal?: boolean;
 }) {
   const tr = useTr(ERP_LISTS);
   const [rows, setRows] = useState(initialRows);
-  const [f, setF] = useState({ name: "", type: "", address: "", phone: "", branch: "", status: "activos", letter: "" });
+  const [f, setF] = useState({ name: "", type: "", address: "", phone: "", branch: "", status: "activos", letter: "", fiscal: initialFiscal });
   const [flash, setFlash] = useState<Set<string>>(new Set());
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const set = (k: Exclude<keyof typeof f, "fiscal">) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   // Tiempo real fila por fila (ADR-026).
   useRealtime<Record<string, unknown>>(
@@ -70,6 +73,7 @@ export function CustomersView({
       if (f.status === "inactivos" && r.is_active) return false;
       if (f.type && r.account_type_id !== f.type) return false;
       if (f.branch && r.branch_id !== f.branch) return false;
+      if (f.fiscal && !missingFiscal(r)) return false;
       if (f.letter && !norm(customerName(r)).startsWith(f.letter.toLowerCase())) return false;
       if (qn) {
         const contact = (r.contacts ?? []).map((c) => `${c.first_name} ${c.last_name ?? ""}`).join(" ");
@@ -112,7 +116,10 @@ export function CustomersView({
             </button>
           ))}
         </div>
-        <p className="text-sm text-(--ink-muted)">Clientes: {visible.length} de {rows.length}</p>
+        <div className="flex items-center gap-4">
+          <Checkbox label={tr("Sin datos fiscales")} checked={f.fiscal} onChange={(e) => setF((x) => ({ ...x, fiscal: e.target.checked }))} />
+          <p className="text-sm text-(--ink-muted)">Clientes: {visible.length} de {rows.length}</p>
+        </div>
       </div>
 
       <Table>

@@ -15,7 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Lists → Customers de SPS: búsqueda por nombre, código o contacto, tipo, dirección, teléfono, ubicación y estado. */
-export default async function ClientesPage() {
+export default async function ClientesPage({ searchParams }: { searchParams: Promise<{ falta?: string }> }) {
+  const { falta } = await searchParams;
   const tr = await getTr(ERP_LISTS);
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const p = user.permissions;
@@ -41,6 +42,7 @@ export default async function ClientesPage() {
         userId={user.id}
         topic={p.has("crm.accounts.read_all") ? "crm:accounts:all" : `crm:accounts:owner:${user.id}`}
         canCreate={p.has("crm.accounts.create")}
+        initialFiscal={falta === "fiscales"}
       />
     </div>
   );

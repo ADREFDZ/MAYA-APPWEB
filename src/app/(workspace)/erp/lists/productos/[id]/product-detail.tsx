@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, EmptyRow, SearchInput, SegmentedControl, Table, TD, TH, THead, TR, cn, useToast } from "@/components/ui";
+import { Badge, Button, Card, EmptyRow, SearchInput, SegmentedControl, Table, TD, TH, THead, TR, useToast } from "@/components/ui";
 import { OriginMap } from "@/components/erp/origin-map";
 import { LiveRefresh } from "@/components/realtime/live-refresh";
 import { formatDate } from "@/lib/crm/config";

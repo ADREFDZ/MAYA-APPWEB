@@ -6,7 +6,6 @@ import { QUOTE_SELECT, type QuoteRow } from "../../../sales/shared";
 import { CUSTOMER_SELECT, type Address, type CustomerRow } from "../shared";
 import { CustomerDetail, type Balance, type Contact, type Note, type SpecialPrice, type AllocatedRow, type DealRow } from "./customer-detail";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 

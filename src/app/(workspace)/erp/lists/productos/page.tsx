@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Alert, ButtonLink, PageHeader } from "@/components/ui";
+import { Alert, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
@@ -18,9 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const READERS = ["erp.catalog.read", "erp.catalog.manage", "erp.inventory.read", "erp.inventory.manage"];
 
-export default async function CatalogoPage({ searchParams }: { searchParams: Promise<{ kind?: string; nuevo?: string; tipo?: string; q?: string }> }) {
+export default async function CatalogoPage({ searchParams }: { searchParams: Promise<{ kind?: string; nuevo?: string; tipo?: string; q?: string; falta?: string; categoria?: string }> }) {
   const tr = await getTr(ERP_LISTS);
-  const { kind, nuevo, tipo, q } = await searchParams;
+  const { kind, nuevo, tipo, q, falta, categoria } = await searchParams;
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const en = locale === "en";
   if (!READERS.some((p) => user.permissions.has(p))) redirect("/");
@@ -43,12 +43,13 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader
         title={en ? "Products" : "Productos"}
-        actions={<ButtonLink href="/erp/lists/productos/resumen" variant="secondary" size="sm">{en ? "Overview" : "Resumen"}</ButtonLink>}
         description={en ? "Every material with its data and list price. Status comes from stock: in stock, to reorder, out of stock or non stock." : tr("Cada material con sus datos y su precio de lista. El estado sale de la existencia: con existencia, por resurtir, sin existencia o sobre pedido.")}
       />
       {products.error && <Alert tone="danger">{tr("No se pudo cargar el catálogo. Intenta de nuevo.")}</Alert>}
       <ProductsView
-        key={`${kind ?? ""}-${nuevo ?? ""}-${tipo ?? ""}-${q ?? ""}`}
+        key={`${kind ?? ""}-${nuevo ?? ""}-${tipo ?? ""}-${q ?? ""}-${falta ?? ""}-${categoria ?? ""}`}
+        initialCategory={(categoria ?? "").slice(0, 100)}
+        initialMissing={falta === "precio" || falta === "foto" || falta === "categoria" ? falta : ""}
         initialType={tipo && (PRODUCT_TYPES as readonly string[]).includes(tipo) ? (tipo as ProductType) : "todos"}
         initialQuery={(q ?? "").slice(0, 100)}
         initialNew={nuevo === "1" && canManage}

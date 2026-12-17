@@ -70,6 +70,7 @@ export const ERP_AREAS: ErpArea[] = [
   {
     key: "catalogos", es: "Catálogos", en: "Catalogs", icon: "catalog",
     links: [
+      { es: "Resumen", en: "Overview", href: "/erp/lists/productos/resumen", permission: [...CATALOG, "crm.accounts.read_all", "crm.accounts.read_own", ...PURCH] },
       { es: "Productos", en: "Products", href: "/erp/lists/productos", permission: CATALOG },
       { es: "Lista de precios", en: "Price List", href: "/erp/lists/productos/precios", permission: PRICES },
       { es: "Precios por cliente", en: "Customer Prices", href: "/erp/lists/productos/precios-cliente", permission: PRICES },
@@ -125,7 +126,7 @@ type MapItem = string | Localized;
 export const ERP_MAP: {
   catalogos: MapItem[]; compras: MapItem[]; inventario: MapItem[]; ventas: MapItem[]; finanzas: MapItem[][]; reportes: MapItem[];
 } = {
-  catalogos: ["/erp/lists/productos", "/erp/lists/productos/precios", "/erp/lists/productos/precios-cliente", "/erp/lists/clientes", "/erp/purchases/proveedores", { es: "Servicios", en: "Services" }],
+  catalogos: ["/erp/lists/productos/resumen", "/erp/lists/productos", "/erp/lists/productos/precios", "/erp/lists/productos/precios-cliente", "/erp/lists/clientes", "/erp/purchases/proveedores", { es: "Servicios", en: "Services" }],
   compras: ["/erp/purchases/requisiciones", "/erp/purchases/solicitudes-proveedores", "/erp/purchases/ordenes", "/erp/purchases/sipl", "/erp/purchases/gastos", { es: "Devoluciones a proveedor", en: "Supplier Returns" }],
   inventario: ["/erp/inventory", "/erp/inventory/busqueda", "/erp/inventory/bitacora", "/erp/inventory/ajustes", "/erp/inventory/conteo", "/erp/inventory/antiguedad"],
   ventas: ["/erp/sales/cotizaciones", "/erp/sales/pedidos", "/erp/inventory/apartados", "/erp/sales/remisiones", { es: "Facturas", en: "Invoices" }, { es: "Devoluciones", en: "Returns" }],

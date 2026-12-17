@@ -67,11 +67,11 @@ export const CUSTOMER_SELECT = `${CUSTOMER_COLUMNS}, account_types(name, sps_nam
 
 /** Para la lista (más ligera) — incluye dirección y contacto principal. */
 export const CUSTOMER_LIST_SELECT =
-  "id, code, customer_number, legal_name, trade_name, is_active, is_customer, account_type_id, phone_e164, mobile, email, owner_id, secondary_owner_id, branch_id, price_level, tax_code, payment_terms_code, preferred_currency, referred_by, credit_blocked, sales_lock_note, updated_at, account_types(name), branches(code), addresses(kind, street, ext_number, int_number, neighborhood, city, state, postal_code, is_default, is_active), contacts(first_name, last_name, is_primary, is_active)";
+  "id, code, customer_number, legal_name, trade_name, is_active, is_customer, is_generic, rfc, tax_regime, fiscal_postal_code, account_type_id, phone_e164, mobile, email, owner_id, secondary_owner_id, branch_id, price_level, tax_code, payment_terms_code, preferred_currency, referred_by, credit_blocked, sales_lock_note, updated_at, account_types(name), branches(code), addresses(kind, street, ext_number, int_number, neighborhood, city, state, postal_code, is_default, is_active), contacts(first_name, last_name, is_primary, is_active)";
 
 export type CustomerListRow = Pick<
   CustomerRow,
-  "id" | "code" | "customer_number" | "legal_name" | "trade_name" | "is_active" | "is_customer" | "account_type_id" | "phone_e164" | "mobile" | "email" | "owner_id" | "secondary_owner_id" | "branch_id" | "price_level" | "tax_code" | "payment_terms_code" | "preferred_currency" | "referred_by" | "credit_blocked" | "sales_lock_note" | "updated_at"
+  "id" | "code" | "customer_number" | "legal_name" | "trade_name" | "is_active" | "is_customer" | "is_generic" | "rfc" | "tax_regime" | "fiscal_postal_code" | "account_type_id" | "phone_e164" | "mobile" | "email" | "owner_id" | "secondary_owner_id" | "branch_id" | "price_level" | "tax_code" | "payment_terms_code" | "preferred_currency" | "referred_by" | "credit_blocked" | "sales_lock_note" | "updated_at"
 > & {
   account_types: { name: string } | null;
   branches: { code: string } | null;
@@ -109,3 +109,7 @@ export const pickAddress = (list: Address[] | null | undefined, kind: Address["k
   (list ?? []).filter((a) => a.kind === kind && a.is_active).sort((x, y) => Number(y.is_default) - Number(x.is_default))[0] ?? null;
 
 export const customerName = (c: { legal_name: string; trade_name: string | null }) => c.trade_name || c.legal_name;
+
+/** Para facturar (CFDI 4.0) el cliente necesita RFC, régimen fiscal y código postal fiscal. «Público en general» no cuenta. */
+export const missingFiscal = (r: { is_generic: boolean | null; rfc: string | null; tax_regime: string | null; fiscal_postal_code: string | null }) =>
+  !r.is_generic && (!r.rfc || !r.tax_regime || !r.fiscal_postal_code);
