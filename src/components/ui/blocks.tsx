@@ -32,25 +32,24 @@ export function SlabStrip({
   const done = current >= steps.length;
   const text = label ?? (done ? steps[steps.length - 1] : `${current + 1}/${steps.length} · ${steps[Math.max(0, current)]}`);
   return (
-    <div
-      role="img"
-      aria-label={text}
-      title={mini ? text : undefined}
-      className={cn("grid auto-cols-fr grid-flow-col", mini ? "gap-0.5" : "gap-1", className)}
-    >
-      {steps.map((s, i) => {
-        const state = i < current ? "done" : i === current ? "now" : "todo";
-        return (
-          <div key={`${i}-${s}`} className="flex min-w-0 flex-col gap-1.5">
-            <span className={cn("maya-slab", mini && "maya-slab-mini", `maya-slab-${state}`)} />
-            {!mini && (
-              <span className={cn("truncate text-xs", state === "now" ? "font-medium text-(--ink)" : state === "done" ? "text-(--ink)" : "text-(--ink-muted)")}>
-                {s}
-              </span>
-            )}
-          </div>
-        );
-      })}
+    <div role="img" aria-label={text} title={mini ? text : undefined} className={className}>
+      <div className={cn("grid auto-cols-fr grid-flow-col", mini ? "gap-0.5" : "gap-1")}>
+        {steps.map((s, i) => {
+          const state = i < current ? "done" : i === current ? "now" : "todo";
+          return (
+            <div key={`${i}-${s}`} className="flex min-w-0 flex-col gap-1.5">
+              <span className={cn("maya-slab", mini && "maya-slab-mini", `maya-slab-${state}`)} />
+              {!mini && (
+                <span className={cn("hidden truncate text-xs sm:block", state === "now" ? "font-medium text-(--ink)" : state === "done" ? "text-(--ink)" : "text-(--ink-muted)")}>
+                  {s}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {/* En celular los seis nombres no caben: se dice el paso actual debajo. */}
+      {!mini && <span aria-hidden className="mt-1.5 block text-xs font-medium text-(--ink) sm:hidden">{text}</span>}
     </div>
   );
 }

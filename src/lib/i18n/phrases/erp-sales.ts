@@ -666,7 +666,7 @@ export const ERP_SALES = definePhrases({
   "Captura la OC del cliente en los datos del pedido antes de surtir.": "Enter the customer PO in the order details before picking.",
   "Datos del pedido": "Order details",
   "Cada campo se guarda al salir de él.": "Each field saves when you leave it.",
-  "Facturar a · {n}": "Bill to · {n}",
+  "Facturar a · cliente {n}": "Bill to · customer {n}",
   "Facturar a": "Bill to",
   "Fecha solicitada {date}": "Requested {date}",
   "Con {name}": "With {name}",

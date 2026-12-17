@@ -369,7 +369,7 @@ export function OrderView({
 
   const contactName = contacts.find((c) => c.id === order.contact_id)?.name ?? null;
   const termsName = terms.find((t) => t.code === order.payment_terms_code)?.name ?? null;
-  const hasMenu = (canCollect && open) || canPick || Boolean(order.deals) || editable;
+  const hasMenu = (canCollect && open && order.status !== "por_confirmar") || canPick || Boolean(order.deals) || editable;
 
   return (
     <div className="space-y-5">
@@ -398,7 +398,8 @@ export function OrderView({
               <MoreMenu label={tr("Más acciones del pedido")}>
                 {() => (
                   <>
-                    {canCollect && open && <MenuItem onClick={() => setPaying(true)}>{order.status === "por_confirmar" ? tr("Registrar anticipo") : tr("Registrar cobro")}</MenuItem>}
+                    {/* Por confirmar, registrar el anticipo ya es el botón negro. */}
+                    {canCollect && open && order.status !== "por_confirmar" && <MenuItem onClick={() => setPaying(true)}>{tr("Registrar cobro")}</MenuItem>}
                     {canPick && <MenuItem onClick={() => setPicking(true)}>{tr("Nueva hoja de surtido")}</MenuItem>}
                     {order.deals && <MenuItem onClick={() => router.push(`/crm/deals?deal=${order.deal_id}`)}>{tr("Ver deal {code}", { code: order.deals.code })}</MenuItem>}
                     {editable && (
@@ -412,7 +413,8 @@ export function OrderView({
                 )}
               </MoreMenu>
             )}
-            {primary}
+            {/* En celular el próximo paso va primero y a todo lo ancho. */}
+            {primary && <div className="max-sm:order-first max-sm:w-full max-sm:[&>*]:w-full">{primary}</div>}
           </>
         }
       />
@@ -555,7 +557,7 @@ export function OrderView({
             </div>
           ) : (
             <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
-              <DocField label={order.accounts?.customer_number ? tr("Facturar a · {n}", { n: order.accounts.customer_number }) : tr("Facturar a")}>
+              <DocField label={order.accounts?.customer_number ? tr("Facturar a · cliente {n}", { n: order.accounts.customer_number }) : tr("Facturar a")}>
                 <Link href={`/erp/lists/clientes/${order.account_id}`} className="hover:underline">{order.accounts?.legal_name ?? customer}</Link>
                 <DocSub>{[order.accounts?.trade_name && order.accounts.trade_name !== order.accounts.legal_name ? order.accounts.trade_name : null, contactName].filter(Boolean).join(" · ") || null}</DocSub>
               </DocField>
