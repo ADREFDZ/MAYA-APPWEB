@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
 import { ORDER_SELECT, type OrderRow } from "../orders-shared";
 import { OrdersView } from "./orders-view";
+import type { OrderProgress } from "@/lib/erp/order-progress";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import type { Metadata } from "next";
@@ -24,10 +25,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const p = user.permissions;
   if (!ORDER_PERMS.some((x) => p.has(x))) redirect("/");
   const supabase = await createClient();
-  const [orders, people, warehouses] = await Promise.all([
+  const [orders, people, progress] = await Promise.all([
     supabase.from("sales_orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(2000),
     supabase.rpc("crm_people"),
-    supabase.from("warehouses").select("id, code").order("code"),
+    // Avance por pedido (ADR-093). Si la vista aún no existe, la lista se ve sin avance en lugar de fallar.
+    supabase.from("sales_order_progress").select("order_id, selection_signed, selection_sent, invoiced, delivered_count, open_deliveries, ready_to_ship"),
   ]);
   const canSeeAll = p.has("erp.orders.read") || p.has("crm.deals.read") || p.has("finance.receivables.manage");
   const en = locale === "en";
@@ -39,9 +41,9 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       <OrdersView
         initialRows={(orders.data ?? []) as unknown as OrderRow[]}
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
-        warehouses={Object.fromEntries(((warehouses.data ?? []) as { id: string; code: string }[]).map((w) => [w.id, w.code]))}
+        initialProgress={Object.fromEntries(((progress.data ?? []) as OrderProgress[]).map(({ order_id, ...p }) => [order_id, p]))}
         userId={user.id}
-        topic={canSeeAll ? "erp:orders:all" : `erp:orders:owner:${user.id}`}
+        topics={canSeeAll ? ["erp:orders:all", ...(p.has("erp.deliveries.manage") || p.has("erp.orders.read") ? ["erp:deliveries:all"] : [])] : [`erp:orders:owner:${user.id}`]}
         params={{ estado: sp.estado, mias: sp.mias }}
       />
     </div>

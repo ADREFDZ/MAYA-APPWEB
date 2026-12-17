@@ -157,9 +157,12 @@ export function DataTable<T>({
   empty,
   footer,
   className,
+  rowClassName,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
+  /** Clase extra por fila (p. ej. `maya-row-flash` cuando llega un cambio en tiempo real). */
+  rowClassName?: (row: T) => string | false | undefined;
   rowKey: (row: T) => string;
   /** Cada fila abre esta dirección. */
   href?: (row: T) => string;
@@ -200,7 +203,7 @@ export function DataTable<T>({
             {rows.map((r) => {
               const clickable = Boolean(href || onRowClick);
               return (
-                <tr key={rowKey(r)} className={cn("relative [&:last-child>td]:border-b-0", clickable && "cursor-pointer hover:bg-(--surface-canvas)")}>
+                <tr key={rowKey(r)} className={cn("relative [&:last-child>td]:border-b-0", clickable && "cursor-pointer hover:bg-(--surface-canvas)", rowClassName?.(r))}>
                   {columns.map((c, i) => {
                     // La primera celda lleva el enlace o botón «estirado» a toda la fila; los demás controles quedan encima.
                     const stretch = "after:absolute after:inset-0 after:content-['']";

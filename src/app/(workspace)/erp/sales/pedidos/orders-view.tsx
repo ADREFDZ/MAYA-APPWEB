@@ -1,49 +1,67 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, ViewTabs, cn, useListView, viewFromParams, type ListView } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Badge, DataTable, EmptyState, SearchInput, SlabStrip, ViewTabs, useListView, viewFromParams, type DataColumn, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../shared";
-import { FULFILLMENT_LABEL, ORDER_SELECT, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PROJECT_TYPE_LABEL, SEGMENT_LABEL, orderBalance, type OrderRow } from "../orders-shared";
-import { useTrLoose } from "@/lib/i18n/client";
-import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
+import { ORDER_SELECT, ORDER_STATUS_TONE, orderBalance, type OrderRow } from "../orders-shared";
+import { NO_PROGRESS, ORDER_STEPS, nextStep, orderStep, type OrderProgress } from "@/lib/erp/order-progress";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";
 import { dateFormat } from "@/lib/i18n/format";
 
-const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
-const TYPE_SHORT: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
-const dayMs = 86_400_000;
 const shortDate = dateFormat({ day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
+const PROGRESS_SELECT = "order_id, selection_signed, selection_sent, invoiced, delivered_count, open_deliveries, ready_to_ship";
+const STATUS_SHORT = { por_confirmar: "Por confirmar", confirmado: "Confirmado", cerrado: "Cerrado", cancelado: "Cancelado" } as const;
 
+type Progress = Omit<OrderProgress, "order_id">;
+
+/**
+ * Lista de pedidos de venta (rediseño fase 2, ADR-093): siete columnas, la franja de avance del pedido y el
+ * próximo paso. En celular cada pedido es una tarjeta. Tiempo real fila por fila (ADR-026).
+ */
 export function OrdersView({
   initialRows,
+  initialProgress,
   people,
-  warehouses,
   userId,
-  topic,
+  topics,
   params,
 }: {
   initialRows: OrderRow[];
+  /** Avance por pedido (vista `sales_order_progress`); vacío si la vista aún no existe. */
+  initialProgress: Record<string, Progress>;
   people: Record<string, string>;
-  warehouses: Record<string, string>;
   userId: string;
-  topic: string;
+  /** Canales del pedido y de sus remisiones (para que el avance se mueva al surtir o entregar). */
+  topics: string[];
   params: { estado?: string; mias?: string };
 }) {
   const tr = useTr(ERP_SALES);
-  const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
+  const [progress, setProgress] = useState(initialProgress);
   const [query, setQuery] = useState("");
   const [flash, setFlash] = useState<Set<string>>(new Set());
 
-  // Tiempo real fila por fila (ADR-026): solo se vuelve a pedir el pedido que cambió.
+  // La marca de «cambió» dura lo que la animación (1.8 s) y se quita sola.
+  useEffect(() => {
+    if (!flash.size) return;
+    const t = setTimeout(() => setFlash(new Set()), 1900);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  // Tiempo real fila por fila (ADR-026): solo se vuelve a pedir el pedido que cambió y su avance.
   useRealtime<Record<string, unknown>>(
-    [topic],
+    topics,
     async ({ record }) => {
-      if (!record?.id) return;
-      const { data } = await realtimeClient().from("sales_orders").select(ORDER_SELECT).eq("id", record.id as string).maybeSingle();
+      // Llega el pedido o una de sus remisiones: en ambos casos se refresca solo ese pedido.
+      const id = (record?.order_id ?? record?.id) as string | undefined;
+      if (!id) return;
+      const db = realtimeClient();
+      const [{ data }, prog] = await Promise.all([
+        db.from("sales_orders").select(ORDER_SELECT).eq("id", id).maybeSingle(),
+        db.from("sales_order_progress").select(PROGRESS_SELECT).eq("order_id", id).maybeSingle(),
+      ]);
       if (!data) return;
       const row = data as unknown as OrderRow;
       setRows((list) => {
@@ -53,12 +71,18 @@ export function OrdersView({
         next[i] = row;
         return next;
       });
+      if (prog.data) setProgress((m) => ({ ...m, [id]: prog.data as Progress }));
       setFlash((s) => new Set(s).add(row.id));
     },
     {
       onResync: async () => {
-        const { data } = await realtimeClient().from("sales_orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(2000);
+        const db = realtimeClient();
+        const [{ data }, prog] = await Promise.all([
+          db.from("sales_orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(2000),
+          db.from("sales_order_progress").select(PROGRESS_SELECT),
+        ]);
         if (data) setRows(data as unknown as OrderRow[]);
+        if (prog.data) setProgress(Object.fromEntries((prog.data as OrderProgress[]).map(({ order_id, ...p }) => [order_id, p])));
       },
     },
   );
@@ -81,65 +105,143 @@ export function OrdersView({
     });
   }, [rows, query, inView]);
 
+  const prog = (r: OrderRow) => progress[r.id] ?? NO_PROGRESS;
+  const steps = ORDER_STEPS.map((s) => tr(s));
+  const seller = (id: string | null) => (!id ? null : id === userId ? tr("Tú") : (people[id] ?? null));
+  const customer = (r: OrderRow) => r.accounts?.trade_name || r.accounts?.legal_name || "—";
+
+  const columns: DataColumn<OrderRow>[] = [
+    {
+      key: "pedido",
+      header: tr("Pedido"),
+      card: "title",
+      className: "w-44",
+      cell: (r) => <span className="font-mono text-xs font-semibold text-(--ink)">{r.folio}</span>,
+    },
+    {
+      key: "cliente",
+      header: tr("Cliente"),
+      card: "sub",
+      className: "min-w-52",
+      cell: (r) => (
+        <span className="block min-w-0">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate font-medium">{customer(r)}</span>
+            {r.accounts?.credit_blocked && <Badge tone="danger" className="shrink-0 px-1.5 py-0 text-xs">{tr("Crédito retenido")}</Badge>}
+          </span>
+          <span className="block truncate text-xs text-(--ink-muted)">
+            {[r.project_name, seller(r.owner_id), shortDate.format(new Date(r.created_at))].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "estado",
+      header: tr("Estado"),
+      card: "status",
+      cell: (r) => <Badge tone={ORDER_STATUS_TONE[r.status]}>{tr(STATUS_SHORT[r.status])}</Badge>,
+    },
+    {
+      key: "avance",
+      header: tr("Avance"),
+      className: "w-36",
+      cell: (r) => {
+        const step = orderStep(r.status, prog(r));
+        if (step === null) return <span className="text-xs text-(--ink-muted)">—</span>;
+        const done = r.status === "cerrado";
+        return (
+          <SlabStrip
+            mini
+            steps={steps}
+            current={done ? steps.length : step}
+            label={done ? tr("Pedido cerrado") : `${tr("Paso")} ${step + 1}/${steps.length} · ${steps[step]}`}
+            className="w-28"
+          />
+        );
+      },
+    },
+    {
+      key: "total",
+      header: tr("Total"),
+      align: "right",
+      card: "amount",
+      cell: (r) => (
+        <span className="whitespace-nowrap">
+          {money(r.total, r.currency_code)}
+          {r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "saldo",
+      header: tr("Saldo"),
+      align: "right",
+      card: "meta",
+      cell: (r) => {
+        if (r.status === "cancelado") return <span className="text-(--ink-muted)">—</span>;
+        const b = orderBalance(r);
+        return (
+          <span className={b > 0.004 ? "whitespace-nowrap text-(--ink)" : "whitespace-nowrap text-(--ink-muted)"}>
+            <span className="md:hidden">{tr("Saldo")} </span>
+            {money(b, r.currency_code)}
+          </span>
+        );
+      },
+    },
+    {
+      key: "siguiente",
+      header: tr("Próximo paso"),
+      card: "meta",
+      cell: (r) => {
+        const n = nextStep(r.status, prog(r), orderBalance(r));
+        return n ? <span className="whitespace-nowrap text-xs font-medium text-(--ink)">{tr(n)}</span> : <span className="text-xs text-(--ink-muted)">—</span>;
+      },
+    },
+  ];
+
+  // Suma por moneda de lo que se ve (sin cancelados).
+  const sums = useMemo(() => {
+    const m = new Map<string, { total: number; balance: number }>();
+    for (const r of visible) {
+      if (r.status === "cancelado") continue;
+      const s = m.get(r.currency_code) ?? { total: 0, balance: 0 };
+      s.total += Number(r.total);
+      s.balance += orderBalance(r);
+      m.set(r.currency_code, s);
+    }
+    return [...m.entries()];
+  }, [visible]);
+
   return (
     <div className="space-y-4">
       <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de pedidos")} />
       <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por pedido, cliente, obra, OC del cliente o cotización…")} aria-label={tr("Buscar pedidos")} />
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Pedido")}</TH>
-            <TH>{tr("Cotización")}</TH>
-            <TH>{tr("Fecha")}</TH>
-            <TH>{tr("OC cliente")}</TH>
-            <TH>{tr("Obra")}</TH>
-            <TH>{tr("Tipo")}</TH>
-            <TH>{tr("Fecha req.")}</TH>
-            <TH>{tr("Segmento")}</TH>
-            <TH>{tr("Proyecto")}</TH>
-            <TH>{tr("Cliente")}</TH>
-            <TH>{tr("Ubicación")}</TH>
-            <TH>{tr("Vendedor")}</TH>
-            <TH className="text-right">{tr("Días")}</TH>
-            <TH className="text-right">{tr("Total")}</TH>
-            <TH className="text-right">{tr("Saldo")}</TH>
-            <TH>{tr("Estado")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.map((r) => {
-            const open = ["por_confirmar", "confirmado"].includes(r.status);
-            return (
-              <TR key={r.id} className={cn("align-top", flash.has(r.id) && "maya-row-flash")} onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}>
-                <TD className="font-mono text-xs font-semibold"><Link href={`/erp/sales/pedidos/${r.id}`} className="hover:underline">{r.folio}</Link></TD>
-                <TD className="font-mono text-xs">{r.quotes?.folio ?? "—"}</TD>
-                <TD className="whitespace-nowrap text-xs">{dateFmt.format(new Date(r.created_at))}</TD>
-                <TD className="text-xs">{r.customer_po ?? ""}</TD>
-                <TD className="max-w-48 text-xs font-medium text-(--ink)">{r.project_name ?? "—"}</TD>
-                <TD className="text-xs" title={tl(FULFILLMENT_LABEL[r.fulfillment_type])}>{TYPE_SHORT[r.fulfillment_type]}</TD>
-                <TD className="whitespace-nowrap text-xs">{r.requested_date ? shortDate.format(new Date(`${r.requested_date}T12:00:00`)) : ""}</TD>
-                <TD className="text-xs">{r.end_use_segment ? tl(SEGMENT_LABEL[r.end_use_segment]) : ""}</TD>
-                <TD className="text-xs">{r.project_type === "origen" ? "Origen" : "Stock"}</TD>
-                <TD className="max-w-56 text-xs">
-                  {r.accounts?.trade_name || r.accounts?.legal_name || "—"}
-                  {r.accounts?.customer_number && <span className="text-(--ink-muted)"> ({r.accounts.customer_number})</span>}
-                  {r.accounts?.credit_blocked && <Badge tone="danger" className="ml-1 px-1.5 py-0 text-xs">{tr("Crédito retenido")}</Badge>}
-                </TD>
-                <TD className="text-xs">{r.warehouse_id ? (warehouses[r.warehouse_id] ?? "—") : "—"}</TD>
-                <TD className="text-xs">
-                  <span className="block">{r.owner_id === userId ? tr("Tú") : (people[r.owner_id] ?? "—")}</span>
-                  {r.secondary_owner_id && <span className="block text-(--ink-muted)">{r.secondary_owner_id === userId ? tr("Tú") : (people[r.secondary_owner_id] ?? "—")}</span>}
-                </TD>
-                <TD className="text-right text-xs tabular-nums">{open ? Math.floor((Date.now() - new Date(r.created_at).getTime()) / dayMs) : ""}</TD>
-                <TD className="whitespace-nowrap text-right text-xs tabular-nums">{money(r.total, r.currency_code)}{r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}</TD>
-                <TD className="whitespace-nowrap text-right text-xs tabular-nums">{r.status === "cancelado" ? "—" : money(orderBalance(r), r.currency_code)}</TD>
-                <TD><Badge tone={ORDER_STATUS_TONE[r.status]} title={tl(PROJECT_TYPE_LABEL[r.project_type])}>{tl(ORDER_STATUS_LABEL[r.status])}</Badge></TD>
-              </TR>
-            );
-          })}
-          {!visible.length && <EmptyRow colSpan={16}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay pedidos. Se crean al aceptar una cotización.")}</EmptyRow>}
-        </tbody>
-      </Table>
+      <DataTable
+        rows={visible}
+        columns={columns}
+        rowKey={(r) => r.id}
+        href={(r) => `/erp/sales/pedidos/${r.id}`}
+        rowClassName={(r) => flash.has(r.id) && "maya-row-flash"}
+        empty={
+          rows.length ? (
+            <EmptyState variant="search" title={tr("Nada coincide con el filtro.")} compact />
+          ) : (
+            <EmptyState title={tr("Aún no hay pedidos.")} description={tr("Se crean al aceptar una cotización.")} />
+          )
+        }
+        footer={
+          sums.length > 0 && (
+            <span className="flex flex-wrap gap-x-5 gap-y-1">
+              <span>{visible.length} {visible.length === 1 ? tr("pedido") : tr("pedidos")}</span>
+              {sums.map(([cur, s]) => (
+                <span key={cur} className="tabular-nums">
+                  {tr("Total")} {money(s.total, cur)} {cur !== "MXN" && cur} · {tr("Saldo")} <span className="font-medium text-(--ink)">{money(s.balance, cur)}</span> {cur !== "MXN" && cur}
+                </span>
+              ))}
+            </span>
+          )
+        }
+      />
     </div>
   );
 }

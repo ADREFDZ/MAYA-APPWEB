@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { NO_PROGRESS, nextStep, orderStep } from "./order-progress";
+
+const p = (x: Partial<typeof NO_PROGRESS> = {}) => ({ ...NO_PROGRESS, ...x });
+
+describe("avance del pedido", () => {
+  it("sigue el orden por confirmar → cerrado", () => {
+    expect(orderStep("por_confirmar", p())).toBe(0);
+    expect(orderStep("confirmado", p())).toBe(1);
+    expect(orderStep("confirmado", p({ selection_signed: true }))).toBe(2);
+    expect(orderStep("confirmado", p({ selection_signed: true, invoiced: true }))).toBe(3);
+    expect(orderStep("confirmado", p({ invoiced: true, delivered_count: 1 }))).toBe(4);
+    expect(orderStep("cerrado", p())).toBe(5);
+    expect(orderStep("cancelado", p())).toBeNull();
+  });
+  it("una entrega parcial no cuenta como entregado", () => {
+    expect(orderStep("confirmado", p({ invoiced: true, delivered_count: 1, open_deliveries: 1 }))).toBe(3);
+  });
+  it("propone el siguiente paso", () => {
+    expect(nextStep("por_confirmar", p(), 100)).toBe("Cobrar anticipo");
+    expect(nextStep("confirmado", p({ selection_sent: true }), 100)).toBe("Recordar firma de la selección");
+    expect(nextStep("confirmado", p({ selection_signed: true, invoiced: true, ready_to_ship: true, open_deliveries: 1 }), 50)).toBe("Cobrar saldo antes de cargar");
+    expect(nextStep("confirmado", p({ invoiced: true, delivered_count: 1 }), 0)).toBe("Cerrar pedido");
+    expect(nextStep("cerrado", p(), 0)).toBeNull();
+  });
+});
