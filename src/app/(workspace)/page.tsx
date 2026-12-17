@@ -87,8 +87,9 @@ export default async function Home() {
     wantsSales ? (mine ? ordersQ.eq("owner_id", user.id) : ordersQ).limit(5000) : null,
     wantsSales ? supabase.from("sales_order_payments").select("order_id, amount, currency_code, exchange_rate, received_on, status").eq("status", "registrado").limit(10000) : null,
     wantsSales || wantsStock || wantsBuying ? supabase.from("exchange_rates").select("rate_date, rate, source").eq("currency_code", "USD").eq("base_currency_code", "MXN").order("rate_date").limit(5000) : null,
-    wantsCrm && (mine || persona === "gerencia") ? (mine ? goalsQ.eq("owner_id", user.id) : goalsQ) : null,
-    wantsCrm && (mine || persona === "gerencia") ? supabase.rpc("crm_goal_counts", { p_from: monthBounds(month).from, p_to: monthBounds(month).to }) : null,
+    // Las metas las pone y las ve solo gerencia (decisión del product owner, 16 dic 2026).
+    wantsCrm && persona === "gerencia" ? goalsQ : null,
+    wantsCrm && persona === "gerencia" ? supabase.rpc("crm_goal_counts", { p_from: monthBounds(month).from, p_to: monthBounds(month).to }) : null,
     ["direccion", "gerencia"].includes(persona) && ERP_ENABLED ? supabase.from("quotes").select("id, folio, total, currency_code, owner_id, project_name, created_at").eq("status", "por_aprobar").order("created_at").limit(50) : null,
     wantsBuying ? supabase.from("purchase_orders").select("id, folio, total, currency_code, supplier_id, status, approval_requested_at").eq("status", "por_autorizar").order("approval_requested_at").limit(50) : null,
     wantsBuying ? supabase.from("purchase_requisitions").select("id, folio, description, qty, qty_covered, unit_code, sales_order_id, needed_by, created_at").eq("status", "por_comprar").order("created_at").limit(200) : null,
@@ -197,8 +198,6 @@ export default async function Home() {
 
   // -------------------------------------------------------------------------------------------- Vendedor
   if (persona === "vendedor") {
-    const myGoals = progressFor(user.id);
-    const soldGoal = myGoals.find((g) => g.key === "sold_mxn")?.p;
     const toQuote = openDeals.filter((d) => d.stage === "cotizacion_solicitada");
     const myOrders = orders.filter((o) => o.status === "por_confirmar" || o.status === "confirmado").sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
     const day: Action[] = [
@@ -215,35 +214,30 @@ export default async function Home() {
         {realtime}
         <Greeting date={dateLine} hello={first ? tr("Hola, {name}", { name: first }) : tr("Hola")} lead={summary.length ? `${tr("Tienes")} ${summary.join(` ${tr("y")} `)}.` : tr("Vas al día: no tienes nada vencido.")} noRole={user.roles.length === 0} tr={tr} />
         <KpiRow>
-          <Kpi href="/erp/sales/pedidos?mias=1" label={tr("Vendido este mes")} value={m(sales?.sold.mxn ?? 0)} context={soldGoal?.goal ? tr("Meta {goal} · {pct} %", { goal: short(soldGoal.goal), pct: Math.round(soldGoal.pct ?? 0) }) : tr("{n} pedidos confirmados · sin IVA", { n: sales?.sold.count ?? 0 })} />
+          <Kpi href="/erp/sales/pedidos?mias=1" label={tr("Vendido este mes")} value={m(sales?.sold.mxn ?? 0)} context={tr("{n} pedidos confirmados · sin IVA", { n: sales?.sold.count ?? 0 })} />
           <Kpi href="/crm/deals" label={tr("En juego")} value={m(inPlay)} context={tr(openDeals.length === 1 ? "1 deal abierto" : "{n} deals abiertos", { n: openDeals.length })} />
-          <Kpi href="/crm/leads" label={tr("Seguimientos vencidos")} value={n(overdue.length)} context={overdue.length ? tr("De {n} pendientes", { n: alerts.length }) : tr("Nada vencido")} attention={overdue.length > 0} />
+          <Kpi href="/crm/seguimiento" label={tr("Seguimientos vencidos")} value={n(overdue.length)} context={overdue.length ? tr("De {n} pendientes", { n: alerts.length }) : tr("Nada vencido")} attention={overdue.length > 0} />
           <Kpi href="/crm/leads" label={tr("Leads nuevos")} value={n(newLeads.length)} context={tr("Últimos 7 días")} />
         </KpiRow>
         <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
-          <SectionCard title={tr("Tu día")} sub={tr("Lo más urgente primero")} href="/crm/leads" linkLabel={tr("Ir a Seguimiento")} delay={80}>
+          <SectionCard title={tr("Tu día")} sub={tr("Lo más urgente primero")} href="/crm/seguimiento" linkLabel={tr("Ir a Seguimiento")} delay={80}>
             <ActionList items={day} empty={tr("Al día. No hay seguimientos pendientes.")} />
           </SectionCard>
-          <SectionCard title={tr("Tu meta del mes")} sub={tr("Día {d} de {total}", { d: dayOfMonth, total: daysInMonth })} {...goalsLink} delay={140}>
-            {myGoals.length === 0 ? <EmptyLine>{tr("Gerencia aún no captura tu meta de este mes.")}</EmptyLine> : <GoalBars tr={tr} items={myGoals} money={money} />}
-          </SectionCard>
-        </div>
-        <div className="grid gap-5 xl:grid-cols-2">
-          <SectionCard title={tr("Tus deals")} sub={tr("Abiertos, de mayor a menor valor")} href="/crm/deals" linkLabel={tr("Ver deals")} delay={200}>
-            <DealList deals={openDeals} money={money} L={L} empty={tr("Sin deals abiertos.")} />
-          </SectionCard>
-          <SectionCard title={tr("Tus pedidos")} sub={tr("Por confirmar y confirmados")} href="/erp/sales/pedidos?mias=1" linkLabel={tr("Ver pedidos")} delay={260}>
+          <SectionCard title={tr("Tus pedidos")} sub={tr("Por confirmar y confirmados")} href="/erp/sales/pedidos?mias=1" linkLabel={tr("Ver pedidos")} delay={140}>
             {myOrders.length === 0 ? (
               <EmptyLine>{tr("Sin pedidos abiertos.")}</EmptyLine>
             ) : (
               <ul className="divide-y divide-(--border-card)">
                 {myOrders.map((o, i) => (
-                  <ListRow key={o.id} href={`/erp/sales/pedidos/${o.id}`} title={o.folio} sub={o.project_name ?? undefined} delay={300 + i * 40} right={<Badge tone={orderTone(o.status)}>{LE(ORDER_STATUS_LABEL[o.status as OrderStatus] ?? o.status)}</Badge>} />
+                  <ListRow key={o.id} href={`/erp/sales/pedidos/${o.id}`} title={o.folio} sub={o.project_name ?? undefined} delay={180 + i * 40} right={<Badge tone={orderTone(o.status)}>{LE(ORDER_STATUS_LABEL[o.status as OrderStatus] ?? o.status)}</Badge>} />
                 ))}
               </ul>
             )}
           </SectionCard>
         </div>
+        <SectionCard title={tr("Tus deals")} sub={tr("Abiertos, de mayor a menor valor")} href="/crm/deals" linkLabel={tr("Ver deals")} delay={200}>
+          <DealList deals={openDeals} money={money} L={L} empty={tr("Sin deals abiertos.")} />
+        </SectionCard>
       </div>
     );
   }
