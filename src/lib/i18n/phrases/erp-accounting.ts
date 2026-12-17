@@ -2,7 +2,6 @@ import { definePhrases } from "../index";
 
 /** ERP · Contabilidad: catálogo de cuentas, reglas de póliza, pólizas y periodos (plan de Marco). */
 export const ERP_ACCOUNTING = definePhrases({
-  "+ Agregar renglón": "+ Add line",
   "+ Nueva cuenta": "+ New account",
   "1 movimiento de este mes no tiene póliza todavía.": "1 transaction this month has no journal entry yet.",
   "Abierto": "Open",
@@ -316,4 +315,9 @@ export const ERP_ACCOUNTING = definePhrases({
   "{n} cuentas sin código agrupador del SAT: lo completa el contador.": "{n} accounts without SAT grouping code: the accountant fills it in.",
   "{n} de {t} validadas": "{n} of {t} validated",
   "{n} por resolver": "{n} to resolve",
+  "Movimientos por revisar": "Movements to review",
+  "Todo tiene póliza": "Everything has an entry",
+  "Ya no se registran pólizas con esta fecha": "No more entries can be dated in this month",
+  "Ahí ves qué le falta a cada uno.": "See what each one is missing there.",
+  "Agregar renglón": "Add line",
 });

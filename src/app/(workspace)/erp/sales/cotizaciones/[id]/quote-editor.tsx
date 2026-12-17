@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { DocColumn, DocColumns, Badge, Button, ButtonLink, buttonClasses, Checkbox, cn, Combobox, Dialog, DocField, DocSub, Field, HoldButton, Input, MenuItem, MenuLabel, MenuSeparator, MoreMenu, PageHeader, SaveBar, Select, SlabStrip, Textarea, Thumb, Totals, useToast } from "@/components/ui";
+import { DocColumn, DocColumns, LineField, NUM_INPUT, Badge, Button, ButtonLink, buttonClasses, Checkbox, cn, Combobox, Dialog, DocField, DocSub, Field, HoldButton, Input, MenuItem, MenuLabel, MenuSeparator, MoreMenu, PageHeader, SaveBar, Select, SlabStrip, Textarea, Thumb, Totals, useToast } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { productImageUrl } from "@/lib/erp/product-image";
 import { QUOTE_STEPS, quoteStep } from "@/lib/erp/order-progress";
@@ -50,7 +50,6 @@ const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-w
 /** Columnas de «Material»: concepto, cantidad, precio, descuento, importe y menú. */
 const QLINE_GRID = "@3xl:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_5.5rem_8rem_2.5rem] @3xl:gap-x-3";
 /** Campo numérico alineado a la derecha y sin flechas (en columnas angostas tapaban la cifra). */
-const NUM_INPUT = "h-9 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 const dayFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const fmtDay = (d: string) => dayFmt.format(new Date(`${d}T12:00:00`));
 
@@ -524,15 +523,15 @@ export function QuoteEditor({
                           {/* En celular: tres campos en fila; en escritorio cada uno es su columna */}
                           {editable ? (
                           <div className="grid grid-cols-3 gap-2 @3xl:contents">
-                            <NumCell label={tr("Cantidad")}>
+                            <LineField label={tr("Cantidad")}>
                               <Input aria-label={tr("Cantidad")} type="number" inputMode="decimal" min="0" step="0.01" value={l.qty} disabled={!editable || l.stock_unit_ids.length > 0} onChange={(e) => setLine(i, { qty: e.target.value as unknown as number })} className={NUM_INPUT} />
-                            </NumCell>
-                            <NumCell label={tr("Precio")}>
+                            </LineField>
+                            <LineField label={tr("Precio")}>
                               <Input aria-label={tr("Precio")} type="number" inputMode="decimal" min="0" step="0.01" value={l.unit_price} disabled={!editable} onChange={(e) => setLine(i, { unit_price: e.target.value as unknown as number })} className={NUM_INPUT} />
-                            </NumCell>
-                            <NumCell label={tr("Desc. %")}>
+                            </LineField>
+                            <LineField label={tr("Desc. %")}>
                               <Input aria-label={tr("Descuento")} type="number" inputMode="decimal" min="0" max="100" step="0.5" value={l.discount_pct} disabled={!editable} onChange={(e) => setLine(i, { discount_pct: e.target.value as unknown as number })} className={cn(NUM_INPUT, over && "border-warning")} />
-                            </NumCell>
+                            </LineField>
                           </div>
                           ) : (
                             <>
@@ -686,16 +685,6 @@ export function QuoteEditor({
         />
       )}
     </div>
-  );
-}
-
-/** Campo numérico de una línea: en tarjeta angosta lleva su etiqueta arriba; en ancha la columna ya lo dice. */
-function NumCell({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block min-w-0">
-      <span className="mb-1 block text-xs text-(--ink-muted) @3xl:sr-only">{label}</span>
-      {children}
-    </label>
   );
 }
 

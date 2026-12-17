@@ -30,7 +30,8 @@ export default async function CuentasPage() {
     for (const [c, usd] of [[l.account_code, false], [l.account_code_usd, true]] as const) {
       if (!c) continue;
       const tag = usd ? `${l.rule_code} (USD)` : l.rule_code;
-      (usedBy[c] ??= []).includes(tag) || usedBy[c].push(tag);
+      const list = (usedBy[c] ??= []);
+      if (!list.includes(tag)) list.push(tag);
     }
   }
   const monthCount: Record<string, number> = {};

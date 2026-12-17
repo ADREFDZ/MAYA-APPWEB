@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Alert, Badge, Button, Dialog, Field, Input, Textarea, useToast } from "@/components/ui";
-import { BackLink } from "@/components/layout/back-link";
+import { Alert, Badge, Button, cn, Dialog, DocColumn, DocColumns, DocField, DocSub, Field, Input, MenuItem, MoreMenu, Notice, NoticeStack, PageHeader, Textarea, Totals, useToast } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
 import { money } from "../../../sales/shared";
 import { fmtDate, supplierName, today } from "../../../purchases/shared";
@@ -12,6 +11,9 @@ import { applyAdvance, cancelSupplierPayment, loadPayables, unapplyPayment } fro
 import { METHOD_LABEL, appDocHref, appDocLabel, paymentTotals, type OpenDoc, type PaymentApp, type PaymentRow } from "../shared";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+
+/** Tarjeta del documento (mismo molde que el pedido). */
+const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-white shadow-(--shadow-card)";
 
 /** Pago a proveedor: datos, a qué facturas se aplicó, el anticipo por aplicar y sus acciones. */
 export function PaymentView({ payment: p, canManage, people, userId }: { payment: PaymentRow; canManage: boolean; people: Record<string, string>; userId: string }) {
@@ -50,72 +52,121 @@ export function PaymentView({ payment: p, canManage, people, userId }: { payment
       router.refresh();
     });
 
+  const pct = p.amount > 0 ? (applied / Number(p.amount)) * 100 : 0;
+  const linked = p.po_id
+    ? <Link className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)" href={`/erp/purchases/ordenes/${p.po_id}`}>{tr("OC {folio}", { folio: p.purchase_orders?.folio ?? "" })}</Link>
+    : p.sipl_id
+      ? <Link className="font-medium text-(--ink) underline decoration-(--border-card) underline-offset-4 hover:decoration-(--ink)" href={`/erp/purchases/sipl/${p.sipl_id}`}>{tr("SIPL {folio}", { folio: p.supplier_invoices?.folio ?? "" })}</Link>
+      : null;
+  const apps = p.supplier_payment_applications.slice().sort((a, b) => a.applied_on.localeCompare(b.applied_on));
+
   return (
     <div className="space-y-5">
-      <BackLink fallback="/erp/accounting/pagos-proveedores" fallbackLabel={tr("Pagos a proveedores")} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-[22rem]">
-          <h1 className="text-xl font-semibold tracking-tight text-(--ink) sm:text-2xl">{tr("Pago a proveedor")} <span className="font-mono">{p.folio}</span></h1>
-          <p className="mt-1 text-xs text-(--ink-muted)">{tr("Registrado por {name}", { name: name(p.created_by) })}</p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <Badge tone={live ? (unapplied > 0 ? "warning" : "ok") : "danger"}>{live ? (unapplied > 0 ? tr("Con anticipo por aplicar") : tr("Aplicado")) : tr("Cancelado")}</Badge>
-          {canManage && live && unapplied > 0 && <Button size="sm" onClick={() => setDialog({ kind: "apply" })}>{tr("Aplicar a factura")}</Button>}
-          {canManage && live && <Button size="sm" variant="ghost" disabled={laterApplied} title={laterApplied ? tr("Revierte primero las aplicaciones del anticipo.") : undefined} onClick={() => setDialog({ kind: "cancel" })}>{tr("Cancelar pago")}</Button>}
-        </div>
-      </div>
+      <PageHeader
+        title={<>{tr("Pago a proveedor")} <span className="tabular-nums">{p.folio}</span></>}
+        status={<Badge tone={live ? (unapplied > 0 ? "warning" : "ok") : "danger"}>{live ? (unapplied > 0 ? tr("Con anticipo por aplicar") : tr("Aplicado")) : tr("Cancelado")}</Badge>}
+        lead={<>{supplierName(p.accounts)} · {fmtDate(p.paid_on)}{linked && <> · {linked}</>}</>}
+        actions={
+          <>
+            {canManage && live && (
+              <MoreMenu label={tr("Más acciones del pago")}>
+                {() => (
+                  <MenuItem tone="danger" disabled={laterApplied} hint={laterApplied ? tr("Revierte antes") : undefined} onClick={() => setDialog({ kind: "cancel" })}>{tr("Cancelar pago")}</MenuItem>
+                )}
+              </MoreMenu>
+            )}
+            {canManage && live && unapplied > 0 && (
+              <div className="max-sm:order-first max-sm:w-full max-sm:[&>*]:w-full">
+                <Button onClick={() => setDialog({ kind: "apply" })}>{tr("Aplicar a factura")}</Button>
+              </div>
+            )}
+          </>
+        }
+      />
 
-      {stale && <Alert tone="info">{tr("Otra persona actualizó este pago; ya ves la versión más reciente.")}</Alert>}
-      {!live && <Alert tone="danger">{tr("Cancelado")}{p.cancel_reason ? `: ${p.cancel_reason.trim().replace(/[.;,]?$/, ".")}` : "."} {tr("Sus pólizas se revirtieron.")}</Alert>}
-
-      <section className="grid gap-4 rounded-2xl border border-(--border-card) p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Info label={tr("Proveedor")} value={supplierName(p.accounts)} />
-        <Info label={tr("Fecha del pago")} value={fmtDate(p.paid_on)} />
-        <Info label={tr("Cuenta de donde salió")} value={`${p.bank_accounts?.bank_name ?? "—"} · ${p.currency_code}`} />
-        <Info label={tr("Método y referencia")} value={`${tl(METHOD_LABEL[p.method])}${p.reference ? ` · ${p.reference}` : ""}`} />
-        <Info label={tr("Monto pagado")} value={money(p.amount, p.currency_code) + (p.currency_code !== "MXN" ? `\n${money(Math.round(p.amount * p.exchange_rate * 100) / 100, "MXN")} · TC ${Number(p.exchange_rate).toFixed(4)}` : "")} />
-        <Info label={tr("Aplicado a facturas")} value={money(applied, p.currency_code)} />
-        <Info label={tr("Anticipo por aplicar")} value={money(unapplied, p.currency_code)} strong={unapplied > 0} />
-        <div className="min-w-0">
-          <p className="text-xs text-(--ink-muted)">{tr("Ligado a")}</p>
-          <p className="mt-0.5 font-medium text-(--ink)">
-            {p.po_id ? <Link className="hover:underline" href={`/erp/purchases/ordenes/${p.po_id}`}>OC {p.purchase_orders?.folio}</Link> : p.sipl_id ? <Link className="hover:underline" href={`/erp/purchases/sipl/${p.sipl_id}`}>SIPL {p.supplier_invoices?.folio}</Link> : "—"}
-          </p>
-        </div>
-        {p.notes && <div className="sm:col-span-2 lg:col-span-4"><Info label={tr("Notas internas")} value={p.notes} /></div>}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-(--ink)">{tr("Aplicaciones")}</h2>
-        {p.supplier_payment_applications.length ? (
-          <div className="overflow-x-auto rounded-2xl border border-(--border-card)">
-            <table className="w-full min-w-[640px] text-xs">
-              <thead className="bg-(--surface-subtle) text-(--ink-muted)">
-                <tr>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Factura")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Fecha")}</th>
-                  <th className="px-3 py-2 text-left font-medium">{tr("Cómo")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Importe")}</th>
-                  <th className="w-24 px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-(--border-card)">
-                {p.supplier_payment_applications.slice().sort((a, b) => a.applied_on.localeCompare(b.applied_on)).map((a) => (
-                  <tr key={a.id} className={a.status === "revertida" ? "text-(--ink-muted) line-through decoration-(--ink-muted)/40" : ""}>
-                    <td className="px-3 py-2"><Link href={appDocHref(a)} className="font-medium hover:underline">{appDocLabel(a)}</Link>{(a.supplier_invoices?.invoice_number || a.vendor_bills?.invoice_number) && <span className="block text-(--ink-muted)">{tr("Factura")} {a.supplier_invoices?.invoice_number ?? a.vendor_bills?.invoice_number}</span>}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{fmtDate(a.applied_on)}</td>
-                    <td className="px-3 py-2">{a.with_payment ? tr("Al pagar") : tr("Anticipo aplicado")}{a.status === "revertida" && <span className="block no-underline">{tr("Revertida")}{a.revert_reason ? `: ${a.revert_reason}` : ""}</span>}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(a.amount, p.currency_code)}</td>
-                    <td className="px-3 py-2 text-right">{canManage && live && a.status === "vigente" && (p.po_id || p.sipl_id) && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "unapply", app: a })}>{tr("Revertir")}</Button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="text-xs text-(--ink-muted)">{tr("Aún no se aplica a ninguna factura: todo es anticipo.")}</p>
+      <NoticeStack max={1}>
+        {!live && (
+          <Notice tone="danger" title={tr("Pago cancelado")}>
+            {p.cancel_reason ? `${p.cancel_reason.trim().replace(/[.;,]?$/, ".")} ` : ""}{tr("Sus pólizas se revirtieron.")}
+          </Notice>
         )}
-      </section>
+        {live && laterApplied && canManage && (
+          <Notice tone="info" title={tr("Para cancelar el pago")}>{tr("Revierte primero las aplicaciones del anticipo.")}</Notice>
+        )}
+        {stale && (
+          <Notice tone="info" title={tr("Otra persona actualizó este pago")} onDismiss={() => setStale(false)}>
+            {tr("Ya ves la versión más reciente.")}
+          </Notice>
+        )}
+      </NoticeStack>
+
+      <DocColumns>
+        <DocColumn>
+          <section className={cn(CARD, "max-lg:order-1")}>
+            <h2 className="px-5 pb-1 pt-4 text-base font-medium text-(--ink)">{tr("Datos del pago")}</h2>
+            <dl className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-3 sm:grid-cols-2">
+              <DocField label={tr("Proveedor")}>
+                {supplierName(p.accounts)}
+                <DocSub>{linked ? <>{tr("Ligado a")} {linked}</> : null}</DocSub>
+              </DocField>
+              <DocField label={tr("Salió de")}>
+                {p.bank_accounts?.bank_name ?? "—"}
+                <DocSub>{[fmtDate(p.paid_on), `${tl(METHOD_LABEL[p.method])}${p.reference ? ` · ${p.reference}` : ""}`].join(" · ")}</DocSub>
+                <DocSub>{tr("Registró {name}", { name: name(p.created_by) })}</DocSub>
+              </DocField>
+              {p.notes && (
+                <DocField label={tr("Notas internas")} className="sm:col-span-2">
+                  <span className="whitespace-pre-line text-table font-normal">{p.notes}</span>
+                </DocField>
+              )}
+            </dl>
+          </section>
+
+          <section className={cn(CARD, "max-lg:order-3")}>
+            <header className="px-5 pb-2 pt-4">
+              <h2 className="text-base font-medium text-(--ink)">{tr("Aplicaciones")}</h2>
+              <p className="mt-0.5 text-xs text-(--ink-muted)">{tr("A qué facturas del proveedor se aplicó este pago.")}</p>
+            </header>
+            {apps.length ? (
+              <ul className="divide-y divide-(--border-card) border-t border-(--border-card)">
+                {apps.map((a) => {
+                  const reverted = a.status === "revertida";
+                  const num = a.supplier_invoices?.invoice_number ?? a.vendor_bills?.invoice_number;
+                  return (
+                    <li key={a.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5", reverted && "opacity-60")}>
+                      <div className="min-w-0 flex-1">
+                        <Link href={appDocHref(a)} className={cn("text-table font-medium text-(--ink) hover:underline", reverted && "line-through")}>{appDocLabel(a)}</Link>
+                        <p className="mt-0.5 text-xs text-(--ink-muted)">
+                          {[num ? tr("Factura {n}", { n: num }) : null, fmtDate(a.applied_on), a.with_payment ? tr("Al pagar") : tr("Anticipo aplicado"), reverted ? `${tr("Revertida")}${a.revert_reason ? `: ${a.revert_reason}` : ""}` : null].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <span className={cn("text-table font-medium tabular-nums text-(--ink)", reverted && "line-through")}>{money(a.amount, p.currency_code)}</span>
+                      {canManage && live && !reverted && (p.po_id || p.sipl_id) && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "unapply", app: a })}>{tr("Revertir")}</Button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="px-5 pb-5 pt-1 text-table text-(--ink-muted)">{tr("Aún no se aplica a ninguna factura: todo es anticipo.")}</p>
+            )}
+          </section>
+        </DocColumn>
+
+        <DocColumn>
+          <aside className={cn(CARD, "p-5 max-lg:order-2")}>
+            <h2 className="mb-4 text-base font-medium text-(--ink)">{tr("Resumen")}</h2>
+            <Totals
+              rows={[
+                { key: "amt", label: `${tr("Monto pagado")} ${p.currency_code}`, value: money(p.amount, p.currency_code), kind: "total" },
+                ...(p.currency_code !== "MXN" ? [{ key: "mxn", label: tr("En pesos (TC {rate})", { rate: Number(p.exchange_rate).toFixed(4) }), value: money(Math.round(p.amount * p.exchange_rate * 100) / 100, "MXN"), kind: "muted" as const }] : []),
+                { key: "app", label: tr("Aplicado a facturas"), value: money(applied, p.currency_code), kind: "ok" },
+                { key: "un", label: tr("Anticipo por aplicar"), value: money(unapplied, p.currency_code) },
+              ]}
+              meter={live ? { pct, label: tr("Aplicado"), tone: unapplied > 0.004 ? "ink" : "ok", hint: unapplied > 0.004 ? tr("Se aplica cuando llega la factura del proveedor.") : tr("Todo aplicado.") } : undefined}
+            />
+          </aside>
+        </DocColumn>
+      </DocColumns>
 
       {dialog?.kind === "apply" && <ApplyDialog payment={p} unapplied={unapplied} pending={pending} onClose={() => setDialog(null)} onSave={(d, amt, on) => run(() => applyAdvance(p.id, d.doc_type, d.id, amt, on), tr("Anticipo aplicado"))} />}
       {dialog?.kind === "cancel" && (
@@ -124,15 +175,6 @@ export function PaymentView({ payment: p, canManage, people, userId }: { payment
       {dialog?.kind === "unapply" && (
         <Reason title={tr("Revertir aplicación a {doc}", { doc: appDocLabel(dialog.app) })} description={tr("El importe vuelve a quedar como anticipo por aplicar y su póliza se revierte.")} confirm={tr("Revertir")} pending={pending} onClose={() => setDialog(null)} onSave={(t) => run(() => unapplyPayment(dialog.app.id, t), tr("Aplicación revertida"))} />
       )}
-    </div>
-  );
-}
-
-function Info({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-(--ink-muted)">{label}</p>
-      <p className={`mt-0.5 whitespace-pre-line font-medium ${strong ? "text-warning" : "text-(--ink)"}`}>{value}</p>
     </div>
   );
 }

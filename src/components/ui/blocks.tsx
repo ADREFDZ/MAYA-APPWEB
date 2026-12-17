@@ -375,7 +375,7 @@ export function Totals({ rows, meter, className }: { rows: TotalRow[]; meter?: {
             key={r.key}
             className={cn(
               "flex items-baseline justify-between gap-4",
-              r.kind === "total" && "border-t border-(--border-card) pt-3 text-base font-medium text-(--ink)",
+              r.kind === "total" && "border-t border-(--border-card) pt-3 text-base font-medium text-(--ink) first:border-t-0 first:pt-0",
               r.kind === "ok" && "text-ok",
               r.kind === "muted" && "text-xs text-(--ink-muted)",
               (!r.kind || r.kind === "default") && "text-(--ink)",

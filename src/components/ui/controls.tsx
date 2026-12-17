@@ -335,3 +335,19 @@ export function SaveBar({
     </div>
   );
 }
+
+/** Campo numérico sin flechas (cantidad, precio, %): a la derecha y con números tabulares. */
+export const NUM_INPUT = "h-9 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
+
+/**
+ * Campo de un renglón de documento: en tarjeta angosta lleva su etiqueta arriba; en ancha (`@3xl`, con
+ * `@container` en la tarjeta) la columna ya lo dice y la etiqueta queda solo para lectores de pantalla.
+ */
+export function LineField({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <label className={cn("block min-w-0", className)}>
+      <span className="mb-1 block text-xs text-(--ink-muted) @3xl:sr-only">{label}</span>
+      {children}
+    </label>
+  );
+}

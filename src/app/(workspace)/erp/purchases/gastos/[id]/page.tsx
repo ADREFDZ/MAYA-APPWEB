@@ -30,17 +30,15 @@ export default async function FacturaPage({ params }: { params: Promise<{ id: st
   const b = bill.data as unknown as BillRow;
   const payments = canReadPayments(user.permissions) && b.status === "abierta" ? ((await supabase.rpc("erp_doc_payments", { p_doc_type: "gasto", p_doc: id })).data as DocPayments | null) : null;
   return (
-    <div className="space-y-5">
     <BillEditor
-      key={(bill.data as unknown as BillRow).updated_at}
-      bill={bill.data as unknown as BillRow}
+      key={b.updated_at}
+      bill={b}
       lines={(lines.data ?? []) as BillLine[]}
       data={data}
       canManage={canManageBills(user.permissions)}
       presetSipl={null}
       people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
+      rest={payments && <DocPaymentsCard docType="gasto" docId={id} data={payments} canManage={canManagePayments(user.permissions)} />}
     />
-    {payments && <DocPaymentsCard docType="gasto" docId={id} data={payments} canManage={canManagePayments(user.permissions)} />}
-    </div>
   );
 }

@@ -132,7 +132,11 @@ function RuleEditor({ rule, initial, accounts, canEdit, onDirty }: { rule: RuleR
   };
   const save = () =>
     start(async () => {
-      const r = await saveRule(rule.code, rows.map(({ key: _k, ...l }) => ({ ...l, account_code_usd: l.account_code_usd || null })), notes);
+      const r = await saveRule(rule.code, rows.map((r) => {
+        const l: Omit<typeof r, "key"> & { key?: string } = { ...r };
+        delete l.key;
+        return { ...l, account_code_usd: l.account_code_usd || null };
+      }), notes);
       if (!r.ok) return void toast.error(r.error);
       onDirty(false);
       toast.ok(tr("Regla guardada; queda por validar"));

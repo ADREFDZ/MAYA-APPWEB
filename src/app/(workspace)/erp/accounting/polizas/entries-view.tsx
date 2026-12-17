@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Combobox, Dialog, Drawer, EmptyState, Field, Input, SearchField, SegmentedControl, Select, Skeleton, Textarea, useToast } from "@/components/ui";
+import { AnimatedNumber, Badge, Button, ButtonLink, Combobox, DataTable, Dialog, Drawer, EmptyState, Field, Input, Kpi, KpiRow, Notice, NUM_INPUT, SearchField, SegmentedControl, Select, Skeleton, Textarea, useToast, type DataColumn } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { useLocale, useTr, useTrLoose } from "@/lib/i18n/client";
 import { INTL_LOCALE } from "@/lib/i18n";
@@ -63,19 +63,36 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, cl
   };
   const originLabel = (o: EntryRow["origin"]) => (o === "regla" ? tr("Automática") : o === "manual" ? tr("Manual") : tr("Reversa"));
 
+  const columns: DataColumn<EntryRow>[] = [
+    { key: "folio", header: tr("Folio"), cell: (r) => <span className="font-medium tabular-nums text-(--ink)">{r.folio}</span>, className: "w-24 whitespace-nowrap", card: "title" },
+    { key: "date", header: tr("Fecha"), cell: (r) => <span className="whitespace-nowrap text-(--ink-muted)">{dateLabel(r.entry_date)}</span>, className: "w-24", card: "meta" },
+    { key: "memo", header: tr("Movimiento"), cell: (r) => <span className="text-(--ink)">{r.memo || "—"}</span>, card: "sub" },
+    { key: "doc", header: tr("Documento"), cell: (r) => <span className="text-(--ink-muted)">{r.source_label ?? "—"}</span> },
+    { key: "total", header: tr("Importe"), cell: (r) => <span className="whitespace-nowrap tabular-nums">{money(r.total)}</span>, align: "right", card: "amount" },
+    {
+      key: "origin", header: tr("Origen"), card: "status", className: "w-40",
+      cell: (r) => (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <Badge tone={r.origin === "reversa" ? "info" : "neutral"}>{originLabel(r.origin)}</Badge>
+          {r.reversed_by_id && <span className="text-xs text-(--ink-muted)">{tr("revertida")}</span>}
+        </span>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={tr("Pólizas del mes")} value={String(rows.length)} />
-        <Stat label={tr("Total de cargos")} value={`$${money(monthTotal)}`} />
-        <Stat label={tr("Sin póliza")} value={String(pendingCount)} tone={pendingCount ? "warning" : undefined} />
-        <Stat label={tr("Estado del mes")} value={closed ? tr("Cerrado") : isCurrent ? tr("En curso") : tr("Abierto")} />
-      </div>
+    <div className="space-y-5">
+      <KpiRow>
+        <Kpi label={tr("Pólizas del mes")} value={<AnimatedNumber value={rows.length} />} context={monthLabel(month)} />
+        <Kpi label={tr("Total de cargos")} value={<AnimatedNumber value={monthTotal} decimals={2} prefix="$" />} />
+        <Kpi label={tr("Sin póliza")} value={<AnimatedNumber value={pendingCount} />} attention={pendingCount > 0} context={pendingCount ? tr("Movimientos por revisar") : tr("Todo tiene póliza")} href={pendingCount ? "/erp/accounting/periodos" : undefined} />
+        <Kpi label={tr("Estado del mes")} value={closed ? tr("Cerrado") : isCurrent ? tr("En curso") : tr("Abierto")} context={closed ? tr("Ya no se registran pólizas con esta fecha") : undefined} />
+      </KpiRow>
       {pendingCount > 0 && (
-        <div className="rounded-xl border border-warning/25 bg-warning/15 px-4 py-3 text-sm text-warning">
-          {pendingCount === 1 ? tr("1 movimiento de este mes no tiene póliza todavía.") : tr("{n} movimientos de este mes no tienen póliza todavía.", { n: pendingCount })}{" "}
-          <Link href="/erp/accounting/periodos" className="font-semibold underline">{tr("Ver en Periodos y cierre")}</Link>
-        </div>
+        <Notice tone="warning" title={pendingCount === 1 ? tr("1 movimiento de este mes no tiene póliza todavía.") : tr("{n} movimientos de este mes no tienen póliza todavía.", { n: pendingCount })}
+          action={<ButtonLink href="/erp/accounting/periodos" size="sm" variant="secondary">{tr("Ver en Periodos y cierre")}</ButtonLink>}>
+          {tr("Ahí ves qué le falta a cada uno.")}
+        </Notice>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Select aria-label={tr("Mes")} value={month} onChange={(e) => router.push(`/erp/accounting/polizas?mes=${e.target.value}`)} className="h-9 w-48 text-sm">
@@ -87,57 +104,25 @@ export function EntriesView({ month, months, initial, accounts, pendingCount, cl
         {canEdit && !closed && <Button size="sm" variant="secondary" onClick={() => setManual(true)}>{tr("Póliza manual")}</Button>}
       </div>
 
-      {shown.length ? (
-        <div className="overflow-x-auto rounded-2xl border border-card-border bg-white">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-card-border text-left text-xs text-ink-muted">
-                <th className="px-5 py-3 font-medium">{tr("Folio")}</th>
-                <th className="px-4 py-3 font-medium">{tr("Fecha")}</th>
-                <th className="px-4 py-3 font-medium">{tr("Movimiento")}</th>
-                <th className="px-4 py-3 font-medium">{tr("Documento")}</th>
-                <th className="px-4 py-3 text-right font-medium">{tr("Importe")}</th>
-                <th className="px-4 py-3 font-medium">{tr("Origen")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} onClick={() => setOpen(r)} className={`cursor-pointer border-b border-card-border last:border-0 hover:bg-(--surface-subtle)/50 ${flash === r.id ? "maya-row-flash" : ""}`}>
-                  <td className="whitespace-nowrap px-5 py-3 tabular-nums font-medium text-ink">{r.folio}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{dateLabel(r.entry_date)}</td>
-                  <td className="px-4 py-3 text-ink">{r.memo || "—"}</td>
-                  <td className="px-4 py-3 text-ink-muted">{r.source_label ?? "—"}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink">{money(r.total)}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone={r.origin === "reversa" ? "info" : "neutral"}>{originLabel(r.origin)}</Badge>
-                    {r.reversed_by_id && <span className="ml-2 text-xs text-ink-muted">{tr("revertida")}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        rows.length && nq
-          ? <EmptyState compact title={tr("Ninguna póliza coincide.")} />
-          : <EmptyState title={tr("Sin pólizas en este mes")} description={tr("Aparecen aquí en cuanto un movimiento con regla validada se registra, o cuando alguien hace una póliza manual.")}
-              action={<Link href="/erp/accounting/reglas" className="text-sm font-medium text-ink underline">{tr("Ver reglas de póliza")}</Link>} />
-      )}
+      <DataTable
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        onRowClick={setOpen}
+        rowClassName={(r) => flash === r.id && "maya-row-flash"}
+        empty={
+          rows.length && nq
+            ? <EmptyState compact title={tr("Ninguna póliza coincide.")} />
+            : <EmptyState title={tr("Sin pólizas en este mes")} description={tr("Aparecen aquí en cuanto un movimiento con regla validada se registra, o cuando alguien hace una póliza manual.")}
+                action={<ButtonLink href="/erp/accounting/reglas" size="sm" variant="secondary">{tr("Ver reglas de póliza")}</ButtonLink>} />
+        }
+      />
 
       {open && <EntryDrawer entry={open} names={names} canEdit={canEdit} onClose={() => setOpen(null)} dateLabel={dateLabel} originLabel={originLabel} onOpenEntry={async (id) => {
         const { data } = await realtimeClient().from("acc_entries").select(ENTRY_FIELDS).eq("id", id).maybeSingle();
         if (data) setOpen(data as EntryRow);
       }} />}
       {manual && <ManualDialog accounts={accounts.filter((a) => a.accepts_entries && a.is_active)} onClose={() => setManual(false)} />}
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
-  return (
-    <div className="rounded-2xl border border-card-border bg-white px-4 py-3">
-      <p className="text-xs text-ink-muted">{label}</p>
-      <p className={`mt-1 text-xl font-medium tabular-nums ${tone === "warning" ? "text-warning" : "text-ink"}`}>{value}</p>
     </div>
   );
 }
@@ -191,7 +176,7 @@ function EntryDrawer({ entry, names, canEdit, onClose, dateLabel, originLabel, o
       ) : undefined}>
       <div className="space-y-6 px-6 py-5">
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Movimientos")}</h3>
+          <h3 className="mb-2 text-sm font-medium text-ink">{tr("Movimientos")}</h3>
           {lines === null ? <Skeleton className="h-40 w-full rounded-xl" /> : (
             <table className="w-full text-sm">
               <thead><tr className="border-b border-card-border text-left text-xs text-ink-muted">
@@ -215,12 +200,12 @@ function EntryDrawer({ entry, names, canEdit, onClose, dateLabel, originLabel, o
         </section>
         {(href || entry.cfdi_uuid || entry.reverses_id || entry.reversed_by_id) && (
           <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">{tr("Ligada a")}</h3>
+            <h3 className="mb-2 text-sm font-medium text-ink">{tr("Ligada a")}</h3>
             <div className="flex flex-wrap gap-2 text-xs">
-              {href && <Link href={href} className="rounded-full border border-card-border px-3 py-1.5 hover:bg-(--surface-subtle)">{entry.source_label ?? tr("Documento")} ›</Link>}
+              {href && <Link href={href} className="rounded-full border border-card-border px-3 py-1.5 text-ink transition-colors hover:bg-(--surface-subtle)">{entry.source_label ?? tr("Documento")} ›</Link>}
               {entry.cfdi_uuid && <span className="rounded-full border border-card-border px-3 py-1.5">CFDI · {entry.cfdi_uuid.slice(0, 8)}…</span>}
-              {entry.reverses_id && <button type="button" onClick={() => onOpenEntry(entry.reverses_id!)} className="rounded-full border border-card-border px-3 py-1.5 hover:bg-(--surface-subtle)">{tr("Póliza original")} ›</button>}
-              {entry.reversed_by_id && <button type="button" onClick={() => onOpenEntry(entry.reversed_by_id!)} className="rounded-full border border-card-border px-3 py-1.5 hover:bg-(--surface-subtle)">{tr("Su póliza inversa")} ›</button>}
+              {entry.reverses_id && <button type="button" onClick={() => onOpenEntry(entry.reverses_id!)} className="rounded-full border border-card-border px-3 py-1.5 text-ink transition-colors hover:bg-(--surface-subtle)">{tr("Póliza original")} ›</button>}
+              {entry.reversed_by_id && <button type="button" onClick={() => onOpenEntry(entry.reversed_by_id!)} className="rounded-full border border-card-border px-3 py-1.5 text-ink transition-colors hover:bg-(--surface-subtle)">{tr("Su póliza inversa")} ›</button>}
             </div>
           </section>
         )}
@@ -273,14 +258,14 @@ function ManualDialog({ accounts, onClose }: { accounts: AccountName[]; onClose:
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="py-1 pr-2"><Combobox label={tr("Cuenta")} value={r.account_code || null} options={opts} searchable placeholder={tr("Elige la cuenta")} onChange={(v) => up(r.key, { account_code: v ?? "" })} /></td>
-                <td className="py-1 pr-2"><Input aria-label={tr("Cargo")} inputMode="decimal" value={r.debit || ""} onChange={(e) => up(r.key, { debit: num(e.target.value), credit: num(e.target.value) ? 0 : r.credit })} className="text-right tabular-nums" /></td>
-                <td className="py-1 pr-2"><Input aria-label={tr("Abono")} inputMode="decimal" value={r.credit || ""} onChange={(e) => up(r.key, { credit: num(e.target.value), debit: num(e.target.value) ? 0 : r.debit })} className="text-right tabular-nums" /></td>
+                <td className="py-1 pr-2"><Input aria-label={tr("Cargo")} inputMode="decimal" value={r.debit || ""} onChange={(e) => up(r.key, { debit: num(e.target.value), credit: num(e.target.value) ? 0 : r.credit })} className={NUM_INPUT} /></td>
+                <td className="py-1 pr-2"><Input aria-label={tr("Abono")} inputMode="decimal" value={r.credit || ""} onChange={(e) => up(r.key, { credit: num(e.target.value), debit: num(e.target.value) ? 0 : r.debit })} className={NUM_INPUT} /></td>
                 <td className="py-1">{rows.length > 2 && <Button size="sm" variant="ghost" aria-label={tr("Quitar renglón")} onClick={() => setRows((l) => l.filter((x) => x.key !== r.key))}>×</Button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {rows.length < 40 && <button type="button" className="text-sm text-ink-muted hover:text-ink" onClick={() => setRows((l) => [...l, blank()])}>{tr("+ Agregar renglón")}</button>}
+        {rows.length < 40 && <Button size="sm" variant="secondary" onClick={() => setRows((l) => [...l, blank()])}>{tr("Agregar renglón")}</Button>}
         {used.length > 0 && problems.length > 0 && <p className="text-xs text-ink-muted">{tl(problems[0])}</p>}
       </div>
     </Dialog>

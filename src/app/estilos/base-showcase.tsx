@@ -19,6 +19,8 @@ import {
   EmptyState,
   Field,
   Input,
+  LineField,
+  NUM_INPUT,
   Kpi,
   KpiRow,
   PageHeader,
@@ -204,6 +206,16 @@ export function BaseShowcase() {
               { key: "d", icon: "document", title: "Pedido creado desde la cotización 1822-1", sub: "Vendedor de ejemplo", when: "17 dic 12:20" },
             ]}
           />
+        </div>
+      </Block>
+
+      <Block n={13} title="Renglón de documento" note="LineField + NUM_INPUT: en tarjeta angosta cada campo lleva su etiqueta; en ancha (@container, @3xl) la columna ya lo dice. Números sin flechas.">
+        <div className="@container max-w-md rounded-(--radius-card) border border-(--border-card) bg-white p-4">
+          <div className="grid grid-cols-3 gap-2">
+            <LineField label="Cantidad"><Input type="number" defaultValue="12.5" className={NUM_INPUT} /></LineField>
+            <LineField label="Unidad"><Input defaultValue="m²" className="h-9" /></LineField>
+            <LineField label="Precio"><Input type="number" defaultValue="1450" className={NUM_INPUT} /></LineField>
+          </div>
         </div>
       </Block>
     </div>
