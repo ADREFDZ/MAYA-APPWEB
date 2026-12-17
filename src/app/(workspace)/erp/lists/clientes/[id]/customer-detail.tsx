@@ -215,7 +215,16 @@ export function CustomerDetail({
     <div className="space-y-5">
       <PageHeader
         title={<>{display}{c.customer_number != null && <span className="ml-2 align-baseline text-base font-normal tabular-nums text-(--ink-muted)">{c.customer_number}</span>}</>}
-        status={!c.is_active ? <Badge tone="neutral">{tr("Archivado")}</Badge> : undefined}
+        status={
+          !c.is_active || c.is_specifier || c.is_supplier || !c.is_customer ? (
+            <span className="flex flex-wrap gap-1">
+              {!c.is_active && <Badge tone="neutral">{tr("Archivado")}</Badge>}
+              {c.is_specifier && <Badge tone="info">{tr("Especificador")}</Badge>}
+              {c.is_supplier && <Badge tone="neutral">{tr("Proveedor")}</Badge>}
+              {!c.is_customer && c.is_active && <Badge tone="neutral">{tr("No es cliente")}</Badge>}
+            </span>
+          ) : undefined
+        }
         lead={lead || undefined}
         actions={
           <>

@@ -78,6 +78,7 @@ export function CustomerForm({
     po_required: i?.po_required ?? false, finance_charges: i?.finance_charges ?? true, doc_delivery: s(i?.doc_delivery),
     preferred_currency: i?.preferred_currency ?? "MXN", customer_since: s(i?.customer_since ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })),
     sales_alert_note: s(i?.sales_alert_note), delivery_instructions: s(i?.delivery_instructions), notes: s(i?.notes),
+    is_customer: i?.is_customer ?? true, is_specifier: i?.is_specifier ?? false,
   });
   const [credit, setCredit] = useState({
     credit_limit: s(i?.credit_limit ?? 0), credit_currency: s(i?.credit_currency ?? "MXN"), credit_days: s(i?.credit_days ?? 0), hold_days: s(i?.hold_days ?? 0),
@@ -123,6 +124,7 @@ export function CustomerForm({
   const fiscalOk = v.is_generic || !!(v.rfc.trim() && v.tax_regime.trim() && v.fiscal_postal_code.trim());
   const checks: { ok: boolean; label: string; hint?: string }[] = [
     { ok: !!v.legal_name.trim(), label: tr("Nombre (obligatorio)") },
+    ...(!v.is_customer && !v.is_specifier && !i?.is_supplier ? [{ ok: false, label: tr("Marca si es cliente, especificador o los dos") }] : []),
     { ok: !!(v.owner_id && v.payment_terms_code), label: tr("Vendedor y condiciones") },
     { ok: hasContact, label: tr("Teléfono o correo") },
     { ok: fiscalOk, label: tr("RFC, régimen y CP fiscal"), hint: fiscalOk ? undefined : tr("Se puede guardar sin ellos; para facturar hacen falta.") },
@@ -157,6 +159,14 @@ export function CustomerForm({
             </div>
             <Field label={tr("Referido por")} htmlFor="c-ref"><Input id="c-ref" maxLength={200} {...t("referred_by")} /></Field>
             <Field label={tr("¿Cómo nos conoció?")} htmlFor="c-src"><Input id="c-src" maxLength={120} {...t("lead_source")} /></Field>
+            <fieldset className="space-y-2 sm:col-span-2 lg:col-span-3">
+              <legend className="mb-1.5 text-xs font-medium text-(--ink-muted)">{tr("Rol de la cuenta")}</legend>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <Checkbox label={tr("Cliente (nos compra material)")} {...c("is_customer")} />
+                <Checkbox label={tr("Especificador (despacho, arquitecto)")} {...c("is_specifier")} />
+              </div>
+              {i?.is_supplier && <p className="text-xs text-(--ink-muted)">{tr("También es proveedor; eso lo maneja Compras.")}</p>}
+            </fieldset>
           </Section>
 
           {/* Contacto */}

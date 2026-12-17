@@ -64,6 +64,9 @@ const customerSchema = z.object({
   notes: opt(4000),
   is_generic: z.boolean(),
   is_multi_location: z.boolean(),
+  // Rol de la cuenta: cliente y especificador se marcan aquí; «proveedor» lo maneja Compras.
+  is_customer: z.boolean().default(true),
+  is_specifier: z.boolean().default(false),
   billing: addressSchema,
   shipping: addressSchema,
   // Solo Crédito (finance.credit.manage); si no tiene el permiso, no se mandan.
@@ -94,13 +97,19 @@ export async function saveCustomer(id: string | null, values: unknown): Promise<
   if (credit && !user.permissions.has("finance.credit.manage")) return { ok: false, error: "Las condiciones de crédito las define Crédito y cobranza." };
   if (rest.tax_exempt && !rest.tax_exempt_reason) return { ok: false, error: "Indica el motivo de la exención de IVA." };
 
-  const row: Record<string, unknown> = { ...rest, is_customer: true, ...(credit ?? {}) };
+  const supabase = await createClient();
+  // Al menos un rol. Si la cuenta ya es proveedor, puede quedar sin rol de venta (sigue en Compras).
+  if (!rest.is_customer && !rest.is_specifier) {
+    const supplier = id ? ((await supabase.from("accounts").select("is_supplier").eq("id", id).maybeSingle()).data as { is_supplier: boolean } | null)?.is_supplier : false;
+    if (!supplier) return { ok: false, error: "Marca si es cliente, especificador o los dos." };
+  }
+
+  const row: Record<string, unknown> = { ...rest, ...(credit ?? {}) };
   if (!rest.owner_id) delete row.owner_id;
   // «notes» no admite vacío en la base: sin notas se guarda texto vacío.
   row.notes = rest.notes ?? "";
   if (!rest.tax_exempt) row.tax_exempt_reason = null;
 
-  const supabase = await createClient();
   let accountId = id;
   if (id) {
     const { error } = await supabase.from("accounts").update(row).eq("id", id);
