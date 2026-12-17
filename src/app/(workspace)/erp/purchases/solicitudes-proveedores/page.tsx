@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { Alert, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getTr } from "@/lib/i18n/server";
@@ -17,7 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
  * que mandaron, y marca el seguimiento. No ve el resto de las conversaciones de WhatsApp.
  */
 export default async function SupplierRequestsPage({ searchParams }: { searchParams: Promise<{ solicitud?: string }> }) {
-  const tr = await getTr(ERP_PURCHASES);
   const [user, sp] = await Promise.all([getCurrentUser(), searchParams]);
   if (!user.permissions.has("erp.purchasing.manage")) redirect("/erp");
   const supabase = await createClient();
@@ -33,14 +31,5 @@ export default async function SupplierRequestsPage({ searchParams }: { searchPar
         .order("created_at", { ascending: false })
         .limit(500)
     : { data: [], error: null };
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        title={tr("Proveedores por WhatsApp")}
-        description={tr("Proveedores que escribieron al WhatsApp de MAYA. El asistente reúne sus datos; Compras los contacta y marca el seguimiento.")}
-      />
-      {error && <Alert tone="danger">{tr("No se pudieron cargar las solicitudes. Si es la primera vez, falta correr la migración de proveedores por WhatsApp.")}</Alert>}
-      <SupplierRequestsView initialRows={(data ?? []) as unknown as SupplierRequestRow[]} contactIds={ids} openId={sp.solicitud ?? null} />
-    </div>
-  );
+  return <SupplierRequestsView initialRows={(data ?? []) as unknown as SupplierRequestRow[]} contactIds={ids} openId={sp.solicitud ?? null} loadError={!!error} />;
 }

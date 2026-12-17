@@ -3,21 +3,50 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, Combobox, Dialog, EmptyRow, Field, Input, SearchInput, SegmentedControl, SelectionBar, Table, TD, TH, THead, TR, Textarea, cn, useToast } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Combobox,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  FilterSelect,
+  Input,
+  MenuItem,
+  MoreMenu,
+  PageHeader,
+  PagerFooter,
+  SearchInput,
+  SelectionBar,
+  Textarea,
+  ViewTabs,
+  cn,
+  useListView,
+  usePager,
+  useToast,
+  type DataColumn,
+  type FacetOption,
+  type ListView,
+} from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { formatQty } from "@/lib/erp/inventory";
 import { cancelRequisition, createRequisition } from "../actions";
-import { REQ_SELECT, REQ_STATUS_LABEL, REQ_STATUS_TONE, fmtDate, reqPending, supplierName, type ReqRow, type ReqStatus } from "../shared";
+import { REQ_SELECT, REQ_STATUS_LABEL, REQ_STATUS_TONE, fmtDate, reqPending, supplierName, type ReqRow } from "../shared";
 import type { ProductOpt, SupplierOpt } from "../ordenes/editor-data";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
-type Tab = "por_comprar" | "en_oc" | "cerradas" | "todas";
-const inTab = (t: Tab, s: ReqStatus) => (t === "todas" ? true : t === "cerradas" ? s === "cerrada" || s === "cancelada" : s === t);
+type View = "por_comprar" | "en_oc" | "cerradas" | "todas";
 
-/** Requisiciones con su avance y selección para armar una OC. Tiempo real fila por fila. */
-export function ReqsView({ initialRows, people, canCreate, canBuy, products, suppliers }: {
-  initialRows: ReqRow[]; people: Record<string, string>; canCreate: boolean; canBuy: boolean; products: ProductOpt[]; suppliers: SupplierOpt[];
+/**
+ * Requisiciones con el molde «Lista» (ADR-108): pestañas por estado, buscador, filtros de origen y proveedor,
+ * casillas para crear una OC con las seleccionadas y «⋯» por renglón para dejar de comprar. 50 por página; tarjetas
+ * en celular. Tiempo real fila por fila.
+ */
+export function ReqsView({ initialRows, people, canCreate, canBuy, products, suppliers, loadError }: {
+  initialRows: ReqRow[]; people: Record<string, string>; canCreate: boolean; canBuy: boolean; products: ProductOpt[]; suppliers: SupplierOpt[]; loadError?: boolean;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_PURCHASES);
@@ -25,10 +54,11 @@ export function ReqsView({ initialRows, people, canCreate, canBuy, products, sup
   const router = useRouter();
   const [pending, start] = useTransition();
   const [rows, setRows] = useState(initialRows);
-  const [tab, setTab] = useState<Tab>("por_comprar");
   const [q, setQ] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [supplier, setSupplier] = useState("");
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [flash, setFlash] = useState<Set<string>>(new Set());
+  const [flash, setFlash] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "cancel"; row: ReqRow } | null>(null);
 
   useRealtime<Record<string, unknown>>(
@@ -40,8 +70,7 @@ export function ReqsView({ initialRows, people, canCreate, canBuy, products, sup
       const row = data as unknown as ReqRow;
       setRows((list) => (list.some((r) => r.id === row.id) ? list.map((r) => (r.id === row.id ? row : r)) : [row, ...list]));
       if (row.status !== "por_comprar") setSel((s) => (s.has(row.id) ? new Set([...s].filter((x) => x !== row.id)) : s));
-      setFlash((s) => new Set([...s, row.id]));
-      setTimeout(() => setFlash((s) => new Set([...s].filter((x) => x !== row.id))), 1600);
+      setFlash(row.id);
     },
     {
       onResync: async () => {
@@ -51,117 +80,167 @@ export function ReqsView({ initialRows, people, canCreate, canBuy, products, sup
     },
   );
 
-  const counts = useMemo(() => {
-    const c = { por_comprar: 0, en_oc: 0, cerradas: 0, todas: rows.length };
-    for (const r of rows) if (r.status === "por_comprar") c.por_comprar++; else if (r.status === "en_oc") c.en_oc++; else c.cerradas++;
-    return c;
-  }, [rows]);
+  const views: ListView<View, ReqRow>[] = [
+    { value: "por_comprar", label: tr("Por comprar"), test: (r) => r.status === "por_comprar" },
+    { value: "en_oc", label: tr("En OC"), params: { estado: "en_oc" }, test: (r) => r.status === "en_oc" },
+    { value: "cerradas", label: tr("Cerradas"), params: { estado: "cerradas" }, test: (r) => r.status === "cerrada" || r.status === "cancelada" },
+    { value: "todas", label: tr("Todas"), params: { estado: "todas" } },
+  ];
+  const { view, setView: setViewRaw, counts, inView } = useListView(views, "por_comprar", rows);
+  const setView = (v: View) => { setViewRaw(v); setSel(new Set()); };
+
+  const originText = (r: ReqRow) => (r.source === "pedido" ? tr("Pedido") : tr("Reposición"));
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return rows.filter((r) => inTab(tab, r.status) && (!t || [r.folio, r.description, r.products?.sku, r.sales_orders?.folio, r.sales_orders?.project_name, r.accounts?.legal_name, r.accounts?.trade_name].some((v) => v?.toLowerCase().includes(t))));
-  }, [rows, tab, q]);
+    return rows.filter((r) => {
+      if (!inView(r)) return false;
+      if (origin && originText(r) !== origin) return false;
+      if (supplier && (r.accounts ? supplierName(r.accounts) : "") !== supplier) return false;
+      return !t || [r.folio, r.description, r.products?.sku, r.products?.name, r.sales_orders?.folio, r.sales_orders?.project_name, r.accounts?.legal_name, r.accounts?.trade_name].some((v) => v?.toLowerCase().includes(t));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- originText solo traduce
+  }, [rows, q, inView, origin, supplier]);
+  const { top, shown, footer } = usePager(visible, `${q}|${origin}|${supplier}|${view}`);
+
+  const facet = (get: (r: ReqRow) => string | null | undefined): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = get(r);
+      if (inView(r) && v) m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es")).map(([v, n]) => ({ value: v, label: v, count: n }));
+  };
+  const anyFilter = !!(q.trim() || origin || supplier);
+  const clearAll = () => { setQ(""); setOrigin(""); setSupplier(""); };
+
   const chosen = rows.filter((r) => sel.has(r.id));
   const chosenSuppliers = new Set(chosen.map((r) => r.supplier_id).filter(Boolean));
-  const toggle = (id: string) => setSel((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
   const buyable = (r: ReqRow) => canBuy && r.status === "por_comprar";
-  const allVisible = visible.filter(buyable);
 
-  const origin = (r: ReqRow) =>
-    r.source === "pedido" ? (
-      <>
-        {r.sales_order_id ? <Link href={`/erp/sales/pedidos/${r.sales_order_id}`} className="font-medium hover:underline">{tr("Pedido")} {r.sales_orders?.folio ?? ""}</Link> : tr("Pedido")}
-        {(r.sales_orders?.project_name || r.sales_orders?.accounts) && (
-          <span className="block text-xs text-(--ink-muted)">{r.sales_orders?.project_name ?? supplierName(r.sales_orders?.accounts ?? null)}</span>
-        )}
-      </>
-    ) : (
-      <>
-        <span className="font-medium">{tr("Reposición")}</span>
-        <span className="block text-xs text-(--ink-muted)">{r.created_by ? (people[r.created_by] ?? "—") : "—"}</span>
-      </>
-    );
+  const columns: DataColumn<ReqRow>[] = [
+    {
+      key: "folio",
+      header: tr("Requisición"),
+      card: "title",
+      className: "w-44",
+      cell: (r) => (
+        <span className="block">
+          <span className="block font-mono text-xs font-semibold text-(--ink)">{r.folio}</span>
+          <span className="block text-xs text-(--ink-muted) max-md:hidden">
+            {r.source === "pedido"
+              ? [r.sales_orders?.folio ? tr("Pedido {folio}", { folio: r.sales_orders.folio }) : tr("Pedido"), r.sales_orders?.project_name ?? (r.sales_orders?.accounts ? supplierName(r.sales_orders.accounts) : null)].filter(Boolean).join(" · ")
+              : [tr("Reposición"), r.created_by ? people[r.created_by] : null].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "material",
+      header: tr("Material"),
+      card: "sub",
+      className: "min-w-56",
+      cell: (r) => (
+        <span className="block min-w-0">
+          <span className="block truncate font-medium">{r.products?.name ?? r.description}</span>
+          <span className="block truncate text-xs text-(--ink-muted)">{[r.products?.sku, r.notes].filter(Boolean).join(" · ")}</span>
+        </span>
+      ),
+    },
+    {
+      key: "cantidad",
+      header: tr("Cantidad"),
+      align: "right",
+      card: "amount",
+      className: "whitespace-nowrap",
+      cell: (r) => (
+        <span className="block">
+          {formatQty(r.qty, r.unit_code)}
+          {r.status === "por_comprar" && Number(r.qty_covered) > 0 && <span className="block text-xs font-normal text-warning">{tr("faltan {n}", { n: formatQty(reqPending(r), r.unit_code) })}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "proveedor",
+      header: tr("Proveedor"),
+      card: "meta",
+      cell: (r) => (
+        <span className="block text-table">
+          {r.accounts ? supplierName(r.accounts) : <span className="text-(--ink-muted)">{tr("Sin proveedor")}</span>}
+          {r.needed_by && <span className="block text-xs text-(--ink-muted)">{tr("para el {date}", { date: fmtDate(r.needed_by) })}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "estado",
+      header: tr("Estado"),
+      card: "status",
+      cell: (r) => {
+        const pos = [...new Map(r.purchase_order_lines.flatMap((l) => (l.purchase_orders && l.purchase_orders.status !== "cancelada" ? [[l.purchase_orders.id, l.purchase_orders] as const] : []))).values()];
+        return (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Badge tone={REQ_STATUS_TONE[r.status]}>{tl(REQ_STATUS_LABEL[r.status])}</Badge>
+            {pos.map((p) => <Link key={p.id} href={`/erp/purchases/ordenes/${p.id}`} className="font-mono text-xs hover:underline">{tr("OC {folio}", { folio: p.folio })}</Link>)}
+            {r.cancel_reason && <span className="block w-full max-w-56 text-xs text-(--ink-muted)">{r.cancel_reason}</span>}
+          </span>
+        );
+      },
+    },
+    ...(canCreate
+      ? [{
+          key: "acciones",
+          header: <span className="sr-only">{tr("Acciones")}</span>,
+          align: "right" as const,
+          className: "w-12",
+          card: "meta" as const,
+          cell: (r: ReqRow) =>
+            r.status === "por_comprar" ? (
+              <MoreMenu quiet label={tr("Acciones de {folio}", { folio: r.folio })}>
+                {(close) => <MenuItem onClick={() => { close(); setDialog({ kind: "cancel", row: r }); }}>{tr("Ya no comprar")}</MenuItem>}
+              </MoreMenu>
+            ) : null,
+        }]
+      : []),
+  ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl<Tab>
-          label={tr("Estado de la requisición")}
-          value={tab}
-          onChange={(v) => { setTab(v); setSel(new Set()); }}
-          options={[
-            { value: "por_comprar", label: tr("Por comprar"), count: counts.por_comprar },
-            { value: "en_oc", label: tr("En OC"), count: counts.en_oc },
-            { value: "cerradas", label: tr("Cerradas"), count: counts.cerradas },
-            { value: "todas", label: tr("Todas"), count: counts.todas },
-          ]}
-        />
-        {canCreate && <Button size="sm" onClick={() => setDialog({ kind: "new" })}>{tr("+ Requisición de reposición")}</Button>}
-      </div>
-      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por folio, material, pedido o proveedor…")} aria-label={tr("Buscar requisiciones")} />
-      <Table>
-        <THead>
-          <tr>
-            {canBuy && (
-              <TH className="w-10 px-3">
-                <input type="checkbox" aria-label={tr("Seleccionar todas")} className="size-4 accent-(--maya-neutral-black)" disabled={!allVisible.length}
-                  checked={allVisible.length > 0 && allVisible.every((r) => sel.has(r.id))}
-                  onChange={(e) => setSel(e.target.checked ? new Set(allVisible.map((r) => r.id)) : new Set())} />
-              </TH>
-            )}
-            <TH>{tr("Folio")}</TH>
-            <TH>{tr("Origen")}</TH>
-            <TH>{tr("Material")}</TH>
-            <TH className="text-right">{tr("Cantidad")}</TH>
-            <TH>{tr("Proveedor")}</TH>
-            <TH>{tr("Para")}</TH>
-            <TH>{tr("OC")}</TH>
-            <TH>{tr("Estado")}</TH>
-            <TH className="w-10" />
-          </tr>
-        </THead>
-        <tbody>
-          {visible.map((r) => {
-            const left = reqPending(r);
-            const pos = r.purchase_order_lines.flatMap((l) => (l.purchase_orders && l.purchase_orders.status !== "cancelada" ? [l.purchase_orders] : []));
-            const uniquePos = [...new Map(pos.map((p) => [p.id, p])).values()];
-            return (
-              <TR key={r.id} className={cn(flash.has(r.id) && "maya-row-flash", sel.has(r.id) && "bg-(--surface-subtle)")}>
-                {canBuy && (
-                  <TD className="px-3">
-                    {buyable(r) && <input type="checkbox" aria-label={tr("Seleccionar {folio}", { folio: r.folio })} className="size-4 accent-(--maya-neutral-black)" checked={sel.has(r.id)} onChange={() => toggle(r.id)} />}
-                  </TD>
-                )}
-                <TD className="font-mono font-semibold whitespace-nowrap">{r.folio}</TD>
-                <TD>{origin(r)}</TD>
-                <TD>
-                  <span className="font-medium">{r.products?.name ?? r.description}</span>
-                  {r.products?.sku && <span className="block font-mono text-xs text-(--ink-muted)">{r.products.sku}</span>}
-                  {r.notes && <span className="block text-xs text-(--ink-muted)">{r.notes}</span>}
-                </TD>
-                <TD className="text-right tabular-nums whitespace-nowrap">
-                  {formatQty(r.qty, r.unit_code)}
-                  {r.status === "por_comprar" && Number(r.qty_covered) > 0 && <span className="block text-xs text-warning">{tr("faltan {n}", { n: formatQty(left, r.unit_code) })}</span>}
-                </TD>
-                <TD>{r.accounts ? supplierName(r.accounts) : <span className="text-(--ink-muted)">—</span>}</TD>
-                <TD className="whitespace-nowrap">{r.needed_by ? fmtDate(r.needed_by) : "—"}</TD>
-                <TD className="whitespace-nowrap">
-                  {uniquePos.length ? uniquePos.map((p) => <Link key={p.id} href={`/erp/purchases/ordenes/${p.id}`} className="mr-2 font-mono hover:underline">{p.folio}</Link>) : <span className="text-(--ink-muted)">—</span>}
-                </TD>
-                <TD>
-                  <Badge tone={REQ_STATUS_TONE[r.status]}>{tl(REQ_STATUS_LABEL[r.status])}</Badge>
-                  {r.cancel_reason && <span className="mt-1 block max-w-48 text-xs text-(--ink-muted)">{r.cancel_reason}</span>}
-                </TD>
-                <TD className="px-2">
-                  {canCreate && r.status === "por_comprar" && (
-                    <Button size="sm" variant="ghost" aria-label={tr("Ya no comprar {folio}", { folio: r.folio })} onClick={() => setDialog({ kind: "cancel", row: r })}>×</Button>
-                  )}
-                </TD>
-              </TR>
-            );
-          })}
-          {!visible.length && <EmptyRow colSpan={canBuy ? 10 : 9}>{tab === "por_comprar" ? tr("No hay nada por comprar.") : tr("Sin requisiciones aquí.")}</EmptyRow>}
-        </tbody>
-      </Table>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Requisiciones")}
+        count={counts[view]}
+        lead={tr("Lo que hay que comprar. Las de pedidos se crean solas al confirmar material sobre pedido; Compras junta varias en una OC.")}
+        actions={canCreate ? <Button onClick={() => setDialog({ kind: "new" })}><Icon name="plus" className="size-4" />{tr("Requisición de reposición")}</Button> : undefined}
+      />
+      {loadError && <EmptyState compact title={tr("No se pudieron cargar las requisiciones.")} />}
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Estado de la requisición")} />
+      {rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-80">
+            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Folio, material, pedido o proveedor…")} aria-label={tr("Buscar requisiciones")} />
+          </div>
+          <FilterSelect label={tr("Origen")} value={origin} options={facet(originText)} onChange={setOrigin} />
+          <FilterSelect label={tr("Proveedor")} value={supplier} options={facet((r) => (r.accounts ? supplierName(r.accounts) : null))} onChange={setSupplier} />
+          {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
+        </div>
+      )}
+      <DataTable
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        rowClassName={(r) => cn(flash === r.id && "maya-row-flash", r.status === "cancelada" && "opacity-60")}
+        select={canBuy && view !== "cerradas" ? { selected: sel, onChange: setSel, can: buyable, label: (r) => tr("Seleccionar {folio}", { folio: r.folio }), allLabel: tr("Seleccionar todas") } : undefined}
+        empty={
+          rows.length ? (
+            anyFilter ? (
+              <EmptyState variant="search" compact title={tr("Ninguna requisición coincide con la búsqueda.")} action={<Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>} />
+            ) : (
+              <EmptyState compact title={view === "por_comprar" ? tr("No hay nada por comprar.") : tr("Sin requisiciones aquí.")} />
+            )
+          ) : (
+            <EmptyState title={tr("Aún no hay requisiciones.")} description={tr("Se crean solas al confirmar un pedido con material sobre pedido.")} />
+          )
+        }
+        footer={<PagerFooter {...footer} />}
+      />
 
       {chosen.length > 0 && (
         <SelectionBar summary={chosen.length === 1 ? tr("1 seleccionada") : tr("{n} seleccionadas", { n: String(chosen.length) })} onClear={() => setSel(new Set())}>
@@ -179,7 +258,7 @@ export function ReqsView({ initialRows, people, canCreate, canBuy, products, sup
             if (data) setRows((list) => (list.some((x) => x.id === r.data!.id) ? list : [data as unknown as ReqRow, ...list]));
             toast.ok(tr("Requisición creada"));
             setDialog(null);
-            setTab("por_comprar");
+            setView("por_comprar");
           })} />
       )}
       {dialog?.kind === "cancel" && (
@@ -209,7 +288,7 @@ function NewReqDialog({ products, suppliers, pending, onClose, onSave }: {
       description={tr("Material para tener en bodega. Compras la junta con otras en una OC.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button disabled={pending || !v.product_id || !(Number(v.qty) > 0)} onClick={() => onSave(v)}>{tr("Crear requisición")}</Button>
         </div>
       }
@@ -247,7 +326,7 @@ function CancelDialog({ row, pending, onClose, onSave }: { row: ReqRow; pending:
       description={partial ? tr("Ya se recibió una parte: queda cerrada con lo recibido y lo que falta ya no se compra.") : tr("La requisición se cancela.")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>{tr("Regresar")}</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
           <Button variant="danger" disabled={pending || !t.trim()} onClick={() => onSave(t)}>{partial ? tr("Cerrar requisición") : tr("Cancelar requisición")}</Button>
         </div>
       }

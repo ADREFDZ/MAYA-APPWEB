@@ -1,12 +1,9 @@
 import { redirect } from "next/navigation";
-import { Alert, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
-import { getLocale } from "@/lib/i18n/server";
 import { PURCHASING_PERMS, SIPL_SELECT, canSeePurchaseCosts, type DocsSummary, type PurchaseTotals, type SiplRow } from "../shared";
 import { SiplListView } from "./sipl-list-view";
 import { getTr } from "@/lib/i18n/server";
-import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import type { Metadata } from "next";
 import { TITLES as TAB_TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -17,9 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Supplier Invoices / Packing Lists de SPS (ADR-046). Almacén recibe desde aquí. */
 export default async function SiplPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
-  const tr = await getTr(ERP_PURCHASES);
-  const sp = await searchParams;
-  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
+  const [sp, user] = await Promise.all([searchParams, getCurrentUser()]);
   const p = user.permissions;
   if (!PURCHASING_PERMS.some((x) => p.has(x))) redirect("/");
   const supabase = await createClient();
@@ -31,12 +26,14 @@ export default async function SiplPage({ searchParams }: { searchParams: Promise
   // Documentos del embarque por SIPL (obligatorios cumplidos, faltantes antes de llegar, por revisar).
   const ids = ((data ?? []) as unknown as SiplRow[]).map((r) => r.id);
   const docs = ids.length ? ((await supabase.rpc("erp_sipl_docs_summary", { p_ids: ids })).data as DocsSummary[] | null) ?? [] : [];
-  const en = locale === "en";
   return (
-    <div className="space-y-5">
-      <PageHeader title={en ? "Supplier Invoices / Packing Lists" : "Facturas y packing lists"} description={tr("Facturas del proveedor con su packing list; almacén recibe desde aquí.")} />
-      {error && <Alert tone="danger">{tr("No se pudieron cargar las SIPL. Si es la primera vez, falta correr la migración de compras.")}</Alert>}
-      <SiplListView initialRows={(data ?? []) as unknown as SiplRow[]} params={{ estado: sp.estado }} showCosts={showCosts} initialTotals={((totals.data as PurchaseTotals | null)?.sipl ?? {})} initialDocs={Object.fromEntries(docs.map((d) => [d.sipl_id, d]))} />
-    </div>
+    <SiplListView
+      initialRows={(data ?? []) as unknown as SiplRow[]}
+      params={{ estado: sp.estado }}
+      showCosts={showCosts}
+      initialTotals={(totals.data as PurchaseTotals | null)?.sipl ?? {}}
+      initialDocs={Object.fromEntries(docs.map((d) => [d.sipl_id, d]))}
+      loadError={!!error}
+    />
   );
 }

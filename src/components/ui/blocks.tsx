@@ -158,9 +158,15 @@ export function DataTable<T>({
   footer,
   className,
   rowClassName,
+  select,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
+  /**
+   * Selección con casillas (p. ej. «crear OC con las seleccionadas»): una columna al inicio en la tabla y la casilla
+   * en la esquina de la tarjeta. `can` dice qué filas se pueden elegir; la casilla del encabezado elige las visibles.
+   */
+  select?: { selected: Set<string>; onChange: (next: Set<string>) => void; can?: (row: T) => boolean; label: (row: T) => string; allLabel: string };
   /** Clase extra por fila (p. ej. `maya-row-flash` cuando llega un cambio en tiempo real). */
   rowClassName?: (row: T) => string | false | undefined;
   rowKey: (row: T) => string;
@@ -176,6 +182,39 @@ export function DataTable<T>({
 }) {
   if (rows.length === 0 && empty) return <div className={className}>{empty}</div>;
   const pick = (role: NonNullable<DataColumn<T>["card"]>) => columns.filter((c) => c.card === role);
+  const selectable = select ? rows.filter((r) => select.can?.(r) ?? true) : [];
+  const toggle = (r: T) => {
+    if (!select) return;
+    const id = rowKey(r);
+    const next = new Set(select.selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    select.onChange(next);
+  };
+  const box = (r: T) =>
+    select && (select.can?.(r) ?? true) ? (
+      <input type="checkbox" aria-label={select.label(r)} className="relative z-[2] size-4 accent-(--maya-neutral-black)" checked={select.selected.has(rowKey(r))} onChange={() => toggle(r)} onClick={(e) => e.stopPropagation()} />
+    ) : null;
+  const tableColumns: DataColumn<T>[] = select
+    ? [
+        {
+          key: "__select",
+          header: (
+            <input
+              type="checkbox"
+              aria-label={select.allLabel}
+              className="size-4 accent-(--maya-neutral-black)"
+              disabled={!selectable.length}
+              checked={selectable.length > 0 && selectable.every((r) => select.selected.has(rowKey(r)))}
+              onChange={(e) => select.onChange(e.target.checked ? new Set(selectable.map(rowKey)) : new Set())}
+            />
+          ),
+          className: "w-10 !pr-0",
+          cell: (r) => box(r),
+        },
+        ...columns,
+      ]
+    : columns;
   const cardWrap = (row: T, cls: string, children: React.ReactNode) =>
     href ? (
       <Link href={href(row)} className={cls}>{children}</Link>
@@ -192,7 +231,7 @@ export function DataTable<T>({
         <table className="w-full border-separate border-spacing-0 text-table">
           <thead>
             <tr>
-              {columns.map((c) => (
+              {tableColumns.map((c) => (
                 <th key={c.key} scope="col" className={cn("whitespace-nowrap border-b border-(--border-card) px-4 py-3 text-xs font-medium text-(--ink-muted)", c.align === "right" ? "text-right" : "text-left", c.className)}>
                   {c.header}
                 </th>
@@ -203,20 +242,21 @@ export function DataTable<T>({
             {rows.map((r) => {
               const clickable = Boolean(href || onRowClick);
               return (
-                <tr key={rowKey(r)} className={cn("relative [&:last-child>td]:border-b-0", clickable && "cursor-pointer hover:bg-(--surface-canvas)", rowClassName?.(r))}>
-                  {columns.map((c, i) => {
+                <tr key={rowKey(r)} className={cn("relative [&:last-child>td]:border-b-0", clickable && "cursor-pointer hover:bg-(--surface-canvas)", select?.selected.has(rowKey(r)) && "bg-(--surface-subtle)", rowClassName?.(r))}>
+                  {tableColumns.map((c, i) => {
                     // La primera celda lleva el enlace o botón «estirado» a toda la fila; los demás controles quedan encima.
                     const stretch = "after:absolute after:inset-0 after:content-['']";
-                    const lead = i === 0 && href ? (
+                    const first = i === (select ? 1 : 0);
+                    const lead = first && href ? (
                       <Link href={href(r)} className={cn("focus-visible:outline-offset-4", stretch)}>{c.cell(r)}</Link>
-                    ) : i === 0 && onRowClick ? (
+                    ) : first && onRowClick ? (
                       <button type="button" onClick={() => onRowClick(r)} className={cn("text-left", stretch)}>{c.cell(r)}</button>
                     ) : (
                       c.cell(r)
                     );
                     return (
-                      <td key={c.key} className={cn("border-b border-(--border-card) px-4 py-3 align-middle text-(--ink)", i > 0 && clickable && "[&_a]:relative [&_a]:z-[1] [&_button]:relative [&_button]:z-[1]", c.align === "right" && "text-right tabular-nums", c.className)}>
-                        {i === 0 && thumb ? (
+                      <td key={c.key} className={cn("border-b border-(--border-card) px-4 py-3 align-middle text-(--ink)", !first && clickable && "[&_a]:relative [&_a]:z-[1] [&_button]:relative [&_button]:z-[1]", c.align === "right" && "text-right tabular-nums", c.className)}>
+                        {first && thumb ? (
                           <div className="flex min-w-0 items-center gap-3">
                             <Thumb src={thumb(r)} size={36} />
                             <div className="min-w-0">{lead}</div>
@@ -240,6 +280,7 @@ export function DataTable<T>({
             <li key={rowKey(r)}>
               {cardWrap(r, "block rounded-[16px] border border-(--border-card) bg-white p-3.5 shadow-(--shadow-card)", <>
                 <span className="flex gap-3">
+                  {select && <span className="flex shrink-0 pt-0.5">{box(r)}</span>}
                   {thumb && <Thumb src={thumb(r)} size={44} />}
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex items-start justify-between gap-3">

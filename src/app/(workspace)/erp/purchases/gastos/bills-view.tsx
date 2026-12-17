@@ -1,105 +1,189 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useDeferredValue, useMemo, useState } from "react";
-import { Badge, EmptyRow, SearchInput, SegmentedControl, Table, TD, TH, THead, TR } from "@/components/ui";
+import { useMemo, useState } from "react";
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  DataTable,
+  EmptyState,
+  FilterSelect,
+  PageHeader,
+  PagerFooter,
+  SearchInput,
+  ViewTabs,
+  cn,
+  useListView,
+  usePager,
+  type DataColumn,
+  type FacetOption,
+  type ListView,
+} from "@/components/ui";
+import { Icon } from "@/components/layout/icons";
 import { money } from "../../sales/shared";
-import { fmtDate, supplierName, type BillRow } from "../shared";
+import { fmtDate, supplierName, today, type BillRow } from "../shared";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
-type Filter = "todas" | "con_sipl" | "sin_sipl" | "canceladas";
-const PAGE = 50;
+type View = "todas" | "con_sipl" | "sin_sipl" | "canceladas";
 
-/** Lista «Freight Bills» de SPS, con sus mismas columnas. */
-export function BillsView({ rows }: { rows: BillRow[] }) {
+/**
+ * Facturas de fletes y gastos (Freight Bills de SPS) con el molde «Lista» (ADR-108): pestañas (ligadas a SIPL, sin
+ * SIPL, canceladas), buscador, filtros de proveedor y moneda, 5 columnas (factura, proveedor con fechas, a qué se
+ * liga, importe con su equivalente en pesos y avisos) y 50 por página con el total en pesos al pie. La página se
+ * pone al día sola (LiveRefresh del canal de Compras).
+ */
+export function BillsView({ rows, canCreate }: { rows: BillRow[]; canCreate: boolean }) {
   const tr = useTr(ERP_PURCHASES);
-  const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("todas");
-  const [page, setPage] = useState(0);
-  const q = useDeferredValue(query.trim().toLowerCase());
+  const [q, setQ] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [currency, setCurrency] = useState("");
+  const t = today();
 
-  const visible = useMemo(
-    () =>
-      rows.filter((r) => {
-        if (filter === "canceladas" ? r.status !== "cancelada" : r.status === "cancelada") return false;
-        if (filter === "con_sipl" && !r.sipl_id) return false;
-        if (filter === "sin_sipl" && r.sipl_id) return false;
-        if (!q) return true;
-        return [r.folio, r.invoice_number, supplierName(r.accounts), r.supplier_invoices?.folio, r.supplier_invoices?.container_number, supplierName(r.supplier_invoices?.accounts), r.sales_orders?.folio]
-          .some((v) => v?.toLowerCase().includes(q));
-      }),
-    [rows, filter, q],
-  );
-  const pages = Math.max(1, Math.ceil(visible.length / PAGE));
-  const current = Math.min(page, pages - 1);
-  const list = visible.slice(current * PAGE, current * PAGE + PAGE);
-  const totalHc = visible.reduce((t, r) => t + Number(r.total) * Number(r.exchange_rate), 0);
+  const views: ListView<View, BillRow>[] = [
+    { value: "todas", label: tr("Todas"), test: (r) => r.status !== "cancelada" },
+    { value: "con_sipl", label: tr("Ligadas a SIPL"), test: (r) => r.status !== "cancelada" && !!r.sipl_id },
+    { value: "sin_sipl", label: tr("Sin SIPL"), test: (r) => r.status !== "cancelada" && !r.sipl_id },
+    { value: "canceladas", label: tr("Canceladas"), test: (r) => r.status === "cancelada" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, "todas", rows);
+
+  const visible = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (!inView(r)) return false;
+      if (supplier && supplierName(r.accounts) !== supplier) return false;
+      if (currency && r.currency_code !== currency) return false;
+      if (!s) return true;
+      return [r.folio, r.invoice_number, supplierName(r.accounts), r.supplier_invoices?.folio, r.supplier_invoices?.container_number, supplierName(r.supplier_invoices?.accounts), r.sales_orders?.folio].some((v) => v?.toLowerCase().includes(s));
+    });
+  }, [rows, q, inView, supplier, currency]);
+  const { top, shown, footer } = usePager(visible, `${q}|${supplier}|${currency}|${view}`);
+  const totalMxn = visible.reduce((x, r) => x + Number(r.total) * Number(r.exchange_rate), 0);
+
+  const facet = (get: (r: BillRow) => string | null | undefined): FacetOption[] => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = get(r);
+      if (inView(r) && v && v !== "—") m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es")).map(([v, n]) => ({ value: v, label: v, count: n }));
+  };
+  const anyFilter = !!(q.trim() || supplier || currency);
+  const clearAll = () => { setQ(""); setSupplier(""); setCurrency(""); };
+
+  const columns: DataColumn<BillRow>[] = [
+    {
+      key: "factura",
+      header: tr("Factura"),
+      card: "title",
+      className: "w-36",
+      cell: (r) => (
+        <span className="block">
+          <span className="block font-mono text-xs font-semibold text-(--ink)">{r.invoice_number || "—"}</span>
+          <span className="block font-mono text-xs text-(--ink-muted) max-md:hidden">{r.folio}</span>
+        </span>
+      ),
+    },
+    {
+      key: "proveedor",
+      header: tr("Proveedor"),
+      card: "sub",
+      className: "min-w-52",
+      cell: (r) => (
+        <span className="block min-w-0">
+          <span className="block truncate font-medium">{supplierName(r.accounts)}</span>
+          <span className="block truncate text-xs text-(--ink-muted)">{[fmtDate(r.invoice_date), r.due_date ? tr("vence {date}", { date: fmtDate(r.due_date) }) : null].filter(Boolean).join(" · ")}</span>
+        </span>
+      ),
+    },
+    {
+      key: "liga",
+      header: tr("Se carga a"),
+      card: "meta",
+      className: "min-w-44",
+      cell: (r) =>
+        r.sipl_id && r.supplier_invoices ? (
+          <span className="block text-table">
+            <Link href={`/erp/purchases/sipl/${r.sipl_id}`} className="font-mono text-xs hover:underline">{tr("SIPL {folio}", { folio: r.supplier_invoices.folio })}</Link>
+            <span className="block text-xs text-(--ink-muted)">{[r.supplier_invoices.container_number, supplierName(r.supplier_invoices.accounts)].filter(Boolean).join(" · ")}</span>
+          </span>
+        ) : r.sales_order_id && r.sales_orders ? (
+          <Link href={`/erp/sales/pedidos/${r.sales_order_id}`} className="font-mono text-xs hover:underline">{tr("Pedido {folio}", { folio: r.sales_orders.folio })}</Link>
+        ) : (
+          <span className="text-(--ink-muted) max-md:hidden">{tr("Gasto general")}</span>
+        ),
+    },
+    {
+      key: "importe",
+      header: tr("Importe"),
+      align: "right",
+      card: "amount",
+      className: "whitespace-nowrap",
+      cell: (r) => (
+        <span className="block">
+          {money(r.total, r.currency_code)}
+          {r.currency_code !== "MXN" && <span className="text-(--ink-muted)"> {r.currency_code}</span>}
+          {r.currency_code !== "MXN" && <span className="block text-xs font-normal text-(--ink-muted) max-md:hidden">{money(Number(r.total) * Number(r.exchange_rate), "MXN")}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "avisos",
+      header: tr("Avisos"),
+      card: "status",
+      cell: (r) =>
+        r.status === "cancelada" ? (
+          <Badge tone="danger">{tr("Cancelada")}</Badge>
+        ) : r.hold_payment ? (
+          <Badge tone="warning">{tr("Pago retenido")}</Badge>
+        ) : r.due_date && r.due_date < t ? (
+          <Badge tone="neutral">{tr("Venció {date}", { date: fmtDate(r.due_date) })}</Badge>
+        ) : (
+          <span className="text-(--ink-muted) max-md:hidden">—</span>
+        ),
+    },
+  ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchInput value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder={tr("Factura, proveedor, SIPL, contenedor o pedido…")} aria-label={tr("Buscar facturas")} className="max-w-md" />
-        <SegmentedControl
-          label={tr("Filtro")}
-          size="sm"
-          value={filter}
-          onChange={(v) => { setFilter(v); setPage(0); }}
-          options={[
-            { value: "todas", label: "Todas" },
-            { value: "con_sipl", label: "Ligadas a SIPL" },
-            { value: "sin_sipl", label: "Sin SIPL" },
-            { value: "canceladas", label: "Canceladas" },
-          ]}
-        />
-      </div>
-      <p className="text-sm text-(--ink)">
-        <span className="font-medium">{tr("Facturas:")}</span>{" "}
-        <span className="tabular-nums text-(--ink-muted)">{visible.length ? `${current * PAGE + 1} – ${Math.min((current + 1) * PAGE, visible.length)} (${visible.length})` : "0"}</span>
-      </p>
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Factura")}</TH><TH>{tr("Transacción")}</TH><TH>{tr("Fecha")}</TH><TH>{tr("Vence")}</TH><TH>{tr("Proveedor")}</TH>
-            <TH className="text-right">{tr("Importe MXN")}</TH><TH className="text-right">{tr("Importe")}</TH>
-            <TH>{tr("Proveedor de la SIPL")}</TH><TH>{tr("SIPL")}</TH><TH>{tr("Fecha SIPL")}</TH><TH>{tr("Embarque")}</TH><TH>{tr("Contenedor")}</TH><TH>{tr("Pedido")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {list.map((r) => (
-            <TR key={r.id} className="cursor-pointer" onClick={() => router.push(`/erp/purchases/gastos/${r.id}`)}>
-              <TD className="font-mono text-xs">
-                <Link href={`/erp/purchases/gastos/${r.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{r.invoice_number || "—"}</Link>
-                {r.status === "cancelada" && <Badge tone="danger" className="ml-1.5">{tr("Cancelada")}</Badge>}
-                {r.hold_payment && <Badge tone="warning" className="ml-1.5">{tr("Pago retenido")}</Badge>}
-              </TD>
-              <TD className="font-mono text-xs text-(--ink-muted)">{r.folio}</TD>
-              <TD className="text-sm">{fmtDate(r.invoice_date)}</TD>
-              <TD className="text-sm">{fmtDate(r.due_date)}</TD>
-              <TD className="text-sm font-medium">{supplierName(r.accounts)}</TD>
-              <TD className="whitespace-nowrap text-right tabular-nums">{money(Number(r.total) * Number(r.exchange_rate), "MXN")}</TD>
-              <TD className="whitespace-nowrap text-right tabular-nums">{money(r.total, r.currency_code)}</TD>
-              <TD className="text-sm">{r.supplier_invoices ? supplierName(r.supplier_invoices.accounts) : ""}</TD>
-              <TD className="font-mono text-xs">{r.sipl_id && r.supplier_invoices ? <Link href={`/erp/purchases/sipl/${r.sipl_id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{r.supplier_invoices.folio}</Link> : ""}</TD>
-              <TD className="text-sm">{r.supplier_invoices?.invoice_date ? fmtDate(r.supplier_invoices.invoice_date) : ""}</TD>
-              <TD className="text-sm">{r.supplier_invoices?.bl_date ? fmtDate(r.supplier_invoices.bl_date) : ""}</TD>
-              <TD className="font-mono text-xs">{r.supplier_invoices?.container_number ?? ""}</TD>
-              <TD className="font-mono text-xs">{r.sales_order_id && r.sales_orders ? <Link href={`/erp/sales/pedidos/${r.sales_order_id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{r.sales_orders.folio}</Link> : ""}</TD>
-            </TR>
-          ))}
-          {!list.length && <EmptyRow colSpan={13}>{rows.length ? "Ninguna factura coincide." : tr("Aún no hay facturas de fletes. Captúralas desde aquí o desde la SIPL del contenedor.")}</EmptyRow>}
-        </tbody>
-      </Table>
-      {visible.length > 0 && <p className="text-right text-sm text-(--ink-muted)">{tr("Total (MXN):")} <span className="font-semibold tabular-nums text-(--ink)">{money(totalHc, "MXN")}</span></p>}
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-3 text-sm text-(--ink-muted)">
-          <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-full px-3 py-1 hover:bg-(--surface-subtle) disabled:opacity-40">{tr("Anterior")}</button>
-          Página {current + 1} de {pages}
-          <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-full px-3 py-1 hover:bg-(--surface-subtle) disabled:opacity-40">{tr("Siguiente")}</button>
+    <div ref={top} className="scroll-mt-6 space-y-4">
+      <PageHeader
+        title={tr("Facturas de fletes")}
+        count={counts[view]}
+        lead={tr("Fletes, aduana, maniobras, seguros y demás gastos. Ligadas a una SIPL se reparten en el costo aterrizado de sus placas.")}
+        actions={canCreate ? <ButtonLink href="/erp/purchases/gastos/nueva"><Icon name="plus" className="size-4" />{tr("Nueva factura")}</ButtonLink> : undefined}
+      />
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de facturas")} />
+      {rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-80">
+            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Factura, proveedor, SIPL, contenedor o pedido…")} aria-label={tr("Buscar facturas")} />
+          </div>
+          <FilterSelect label={tr("Proveedor")} value={supplier} options={facet((r) => supplierName(r.accounts))} onChange={setSupplier} />
+          <FilterSelect label={tr("Moneda")} value={currency} options={facet((r) => r.currency_code)} onChange={setCurrency} />
+          {anyFilter && <Button variant="ghost" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button>}
         </div>
       )}
+      <DataTable
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        href={(r) => `/erp/purchases/gastos/${r.id}`}
+        rowClassName={(r) => cn(r.status === "cancelada" && "opacity-60")}
+        empty={
+          rows.length ? (
+            <EmptyState variant="search" compact title={tr("Ninguna factura coincide con la búsqueda.")} action={anyFilter ? <Button variant="secondary" size="sm" onClick={clearAll}>{tr("Limpiar filtros")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay facturas de fletes.")} description={canCreate ? tr("Captúralas desde aquí o desde la SIPL del contenedor.") : undefined} />
+          )
+        }
+        footer={
+          <PagerFooter {...footer}>
+            {visible.length > 0 && <span className="tabular-nums">{tr("Total en pesos")} <span className="font-medium text-(--ink)">{money(totalMxn, "MXN")}</span></span>}
+          </PagerFooter>
+        }
+      />
     </div>
   );
 }

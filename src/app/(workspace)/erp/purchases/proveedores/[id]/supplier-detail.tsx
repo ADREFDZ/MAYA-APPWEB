@@ -35,7 +35,7 @@ import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
-export type SupplierPo = { id: string; folio: string; status: PoStatus; currency_code: string; created_at: string; issued_at: string | null; purchase_order_lines: { line_total: number | null }[]; supplier_invoices: { id: string }[] };
+export type SupplierPo = { id: string; folio: string; status: PoStatus; currency_code: string; created_at: string; issued_at: string | null; purchase_order_lines: { id: string }[]; supplier_invoices: { id: string }[] };
 export type SupplierSipl = { id: string; folio: string; status: SiplStatus; transit_status: TransitStatus; eta: string | null; container_number: string | null; invoice_number: string | null; invoice_date: string | null; received_on: string | null; purchase_orders: { folio: string } | null };
 export type SupplierBill = { id: string; folio: string; bill_kind: "flete" | "gasto"; invoice_number: string | null; invoice_date: string; due_date: string | null; total: number; currency_code: string; status: string };
 export type SupplierPayment = { id: string; folio: string; paid_on: string; amount: number; currency_code: string; status: "registrado" | "cancelado"; reference: string | null };
@@ -64,7 +64,7 @@ function MoveRow({ href, title, sub, right, badge }: { href?: string; title: Rea
  * izquierda datos y «Compras con el proveedor» (órdenes, embarques, por pagar, pagos y facturas de gasto); a la
  * derecha, fijos, lo que se le debe y lo que viene en camino. Se pone al día sola con los cambios de Compras.
  */
-export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payables, canEdit, canPay }: { supplier: SupplierRow; pos: SupplierPo[]; sipls: SupplierSipl[]; bills: SupplierBill[]; payments: SupplierPayment[]; payables: Payables | null; canEdit: boolean; canPay: boolean }) {
+export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payables, poTotals, canEdit, canPay }: { supplier: SupplierRow; pos: SupplierPo[]; sipls: SupplierSipl[]; bills: SupplierBill[]; payments: SupplierPayment[]; payables: Payables | null; /** Total de cada OC; null si la persona no ve costos. */ poTotals: Record<string, number> | null; canEdit: boolean; canPay: boolean }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
   const router = useRouter();
@@ -84,7 +84,6 @@ export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payab
   const overdue = docs.filter((d) => d.due && d.due < t && !d.held);
   const nextEta = pending_sipls.map((x) => x.eta).filter((e): e is string => !!e && e >= t).sort()[0] ?? null;
   const posNoShip = pos.filter((p) => ["emitida", "parcial"].includes(p.status) && !p.supplier_invoices.length).length;
-  const poTotal = (p: SupplierPo) => p.purchase_order_lines.reduce((sum, l) => sum + Number(l.line_total ?? 0), 0);
 
   const moves: { value: Move; label: string; count: number }[] = [
     ...(goods || pos.length ? [{ value: "ordenes" as const, label: tr("Órdenes de compra"), count: openPos.length }] : []),
@@ -213,7 +212,7 @@ export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payab
                 {move === "ordenes" && shownPos.map((p) => (
                   <MoveRow key={p.id} href={`/erp/purchases/ordenes/${p.id}`} title={tr("OC {folio}", { folio: p.folio })}
                     sub={[p.issued_at ? tr("Emitida {date}", { date: fmtDate(p.issued_at) }) : tr("Creada {date}", { date: fmtDate(p.created_at) }), p.purchase_order_lines.length === 1 ? tr("1 renglón") : tr("{n} renglones", { n: p.purchase_order_lines.length })].join(" · ")}
-                    right={money(poTotal(p), p.currency_code)} badge={<Badge tone={PO_STATUS_TONE[p.status]}>{tl(PO_STATUS_LABEL[p.status])}</Badge>} />
+                    right={poTotals && poTotals[p.id] !== undefined ? money(poTotals[p.id], p.currency_code) : undefined} badge={<Badge tone={PO_STATUS_TONE[p.status]}>{tl(PO_STATUS_LABEL[p.status])}</Badge>} />
                 ))}
                 {move === "embarques" && pending_sipls.map((x) => (
                   <MoveRow key={x.id} href={`/erp/purchases/sipl/${x.id}`} title={<>{tr("SIPL {folio}", { folio: x.folio })}{x.container_number ? ` · ${x.container_number}` : ""}</>}

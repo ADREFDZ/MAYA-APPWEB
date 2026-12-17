@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Badge, Button, buttonClasses, cn, Drawer, EmptyRow, Field, HoldButton, Input, SearchInput, SegmentedControl, Table, TD, Textarea, TH, THead, TR, useToast } from "@/components/ui";
+import { Badge, Button, buttonClasses, DataTable, Drawer, EmptyState, Field, HoldButton, Input, PageHeader, SearchInput, Textarea, ViewTabs, useListView, useToast, type DataColumn, type ListView } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { dateFormat } from "@/lib/i18n/format";
@@ -13,6 +13,7 @@ import { AREA_STATUS, AREA_STATUS_LABEL, DATA_LABEL, SUPPLIER_REQUEST_SELECT, UN
 const whenFmt = dateFormat({ day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 const TONE: Record<AreaStatus, "info" | "ok" | "neutral"> = { nueva: "info", contactado: "ok", descartado: "neutral" };
 type Filter = "abiertas" | AreaStatus | "todas";
+const whenShort = dateFormat({ day: "2-digit", month: "short", timeZone: "America/Mexico_City" });
 type FileRow = { id: string; media_path: string; media_filename: string | null; media_mime: string | null; media_size: number | null; msg_type: string; created_at: string };
 
 /** +524771234567 → +52 477 123 4567 (México); otros países sin cambio. */
@@ -22,12 +23,14 @@ const formatPhone = (e164: string | null) => {
 };
 const name = (r: SupplierRequestRow) => r.details?.data?.empresa || r.display_name || r.phone_e164 || "—";
 
-/** Lista de proveedores que escribieron por WhatsApp y su ficha (ADR-080). */
-export function SupplierRequestsView({ initialRows, contactIds, openId }: { initialRows: SupplierRequestRow[]; contactIds: string[]; openId: string | null }) {
+/**
+ * Proveedores que escribieron por WhatsApp (ADR-080) con el molde «Lista» (ADR-108): pestañas por seguimiento,
+ * buscador, 4 columnas (proveedor con contacto y fecha, qué ofrece, de dónde son, estado) y la ficha en un panel.
+ */
+export function SupplierRequestsView({ initialRows, contactIds, openId, loadError }: { initialRows: SupplierRequestRow[]; contactIds: string[]; openId: string | null; loadError?: boolean }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_PURCHASES);
   const [rows, setRows] = useState(initialRows);
-  const [filter, setFilter] = useState<Filter>("abiertas");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(openId);
   const [flash, setFlash] = useState<Set<string>>(new Set());
@@ -39,6 +42,7 @@ export function SupplierRequestsView({ initialRows, contactIds, openId }: { init
       return next.sort((a, b) => b.created_at.localeCompare(a.created_at));
     });
     setFlash((s) => new Set([...s, row.id]));
+    window.setTimeout(() => setFlash((s) => { const n = new Set(s); n.delete(row.id); return n; }), 1600);
   };
 
   // Tiempo real (§11): solo la solicitud que cambió.
@@ -68,72 +72,84 @@ export function SupplierRequestsView({ initialRows, contactIds, openId }: { init
     },
   );
 
-  const counts = useMemo(() => {
-    const c = { abiertas: 0, nueva: 0, contactado: 0, descartado: 0, todas: rows.length };
-    for (const r of rows) {
-      c[r.area_status]++;
-      if (r.area_status !== "descartado") c.abiertas++;
-    }
-    return c;
-  }, [rows]);
+  const views: ListView<Filter, SupplierRequestRow>[] = [
+    { value: "abiertas", label: tr("Abiertas"), test: (r) => r.area_status !== "descartado" },
+    { value: "nueva", label: tl("Nueva"), test: (r) => r.area_status === "nueva" },
+    { value: "contactado", label: tl("Contactado"), test: (r) => r.area_status === "contactado" },
+    { value: "descartado", label: tl("Descartado"), test: (r) => r.area_status === "descartado" },
+    { value: "todas", label: tr("Todas"), test: () => true },
+  ];
+  const { view, setView, counts, inView } = useListView(views, "abiertas", rows);
 
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter((r) => {
-      if (filter === "abiertas" ? r.area_status === "descartado" : filter !== "todas" && r.area_status !== filter) return false;
+      if (!inView(r)) return false;
       if (!t) return true;
       return [name(r), r.display_name, r.phone_e164, r.location_text, r.summary, ...Object.values(r.details?.data ?? {})].join(" ").toLowerCase().includes(t);
     });
-  }, [rows, filter, q]);
+  }, [rows, inView, q]);
 
   const current = rows.find((r) => r.id === open) ?? null;
 
+  const columns: DataColumn<SupplierRequestRow>[] = [
+    {
+      key: "proveedor",
+      header: tr("Proveedor"),
+      card: "title",
+      className: "min-w-52",
+      cell: (r) => (
+        <span className="block min-w-0">
+          <span className="block truncate font-medium text-(--ink)">{name(r)}</span>
+          <span className="block truncate text-xs text-(--ink-muted)">{[r.details?.data?.nombre && r.details.data.nombre !== name(r) ? r.details.data.nombre : null, whenShort.format(new Date(r.created_at))].filter(Boolean).join(" · ")}</span>
+        </span>
+      ),
+    },
+    {
+      key: "ofrece",
+      header: tr("Qué ofrece"),
+      card: "sub",
+      className: "max-w-96",
+      cell: (r) => <span className="line-clamp-2 text-table">{r.details?.data?.ofrece || r.summary || "—"}</span>,
+    },
+    {
+      key: "origen",
+      header: tr("De dónde son"),
+      card: "meta",
+      cell: (r) => r.details?.data?.origen || r.location_text || <span className="text-(--ink-muted)">—</span>,
+    },
+    { key: "estado", header: tr("Estado"), card: "status", cell: (r) => <Badge tone={TONE[r.area_status]}>{tl(AREA_STATUS_LABEL[r.area_status])}</Badge> },
+  ];
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <SegmentedControl<Filter>
-          label={tr("Filtrar solicitudes")}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "abiertas", label: tr("Abiertas"), count: counts.abiertas },
-            { value: "nueva", label: tl("Nueva"), count: counts.nueva },
-            { value: "contactado", label: tl("Contactado"), count: counts.contactado },
-            { value: "descartado", label: tl("Descartado"), count: counts.descartado },
-            { value: "todas", label: tr("Todas"), count: counts.todas },
-          ]}
-        />
-        <div className="w-72"><SearchInput aria-label={tr("Buscar proveedores")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar empresa, material, país…")} /></div>
-      </div>
-
-      <Table>
-        <THead>
-          <tr>
-            <TH>{tr("Fecha")}</TH>
-            <TH>{tr("Proveedor")}</TH>
-            <TH>{tr("Qué ofrece")}</TH>
-            <TH>{tr("De dónde son")}</TH>
-            <TH>{tr("Estado")}</TH>
-          </tr>
-        </THead>
-        <tbody>
-          {visible.length === 0 && (
-            <EmptyRow colSpan={5}>{rows.length ? tr("Nada coincide con el filtro.") : tr("Aún no hay proveedores por WhatsApp. Cuando el asistente registre uno, aparecerá aquí.")}</EmptyRow>
-          )}
-          {visible.map((r) => (
-            <TR key={r.id} onClick={() => setOpen(r.id)} className={cn("cursor-pointer", flash.has(r.id) && "maya-row-flash")} onAnimationEnd={() => setFlash((s) => { const n = new Set(s); n.delete(r.id); return n; })}>
-              <TD className="whitespace-nowrap text-xs text-(--ink-muted)">{whenFmt.format(new Date(r.created_at))}</TD>
-              <TD>
-                <p className="font-medium text-(--ink)">{name(r)}</p>
-                {r.details?.data?.nombre && r.details.data.nombre !== name(r) && <p className="text-xs text-(--ink-muted)">{r.details.data.nombre}</p>}
-              </TD>
-              <TD className="max-w-80 truncate text-sm">{r.details?.data?.ofrece || r.summary || "—"}</TD>
-              <TD className="text-sm">{r.details?.data?.origen || r.location_text || "—"}</TD>
-              <TD><Badge tone={TONE[r.area_status]}>{tl(AREA_STATUS_LABEL[r.area_status])}</Badge></TD>
-            </TR>
-          ))}
-        </tbody>
-      </Table>
+      <PageHeader
+        title={tr("Proveedores por WhatsApp")}
+        count={counts[view]}
+        lead={tr("Proveedores que escribieron al WhatsApp de MAYA. El asistente reúne sus datos; Compras los contacta y marca el seguimiento.")}
+      />
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Filtrar solicitudes")} />
+      {rows.length > 0 && (
+        <div className="w-full sm:w-80">
+          <SearchInput aria-label={tr("Buscar proveedores")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar empresa, material, país…")} />
+        </div>
+      )}
+      <DataTable
+        rows={visible}
+        columns={columns}
+        rowKey={(r) => r.id}
+        onRowClick={(r) => setOpen(r.id)}
+        rowClassName={(r) => flash.has(r.id) && "maya-row-flash"}
+        empty={
+          loadError ? (
+            <EmptyState title={tr("No se pudieron cargar las solicitudes.")} description={tr("Recarga la página; si sigue igual, avisa a Sistemas.")} />
+          ) : rows.length ? (
+            <EmptyState variant="search" compact title={tr("Nada coincide con el filtro.")} action={q.trim() ? <Button variant="secondary" size="sm" onClick={() => setQ("")}>{tr("Limpiar búsqueda")}</Button> : undefined} />
+          ) : (
+            <EmptyState title={tr("Aún no hay proveedores por WhatsApp.")} description={tr("Cuando el asistente registre uno, aparecerá aquí.")} />
+          )
+        }
+      />
 
       <Drawer flush open={!!current} onClose={() => setOpen(null)} title={current ? name(current) : ""} width="max-w-lg">
         {current && (
