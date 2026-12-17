@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, Button, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { Badge, Button, EmptyRow, SearchInput, Table, TD, TH, THead, TR, ViewTabs, cn, useListView, viewFromParams, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../../sales/shared";
 import { SIPL_SELECT, SIPL_STATUS_LABEL, SIPL_STATUS_TONE, TRANSIT_LABEL, fmtDate, supplierName, today, type DocsSummary, type PurchaseCosts, type PurchaseTotals, type SiplRow } from "../shared";
@@ -12,8 +12,8 @@ import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 /** Lista de SIPL con las columnas de SPS (SIPL#, OC, factura, contenedor, embarque, estado del viaje, recepción). */
-export function SiplListView({ initialRows, estado, showCosts, initialTotals, initialDocs }: {
-  initialRows: SiplRow[]; estado: string | null; showCosts: boolean; initialTotals: Record<string, number>; initialDocs: Record<string, DocsSummary>;
+export function SiplListView({ initialRows, params, showCosts, initialTotals, initialDocs }: {
+  initialRows: SiplRow[]; params: { estado?: string }; showCosts: boolean; initialTotals: Record<string, number>; initialDocs: Record<string, DocsSummary>;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
@@ -65,19 +65,26 @@ export function SiplListView({ initialRows, estado, showCosts, initialTotals, in
     },
   );
 
+  const views: ListView<"todas" | "transito" | "recibidas", SiplRow>[] = [
+    { value: "todas", label: tr("Todas") },
+    { value: "transito", label: tr("Sin recibir"), params: { estado: "transito" }, test: (r) => r.status === "capturada" },
+    { value: "recibidas", label: tr("Recibidas"), params: { estado: "recibidas" }, test: (r) => r.status === "recibida" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
+
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter((r) => {
-      if (estado === "transito" && r.status !== "capturada") return false;
-      if (estado === "recibidas" && r.status !== "recibida") return false;
+      if (!inView(r)) return false;
       if (onlyMissing && !(r.status === "capturada" && (docs[r.id]?.missing_before ?? 0) > 0)) return false;
       if (!t) return true;
       return [r.folio, r.purchase_orders?.folio, r.invoice_number, r.container_number, r.purchase_orders?.supplier_so, r.accounts?.legal_name, r.accounts?.trade_name, r.freight_forwarder].some((v) => v?.toLowerCase().includes(t));
     });
-  }, [rows, q, estado, onlyMissing, docs]);
+  }, [rows, q, inView, onlyMissing, docs]);
 
   return (
     <div className="space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de facturas y packing lists")} />
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por SIPL, OC, factura, contenedor o proveedor…")} aria-label={tr("Buscar SIPL")} /></div>
         <Button size="sm" variant={onlyMissing ? "activePill" : "pill"} aria-pressed={onlyMissing} onClick={() => setOnlyMissing((x) => !x)}>

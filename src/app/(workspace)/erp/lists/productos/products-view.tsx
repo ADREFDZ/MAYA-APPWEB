@@ -29,7 +29,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { setUrlParam } from "@/config/erp-screens";
+import { setUrlParam } from "@/lib/url-params";
 import {
   DEFAULT_UNIT,
   FINISHES,

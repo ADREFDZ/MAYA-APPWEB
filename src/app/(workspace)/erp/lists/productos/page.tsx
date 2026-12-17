@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Alert, PageHeader } from "@/components/ui";
+import { Alert, ButtonLink, PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { getLocale } from "@/lib/i18n/server";
@@ -43,6 +43,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader
         title={en ? "Products" : "Productos"}
+        actions={<ButtonLink href="/erp/lists/productos/resumen" variant="secondary" size="sm">{en ? "Overview" : "Resumen"}</ButtonLink>}
         description={en ? "Every material with its data and list price. Status comes from stock: in stock, to reorder, out of stock or non stock." : tr("Cada material con sus datos y su precio de lista. El estado sale de la existencia: con existencia, por resurtir, sin existencia o sobre pedido.")}
       />
       {products.error && <Alert tone="danger">{tr("No se pudo cargar el catálogo. Intenta de nuevo.")}</Alert>}

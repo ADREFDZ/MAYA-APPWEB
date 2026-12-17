@@ -5,8 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/components/ui";
 import { activeHref, erpMenu, flatMenu, type NavSection } from "@/config/nav-model";
-import { ALL_ERP_LINKS, ERP_PROGRESS, areaOf } from "@/config/erp-menu";
-import { findScreen, isTabActive } from "@/config/erp-screens";
+import { ERP_PROGRESS, areaOf } from "@/config/erp-menu";
 import type { NavItem, SpaceKey } from "@/config/navigation";
 import { pick, t, type Locale } from "@/lib/i18n";
 import { Icon } from "./icons";
@@ -21,8 +20,8 @@ const rowCls = (active: boolean) =>
 
 /**
  * Menú de la sección (rediseño, ADR-082): siempre visible y con la misma forma en todos los espacios.
- * CRM, WhatsApp y Administración: lista plana. ERP: sus áreas de trabajo (ADR-089); el área actual abierta y,
- * bajo la pantalla actual, sus vistas.
+ * CRM, WhatsApp y Administración: lista plana. ERP: sus áreas de trabajo (ADR-089), con el área actual abierta.
+ * Las vistas de cada lista (abiertos, míos…) son pestañas dentro de la pantalla, no renglones del menú.
  */
 const SUBTITLE: Partial<Record<SpaceKey, { es: string; en: string }>> = {
   crm: { es: "Leads, deals, agenda y cuentas", en: "Leads, deals, agenda and accounts" },
@@ -95,7 +94,7 @@ function ErpNav({ access, locale, onNavigate }: { access: Access; locale: Locale
           <span className="flex-1">{t(locale, "erpHome")}</span>
         </Link>
         {sections.map((s) => (
-          <AreaBlock key={s.key} area={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} locale={locale} onNavigate={onNavigate} />
+          <AreaBlock key={s.key} area={s} isCurrent={s.key === current} open={open.has(s.key)} onToggle={() => toggle(s.key)} pathname={pathname} search={search} onNavigate={onNavigate} />
         ))}
       </div>
       <div className="mt-auto px-3 pt-6 text-xs leading-relaxed text-(--ink-muted)">
@@ -110,20 +109,10 @@ function ErpNav({ access, locale, onNavigate }: { access: Access; locale: Locale
   );
 }
 
-const pathOf = (href: string) => href.split("?")[0];
-
-function AreaBlock({ area, isCurrent, open, onToggle, pathname, search, locale, onNavigate }: {
-  area: NavSection; isCurrent: boolean; open: boolean; onToggle: () => void; pathname: string; search: URLSearchParams; locale: Locale; onNavigate?: () => void;
+function AreaBlock({ area, isCurrent, open, onToggle, pathname, search, onNavigate }: {
+  area: NavSection; isCurrent: boolean; open: boolean; onToggle: () => void; pathname: string; search: URLSearchParams; onNavigate?: () => void;
 }) {
   const active = isCurrent ? activeHref(area.links.map((l) => l.href), pathname, search) : undefined;
-  const screen = isCurrent ? findScreen(pathname) : undefined;
-  // Vistas de la pantalla actual: solo las de esa misma pantalla (no saltos a otras, que ya están en el menú).
-  const viewsOf = (href: string) =>
-    (screen?.tabs ?? []).filter((tab) => {
-      if (!tab.href || ALL_ERP_LINKS.includes(tab.href)) return false;
-      const p = pathOf(tab.href);
-      return p === pathOf(href) || p.startsWith(`${pathOf(href)}/`);
-    });
   const panel = `erp-area-${area.key}`;
   return (
     <div className="pt-1">
@@ -142,25 +131,10 @@ function AreaBlock({ area, isCurrent, open, onToggle, pathname, search, locale, 
         <div id={panel} className="ml-[21px] mt-0.5 space-y-0.5 border-l border-(--border-card) pl-2" style={{ animation: "maya-fade-up 180ms ease-out" }}>
           {area.links.map((l) => {
             const on = l.href === active;
-            const views = on ? viewsOf(l.href) : [];
             return (
-              <div key={l.href}>
-                <Link href={l.href} onClick={onNavigate} aria-current={on ? "page" : undefined} className={cn(rowCls(on), "min-h-9 py-1.5")}>
-                  <span className="min-w-0 flex-1 leading-snug">{l.label}</span>
-                </Link>
-                {views.length > 0 && screen && (
-                  <div className="ml-3 space-y-0.5 py-0.5">
-                    {views.map((tab) => {
-                      const tOn = isTabActive(screen, tab, pathname, search);
-                      return (
-                        <Link key={tab.href} href={tab.href!} onClick={onNavigate} aria-current={tOn ? "page" : undefined} className={cn("block rounded-[10px] px-3 py-1.5 text-table leading-snug", tOn ? "font-medium text-(--ink)" : "text-(--ink-muted) hover:text-(--ink)")}>
-                          {pick(tab, locale)}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <Link key={l.href} href={l.href} onClick={onNavigate} aria-current={on ? "page" : undefined} className={cn(rowCls(on), "min-h-9 py-1.5")}>
+                <span className="min-w-0 flex-1 leading-snug">{l.label}</span>
+              </Link>
             );
           })}
         </div>

@@ -32,13 +32,11 @@ export default async function CotizacionesPage({ searchParams }: { searchParams:
       <PageHeader title={locale === "en" ? "Quotes" : "Cotizaciones"} description={tr("Se crean desde el deal (CRM → Deals → Cliente y cotizaciones).")} />
       {quotes.error && <Alert tone="danger">{tr("No se pudieron cargar las cotizaciones.")}</Alert>}
       <QuotesView
-        key={`${sp.estado ?? ""}-${sp.mias ?? ""}`}
         initialRows={(quotes.data ?? []) as unknown as QuoteRow[]}
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
         userId={user.id}
         topic={canSeeAll ? "erp:quotes:all" : `erp:quotes:owner:${user.id}`}
-        initialStatus={sp.estado === "por_aprobar" ? "por_aprobar" : null}
-        onlyMine={sp.mias === "1"}
+        params={{ estado: sp.estado, mias: sp.mias }}
       />
     </div>
   );

@@ -14,10 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTr(TAB_TITLES))("Facturas y packing lists") };
 }
 
-const TITLES: Record<string, [string, string]> = {
-  transito: ["Sin recibir (en tránsito)", "Inventory Not Received"],
-  recibidas: ["Recibidas", "Received"],
-};
 
 /** Supplier Invoices / Packing Lists de SPS (ADR-046). Almacén recibe desde aquí. */
 export default async function SiplPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
@@ -35,13 +31,12 @@ export default async function SiplPage({ searchParams }: { searchParams: Promise
   // Documentos del embarque por SIPL (obligatorios cumplidos, faltantes antes de llegar, por revisar).
   const ids = ((data ?? []) as unknown as SiplRow[]).map((r) => r.id);
   const docs = ids.length ? ((await supabase.rpc("erp_sipl_docs_summary", { p_ids: ids })).data as DocsSummary[] | null) ?? [] : [];
-  const estado = sp.estado && TITLES[sp.estado] ? sp.estado : null;
   const en = locale === "en";
   return (
     <div className="space-y-5">
-      <PageHeader title={estado ? TITLES[estado][en ? 1 : 0] : en ? "Supplier Invoices / Packing Lists" : tr("Facturas de proveedor y packing lists")} />
+      <PageHeader title={en ? "Supplier Invoices / Packing Lists" : "Facturas y packing lists"} description={tr("Facturas del proveedor con su packing list; almacén recibe desde aquí.")} />
       {error && <Alert tone="danger">{tr("No se pudieron cargar las SIPL. Si es la primera vez, falta correr la migración de compras.")}</Alert>}
-      <SiplListView key={estado ?? "todas"} initialRows={(data ?? []) as unknown as SiplRow[]} estado={estado} showCosts={showCosts} initialTotals={((totals.data as PurchaseTotals | null)?.sipl ?? {})} initialDocs={Object.fromEntries(docs.map((d) => [d.sipl_id, d]))} />
+      <SiplListView initialRows={(data ?? []) as unknown as SiplRow[]} params={{ estado: sp.estado }} showCosts={showCosts} initialTotals={((totals.data as PurchaseTotals | null)?.sipl ?? {})} initialDocs={Object.fromEntries(docs.map((d) => [d.sipl_id, d]))} />
     </div>
   );
 }

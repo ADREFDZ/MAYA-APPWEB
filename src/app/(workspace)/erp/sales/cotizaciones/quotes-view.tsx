@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, ViewTabs, cn, useListView, viewFromParams, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { QUOTE_SELECT, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "../shared";
 import { useTrLoose } from "@/lib/i18n/client";
@@ -13,7 +13,7 @@ import { dateFormat } from "@/lib/i18n/format";
 
 const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 
-export function QuotesView({ initialRows, people, userId, topic, initialStatus, onlyMine }: { initialRows: QuoteRow[]; people: Record<string, string>; userId: string; topic: string; initialStatus: string | null; onlyMine: boolean }) {
+export function QuotesView({ initialRows, people, userId, topic, params }: { initialRows: QuoteRow[]; people: Record<string, string>; userId: string; topic: string; params: { estado?: string; mias?: string } }) {
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
@@ -44,18 +44,27 @@ export function QuotesView({ initialRows, people, userId, topic, initialStatus, 
     },
   );
 
+  const views: ListView<"todas" | "mias" | "por_aprobar" | "enviada" | "aceptada", QuoteRow>[] = [
+    { value: "todas", label: tr("Todas") },
+    { value: "mias", label: tr("Mías"), params: { mias: "1" }, test: (r) => r.owner_id === userId },
+    { value: "por_aprobar", label: tr("Descuento por aprobar"), params: { estado: "por_aprobar" }, test: (r) => r.status === "por_aprobar" },
+    { value: "enviada", label: tr("Enviadas"), params: { estado: "enviada" }, test: (r) => r.status === "enviada" },
+    { value: "aceptada", label: tr("Aceptadas"), params: { estado: "aceptada" }, test: (r) => r.status === "aceptada" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => {
-      if (initialStatus && r.status !== initialStatus) return false;
-      if (onlyMine && r.owner_id !== userId) return false;
+      if (!inView(r)) return false;
       if (!q) return true;
       return [r.folio, r.accounts?.legal_name, r.accounts?.trade_name, r.deals?.name, r.deals?.code].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, query, initialStatus, onlyMine, userId]);
+  }, [rows, query, inView]);
 
   return (
     <div className="space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de cotizaciones")} />
       <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por folio, cliente o deal…")} aria-label={tr("Buscar cotizaciones")} />
       <Table>
         <THead>

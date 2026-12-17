@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, ViewTabs, cn, useListView, viewFromParams, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../../sales/shared";
 import { PO_SELECT, PO_STATUS_LABEL, PO_STATUS_TONE, TRANSIT_LABEL, ageDays, fmtDate, supplierName, type PoRow, type PurchaseCosts, type PurchaseTotals } from "../shared";
@@ -14,7 +14,7 @@ import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 const OPEN = new Set(["emitida", "parcial"]);
 
 /** Lista de OC con las columnas de SPS (P.O.#, fecha, embarque req., antigüedad, SO del proveedor, contenedor…). */
-export function PosView({ initialRows, estado, showCosts, initialTotals }: { initialRows: PoRow[]; estado: string | null; showCosts: boolean; initialTotals: Record<string, number> }) {
+export function PosView({ initialRows, params, showCosts, initialTotals }: { initialRows: PoRow[]; params: { estado?: string }; showCosts: boolean; initialTotals: Record<string, number> }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
@@ -52,20 +52,27 @@ export function PosView({ initialRows, estado, showCosts, initialTotals }: { ini
     },
   );
 
+  const views: ListView<"todas" | "abiertas" | "borrador" | "por_autorizar" | "cerradas", PoRow>[] = [
+    { value: "todas", label: tr("Todas") },
+    { value: "abiertas", label: tr("Abiertas"), params: { estado: "abiertas" }, test: (r) => OPEN.has(r.status) },
+    { value: "borrador", label: tr("En borrador"), params: { estado: "borrador" }, test: (r) => r.status === "borrador" },
+    { value: "por_autorizar", label: tr("Por autorizar"), params: { estado: "por_autorizar" }, test: (r) => r.status === "por_autorizar" },
+    { value: "cerradas", label: tr("Cerradas"), params: { estado: "cerradas" }, test: (r) => r.status === "cerrada" || r.status === "recibida" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
+
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter((r) => {
-      if (estado === "abiertas" && !OPEN.has(r.status)) return false;
-      if (estado === "borrador" && r.status !== "borrador") return false;
-      if (estado === "por_autorizar" && r.status !== "por_autorizar") return false;
-      if (estado === "cerradas" && r.status !== "cerrada" && r.status !== "recibida") return false;
+      if (!inView(r)) return false;
       if (!t) return true;
       return [r.folio, r.supplier_so, r.accounts?.legal_name, r.accounts?.trade_name, ...r.supplier_invoices.flatMap((s) => [s.folio, s.container_number])].some((v) => v?.toLowerCase().includes(t));
     });
-  }, [rows, q, estado]);
+  }, [rows, q, inView]);
 
   return (
     <div className="space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de órdenes de compra")} />
       <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por OC, proveedor, SO del proveedor, SIPL o contenedor…")} aria-label={tr("Buscar órdenes de compra")} />
       <Table>
         <THead>

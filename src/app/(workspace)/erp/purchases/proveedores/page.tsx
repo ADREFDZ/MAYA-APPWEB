@@ -25,13 +25,12 @@ export default async function ProveedoresPage({ searchParams }: { searchParams: 
   if (!PERMS.some((x) => p.has(x))) redirect("/");
   const supabase = await createClient();
   const { data, error } = await supabase.from("accounts").select(SUPPLIER_SELECT).eq("is_supplier", true).order("legal_name").limit(2000);
-  const tipo = sp.tipo === "mercancia" || sp.tipo === "servicios" ? sp.tipo : null;
   const en = locale === "en";
   return (
     <div className="space-y-5">
-      <PageHeader title={tipo === "mercancia" ? (en ? "Inventory Suppliers" : "Proveedores de inventario") : tipo === "servicios" ? (en ? "Vendors" : "Proveedores de gastos") : en ? "Suppliers" : "Proveedores"} />
+      <PageHeader title={en ? "Suppliers" : "Proveedores"} />
       {error && <Alert tone="danger">{tr("No se pudieron cargar los proveedores. Si es la primera vez, falta correr la migración de compras.")}</Alert>}
-      <SuppliersView key={tipo ?? "todos"} initialRows={(data ?? []) as unknown as SupplierRow[]} tipo={tipo} canEdit={p.has("erp.purchasing.manage")} />
+      <SuppliersView initialRows={(data ?? []) as unknown as SupplierRow[]} params={{ tipo: sp.tipo }} canEdit={p.has("erp.purchasing.manage")} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Badge, Button, Checkbox, Dialog, Field, Input, MayaLogo, Select, Textarea, cn, useToast } from "@/components/ui";
-import { setUrlParam } from "@/config/erp-screens";
+import { setUrlParam } from "@/lib/url-params";
 import { addRack, saveLocation, setRackActive } from "./actions";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_SALES } from "@/lib/i18n/phrases/erp-sales";

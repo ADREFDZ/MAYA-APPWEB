@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, ViewTabs, cn, useListView, viewFromParams, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../shared";
 import { DELIVERY_SELECT, DELIVERY_STATUS_LABEL, DELIVERY_STATUS_TONE, type DeliveryRow } from "../deliveries-shared";
@@ -16,7 +16,7 @@ const dateFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", ti
 const fmtDate = (d: string) => dateFmt.format(new Date(d.length === 10 ? `${d}T12:00:00` : d));
 const TYPE: Record<string, string> = { entrega: "Entrega", recoge: "Recoge", dropship: "Dropship" };
 
-export function DeliveriesView({ initialRows, people, estado, topic }: { initialRows: DeliveryRow[]; people: Record<string, string>; estado: string | null; topic: string }) {
+export function DeliveriesView({ initialRows, people, params, topic }: { initialRows: DeliveryRow[]; people: Record<string, string>; params: { estado?: string }; topic: string }) {
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
   const [rows, setRows] = useState(initialRows);
@@ -52,18 +52,27 @@ export function DeliveriesView({ initialRows, people, estado, topic }: { initial
     },
   );
 
+  const views: ListView<"todas" | "por_surtir" | "surtida" | "entregada", DeliveryRow>[] = [
+    { value: "todas", label: tr("Todas") },
+    { value: "por_surtir", label: tr("Por surtir"), params: { estado: "por_surtir" }, test: (r) => r.status === "por_surtir" },
+    { value: "surtida", label: tr("Listas para salir"), params: { estado: "surtida" }, test: (r) => r.status === "surtida" },
+    { value: "entregada", label: tr("Entregadas"), params: { estado: "entregada" }, test: (r) => r.status === "entregada" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
+
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter((r) => {
-      if (estado && r.status !== estado) return false;
+      if (!inView(r)) return false;
       if (!t) return true;
       const o = r.sales_orders;
       return [r.folio, o?.folio, o?.project_name, o?.customer_po, o?.accounts?.legal_name, o?.accounts?.trade_name, r.received_by_name].some((v) => v?.toLowerCase().includes(t));
     });
-  }, [rows, q, estado]);
+  }, [rows, q, inView]);
 
   return (
     <div className="space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de remisiones")} />
       <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por folio, pedido, cliente, obra u OC…")} aria-label={tr("Buscar remisiones")} />
       <Table>
         <THead>

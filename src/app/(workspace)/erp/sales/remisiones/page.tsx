@@ -15,11 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const PERMS = ["erp.orders.read", "erp.orders.manage", "erp.deliveries.manage", "finance.receivables.manage", "crm.deals.read", "crm.deals.read_own"];
-const TITLES: Record<string, [string, string]> = {
-  por_surtir: ["Por surtir", "Pick Tickets"],
-  surtida: ["Listas para salir", "Ready to ship"],
-  entregada: ["Entregadas", "Fulfilled Delivery Slips"],
-};
 
 /** Delivery Slips de SPS: hojas de surtido y remisiones. Almacén trabaja desde aquí. */
 export default async function RemisionesPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
@@ -33,17 +28,15 @@ export default async function RemisionesPage({ searchParams }: { searchParams: P
     supabase.from("sales_deliveries").select(DELIVERY_SELECT).order("created_at", { ascending: false }).limit(2000),
     supabase.rpc("crm_people"),
   ]);
-  const estado = sp.estado && TITLES[sp.estado] ? sp.estado : null;
   const en = locale === "en";
   return (
     <div className="space-y-5">
-      <PageHeader title={estado ? TITLES[estado][en ? 1 : 0] : en ? "All Delivery Slips" : tr("Hojas de surtido y remisiones")} />
+      <PageHeader title={en ? "Delivery Slips" : "Remisiones"} description={tr("Hojas de surtido y remisiones: almacén surte y entrega desde aquí.")} />
       {rows.error && <Alert tone="danger">{tr("No se pudieron cargar las remisiones. Si es la primera vez, falta correr la migración de surtido y remisión.")}</Alert>}
       <DeliveriesView
-        key={estado ?? "todas"}
         initialRows={(rows.data ?? []) as unknown as DeliveryRow[]}
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
-        estado={estado}
+        params={{ estado: sp.estado }}
         topic={p.has("erp.deliveries.manage") || p.has("erp.orders.read") ? "erp:deliveries:all" : `erp:orders:owner:${user.id}`}
       />
     </div>

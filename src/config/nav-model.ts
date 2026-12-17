@@ -4,7 +4,6 @@
  */
 import { ADMIN_ITEMS, SPACES, type IconName, type NavItem, type SpaceKey } from "./navigation";
 import { ERP_AREAS, ERP_CONFIG, ERP_CONFIG_HOME, areaOf, type ErpArea } from "./erp-menu";
-import { findScreen } from "./erp-screens";
 import { pick, type Locale } from "@/lib/i18n";
 
 export type NavLink = { href: string; label: string; icon?: IconName; crm?: boolean };
@@ -81,8 +80,6 @@ export function breadcrumbs(opts: { space: SpaceKey; pathname: string; search: U
       const links = areaSection(area, access, locale).links;
       const href = activeHref(links.map((l) => l.href), pathname, search);
       matched = links.find((l) => l.href === href);
-      const screen = findScreen(pathname);
-      if (!matched && screen) matched = { href: pathname, label: pick(screen, locale) };
     }
   } else {
     const links = flatMenu(space, access, locale);

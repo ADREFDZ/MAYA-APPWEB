@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Badge, Button, Checkbox, Drawer, EmptyRow, Field, Input, SearchInput, Select, Table, TD, TH, THead, TR, Textarea, cn, useToast } from "@/components/ui";
+import { Badge, Button, Checkbox, Drawer, EmptyRow, Field, Input, SearchInput, Select, Table, TD, TH, THead, TR, Textarea, ViewTabs, cn, useListView, useToast, viewFromParams, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { saveSupplier } from "../actions";
 import { SUPPLIER_KIND_LABEL, SUPPLIER_SELECT, type SupplierRow } from "../shared";
@@ -22,7 +22,7 @@ const toForm = (r: SupplierRow): Form => ({
 });
 
 /** Lista de proveedores (Inventory Suppliers / Vendors). Compras los da de alta y edita en un panel lateral. */
-export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: SupplierRow[]; tipo: "mercancia" | "servicios" | null; canEdit: boolean }) {
+export function SuppliersView({ initialRows, params, canEdit }: { initialRows: SupplierRow[]; params: { tipo?: string }; canEdit: boolean }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
@@ -57,17 +57,25 @@ export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: Sup
     },
   );
 
+  const views: ListView<"todos" | "mercancia" | "servicios", SupplierRow>[] = [
+    { value: "todos", label: tr("Todos") },
+    { value: "mercancia", label: tr("De inventario"), params: { tipo: "mercancia" }, test: (r) => r.supplier_kind === "mercancia" },
+    { value: "servicios", label: tr("De gastos"), params: { tipo: "servicios" }, test: (r) => r.supplier_kind === "servicios" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
+
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter((r) => {
-      if (tipo && r.supplier_kind !== tipo) return false;
+      if (!inView(r)) return false;
       if (!inactive && !r.is_active) return false;
       return !t || [r.legal_name, r.trade_name, r.code, r.rfc, r.email, r.country].some((v) => v?.toLowerCase().includes(t));
     });
-  }, [rows, q, tipo, inactive]);
+  }, [rows, q, inView, inactive]);
 
   return (
     <div className="space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de proveedores")} />
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-64 flex-1"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por nombre, código, RFC o país…")} aria-label={tr("Buscar proveedores")} /></div>
         <Checkbox label={tr("Ver inactivos")} checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
@@ -109,7 +117,7 @@ export function SuppliersView({ initialRows, tipo, canEdit }: { initialRows: Sup
       {editing && (
         <SupplierDrawer
           row={editing === "new" ? null : editing}
-          defaultKind={tipo ?? "mercancia"}
+          defaultKind={view === "servicios" ? "servicios" : "mercancia"}
           onClose={() => setEditing(null)}
           onSaved={async (id) => {
             toast.ok(editing === "new" ? tr("Proveedor dado de alta") : "Proveedor guardado");

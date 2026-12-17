@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, cn } from "@/components/ui";
+import { Badge, EmptyRow, SearchInput, Table, TD, TH, THead, TR, ViewTabs, cn, useListView, viewFromParams, type ListView } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
 import { money } from "../shared";
 import { FULFILLMENT_LABEL, ORDER_SELECT, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PROJECT_TYPE_LABEL, SEGMENT_LABEL, orderBalance, type OrderRow } from "../orders-shared";
@@ -23,16 +23,14 @@ export function OrdersView({
   warehouses,
   userId,
   topic,
-  estado,
-  onlyMine,
+  params,
 }: {
   initialRows: OrderRow[];
   people: Record<string, string>;
   warehouses: Record<string, string>;
   userId: string;
   topic: string;
-  estado: string | null;
-  onlyMine: boolean;
+  params: { estado?: string; mias?: string };
 }) {
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
@@ -65,20 +63,27 @@ export function OrdersView({
     },
   );
 
+  const views: ListView<"todos" | "abiertos" | "mios" | "cerrados" | "cancelados", OrderRow>[] = [
+    { value: "todos", label: tr("Todos") },
+    { value: "abiertos", label: tr("Abiertos"), params: { estado: "abiertos" }, test: (r) => ["por_confirmar", "confirmado"].includes(r.status) },
+    { value: "mios", label: tr("Míos"), params: { mias: "1" }, test: (r) => r.owner_id === userId || r.secondary_owner_id === userId },
+    { value: "cerrados", label: tr("Cerrados"), params: { estado: "cerrados" }, test: (r) => r.status === "cerrado" },
+    { value: "cancelados", label: tr("Cancelados"), params: { estado: "cancelados" }, test: (r) => r.status === "cancelado" },
+  ];
+  const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), rows);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => {
-      if (estado === "abiertos" && !["por_confirmar", "confirmado"].includes(r.status)) return false;
-      if (estado === "cerrados" && r.status !== "cerrado") return false;
-      if (estado === "cancelados" && r.status !== "cancelado") return false;
-      if (onlyMine && r.owner_id !== userId) return false;
+      if (!inView(r)) return false;
       if (!q) return true;
       return [r.folio, r.accounts?.legal_name, r.accounts?.trade_name, r.project_name, r.customer_po, r.quotes?.folio, r.deals?.name].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, query, estado, onlyMine, userId]);
+  }, [rows, query, inView]);
 
   return (
     <div className="space-y-4">
+      <ViewTabs views={views} value={view} onChange={setView} counts={counts} label={tr("Vista de pedidos")} />
       <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Buscar por pedido, cliente, obra, OC del cliente o cotización…")} aria-label={tr("Buscar pedidos")} />
       <Table>
         <THead>

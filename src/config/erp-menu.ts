@@ -117,6 +117,3 @@ export function areaOf(pathname: string): ErpArea | undefined {
   if (under(pathname, ERP_CONFIG_HOME)) return ERP_CONFIG;
   return undefined;
 }
-
-/** Todas las rutas del menú (con Configuración), para no repetir como pestaña una pantalla que ya es enlace. */
-export const ALL_ERP_LINKS = [...ERP_AREAS, ERP_CONFIG].flatMap((a) => a.links.map((l) => l.href));

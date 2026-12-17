@@ -31,22 +31,18 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   ]);
   const canSeeAll = p.has("erp.orders.read") || p.has("crm.deals.read") || p.has("finance.receivables.manage");
   const en = locale === "en";
-  const estado = ["abiertos", "cerrados", "cancelados"].includes(sp.estado ?? "") ? sp.estado! : null;
-  const TITLES: Record<string, [string, string]> = { abiertos: ["Pedidos abiertos", "Open SOs"], cerrados: ["Pedidos cerrados", "Closed SOs"], cancelados: ["Pedidos cancelados", "Voided SOs"] };
-  const title = estado ? TITLES[estado][en ? 1 : 0] : sp.mias === "1" ? (en ? "My Sale Order" : "Mis pedidos") : en ? "Sale Order" : "Pedidos de venta";
+  const title = en ? "Sale Orders" : "Pedidos de venta";
   return (
     <div className="space-y-6">
       <PageHeader title={title} description={tr("Un pedido nace al aceptar la cotización; con el primer anticipo queda confirmado.")} />
       {orders.error && <Alert tone="danger">{tr("No se pudieron cargar los pedidos. Si es la primera vez, falta correr la migración de pedidos.")}</Alert>}
       <OrdersView
-        key={`${sp.estado ?? ""}-${sp.mias ?? ""}`}
         initialRows={(orders.data ?? []) as unknown as OrderRow[]}
         people={Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))}
         warehouses={Object.fromEntries(((warehouses.data ?? []) as { id: string; code: string }[]).map((w) => [w.id, w.code]))}
         userId={user.id}
         topic={canSeeAll ? "erp:orders:all" : `erp:orders:owner:${user.id}`}
-        estado={estado}
-        onlyMine={sp.mias === "1"}
+        params={{ estado: sp.estado, mias: sp.mias }}
       />
     </div>
   );

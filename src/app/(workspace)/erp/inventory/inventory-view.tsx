@@ -24,7 +24,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { setUrlParam } from "@/config/erp-screens";
+import { setUrlParam } from "@/lib/url-params";
 import {
   CONDITION_LABEL,
   CONDITION_TONE,
