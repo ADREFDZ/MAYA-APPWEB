@@ -9,6 +9,7 @@ import { TITLES } from "@/lib/i18n/phrases/titles";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
 import { todayMx } from "@/lib/tasks";
 import { ArView } from "./ar-view";
+import { normalizeCredit, type CreditStatus } from "@/lib/erp/credit";
 import { canReadReceivables, loadOpenItems, parseDay } from "./data";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,12 +25,14 @@ export default async function CuentasPorCobrarPage({ searchParams }: { searchPar
   const today = todayMx();
   const asOf = parseDay(al, today);
   const supabase = await createClient();
-  const { items, error } = await loadOpenItems(supabase, asOf);
+  const [{ items, error }, creditRes] = await Promise.all([loadOpenItems(supabase, asOf), supabase.rpc("erp_credit_status_all")]);
+  // Candado de cada cliente hoy (ADR-132).
+  const credit = Object.fromEntries(((creditRes.data ?? []) as unknown[]).map(normalizeCredit).filter((c): c is CreditStatus => !!c).map((c) => [c.account_id, c]));
   return (
     <div className="space-y-4">
       <LiveRefresh topics={["erp:receivables:all"]} delay={2000} />
       {error && <Alert tone="danger">{tr("No se pudo cargar la cartera. Intenta de nuevo.")}</Alert>}
-      <ArView key={asOf} items={items} asOf={asOf} today={today} params={{ al, ver, filtro }} canStatement canCollect={user.permissions.has("finance.receivables.manage")} />
+      <ArView key={asOf} items={items} asOf={asOf} today={today} params={{ al, ver, filtro }} canStatement credit={credit} canCollect={user.permissions.has("finance.receivables.manage")} />
     </div>
   );
 }

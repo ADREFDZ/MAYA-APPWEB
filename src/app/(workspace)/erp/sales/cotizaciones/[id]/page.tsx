@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { QUOTE_SELECT, type QuoteLine, type QuoteRow } from "../../shared";
+import { normalizeCredit } from "@/lib/erp/credit";
 import { QuoteEditor, type ProductOpt } from "./quote-editor";
 import { getTr } from "@/lib/i18n/server";
 import type { Metadata } from "next";
@@ -28,7 +29,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const q = quote as unknown as QuoteRow;
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order, dealContacts, priceCfg] = await Promise.all([
+  const [lines, units, products, prices, taxes, terms, contacts, settings, siblings, people, special, order, dealContacts, priceCfg, credit] = await Promise.all([
     supabase.from("quote_lines").select("id, position, line_kind, product_id, description, unit_code, qty, unit_price, discount_pct, notes, sold_as, hide_line, purchasing_note, quote_line_units(stock_unit_id)").eq("quote_id", id).order("position"),
     supabase.from("units_of_measure").select("code").eq("is_active", true).order("code"),
     supabase.from("products").select("id, sku, name, unit_code, product_type, stock_kind, image_path").eq("is_active", true).order("name").limit(5000),
@@ -47,6 +48,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     supabase.from("deal_contacts").select("is_primary, contact:contacts(id, first_name, last_name)").eq("deal_id", q.deal_id).order("is_primary", { ascending: false }),
     // Comisión de venta para la rentabilidad estimada (ADR-116); aparte para no afectar lo demás si falta la columna.
     supabase.from("sales_settings").select("commission_pct").maybeSingle(),
+    // Crédito y candado del cliente (ADR-132): solo aviso.
+    q.account_id ? supabase.rpc("erp_customer_credit_status", { p_account: q.account_id }) : Promise.resolve({ data: null }),
   ]);
   type ContactRow = { id: string; first_name: string; last_name: string | null };
   const contactOptions = new Map<string, string>();
@@ -89,6 +92,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   return (
     <QuoteEditor
       quote={q}
+      credit={normalizeCredit(credit.data)}
       initialLines={initialLines}
       products={productOpts}
       units={((units.data ?? []) as { code: string }[]).map((u) => u.code)}

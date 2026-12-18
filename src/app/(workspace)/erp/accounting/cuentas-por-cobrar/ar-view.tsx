@@ -27,10 +27,12 @@ import {
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
 import { BUCKETS, BUCKET_LABEL, agingByCustomer, bucketOf, daysPastDue, dueDate, totalsByCurrency, type Bucket, type CustomerAging, type OpenItem } from "@/lib/erp/receivables";
+import { CreditBadge } from "@/components/erp/credit-ui";
+import { isLocked, type CreditStatus } from "@/lib/erp/credit";
 import { money } from "../../sales/shared";
 import { fmtDate } from "../../purchases/shared";
 
-type Tab = "consaldo" | "vencidos" | "anticipos";
+type Tab = "consaldo" | "vencidos" | "candado" | "anticipos";
 type Mode = "clientes" | "documentos";
 
 const BUCKET_TONE: Record<Bucket, string> = {
@@ -57,7 +59,7 @@ function AgingBar({ r }: { r: CustomerAging }) {
  * por días vencidos, anticipos por aplicar y uso del límite de crédito) o por documento (cada factura con saldo y
  * cada anticipo sin aplicar). Cada moneda va aparte. El corte se cambia con «Al día».
  */
-export function ArView({ items, asOf, today, params, canStatement, canCollect }: { items: OpenItem[]; asOf: string; today: string; params: Record<string, string | undefined>; canStatement: boolean; canCollect?: boolean }) {
+export function ArView({ items, asOf, today, params, canStatement, canCollect, credit = {} }: { items: OpenItem[]; asOf: string; today: string; params: Record<string, string | undefined>; canStatement: boolean; canCollect?: boolean; credit?: Record<string, CreditStatus> }) {
   const tr = useTr(ERP_ACCOUNTING);
   const tl = useTrLoose(ERP_ACCOUNTING);
   const router = useRouter();
@@ -71,6 +73,8 @@ export function ArView({ items, asOf, today, params, canStatement, canCollect }:
   const views: ListView<Tab, CustomerAging>[] = [
     { value: "consaldo", label: tr("Con saldo"), test: (r) => r.balance > 0 },
     { value: "vencidos", label: tr("Vencidos"), params: { filtro: "vencidos" }, test: (r) => r.overdue > 0 },
+    // Candado de hoy (ADR-132): retenido, vencido más allá de sus días de gracia o arriba de su límite.
+    { value: "candado", label: tr("Con candado"), params: { filtro: "candado" }, test: (r) => isLocked(credit[r.account_id] ?? null) },
     { value: "anticipos", label: tr("Con anticipo por aplicar"), params: { filtro: "anticipos" }, test: (r) => r.deposits > 0 },
   ];
   const { view, setView, counts, inView } = useListView(views, viewFromParams(views, params), customers);
@@ -94,6 +98,7 @@ export function ArView({ items, asOf, today, params, canStatement, canCollect }:
         .filter((i) => !bucket || (i.kind === "factura" && bucketOf(i, asOf) === bucket))
         .filter((i) => view !== "anticipos" || i.kind === "anticipo")
         .filter((i) => view !== "vencidos" || (i.kind === "factura" && daysPastDue(i, asOf) > 0))
+        .filter((i) => view !== "candado" || i.kind === "factura")
         .sort((a, b) => (a.kind === b.kind ? daysPastDue(b, asOf) - daysPastDue(a, asOf) : a.kind === "factura" ? -1 : 1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, keys, q, seller, currency, bucket, view, asOf],
@@ -140,7 +145,7 @@ export function ArView({ items, asOf, today, params, canStatement, canCollect }:
         <span className="block min-w-0">
           <span className="flex items-center gap-2">
             <span className="truncate font-medium text-(--ink)">{r.account_name}</span>
-            {r.credit_blocked && <Badge tone="danger">{tr("Crédito retenido")}</Badge>}
+            {isLocked(credit[r.account_id] ?? null) ? <CreditBadge c={credit[r.account_id]} /> : r.credit_blocked ? <Badge tone="danger">{tr("Crédito retenido")}</Badge> : null}
           </span>
           <span className="block truncate text-xs text-(--ink-muted)">{[r.account_code, r.seller_name, r.terms].filter(Boolean).join(" · ")}</span>
           <span className="mt-1.5 block w-40"><AgingBar r={r} /></span>
@@ -296,7 +301,7 @@ export function ArView({ items, asOf, today, params, canStatement, canCollect }:
           columns={customerCols}
           rowKey={(r) => r.key}
           href={canStatement ? (r) => statementHref(r.account_id) : undefined}
-          empty={<EmptyState title={view === "anticipos" ? tr("Ningún cliente tiene anticipos por aplicar.") : tr("Ningún cliente debe nada a esta fecha.")} description={view === "anticipos" ? undefined : tr("Las facturas de las entregas aparecen aquí hasta que se cobran.")} />}
+          empty={<EmptyState title={view === "anticipos" ? tr("Ningún cliente tiene anticipos por aplicar.") : view === "candado" ? tr("Ningún cliente tiene candado hoy.") : tr("Ningún cliente debe nada a esta fecha.")} description={view === "anticipos" ? undefined : view === "candado" ? tr("Aquí aparecen los clientes con saldo que tienen el crédito retenido, algo vencido más allá de sus días de gracia o que pasan su límite.") : tr("Las facturas de las entregas aparecen aquí hasta que se cobran.")} />}
           footer={
             <PagerFooter {...custPager.footer}>
               {shownCustomers.length > 0 && (

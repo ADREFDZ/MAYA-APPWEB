@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { ORDER_SELECT, type OrderRow } from "../../../sales/orders-shared";
 import { QUOTE_SELECT, type QuoteRow } from "../../../sales/shared";
 import { CUSTOMER_SELECT, type Address, type CustomerRow } from "../shared";
+import { normalizeCredit } from "@/lib/erp/credit";
 import { CustomerDetail, type Balance, type Contact, type Note, type SpecialPrice, type AllocatedRow, type DealRow } from "./customer-detail";
 import { getTr } from "@/lib/i18n/server";
 import { DocTasks } from "@/components/tasks/doc-tasks";
@@ -57,6 +58,9 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
     return s ? [{ ...s, id: a.id, order_id: a.order_id, folio: a.sales_orders.folio }] : [];
   });
 
+  // Crédito y candado (ADR-132): lo ven Finanzas, Dirección y Contador.
+  const canSeeCredit = p.has("finance.credit.manage") || p.has("finance.receivables.manage") || p.has("finance.read");
+  const credit = canSeeCredit && c.is_customer ? normalizeCredit((await supabase.rpc("erp_customer_credit_status", { p_account: id })).data) : null;
   const parentRow = parent.data as { id: string; legal_name: string; trade_name: string | null } | null;
   return (
     <CustomerDetail
@@ -82,7 +86,8 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
       canStatement={p.has("finance.read") || p.has("finance.receivables.manage")}
       canAddContact={p.has("crm.accounts.create") || p.has("crm.accounts.update_all") || c.owner_id === user.id}
       tasks={<DocTasks docType="cliente" docId={c.id} docLabel={`Cliente ${c.trade_name || c.legal_name}`} focus={pendiente} className="max-lg:order-2" />}
-      canSeeCredit={p.has("finance.credit.manage") || p.has("finance.receivables.manage") || p.has("finance.read")}
+      canSeeCredit={canSeeCredit}
+      credit={credit}
     />
   );
 }

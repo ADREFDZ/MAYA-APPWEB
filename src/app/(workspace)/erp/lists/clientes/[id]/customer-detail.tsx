@@ -31,6 +31,8 @@ import {
   type TotalRow,
 } from "@/components/ui";
 import { useRealtime } from "@/lib/realtime";
+import { CreditSummary } from "@/components/erp/credit-ui";
+import type { CreditStatus } from "@/lib/erp/credit";
 import { scopeHref } from "@/lib/space-routes";
 import { formatDims, formatQty, UNIT_SHORT } from "@/lib/erp/inventory";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, money, type QuoteRow } from "../../../sales/shared";
@@ -107,6 +109,7 @@ export function CustomerDetail({
   canStatement = false,
   canAddContact,
   canSeeCredit,
+  credit = null,
   tasks,
 }: {
   customer: CustomerRow;
@@ -133,6 +136,8 @@ export function CustomerDetail({
   canStatement?: boolean;
   canAddContact: boolean;
   canSeeCredit: boolean;
+  /** Estado de crédito y candado (ADR-132). */
+  credit?: CreditStatus | null;
   /** Tarjeta «Pendientes» (ADR-119). */
   tasks?: React.ReactNode;
 }) {
@@ -410,27 +415,32 @@ export function CustomerDetail({
           <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-2")}>
             <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Saldo")}</h2>
             {balanceRows.length ? (
-              <Totals rows={balanceRows} meter={paidPct !== null ? { pct: paidPct, label: tr("Lo cobrado de sus pedidos abiertos"), hint: tr("Antigüedad de saldos: llega con la facturación.") } : undefined} />
+              <Totals rows={balanceRows} meter={paidPct !== null ? { pct: paidPct, label: tr("Lo cobrado de sus pedidos abiertos"), hint: canStatement ? tr("La antigüedad de sus facturas está en el estado de cuenta.") : undefined } : undefined} />
             ) : (
               <p className="text-table text-(--ink-muted)">{tr("Sin pedidos abiertos.")}</p>
             )}
-            {paidPct === null && <p className="mt-3 text-xs text-(--ink-muted)">{tr("Antigüedad de saldos: llega con la facturación.")}</p>}
+            {paidPct === null && canStatement && <p className="mt-3 text-xs text-(--ink-muted)">{tr("La antigüedad de sus facturas está en el estado de cuenta.")}</p>}
           </section>
 
           {canSeeCredit && (
             <section className={cn(CARD, "px-5 pb-5 pt-4 max-lg:order-6")}>
               <h2 className="mb-3 text-base font-medium text-(--ink)">{tr("Crédito")}</h2>
-              <Totals rows={[
-                { key: "l", label: tr("Límite"), value: c.credit_limit ? money(c.credit_limit, c.credit_currency ?? "MXN") : tr("Sin crédito") },
-                { key: "d", label: tr("Días de crédito"), value: String(c.credit_days) },
-                { key: "g", label: tr("Días de gracia"), value: String(c.hold_days) },
-                { key: "a", label: tr("Disponible"), value: "—" },
-              ]} />
-              {(c.credit_lock_exempt || c.collection_notes) && (
-                <div className="mt-3 space-y-1 text-xs text-(--ink-muted)">
-                  {c.credit_lock_exempt && <p>{tr("Exento del candado de crédito.")}</p>}
-                  {c.collection_notes && <p><span className="font-medium text-(--ink)">{tr("Cobranza:")}</span> {c.collection_notes}</p>}
-                </div>
+              {credit ? (
+                <CreditSummary c={credit} collectionNotes={c.collection_notes} />
+              ) : (
+                <>
+                  <Totals rows={[
+                    { key: "l", label: tr("Límite"), value: c.credit_limit ? money(c.credit_limit, c.credit_currency ?? "MXN") : tr("Sin crédito") },
+                    { key: "d", label: tr("Días de crédito"), value: String(c.credit_days) },
+                    { key: "g", label: tr("Días de gracia"), value: String(c.hold_days) },
+                  ]} />
+                  {(c.credit_lock_exempt || c.collection_notes) && (
+                    <div className="mt-3 space-y-1 text-xs text-(--ink-muted)">
+                      {c.credit_lock_exempt && <p>{tr("Exento del candado de crédito.")}</p>}
+                      {c.collection_notes && <p><span className="font-medium text-(--ink)">{tr("Cobranza:")}</span> {c.collection_notes}</p>}
+                    </div>
+                  )}
+                </>
               )}
             </section>
           )}

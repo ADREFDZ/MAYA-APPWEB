@@ -120,13 +120,15 @@ export async function saveCustomer(id: string | null, values: unknown): Promise<
     accountId = data.id as string;
   }
 
+  // Calle, números, colonia, ciudad y estado no admiten vacío en la base: sin dato se guarda texto vacío.
+  const addrRow = (x: typeof billing) => ({ ...x, street: x.street ?? "", ext_number: x.ext_number ?? "", int_number: x.int_number ?? "", neighborhood: x.neighborhood ?? "", city: x.city ?? "", state: x.state ?? "" });
   for (const [kind, label, a] of [["fiscal", "Facturación", billing], ["entrega", "Envío", shipping]] as const) {
     const { data: current } = await supabase.from("addresses").select("id").eq("account_id", accountId!).eq("kind", kind).eq("is_active", true).order("is_default", { ascending: false }).limit(1).maybeSingle();
     if (current) {
-      const { error } = await supabase.from("addresses").update({ ...a }).eq("id", current.id as string);
+      const { error } = await supabase.from("addresses").update(addrRow(a)).eq("id", current.id as string);
       if (error) return { ok: false, error: friendlyDbError(error, "El cliente se guardó, pero no la dirección.") };
     } else if (hasAddress(a)) {
-      const { error } = await supabase.from("addresses").insert({ ...a, account_id: accountId, kind, label, country: "MX", is_default: true });
+      const { error } = await supabase.from("addresses").insert({ ...addrRow(a), account_id: accountId, kind, label, country: "MX", is_default: true });
       if (error) return { ok: false, error: friendlyDbError(error, "El cliente se guardó, pero no la dirección.") };
     }
   }

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { DocColumn, DocColumns, DocField, DocSub, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, SlabStrip, Thumb, Timeline, Totals, ButtonLink, buttonClasses, type TimelineItem } from "@/components/ui";
+import { CreditNotice } from "@/components/erp/credit-ui";
+import type { CreditStatus } from "@/lib/erp/credit";
 import { productImageUrl } from "@/lib/erp/product-image";
 import { Icon } from "@/components/layout/icons";
 import { ORDER_STEPS, nextStep, orderStep, progressFrom } from "@/lib/erp/order-progress";
@@ -117,6 +119,7 @@ const headOf = (o: OrderRow): Head => ({
  * botones de documentos, tabla de transacciones y pestañas Líneas / Inventario.
  */
 export function OrderView({
+  credit = null,
   order,
   lines,
   allocations,
@@ -155,6 +158,8 @@ export function OrderView({
   /** Tarjeta «Pendientes» (ADR-119). */
   tasks?: React.ReactNode;
   order: OrderRow;
+  /** Crédito y candado del cliente (ADR-132). */
+  credit?: CreditStatus | null;
   lines: OrderLine[];
   allocations: Allocation[];
   slabs: Record<string, AllocatedSlab>;
@@ -500,11 +505,13 @@ export function OrderView({
             {order.accounts.sales_lock_note}
           </Notice>
         )}
-        {order.accounts?.credit_blocked && (
+        {credit ? (
+          <CreditNotice c={credit} />
+        ) : order.accounts?.credit_blocked ? (
           <Notice tone="danger" title={tr("Crédito retenido")}>
             {tr("El cliente tiene el crédito bloqueado. Revisa con Cobranza antes de surtir.")}
           </Notice>
-        )}
+        ) : null}
         {order.status === "por_confirmar" && heldSlabs > 0 && order.hold_until && holdDays !== null && (
           <Notice
             tone={holdDays < 0 ? "danger" : holdDays <= 2 ? "warning" : "info"}

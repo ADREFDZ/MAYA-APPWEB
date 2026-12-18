@@ -43,6 +43,7 @@ export type DeliveryRow = {
   updated_at: string;
   sales_orders?: {
     folio: string;
+    account_id: string;
     owner_id: string;
     project_name: string | null;
     customer_po: string | null;
@@ -56,7 +57,7 @@ export type DeliveryRow = {
   warehouses?: { code: string } | null;
 };
 export const DELIVERY_SELECT =
-  "id, folio, order_id, warehouse_id, status, fulfillment_type, requested_date, ship_to, notes, balance_at_release, authorized_by, authorized_at, authorization_note, prepared_at, prepared_by, delivered_on, delivered_by, received_by_name, vehicle, driver, delivery_notes, cancelled_at, cancel_reason, created_at, created_by, updated_at, sales_orders(folio, owner_id, project_name, customer_po, total, paid_total, currency_code, status, project_type, accounts(legal_name, trade_name, customer_number)), warehouses(code)";
+  "id, folio, order_id, warehouse_id, status, fulfillment_type, requested_date, ship_to, notes, balance_at_release, authorized_by, authorized_at, authorization_note, prepared_at, prepared_by, delivered_on, delivered_by, received_by_name, vehicle, driver, delivery_notes, cancelled_at, cancel_reason, created_at, created_by, updated_at, sales_orders(folio, account_id, owner_id, project_name, customer_po, total, paid_total, currency_code, status, project_type, accounts(legal_name, trade_name, customer_number)), warehouses(code)";
 
 export type DeliveryLine = {
   id: string;

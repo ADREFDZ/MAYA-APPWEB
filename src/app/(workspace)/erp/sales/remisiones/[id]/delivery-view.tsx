@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { DocColumn, DocColumns, Badge, Button, ButtonLink, buttonClasses, Checkbox, DataTable, Dialog, DocField, DocSub, Field, Input, MenuItem, MenuSeparator, MoreMenu, Notice, NoticeStack, PageHeader, Select, SlabStrip, Textarea, Timeline, Totals, cn, useToast, type DataColumn, type TimelineItem } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
+import { releaseCheck, type CreditStatus } from "@/lib/erp/credit";
 import { useRealtime } from "@/lib/realtime";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { money } from "../../shared";
@@ -52,6 +53,8 @@ export function DeliveryView({
   act = null,
   actLines = [],
   canAct = false,
+  credit = null,
+  canAuthorizeHold = false,
 }: {
   delivery: DeliveryRow;
   lines: DeliveryLine[];
@@ -74,6 +77,10 @@ export function DeliveryView({
   actLines?: ActLine[];
   /** Firmar o enviar el acta (Almacén, vendedor del pedido o Cobranza). */
   canAct?: boolean;
+  /** Crédito y candado del cliente (ADR-132). */
+  credit?: CreditStatus | null;
+  /** Autoriza salidas de clientes con crédito retenido (solo Finanzas). */
+  canAuthorizeHold?: boolean;
 }) {
   const tr = useTr(ERP_SALES);
   const tl = useTrLoose(ERP_LABELS);
@@ -91,7 +98,13 @@ export function DeliveryView({
   const inv = statementRow?.invoice ?? null;
   const invBalance = inv ? Math.round(Number(inv.balance) * 100) / 100 : 0;
   const missingInvoice = open && !inv;
-  const needsAuth = open && !!inv && invBalance > 0.005 && !d.authorized_at;
+  // Crédito y candado (ADR-132): con crédito, al corriente y dentro del límite sale sin cobrar; vencido no sale.
+  const release = inv ? releaseCheck(credit, invBalance) : "ok";
+  const aCredito = release === "a_credito";
+  const needsAuth = open && !!inv && !d.authorized_at && release !== "ok" && release !== "a_credito";
+  // Crédito retenido con saldo: solo Finanzas autoriza.
+  const canAuthorizeThis = release === "retenido" ? canAuthorizeHold : canAuthorize;
+  const creditCur = credit?.currency ?? cur;
   const name = (id: string | null) => (!id ? "—" : id === userId ? tr("tú") : (people[id] ?? "—"));
   const customer = o?.accounts ? (o.accounts.trade_name || o.accounts.legal_name) + (o.accounts.customer_number ? ` (${o.accounts.customer_number})` : "") : "—";
   const cargaPhotos = photos.filter((p) => p.kind === "carga");
@@ -138,11 +151,11 @@ export function DeliveryView({
     true,
     d.status !== "por_surtir",
     !!inv || isSlip,
-    (!!inv && invBalance <= 0.005) || isSlip || !!d.authorized_at,
+    (!!inv && (invBalance <= 0.005 || aCredito)) || isSlip || !!d.authorized_at,
     isSlip,
     actSigned,
   ];
-  const steps = [tr("Hoja de surtido"), tr("Surtida"), tr("Facturada"), tr("Saldo cobrado"), tr("Salió"), tr("Recibida")];
+  const steps = [tr("Hoja de surtido"), tr("Surtida"), tr("Facturada"), credit?.has_credit ? tr("Cobrada o a crédito") : tr("Saldo cobrado"), tr("Salió"), tr("Recibida")];
   const firstOpen = STEP_DONE.findIndex((x) => !x);
   const current = firstOpen < 0 ? steps.length : firstOpen;
 
@@ -152,15 +165,15 @@ export function DeliveryView({
     if (d.status === "por_surtir") return canWarehouse ? <Button disabled={pending} onClick={() => run(() => prepareDelivery(d.id), tr("Marcada como surtida"))}>{tr("Marcar como surtida")}</Button> : null;
     if (open && missingInvoice) return canCollect && statementRow ? <Button onClick={() => setDialog("invoice")}>{tr("Registrar factura")}</Button> : null;
     if (open && needsAuth) {
-      if (canCollect && inv) return <ButtonLink href={`/erp/sales/pedidos/${d.order_id}?cobrar=${inv.id}`}>{tr("Registrar cobro")}</ButtonLink>;
-      return canAuthorize ? <Button onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</Button> : null;
+      if (canCollect && o) return <ButtonLink href={`/erp/accounting/cobros/nuevo?cliente=${o.account_id}`}>{tr("Registrar cobro")}</ButtonLink>;
+      return canAuthorizeThis ? <Button onClick={() => setDialog("authorize")}>{tr("Autorizar salida")}</Button> : null;
     }
     if (open && missingPhoto) return canWarehouse ? <ButtonLink href="#fotos">{tr("Tomar foto de la carga")}</ButtonLink> : null;
     if (open) return canWarehouse ? <Button disabled={pending} onClick={() => setDialog("confirm")}>{tr("Confirmar salida")}</Button> : null;
     if (isSlip && !actSigned && canAct) return <ButtonLink href="#acta">{tr("Acta de entrega")}</ButtonLink>;
     return null;
   })();
-  const hasMenu = canReturn || canCancelInvoice || (open && canCancel) || (needsAuth && canAuthorize && canCollect);
+  const hasMenu = canReturn || canCancelInvoice || (open && canCancel) || (needsAuth && canAuthorizeThis && canCollect);
 
   const activity = (() => {
     const ev: (TimelineItem & { t: number })[] = [];
@@ -170,7 +183,7 @@ export function DeliveryView({
     push(d.created_at, { key: "new", icon: "document", title: tr("Hoja de surtido pedida"), sub: d.created_by ? name(d.created_by) : undefined });
     if (d.prepared_at) push(d.prepared_at, { key: "prep", icon: "stock", tone: "info", title: tr("Surtida por Almacén"), sub: d.prepared_by ? name(d.prepared_by) : undefined });
     if (inv) push(inv.cfdi_date, { key: "inv", icon: "invoice", tone: "info", title: tr("Factura registrada"), sub: `${inv.payment_method} · ${shortUuid(inv.cfdi_uuid)} · ${money(inv.total, cur)}` });
-    if (d.authorized_at) push(d.authorized_at, { key: "auth", icon: "shield", tone: "warning", title: tr("Salida con saldo autorizada"), sub: [d.authorized_by ? name(d.authorized_by) : null, d.balance_at_release !== null ? tr("Saldo {amount}", { amount: money(d.balance_at_release, cur) }) : null, d.authorization_note].filter(Boolean).join(" · ") });
+    if (d.authorized_at) push(d.authorized_at, { key: "auth", icon: "shield", tone: "warning", title: tr("Salida autorizada"), sub: [d.authorized_by ? name(d.authorized_by) : null, d.balance_at_release !== null ? tr("Saldo {amount}", { amount: money(d.balance_at_release, cur) }) : null, d.authorization_note].filter(Boolean).join(" · ") });
     if (d.delivered_on) push(d.delivered_on, { key: "out", icon: "ship", tone: "ok", title: tr("Salió el material"), sub: [d.received_by_name ? tr("Recibió {name}", { name: d.received_by_name }) : null, [d.vehicle, d.driver].filter(Boolean).join(" · ") || null, d.delivered_by ? tr("Confirmó {name}", { name: name(d.delivered_by) }) : null].filter(Boolean).join("\n") });
     if (act?.signed_at) push(act.signed_at, { key: "act", icon: "document", tone: "ok", title: tr("Acta de entrega firmada"), sub: act.signed_name ? tr("Firmó {name}", { name: act.signed_name }) : undefined });
     for (const r of Object.values(returned)) if (r.sales_returns) push(r.sales_returns.returned_on, { key: `ret-${r.sales_returns.folio}-${r.delivery_line_id}`, icon: "transfer", tone: "warning", title: tr("Devolución {folio}", { folio: r.sales_returns.folio }), sub: [tl(RETURN_REASON_LABEL[r.sales_returns.reason]) ?? r.sales_returns.reason, tl(RETURN_CONDITION_LABEL[r.condition_status]) ?? r.condition_status].join(" · ") });
@@ -253,7 +266,7 @@ export function DeliveryView({
               <MoreMenu label={tr("Más acciones de la entrega")}>
                 {() => (
                   <>
-                    {needsAuth && canAuthorize && canCollect && <MenuItem onClick={() => setDialog("authorize")}>{tr("Autorizar salida con saldo")}</MenuItem>}
+                    {needsAuth && canAuthorizeThis && canCollect && <MenuItem onClick={() => setDialog("authorize")}>{tr("Autorizar salida")}</MenuItem>}
                     {canReturn && <MenuItem onClick={() => setDialog("return")}>{tr("Registrar devolución")}</MenuItem>}
                     {canCancelInvoice && <MenuItem onClick={() => setDialog("cancelInvoice")}>{tr("Cancelar factura")}</MenuItem>}
                     {open && canCancel && (
@@ -284,9 +297,29 @@ export function DeliveryView({
             {d.status === "por_surtir" ? tr("Se factura antes de cargar. Primero Almacén la marca como surtida.") : tr("Se factura antes de cargar.")}
           </Notice>
         )}
-        {needsAuth && (
+        {needsAuth && release === "vencido" && credit && (
+          <Notice tone="danger" title={credit.max_late ? tr("Cliente con saldo vencido: {amount} con {n} días de atraso", { amount: money(credit.overdue, creditCur), n: credit.max_late }) : tr("Cliente con saldo vencido: {amount}", { amount: money(credit.overdue, creditCur) })}>
+            {tr("Sus días de gracia son {n}. Para que salga, Cobranza cobra lo vencido o Gerencia o Cobranza autoriza la salida con un motivo.", { n: credit.hold_days })}
+          </Notice>
+        )}
+        {needsAuth && release === "retenido" && credit && (
+          <Notice tone="danger" title={tr("Crédito retenido por Finanzas")}>
+            {credit.lock_note ? `«${credit.lock_note.trim().replace(/[.]$/, "")}». ` : ""}{tr("Solo sale pagada o con autorización de Finanzas.")}
+          </Notice>
+        )}
+        {needsAuth && release === "excedido" && credit && (
+          <Notice tone="warning" title={tr("Esta factura pasa el crédito por {amount}", { amount: money(-(credit.available ?? 0), creditCur) })}>
+            {tr("Usado {used} contra un límite de {limit}. Se cobra una parte o Gerencia o Cobranza autoriza la salida.", { used: money(credit.used, creditCur), limit: money(credit.limit, creditCur) })}
+          </Notice>
+        )}
+        {needsAuth && release === "contado" && (
           <Notice tone="warning" title={tr("Falta cobrar {amount}", { amount: money(invBalance, cur) })}>
             {tr("Para que salga el material, se cobra el saldo de la factura o Gerencia o Cobranza autoriza la salida.")}
+          </Notice>
+        )}
+        {open && aCredito && !d.authorized_at && credit && (
+          <Notice tone="ok" title={tr("Sale a crédito: saldo de {amount} a {n} días", { amount: money(invBalance, cur), n: credit.days })}>
+            {tr("Crédito disponible con esta factura: {available} de {limit}.", { available: money(credit.available ?? 0, creditCur), limit: money(credit.limit, creditCur) })}
           </Notice>
         )}
         {open && !missingInvoice && !needsAuth && missingPhoto && (
@@ -386,7 +419,7 @@ export function DeliveryView({
                       { key: "obal", label: tr("Saldo del pedido"), value: money(balance, cur) },
                     ]),
               ]}
-              meter={inv && Number(inv.total) > 0 ? { pct: ((Number(inv.total) - invBalance) / Number(inv.total)) * 100, label: tr("Cobrado"), hint: invBalance <= 0.005 ? tr("Factura pagada: puede cargarse.") : d.authorized_at ? tr("Salida autorizada con saldo.") : tr("El saldo se cobra antes de cargar.") } : undefined}
+              meter={inv && Number(inv.total) > 0 ? { pct: ((Number(inv.total) - invBalance) / Number(inv.total)) * 100, label: tr("Cobrado"), hint: invBalance <= 0.005 ? tr("Factura pagada: puede cargarse.") : d.authorized_at ? tr("Salida autorizada con saldo.") : aCredito ? tr("Sale a crédito.") : tr("El saldo se cobra antes de cargar.") } : undefined}
             />
           </aside>
 
@@ -408,7 +441,7 @@ export function DeliveryView({
       )}
       {dialog === "confirm" && <ConfirmDialog pending={pending} onClose={() => setDialog(null)} onSave={(v) => run(() => confirmDelivery(d.id, v), tr("Salida confirmada: el material ya no está en existencia"))} />}
       {dialog === "authorize" && (
-        <TextDialog title={tr("Autorizar salida con saldo")} description={tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(inv ? invBalance : balance, cur) })} label={tr("Motivo")} pending={pending} confirm={tr("Autorizar")} onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), tr("Salida autorizada"))} />
+        <TextDialog title={tr("Autorizar salida")} description={release === "vencido" && credit ? tr("El cliente tiene {amount} vencido. Queda registrado con tu nombre.", { amount: money(credit.overdue, creditCur) }) : tr("Saldo por cobrar: {amount}. Queda registrado con tu nombre.", { amount: money(inv ? invBalance : balance, cur) })} label={tr("Motivo")} pending={pending} confirm={tr("Autorizar")} onClose={() => setDialog(null)} onSave={(t) => run(() => authorizeDelivery(d.id, t), tr("Salida autorizada"))} />
       )}
       {dialog === "invoice" && statementRow && (
         <InvoiceDialog row={statementRow} cur={cur} available={available} pending={pending} onClose={() => setDialog(null)}

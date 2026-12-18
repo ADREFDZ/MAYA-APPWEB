@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { DELIVERY_LINE_SELECT, DELIVERY_SELECT, DELIVERY_SLAB_SELECT, RETURNED_LINE_SELECT, type DeliveryLine, type DeliveryRow, type DeliverySlab, type ReturnedLine } from "../../deliveries-shared";
 import { DeliveryView } from "./delivery-view";
+import { normalizeCredit } from "@/lib/erp/credit";
 import { ACT_SELECT, PHOTO_SELECT, type ActLine, type DeliveryAct, type DeliveryPhoto } from "../../acts-shared";
 import type { Statement } from "../../invoices-shared";
 import { getTr } from "@/lib/i18n/server";
@@ -26,12 +27,14 @@ export default async function RemisionPage({ params }: { params: Promise<{ id: s
   const { data } = await supabase.from("sales_deliveries").select(DELIVERY_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
   const d = data as unknown as DeliveryRow;
-  const [lines, people, statement, photoRows, actRow] = await Promise.all([
+  const [lines, people, statement, photoRows, actRow, credit] = await Promise.all([
     supabase.from("sales_delivery_lines").select(DELIVERY_LINE_SELECT).eq("delivery_id", id),
     supabase.rpc("crm_people"),
     supabase.rpc("erp_order_statement", { p_order: d.order_id }),
     supabase.from("sales_delivery_photos").select(PHOTO_SELECT).eq("delivery_id", id).order("created_at"),
     supabase.from("sales_delivery_acts").select(ACT_SELECT).eq("delivery_id", id).maybeSingle(),
+    // Crédito y candado del cliente (ADR-132): la base vuelve a revisarlo al confirmar la salida.
+    d.sales_orders?.account_id ? supabase.rpc("erp_customer_credit_status", { p_account: d.sales_orders.account_id }) : Promise.resolve({ data: null }),
   ]);
   // Fotos en bucket privado: enlaces temporales (1 h) solo para quien puede ver la remisión.
   const photoList = (photoRows.data ?? []) as Omit<DeliveryPhoto, "url">[];
@@ -60,6 +63,8 @@ export default async function RemisionPage({ params }: { params: Promise<{ id: s
       statementRow={st?.rows.find((r) => r.delivery_id === id) ?? null}
       available={Number(st?.available ?? 0)}
       canCollect={p.has("finance.receivables.manage")}
+      credit={normalizeCredit(credit.data)}
+      canAuthorizeHold={p.has("finance.credit.manage")}
       photos={photoList.map((x) => ({ ...x, url: urlByPath.get(x.path) ?? null }))}
       act={(actRow.data ?? null) as DeliveryAct | null}
       actLines={list.map((l): ActLine => {

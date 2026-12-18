@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/session";
 import { ORDER_LINE_SELECT, ORDER_SELECT, type Allocation, type OrderLine, type OrderNote, type OrderRow, type Payment } from "../../orders-shared";
+import { normalizeCredit } from "@/lib/erp/credit";
 import { OrderView, type AllocatedSlab, type BankOption, type OrderDelivery } from "./order-view";
 import type { Statement } from "../../invoices-shared";
 import { SELECTION_FIELDS, type SelectionSheet } from "../../selection-shared";
@@ -32,7 +33,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!order) notFound();
   const o = order as unknown as OrderRow;
 
-  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries, banks, statement, sheets, notices, sp] = await Promise.all([
+  const [lines, allocations, payments, warehouses, contacts, terms, people, settings, notes, sellers, deliveries, banks, statement, sheets, notices, sp, credit] = await Promise.all([
     supabase.from("sales_order_lines").select(ORDER_LINE_SELECT).eq("order_id", id).order("position"),
     supabase.from("sales_order_allocations").select("id, order_line_id, stock_unit_id, status, allocated_at, allocated_by, released_at, release_reason").eq("order_id", id).order("allocated_at"),
     supabase.from("sales_order_payments").select("id, folio, received_on, amount, currency_code, exchange_rate, method, reference, deposit_to, invoice_id, notes, status, voided_on, void_reason, created_by").eq("order_id", id).order("received_on"),
@@ -50,6 +51,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     supabase.from("sales_selection_sheets").select(SELECTION_FIELDS).eq("order_id", id).order("created_at", { ascending: false }),
     supabase.from("sales_ready_notices").select(NOTICE_FIELDS).eq("order_id", id).neq("status", "reemplazada").order("created_at", { ascending: false }),
     searchParams,
+    // Crédito y candado del cliente (ADR-132): solo aviso, no bloquea vender.
+    supabase.rpc("erp_customer_credit_status", { p_account: o.account_id }),
   ]);
 
   const allocs = (allocations.data ?? []) as Allocation[];
@@ -69,6 +72,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   return (
     <OrderView
       order={o}
+      credit={normalizeCredit(credit.data)}
       lines={(lines.data ?? []) as unknown as OrderLine[]}
       allocations={allocs}
       slabs={slabMap}

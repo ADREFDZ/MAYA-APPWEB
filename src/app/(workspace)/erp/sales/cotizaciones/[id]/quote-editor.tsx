@@ -11,6 +11,8 @@ import { dateFormat } from "@/lib/i18n/format";
 import { realtimeClient } from "@/lib/realtime";
 import { DocNextStep } from "@/components/crm/agenda/doc-next-step";
 import { Notice, NoticeStack } from "@/components/ui";
+import { CreditNotice } from "@/components/erp/credit-ui";
+import type { CreditStatus } from "@/lib/erp/credit";
 import { formatDims, formatQty } from "@/lib/erp/inventory";
 import { approveQuote, checkPriceFloors, closeQuote, deleteDraftQuote, createQuote, markQuoteSent, saveQuote, submitQuote, type FloorCheck } from "../../actions";
 import { netPrice, pct, profitability } from "@/lib/erp/pricing";
@@ -56,6 +58,7 @@ const fmtDay = (d: string) => dayFmt.format(new Date(`${d}T12:00:00`));
 
 export function QuoteEditor({
   quote,
+  credit = null,
   initialLines,
   products,
   units,
@@ -75,6 +78,8 @@ export function QuoteEditor({
   addUnitIds = [],
 }: {
   quote: QuoteRow;
+  /** Crédito y candado del cliente (ADR-132): aviso. */
+  credit?: CreditStatus | null;
   initialLines: QuoteLine[];
   products: ProductOpt[];
   units: string[];
@@ -434,6 +439,7 @@ export function QuoteEditor({
             {tr("Para cambiar algo, duplícala como nueva versión.")}
           </Notice>
         )}
+        {["borrador", "por_aprobar", "aprobada", "enviada"].includes(quote.status) && <CreditNotice c={credit} />}
       </NoticeStack>
 
       <DocColumns>
