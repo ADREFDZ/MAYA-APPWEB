@@ -215,7 +215,9 @@ const bankSchema = z.object({
   is_active: z.boolean(),
   position: z.coerce.number().int().min(0).max(999),
   notes: optText(500),
-});
+  kind: z.enum(["banco", "inversion", "caja"]).default("banco"),
+  statement_format: z.preprocess((v) => (v === "" || v == null ? null : v), z.enum(["banbajio", "monex", "actinver"]).nullable()),
+}).transform((b) => ({ ...b, statement_format: b.kind === "banco" ? b.statement_format : null }));
 
 export async function saveBankAccount(id: string | null, values: unknown): Promise<ErpResult<{ id: string }>> {
   const parsed = bankSchema.safeParse(values);

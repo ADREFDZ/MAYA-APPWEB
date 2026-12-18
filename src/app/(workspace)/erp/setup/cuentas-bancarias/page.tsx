@@ -22,7 +22,7 @@ export default async function CuentasBancariasPage() {
   const supabase = await createClient();
   // Cuentas de banco del catálogo contable (sin permiso de contabilidad llega vacío y se escribe a mano).
   const ledger = await supabase.from("acc_accounts").select("code, name").eq("link_kind", "banco").eq("accepts_entries", true).eq("is_active", true).order("code");
-  const { data, error } = await supabase.from("bank_accounts").select("id, bank_name, currency_code, account_number, clabe, ledger_account, show_on_documents, position, notes, is_active").order("is_active", { ascending: false }).order("position").order("bank_name");
+  const { data, error } = await supabase.from("bank_accounts").select("id, bank_name, currency_code, account_number, clabe, ledger_account, show_on_documents, position, notes, is_active, kind, statement_format").order("is_active", { ascending: false }).order("position").order("bank_name");
   return (
     <div className="space-y-6">
       <PageHeader title={tr("Cuentas bancarias")} description={tr("Se dan de alta una vez y de aquí las toman la cotización y el pedido impresos; después, cobros, pagos y pólizas.")} />

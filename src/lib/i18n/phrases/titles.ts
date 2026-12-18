@@ -70,4 +70,7 @@ export const TITLES = definePhrases({
   "Cobros": "Customer Receipts",
   "Nuevo cobro": "New Receipt",
   "Cobro": "Receipt",
+  "Bancos": "Banks",
+  "Cuenta bancaria": "Bank account",
+  "Conciliación bancaria": "Bank reconciliation",
 });
