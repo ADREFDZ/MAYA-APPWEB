@@ -391,7 +391,7 @@ export type DocsSummary = { sipl_id: string; required_total: number; required_do
 /** Archivos que se aceptan (igual que el bucket «embarques»). */
 export const DOC_MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif",
-  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv", zip: "application/zip",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv", zip: "application/zip", xml: "application/xml",
 };
 export const DOC_MAX_BYTES = 25 * 1024 * 1024;
 /** Tipo probable por el nombre del archivo (el usuario lo puede cambiar antes de subir). */

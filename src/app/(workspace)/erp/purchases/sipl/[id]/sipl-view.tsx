@@ -514,7 +514,10 @@ function LandedSection({ sipl, landed, canBills }: { sipl: SiplRow; landed: Land
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-medium text-(--ink)">{tr("Fletes y gastos ({n})", { n: landed.bills.length + (Number(landed.other_charges) ? 1 : 0) })}</h2>
         {canBills && sipl.status !== "cancelada" && (
-          <Link href={`/erp/purchases/gastos/nueva?sipl=${sipl.id}`} className="rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium text-white">{tr("+ Agregar factura de flete")}</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/erp/purchases/sipl/${sipl.id}/cuenta-gastos`} className="rounded-full border border-(--border-card) bg-white px-3 py-1.5 text-xs font-medium text-(--ink) hover:bg-(--surface-subtle)">{tr("Registrar cuenta de gastos")}</Link>
+            <Link href={`/erp/purchases/gastos/nueva?sipl=${sipl.id}`} className="rounded-full bg-(--maya-neutral-black) px-3 py-1.5 text-xs font-medium text-white">{tr("+ Agregar factura de flete")}</Link>
+          </div>
         )}
       </div>
       <div className="overflow-x-auto">

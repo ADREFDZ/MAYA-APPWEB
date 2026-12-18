@@ -175,8 +175,8 @@ Deno.serve(async (req) => {
         messages: [{ role: "user", content: [block, { type: "text", text: "Lee el packing list y registra todas las placas llamando la herramienta registrar_placas una sola vez." }] }],
       }
       : {
-        max_tokens: s.doc_type === "pedimento" ? 3000 : 1500,
-        system: systemPrompt(s.doc_type_name, s.sipl),
+        max_tokens: s.doc_type === "pedimento" ? 6000 : 1500,
+        system: systemPrompt(s.doc_type_name, s.sipl, s.doc_type),
         tools: [toolSchema(fieldsFor(s.doc_type))],
         tool_choice: { type: "auto" },
         messages: [{ role: "user", content: [block, { type: "text", text: "Lee el documento y registra los datos llamando la herramienta registrar_datos una sola vez." }] }],

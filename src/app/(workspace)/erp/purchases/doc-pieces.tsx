@@ -27,7 +27,7 @@ type Tr = ReturnType<typeof useTr<typeof ERP_PURCHASES>>;
 export async function uploadPurchaseFile(supabase: ReturnType<typeof createBrowserClient>, folder: string, file: File, tr: Tr) {
   const ext = extOf(file.name);
   const mime = file.type && Object.values(DOC_MIME_BY_EXT).includes(file.type) ? file.type : DOC_MIME_BY_EXT[ext];
-  if (!mime) throw new Error(tr("«{name}»: solo PDF, imagen, Excel o ZIP.", { name: file.name }));
+  if (!mime) throw new Error(tr("«{name}»: solo PDF, imagen, Excel, XML o ZIP.", { name: file.name }));
   if (file.size > DOC_MAX_BYTES) throw new Error(tr("«{name}» pesa más de 25 MB.", { name: file.name }));
   const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
   const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safe}`;

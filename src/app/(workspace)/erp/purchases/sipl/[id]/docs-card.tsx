@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Alert, Badge, Button, cn, Dialog, HoldButton, MenuItem, MenuSeparator, Select, useToast } from "@/components/ui";
@@ -10,6 +11,9 @@ import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 import { ERP_LABELS } from "@/lib/i18n/phrases/erp-labels";
 import { dateFormat } from "@/lib/i18n/format";
 import { markOwnChange } from "./own-change";
+
+/** Tipos que se usan al registrar la cuenta de gastos del agente (ADR-118). */
+const CG_TYPES = ["cuenta_gastos", "comprobante_pago", "factura_gasto"];
 import { applyPackingList, applySiplDoc, dismissSiplDoc, readSiplDoc, registerSiplDoc, removeSiplDoc, siplDocUrl, updateSiplDoc } from "../../docs-actions";
 import { DOC_ACCEPT, DocDropZone, DocEditDialog, DocFileChip, DocTypeRow, DocUploadDialog, OTHER_DOC, openPurchaseDoc, uploadPurchaseFile } from "../../doc-pieces";
 import {
@@ -160,6 +164,11 @@ export function SiplDocsCard(props: Props) {
     if (d.read_status === "aplicado" && d.extraction?.kind === "packing") {
       return <Badge tone="ok">{tr("{n} placas creadas", { n: Number((d.applied as { slabs?: number } | null)?.slabs ?? 0) })}</Badge>;
     }
+    // Documentos del agente o del banco (ADR-118): se usan al registrar la cuenta de gastos.
+    if (d.read_status === "leido" && CG_TYPES.includes(d.doc_type_code ?? "")) {
+      return <Link href={`/erp/purchases/sipl/${sipl.id}/cuenta-gastos`} className="rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning hover:bg-warning/25">{tr("Usar en la cuenta de gastos")}</Link>;
+    }
+    if (d.read_status === "aplicado" && CG_TYPES.includes(d.doc_type_code ?? "")) return <Badge tone="ok">{tr("En la cuenta de gastos")}</Badge>;
     if (d.read_status === "leido") {
       const n = Object.keys(d.extraction?.fields ?? {}).filter((k) => k in DOC_FIELD_LABEL).length;
       return <button type="button" onClick={() => setReview(d)} className="rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning hover:bg-warning/25">{tr("Revisar {n} datos", { n })}</button>;
