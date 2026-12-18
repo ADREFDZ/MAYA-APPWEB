@@ -1286,4 +1286,10 @@ export const ERP_PURCHASES = definePhrases({
   "Anticipo (%)": "Advance (%)",
   "Dividir": "Split",
   "Elige la cuenta bancaria para ver sus facturas abiertas en esa moneda.": "Choose the bank account to see open invoices in that currency.",
+  "Con el % de anticipo y los días de crédito se proponen sus pagos programados. ¿Falta una? Agrégala en Administración → Catálogos → Condiciones de pago.": "The advance % and credit days are used to propose its scheduled payments. Missing one? Add it in Administration → Catalogs → Payment terms.",
+  "Condiciones de pago (catálogo)": "Payment terms (catalog)",
+  "Condiciones de pago (detalle)": "Payment terms (detail)",
+  "Sin elegir": "Not chosen",
+  "{n} días": "{n} days",
+  "{p}% anticipo": "{p}% advance",
 });

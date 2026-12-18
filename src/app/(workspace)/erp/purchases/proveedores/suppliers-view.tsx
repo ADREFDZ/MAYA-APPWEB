@@ -28,19 +28,19 @@ import {
 } from "@/components/ui";
 import { Icon } from "@/components/layout/icons";
 import { realtimeClient, useRealtime } from "@/lib/realtime";
-import { saveSupplier } from "../actions";
+import { listSupplierTerms, saveSupplier } from "../actions";
 import { SUPPLIER_KIND_LABEL, SUPPLIER_SELECT, type SupplierRow } from "../shared";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
 type Form = {
   legal_name: string; trade_name: string; kind: "empresa" | "persona"; rfc: string; country: string; preferred_currency: string;
-  email: string; phone_e164: string; website: string; supplier_kind: string; supplier_terms_text: string; lead_time_days: string; notes: string; is_active: boolean;
+  email: string; phone_e164: string; website: string; supplier_kind: string; supplier_terms_text: string; supplier_terms_code: string; lead_time_days: string; notes: string; is_active: boolean;
 };
-const EMPTY: Form = { legal_name: "", trade_name: "", kind: "empresa", rfc: "", country: "MX", preferred_currency: "USD", email: "", phone_e164: "", website: "", supplier_kind: "mercancia", supplier_terms_text: "", lead_time_days: "", notes: "", is_active: true };
+const EMPTY: Form = { legal_name: "", trade_name: "", kind: "empresa", rfc: "", country: "MX", preferred_currency: "USD", email: "", phone_e164: "", website: "", supplier_kind: "mercancia", supplier_terms_text: "", supplier_terms_code: "", lead_time_days: "", notes: "", is_active: true };
 const toForm = (r: SupplierRow): Form => ({
   legal_name: r.legal_name, trade_name: r.trade_name ?? "", kind: r.kind, rfc: r.rfc ?? "", country: r.country, preferred_currency: r.preferred_currency,
-  email: r.email ?? "", phone_e164: r.phone_e164 ?? "", website: r.website ?? "", supplier_kind: r.supplier_kind ?? "", supplier_terms_text: r.supplier_terms_text ?? "",
+  email: r.email ?? "", phone_e164: r.phone_e164 ?? "", website: r.website ?? "", supplier_kind: r.supplier_kind ?? "", supplier_terms_text: r.supplier_terms_text ?? "", supplier_terms_code: r.supplier_terms_code ?? "",
   lead_time_days: r.lead_time_days?.toString() ?? "", notes: r.notes ?? "", is_active: r.is_active,
 });
 
@@ -266,6 +266,19 @@ export function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: Su
   const [pending, start] = useTransition();
   const [v, setV] = useState<Form>(row ? toForm(row) : { ...EMPTY, supplier_kind: defaultKind });
   const f = (k: keyof Form) => ({ value: v[k] as string, onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value })) });
+  // Condiciones del catálogo (ADR-121): con ellas «Programar pagos» propone el anticipo y el saldo.
+  const [terms, setTerms] = useState<Awaited<ReturnType<typeof listSupplierTerms>>>([]);
+  useEffect(() => {
+    let alive = true;
+    listSupplierTerms().then((t) => alive && setTerms(t)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const termHint = (t: (typeof terms)[number]) =>
+    [t.advance_pct ? tr("{p}% anticipo", { p: t.advance_pct }) : null, t.days ? tr("{n} días", { n: t.days }) : null].filter(Boolean).join(" · ");
+  const pickTerm = (code: string) => {
+    const t = terms.find((x) => x.code === code);
+    setV((x) => ({ ...x, supplier_terms_code: code, supplier_terms_text: x.supplier_terms_text.trim() || !t ? x.supplier_terms_text : t.name }));
+  };
   const save = () =>
     start(async () => {
       const r = await saveSupplier(row?.id ?? null, { ...v, country: v.country.toUpperCase() });
@@ -302,7 +315,14 @@ export function SupplierDrawer({ row, defaultKind, onClose, onSaved }: { row: Su
         </Field>
         <Field label={tr("RFC (si es mexicano)")} htmlFor="sp-rfc"><Input id="sp-rfc" maxLength={20} {...f("rfc")} /></Field>
         <Field label={tr("Tiempo de entrega (días)")} htmlFor="sp-lead"><Input id="sp-lead" inputMode="numeric" {...f("lead_time_days")} /></Field>
-        <Field label={tr("Condiciones de pago")} htmlFor="sp-terms" className="sm:col-span-2" hint={tr("Como las da el proveedor, p. ej. «70% anticipo - 30% contra aviso de embarque». Se copian a cada OC.")}>
+        <Field label={tr("Condiciones de pago (catálogo)")} htmlFor="sp-terms-code" className="sm:col-span-2" hint={tr("Con el % de anticipo y los días de crédito se proponen sus pagos programados. ¿Falta una? Agrégala en Administración → Catálogos → Condiciones de pago.")}>
+          <Select id="sp-terms-code" value={v.supplier_terms_code} onChange={(e) => pickTerm(e.target.value)}>
+            <option value="">{tr("Sin elegir")}</option>
+            {terms.map((t) => <option key={t.code} value={t.code}>{t.name}{termHint(t) ? ` (${termHint(t)})` : ""}</option>)}
+            {v.supplier_terms_code && !terms.some((t) => t.code === v.supplier_terms_code) && <option value={v.supplier_terms_code}>{v.supplier_terms_code}</option>}
+          </Select>
+        </Field>
+        <Field label={tr("Condiciones de pago (detalle)")} htmlFor="sp-terms" className="sm:col-span-2" hint={tr("Como las da el proveedor, p. ej. «70% anticipo - 30% contra aviso de embarque». Se copian a cada OC.")}>
           <Input id="sp-terms" maxLength={200} {...f("supplier_terms_text")} />
         </Field>
         <Field label={tr("Correo")} htmlFor="sp-email"><Input id="sp-email" type="email" {...f("email")} /></Field>

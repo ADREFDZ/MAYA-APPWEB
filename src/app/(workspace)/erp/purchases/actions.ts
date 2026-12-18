@@ -28,10 +28,18 @@ const supplierSchema = z.object({
   website: opt(200),
   supplier_kind: z.enum(["mercancia", "servicios"], { message: "Elige el tipo de proveedor" }),
   supplier_terms_text: opt(200),
+  supplier_terms_code: opt(40),
   lead_time_days: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(0).max(730).nullable()),
   notes: z.string().trim().max(4000),
   is_active: z.boolean(),
 });
+
+/** Condiciones de pago del catálogo que aplican a proveedores (para el alta y edición del proveedor). */
+export async function listSupplierTerms(): Promise<{ code: string; name: string; days: number | null; advance_pct: number | null }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("payment_terms").select("code, name, days, advance_pct").eq("is_active", true).in("applies_to", ["proveedores", "ambos"]).order("position");
+  return ((data ?? []) as { code: string; name: string; days: number | null; advance_pct: number | null }[]).map((t) => ({ ...t, advance_pct: t.advance_pct === null ? null : Number(t.advance_pct) }));
+}
 
 export async function saveSupplier(id: string | null, values: unknown): Promise<ActionResult<{ id: string }>> {
   if (id && !uuid.safeParse(id).success) return bad;

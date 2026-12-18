@@ -120,7 +120,7 @@ export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payab
     start(async () => {
       const r = await saveSupplier(s.id, {
         legal_name: s.legal_name, trade_name: s.trade_name ?? "", kind: s.kind, rfc: s.rfc ?? "", country: s.country, preferred_currency: s.preferred_currency,
-        email: s.email ?? "", phone_e164: s.phone_e164 ?? "", website: s.website ?? "", supplier_kind: s.supplier_kind ?? "", supplier_terms_text: s.supplier_terms_text ?? "",
+        email: s.email ?? "", phone_e164: s.phone_e164 ?? "", website: s.website ?? "", supplier_kind: s.supplier_kind ?? "", supplier_terms_text: s.supplier_terms_text ?? "", supplier_terms_code: s.supplier_terms_code ?? "",
         lead_time_days: s.lead_time_days?.toString() ?? "", notes: s.notes ?? "", is_active: !s.is_active,
       });
       if (!r.ok) return void toast.error(r.error);

@@ -247,7 +247,7 @@ export type SiplSlab = {
 };
 
 export const SUPPLIER_SELECT =
-  "id, code, legal_name, trade_name, kind, rfc, country, preferred_currency, email, phone_e164, website, supplier_kind, supplier_terms_text, lead_time_days, notes, is_active, is_customer, created_at";
+  "id, code, legal_name, trade_name, kind, rfc, country, preferred_currency, email, phone_e164, website, supplier_kind, supplier_terms_text, supplier_terms_code, lead_time_days, notes, is_active, is_customer, created_at";
 export type SupplierRow = {
   id: string;
   code: string;
@@ -261,6 +261,8 @@ export type SupplierRow = {
   phone_e164: string | null;
   website: string | null;
   supplier_kind: "mercancia" | "servicios" | null;
+  /** Condiciones de pago del catálogo (ADR-121). */
+  supplier_terms_code: string | null;
   supplier_terms_text: string | null;
   lead_time_days: number | null;
   notes: string;

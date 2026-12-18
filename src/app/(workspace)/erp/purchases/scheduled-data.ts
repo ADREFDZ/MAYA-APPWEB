@@ -15,9 +15,13 @@ export const scheduledAccess = (p: Perms, showCosts: boolean) => ({
 export async function loadScheduled(supabase: Supa, doc: { type: "oc" | "sipl"; id: string }, supplierId: string) {
   const [rows, sup] = await Promise.all([
     supabase.from("scheduled_payments").select(SCHEDULED_SELECT).eq(doc.type === "oc" ? "po_id" : "sipl_id", doc.id).order("due_date"),
-    supabase.from("accounts").select("payment_terms(name, days, advance_pct)").eq("id", supplierId).maybeSingle(),
+    supabase.from("accounts").select("supplier_terms_code").eq("id", supplierId).maybeSingle(),
   ]);
-  const terms = (sup.data as { payment_terms: { name: string; days: number | null; advance_pct: number | null } | null } | null)?.payment_terms ?? null;
+  // Condiciones del proveedor del catálogo (ADR-121): % de anticipo y días de crédito para la propuesta.
+  const code = (sup.data as { supplier_terms_code: string | null } | null)?.supplier_terms_code ?? null;
+  const terms = code
+    ? ((await supabase.from("payment_terms").select("name, days, advance_pct").eq("code", code).maybeSingle()).data as { name: string; days: number | null; advance_pct: number | null } | null)
+    : null;
   return {
     rows: (rows.data ?? []) as unknown as ScheduledPayment[],
     supplierTerms: terms ? { name: terms.name, days: terms.days, advance_pct: terms.advance_pct === null ? null : Number(terms.advance_pct) } : null,
