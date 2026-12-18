@@ -5,6 +5,7 @@ import { PURCHASING_PERMS, SUPPLIER_SELECT, canSeePurchaseCosts, type PurchaseTo
 import { PAYMENT_READ_PERMS, canManagePayments, type Payables } from "../../../accounting/pagos-proveedores/shared";
 import { SupplierDetail, type SupplierBill, type SupplierPayment, type SupplierPo, type SupplierSipl } from "./supplier-detail";
 import { getTr } from "@/lib/i18n/server";
+import { DocTasks } from "@/components/tasks/doc-tasks";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -13,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Ficha del proveedor con el molde de documento (ADR-106): datos, compras, lo que se le debe y lo que viene en camino. */
-export default async function ProveedorPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ProveedorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pendiente?: string }> }) {
+  const [{ id }, { pendiente }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const user = await getCurrentUser();
   const p = user.permissions;
@@ -45,6 +46,7 @@ export default async function ProveedorPage({ params }: { params: Promise<{ id: 
       poTotals={showCosts ? ((totals.data as PurchaseTotals | null)?.po ?? {}) : null}
       canEdit={p.has("erp.purchasing.manage")}
       canPay={canManagePayments(p)}
+      tasks={<DocTasks docType="proveedor" docId={id} docLabel={`Proveedor ${(data as unknown as SupplierRow).trade_name || (data as unknown as SupplierRow).legal_name}`} focus={pendiente} className="max-lg:order-2" />}
     />
   );
 }

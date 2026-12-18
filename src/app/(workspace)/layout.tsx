@@ -14,6 +14,7 @@ import { FirstLoginPassword } from "./perfil/first-login";
 import type { NotificationSettings } from "@/lib/notifications/events";
 import { redirect } from "next/navigation";
 import { mustEnrollMfa, needsMfaCode } from "@/lib/mfa";
+import { loadMyOpen } from "./pendientes/actions";
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const [user, deviceType, locale] = await Promise.all([getCurrentUser(), getDeviceType(), getLocale()]);
@@ -22,7 +23,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (mustEnrollMfa(user)) redirect("/seguridad/activar");
 
   const supabase = await createClient();
-  const [{ data: notifications }, { data: people }, { data: soundSettings }, { data: mySound }] = await Promise.all([
+  const [{ data: notifications }, { data: people }, { data: soundSettings }, { data: mySound }, tasks] = await Promise.all([
     supabase
       .from("notifications")
       .select("id, kind, title, body, link, read_at, archived_at, created_at, actor_id, entity")
@@ -31,6 +32,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     supabase.rpc("crm_people"),
     supabase.from("notification_settings").select("event, email_enabled, sound"),
     supabase.from("profiles").select("notification_sound").eq("id", user.id).maybeSingle(),
+    loadMyOpen().catch(() => []),
   ]);
   // Sin la migración de avisos (columnas aún no creadas) simplemente no suena.
   const sound = {
@@ -53,6 +55,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
           notifications={(notifications ?? []) as NotificationItem[]}
           names={peopleNames}
           sound={sound}
+          tasks={tasks}
         >
           {/* Contraseña temporal: se recomienda cambiarla, pero se puede dejar para después. */}
           {user.mustChangePassword && <FirstLoginPassword name={user.fullName} />}

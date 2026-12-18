@@ -64,7 +64,7 @@ function MoveRow({ href, title, sub, right, badge }: { href?: string; title: Rea
  * izquierda datos y «Compras con el proveedor» (órdenes, embarques, por pagar, pagos y facturas de gasto); a la
  * derecha, fijos, lo que se le debe y lo que viene en camino. Se pone al día sola con los cambios de Compras.
  */
-export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payables, poTotals, canEdit, canPay }: { supplier: SupplierRow; pos: SupplierPo[]; sipls: SupplierSipl[]; bills: SupplierBill[]; payments: SupplierPayment[]; payables: Payables | null; /** Total de cada OC; null si la persona no ve costos. */ poTotals: Record<string, number> | null; canEdit: boolean; canPay: boolean }) {
+export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payables, poTotals, canEdit, canPay, tasks }: { supplier: SupplierRow; pos: SupplierPo[]; sipls: SupplierSipl[]; bills: SupplierBill[]; payments: SupplierPayment[]; payables: Payables | null; /** Total de cada OC; null si la persona no ve costos. */ poTotals: Record<string, number> | null; canEdit: boolean; canPay: boolean; /** Tarjeta «Pendientes» (ADR-119). */ tasks?: React.ReactNode }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
   const router = useRouter();
@@ -200,6 +200,8 @@ export function SupplierDetail({ supplier: s, pos, sipls, bills, payments, payab
               </dl>
             )}
           </section>
+
+          {tasks}
 
           {moves.length > 0 && (
             <section className={cn(CARD, "max-lg:order-3")}>

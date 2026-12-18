@@ -2,7 +2,7 @@
  * Tipos de aviso que administración configura (correo y sonido). La campanita recibe siempre todos.
  * `eventOf` traduce un aviso de la campanita a su tipo (el pedido cancelado viaja como alerta del CRM).
  */
-export type NotificationEvent = "solicitud_area" | "pedido_cancelado" | "lead_asignado" | "whatsapp_persona" | "crm_alerta" | "sistema";
+export type NotificationEvent = "solicitud_area" | "pedido_cancelado" | "lead_asignado" | "whatsapp_persona" | "crm_alerta" | "sistema" | "pendiente";
 export type SoundKey = "suave" | "importante" | "discreto" | "ninguno";
 export const SOUNDS: SoundKey[] = ["suave", "importante", "discreto", "ninguno"];
 export const SOUND_LABEL: Record<SoundKey, string> = { suave: "Suave", importante: "Importante", discreto: "Discreto", ninguno: "Sin sonido" };
@@ -52,6 +52,14 @@ export const EVENTS: {
     email: true,
     hint: "Prender al publicar la app",
     recipients: true,
+  },
+  {
+    key: "pendiente",
+    label: "Pendientes asignados",
+    description: "Alguien te asignó un pendiente, lo hizo o vence hoy.",
+    email: true,
+    fixed: { label: "Responsable del pendiente", description: "A quien se le asigna (y sus seguidores). Al marcarlo hecho, le llega a quien lo asignó." },
+    recipients: false,
   },
   { key: "crm_alerta", label: "Alertas y recordatorios del CRM", description: "Seguimientos, Agenda, cotizaciones sin enviar.", email: false, recipients: false },
   { key: "sistema", label: "Avisos del ERP", description: "Placas por vencer, apartados, recepciones.", email: false, recipients: false },

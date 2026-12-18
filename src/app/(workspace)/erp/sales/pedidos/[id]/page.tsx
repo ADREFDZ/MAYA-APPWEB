@@ -7,6 +7,7 @@ import type { Statement } from "../../invoices-shared";
 import { SELECTION_FIELDS, type SelectionSheet } from "../../selection-shared";
 import { NOTICE_FIELDS, type ReadyNotice } from "../../notice-shared";
 import { getTr } from "@/lib/i18n/server";
+import { DocTasks } from "@/components/tasks/doc-tasks";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -19,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * sus placas asignadas, anticipos y saldo. Asignar una placa la aparta para el pedido; NO la saca del inventario
  * (la salida física y la entrega son eventos aparte).
  */
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cobrar?: string }> }) {
-  const { id } = await params;
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cobrar?: string; pendiente?: string }> }) {
+  const [{ id }, { pendiente }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const user = await getCurrentUser();
   const p = user.permissions;
@@ -92,6 +93,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       canNote={["erp.orders.manage", "erp.orders.read", "finance.receivables.manage"].some((x) => p.has(x))}
       canSeeStock={p.has("erp.inventory.read") || p.has("erp.inventory.manage")}
       taskTopic={p.has("crm.deals.read") ? "crm:tasks:all" : `crm:tasks:owner:${user.id}`}
+      tasks={<DocTasks docType="pedido" docId={id} docLabel={`Pedido ${(order as { folio: string }).folio}`} focus={pendiente} canCreate={(order as { status: string }).status !== "cancelado"} />}
       banks={(banks.data ?? []) as BankOption[]}
       statement={(statement.data ?? null) as Statement | null}
       sheets={(sheets.data ?? []) as unknown as SelectionSheet[]}

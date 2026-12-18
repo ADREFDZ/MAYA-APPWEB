@@ -1,6 +1,7 @@
 import { ERP_ENABLED } from "./features";
 export type IconName =
   | "home"
+  | "tasks"
   | "crm"
   | "erp"
   | "admin"

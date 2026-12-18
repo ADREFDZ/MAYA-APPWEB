@@ -28,13 +28,15 @@ const CARD = "min-w-0 rounded-(--radius-card) border border-(--border-card) bg-w
 const whenFmt = dateFormat({ day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 
 /** Orden de compra emitida: renglones con su avance, sus SIPL y las acciones de Compras (nueva SIPL, cerrar, cancelar). */
-export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts, advances = null, canPay = false, docTypes, docs, siplDocs, canManageDocs, closeReminderDays }: {
+export function PoView({ po, lines, progress, people, userId, canEdit, canApprove, showCosts, advances = null, canPay = false, docTypes, docs, siplDocs, canManageDocs, closeReminderDays, tasks }: {
   po: PoRow; lines: PoLine[]; progress: Record<string, LineProgress>; people: Record<string, string>; userId: string; canEdit: boolean; canApprove: boolean; showCosts: boolean;
   advances?: PaymentRow[] | null; canPay?: boolean;
   /** Documentos de la OC: tipos (alcance «oc»), archivos y el resumen de los de cada SIPL. */
   docTypes: DocType[]; docs: PoDoc[]; siplDocs: Record<string, DocsSummary>; canManageDocs: boolean;
   /** Días después de recibir para avisar que la OC sigue abierta (Configuración → Compras). */
   closeReminderDays: number;
+  /** Tarjeta «Pendientes» (ADR-119). */
+  tasks?: React.ReactNode;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
@@ -312,6 +314,8 @@ export function PoView({ po, lines, progress, people, userId, canEdit, canApprov
                 <p className="px-5 pb-5 pt-1 text-table text-(--ink-muted)">{tr("Aún no hay SIPL. Cuando el proveedor mande su factura y packing list, agrégalos aquí.")}</p>
               )}
             </section>
+
+            {tasks}
 
             <PoDocsCard
               poId={po.id}

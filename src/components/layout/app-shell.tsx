@@ -21,6 +21,8 @@ import { Breadcrumbs } from "./breadcrumbs";
 import { CommandPalette, openSearch } from "./command-palette";
 import { Drawer } from "@/components/ui/overlay";
 import { NotificationsBell, type NotificationItem } from "./notifications-bell";
+import { TasksButton } from "./tasks-button";
+import type { PendingItem } from "@/lib/tasks";
 import type { NotificationSettings } from "@/lib/notifications/events";
 
 export type ShellUser = { id?: string; name: string; email: string; roles: string[] };
@@ -41,6 +43,7 @@ export function AppShell({
   notifications,
   names,
   sound,
+  tasks,
   children,
 }: {
   user: ShellUser;
@@ -50,6 +53,8 @@ export function AppShell({
   names: Record<string, string>;
   /** Sonido de avisos (ver NotificationsBell). */
   sound?: { on: boolean; settings: NotificationSettings };
+  /** Mis pendientes abiertos (ADR-119). */
+  tasks: PendingItem[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -138,6 +143,7 @@ export function AppShell({
           <button type="button" onClick={openSearch} aria-label={t(locale, "search")} className={cn(HEADER_BTN, "lg:hidden")}>
             <Icon name="search" className="size-[18px]" />
           </button>
+          {user.id && <TasksButton initial={tasks} userId={user.id} />}
           <NotificationsBell items={notifications} names={names} userId={user.id} sound={sound} />
           {access.admin && (
             <Tooltip content={t(locale, "admin")} side="bottom">

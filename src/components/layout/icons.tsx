@@ -76,6 +76,12 @@ const PATHS: Record<IconName | "bell" | "search" | "help" | "chevron" | "collaps
   lists: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
   whatsapp: <path d="M4 20l1.3-3.9A8 8 0 1 1 8.2 19zM9 8.8c0 3.3 2.9 6.2 6.2 6.2l1.1-1.5-2-1-1 .8a4.6 4.6 0 0 1-2.6-2.6l.8-1-1-2z" />,
   bell: <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" />,
+  tasks: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="m8.5 12 2.5 2.5 4.5-5" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

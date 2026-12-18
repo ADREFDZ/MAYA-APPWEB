@@ -142,6 +142,7 @@ export function OrderView({
   canNote,
   canSeeStock,
   taskTopic,
+  tasks,
   banks = [],
   statement = null,
   sheets = [],
@@ -151,6 +152,8 @@ export function OrderView({
   canNotice = false,
   payInvoice = null,
 }: {
+  /** Tarjeta «Pendientes» (ADR-119). */
+  tasks?: React.ReactNode;
   order: OrderRow;
   lines: OrderLine[];
   allocations: Allocation[];
@@ -775,6 +778,8 @@ export function OrderView({
                 canPrepare={order.status === "confirmado"}
               />
             )}
+
+            {tasks}
 
             {/* Próximo paso (Agenda del deal ligada a este pedido) */}
             {order.deal_id && order.status !== "cancelado" && (

@@ -6,6 +6,7 @@ import { QUOTE_SELECT, type QuoteRow } from "../../../sales/shared";
 import { CUSTOMER_SELECT, type Address, type CustomerRow } from "../shared";
 import { CustomerDetail, type Balance, type Contact, type Note, type SpecialPrice, type AllocatedRow, type DealRow } from "./customer-detail";
 import { getTr } from "@/lib/i18n/server";
+import { DocTasks } from "@/components/tasks/doc-tasks";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -14,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Ficha del cliente (Customer Detail de SPS) con el molde de documento (ADR-105). */
-export default async function ClientePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pendiente?: string }> }) {
+  const [{ id }, { pendiente }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const user = await getCurrentUser();
   const p = user.permissions;
@@ -79,6 +80,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
       canDelete={p.has("crm.accounts.update_all") || ((c.owner_id === user.id || c.created_by === user.id) && p.has("crm.accounts.update_own"))}
       canArchive={p.has("crm.accounts.update_all")}
       canAddContact={p.has("crm.accounts.create") || p.has("crm.accounts.update_all") || c.owner_id === user.id}
+      tasks={<DocTasks docType="cliente" docId={c.id} docLabel={`Cliente ${c.trade_name || c.legal_name}`} focus={pendiente} className="max-lg:order-2" />}
       canSeeCredit={p.has("finance.credit.manage") || p.has("finance.receivables.manage") || p.has("finance.read")}
     />
   );

@@ -19,8 +19,10 @@ import { ERP_ACCOUNTING } from "./erp-accounting";
 import { ADMIN } from "./admin";
 import { TITLES } from "./titles";
 import { WHATSAPP } from "./whatsapp";
+import { TASKS } from "./tasks";
 
 export const ALL_PHRASES: Record<string, Phrases> = {
+  tasks: TASKS,
   home: HOME,
   crmConfig: CRM_CONFIG,
   crmBoard: CRM_BOARD,

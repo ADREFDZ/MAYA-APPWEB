@@ -106,6 +106,7 @@ export function CustomerDetail({
   canArchive,
   canAddContact,
   canSeeCredit,
+  tasks,
 }: {
   customer: CustomerRow;
   addresses: Address[];
@@ -129,6 +130,8 @@ export function CustomerDetail({
   canArchive: boolean;
   canAddContact: boolean;
   canSeeCredit: boolean;
+  /** Tarjeta «Pendientes» (ADR-119). */
+  tasks?: React.ReactNode;
 }) {
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
@@ -305,6 +308,8 @@ export function CustomerDetail({
               </dl>
             )}
           </section>
+
+          {tasks}
 
           {/* Contactos */}
           <section className={cn(CARD, "max-lg:order-3")}>

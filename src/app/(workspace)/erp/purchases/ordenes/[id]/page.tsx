@@ -7,6 +7,7 @@ import { PoEditor } from "../po-editor";
 import { PoView, type LineProgress } from "./po-view";
 import { PAYMENT_SELECT, canManagePayments, canReadPayments, type PaymentRow } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
+import { DocTasks } from "@/components/tasks/doc-tasks";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -15,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Orden de compra (vPO de SPS). En borrador y con permiso, se abre el editor. */
-export default async function OcPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function OcPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pendiente?: string }> }) {
+  const [{ id }, { pendiente }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const user = await getCurrentUser();
   const p = user.permissions;
@@ -90,6 +91,7 @@ export default async function OcPage({ params }: { params: Promise<{ id: string 
       siplDocs={Object.fromEntries(summary.map((x) => [x.sipl_id, x]))}
       canManageDocs={p.has("erp.purchasing.manage") || p.has("erp.landed_cost.manage")}
       closeReminderDays={Number(docCfg.data?.po_close_reminder_days ?? 15)}
+      tasks={<DocTasks docType="oc" docId={row.id} docLabel={`OC ${row.folio}`} focus={pendiente} canCreate={row.status !== "cancelada"} />}
     />
   );
 }

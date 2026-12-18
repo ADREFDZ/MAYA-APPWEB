@@ -96,8 +96,11 @@ export function breadcrumbs(opts: { space: SpaceKey; pathname: string; search: U
 
 /** Todas las pantallas a las que puede ir la persona, para el buscador (Ctrl K). Sin repetir rutas. */
 export function destinations(spaces: { crm: boolean; whatsapp: boolean; erp: boolean; admin: boolean }, access: Access, locale: Locale): (NavLink & { where: string })[] {
-  const out: (NavLink & { where: string })[] = [{ href: "/", label: pick(SPACE_TITLE.inicio, locale), icon: "home", where: "" }];
-  const seen = new Set<string>(["/"]);
+  const out: (NavLink & { where: string })[] = [
+    { href: "/", label: pick(SPACE_TITLE.inicio, locale), icon: "home", where: "" },
+    { href: "/pendientes", label: locale === "en" ? "My tasks" : "Mis pendientes", icon: "tasks", where: "" },
+  ];
+  const seen = new Set<string>(["/", "/pendientes"]);
   const add = (l: NavLink, where: string) => {
     if (seen.has(l.href)) return;
     seen.add(l.href);

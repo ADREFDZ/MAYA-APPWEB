@@ -288,4 +288,8 @@ export const ADMIN = definePhrases({
   "Solo los suyos": "Only their own",
   "No": "No",
   "Ver permisos técnicos ({n})": "Show technical permissions ({n})",
+  "Pendientes asignados": "Assigned tasks",
+  "Alguien te asignó un pendiente, lo hizo o vence hoy.": "Someone assigned you a task, completed one, or one is due today.",
+  "Responsable del pendiente": "Task owner",
+  "A quien se le asigna (y sus seguidores). Al marcarlo hecho, le llega a quien lo asignó.": "Whoever it's assigned to (and its followers). When it's marked done, whoever assigned it is notified.",
 });
