@@ -34,7 +34,7 @@ export default async function ComprasSetupPage() {
     supabase.from("purchase_approval_rules").select("min_mxn, approver_role").order("min_mxn"),
     supabase.from("import_expense_types").select("code, name, at_cost, allocation, is_active").order("position"),
     supabase.from("import_document_types").select(DOC_TYPE_SELECT).order("position"),
-    supabase.from("import_document_settings").select("ai_enabled, daily_budget_usd, po_close_reminder_days").maybeSingle(),
+    supabase.from("import_document_settings").select("ai_enabled, daily_budget_usd, po_close_reminder_days, claim_reminder_days").maybeSingle(),
     supabase.from("sipl_documents").select("read_cost_usd").gte("read_at", dayStart).gt("read_cost_usd", 0),
     supabase.from("tariff_fractions").select("code, description, igi_rate, is_active").order("position").order("code"),
   ]);
@@ -62,7 +62,7 @@ export default async function ComprasSetupPage() {
         <DocumentTypesForm
           key={((docTypes.data ?? []) as DocType[]).map((t) => `${t.code}:${t.name}:${t.is_active}:${t.required}`).join("|")}
           initial={(docTypes.data ?? []) as DocType[]}
-          settings={{ ai_enabled: docCfg.data?.ai_enabled ?? true, daily_budget_usd: Number(docCfg.data?.daily_budget_usd ?? 5), po_close_reminder_days: Number(docCfg.data?.po_close_reminder_days ?? 15) }}
+          settings={{ ai_enabled: docCfg.data?.ai_enabled ?? true, daily_budget_usd: Number(docCfg.data?.daily_budget_usd ?? 5), po_close_reminder_days: Number(docCfg.data?.po_close_reminder_days ?? 15), claim_reminder_days: Number(docCfg.data?.claim_reminder_days ?? 7) }}
           spentToday={((spent.data ?? []) as { read_cost_usd: number }[]).reduce((t, r) => t + Number(r.read_cost_usd), 0)}
           canEdit={canDocs}
         />

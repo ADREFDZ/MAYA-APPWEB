@@ -54,6 +54,7 @@ export const ERP_AREAS: ErpArea[] = [
       { es: "Órdenes de compra", en: "Purchase Orders", href: "/erp/purchases/ordenes", permission: PURCH },
       { es: "Facturas y packing lists", en: "Supplier Invoices", href: "/erp/purchases/sipl", permission: PURCH },
       { es: "Facturas de fletes", en: "Freight Bills", href: "/erp/purchases/gastos", permission: [...PURCH, "finance.payables.manage", "finance.read"] },
+      { es: "Reclamos al proveedor", en: "Supplier Claims", href: "/erp/purchases/reclamos", permission: ["erp.purchasing.manage", "erp.purchasing.approve", "erp.landed_cost.manage", "finance.costs.read"] },
     ],
   },
   {
@@ -130,7 +131,7 @@ export const ERP_MAP: {
   catalogos: MapItem[]; compras: MapItem[]; inventario: MapItem[]; ventas: MapItem[]; finanzas: MapItem[][]; reportes: MapItem[];
 } = {
   catalogos: ["/erp/lists/productos/resumen", "/erp/lists/productos", "/erp/lists/productos/precios", "/erp/lists/productos/precios-cliente", "/erp/lists/clientes", "/erp/purchases/proveedores", { es: "Servicios", en: "Services" }],
-  compras: ["/erp/purchases/requisiciones", "/erp/purchases/solicitudes-proveedores", "/erp/purchases/ordenes", "/erp/purchases/sipl", "/erp/purchases/gastos", { es: "Devoluciones a proveedor", en: "Supplier Returns" }],
+  compras: ["/erp/purchases/requisiciones", "/erp/purchases/solicitudes-proveedores", "/erp/purchases/ordenes", "/erp/purchases/sipl", "/erp/purchases/gastos", "/erp/purchases/reclamos"],
   inventario: ["/erp/inventory", "/erp/inventory/busqueda", "/erp/inventory/bitacora", "/erp/inventory/ajustes", "/erp/inventory/conteo", "/erp/inventory/antiguedad"],
   ventas: ["/erp/sales/cotizaciones", "/erp/sales/pedidos", "/erp/inventory/apartados", "/erp/sales/remisiones", { es: "Facturas", en: "Invoices" }, { es: "Devoluciones", en: "Returns" }],
   finanzas: [

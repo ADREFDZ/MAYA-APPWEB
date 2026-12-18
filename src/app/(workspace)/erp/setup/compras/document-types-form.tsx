@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, cn, Input, Select, Switch, useToast } from "@/components/ui";
-import { saveDocumentTypes } from "../../purchases/docs-actions";
+import { saveClaimSettings, saveDocumentTypes } from "../../purchases/docs-actions";
 import { DOC_STAGE_LABEL, type DocScope, type DocStage, type DocType } from "../../purchases/shared";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
@@ -17,7 +17,7 @@ let seq = 0;
  * (tope diario en dólares) y después de cuántos días se avisa de una OC recibida sin cerrar.
  */
 export function DocumentTypesForm({ initial, settings, spentToday, canEdit }: {
-  initial: DocType[]; settings: { ai_enabled: boolean; daily_budget_usd: number; po_close_reminder_days: number }; spentToday: number; canEdit: boolean;
+  initial: DocType[]; settings: { ai_enabled: boolean; daily_budget_usd: number; po_close_reminder_days: number; claim_reminder_days: number }; spentToday: number; canEdit: boolean;
 }) {
   const tr = useTr(ERP_PURCHASES);
   const tl = useTrLoose(ERP_LABELS);
@@ -28,6 +28,7 @@ export function DocumentTypesForm({ initial, settings, spentToday, canEdit }: {
   const [ai, setAi] = useState(settings.ai_enabled);
   const [budget, setBudget] = useState(String(settings.daily_budget_usd));
   const [days, setDays] = useState(String(settings.po_close_reminder_days));
+  const [claimDays, setClaimDays] = useState(String(settings.claim_reminder_days));
   const set = (k: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...patch } : r)));
   // Subir o bajar dentro de su sección.
   const move = (scope: DocScope, i: number, d: -1 | 1) =>
@@ -40,6 +41,7 @@ export function DocumentTypesForm({ initial, settings, spentToday, canEdit }: {
     });
   const add = (scope: DocScope) => setRows((rs) => [...rs, { key: ++seq, code: "", name: "", required: false, has_prices: scope === "oc", stage: "antes", ai_read: false, is_active: true, scope }]);
   const validDays = Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 120;
+  const validClaimDays = Number.isInteger(Number(claimDays)) && Number(claimDays) >= 1 && Number(claimDays) <= 60;
   const save = () =>
     start(async () => {
       const ordered = [...rows.filter((r) => r.scope === "oc"), ...rows.filter((r) => r.scope === "sipl")];
@@ -48,6 +50,10 @@ export function DocumentTypesForm({ initial, settings, spentToday, canEdit }: {
         settings: { ai_enabled: ai, daily_budget_usd: budget, po_close_reminder_days: days },
       });
       if (!r.ok) return void toast.error(r.error);
+      if (Number(claimDays) !== settings.claim_reminder_days) {
+        const c = await saveClaimSettings(Number(claimDays));
+        if (!c.ok) return void toast.error(c.error);
+      }
       toast.ok(tr("Documentos de compras guardados"));
       router.refresh();
     });
@@ -137,10 +143,18 @@ export function DocumentTypesForm({ initial, settings, spentToday, canEdit }: {
         </label>
         <p className="text-xs text-(--ink-muted)">{tr("Le llega a Compras en la campanita, una vez por semana mientras siga abierta.")}</p>
       </div>
+      <div className="grid gap-3 rounded-xl bg-(--surface-subtle) p-3 sm:grid-cols-[auto_1fr] sm:items-center">
+        <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-(--ink)">
+          {tr("Seguimiento a un reclamo sin respuesta a los")}
+          <Input className="h-8 w-20" inputMode="numeric" aria-label={tr("Días para el seguimiento del reclamo")} disabled={!canEdit} value={claimDays} onChange={(e) => setClaimDays(e.target.value)} />
+          {tr("días")}
+        </label>
+        <p className="text-xs text-(--ink-muted)">{tr("Al marcar un reclamo como enviado, quien lo envió recibe un pendiente para esa fecha.")}</p>
+      </div>
       <p className="text-xs text-(--ink-muted)">{tr("Un documento que ya se usó no se borra: se desactiva y deja de pedirse.")}</p>
       {canEdit && (
         <div className="flex justify-end">
-          <Button size="sm" disabled={pending || rows.some((r) => r.name.trim().length < 2) || !(Number(budget) >= 0) || !validDays} onClick={save}>{tr("Guardar documentos")}</Button>
+          <Button size="sm" disabled={pending || rows.some((r) => r.name.trim().length < 2) || !(Number(budget) >= 0) || !validDays || !validClaimDays} onClick={save}>{tr("Guardar documentos")}</Button>
         </div>
       )}
     </section>

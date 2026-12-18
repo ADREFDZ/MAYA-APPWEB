@@ -14,6 +14,7 @@ import { getTr } from "@/lib/i18n/server";
 import { DocTasks } from "@/components/tasks/doc-tasks";
 import { ScheduledPaymentsCard } from "../../scheduled-payments-card";
 import { loadScheduled, scheduledAccess } from "../../scheduled-data";
+import { SiplClaimsCard, type SiplClaim } from "./claims-card";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -79,6 +80,16 @@ export default async function SiplDetailPage({ params, searchParams }: { params:
   // Pagos programados (ADR-120), p. ej. el saldo contra copia de BL o los honorarios del agente.
   const spAccess = scheduledAccess(p, showCosts);
   const sched = spAccess.read ? await loadScheduled(supabase, { type: "sipl", id }, siplRow.supplier_id) : null;
+  // Reclamos al proveedor (ADR-124): quien ve costos de compra (los importes son costo).
+  const claimData = showCosts
+    ? await Promise.all([
+        supabase.from("supplier_claims").select("id, folio, status, total, currency_code, sent_at, supplier_claim_lines(count)").eq("sipl_id", id).order("created_at"),
+        supabase.rpc("erp_claim_candidates", { p_sipl: id }),
+      ])
+    : null;
+  const claims: SiplClaim[] = ((claimData?.[0].data ?? []) as { id: string; folio: string; status: SiplClaim["status"]; total: number; currency_code: string; sent_at: string | null; supplier_claim_lines: { count: number }[] }[])
+    .map((c) => ({ id: c.id, folio: c.folio, status: c.status, total: Number(c.total), currency_code: c.currency_code, sent_at: c.sent_at, lines: c.supplier_claim_lines?.[0]?.count ?? 0 }));
+  const claimFree = ((claimData?.[1].data ?? []) as { result: string; in_claim: string | null }[]).filter((c) => !c.in_claim);
   const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   return (
     <SiplView
@@ -97,6 +108,15 @@ export default async function SiplDetailPage({ params, searchParams }: { params:
       canBills={canManageBills(p)}
       rest={
         <>
+          {claimData && (
+            <SiplClaimsCard
+              siplId={id}
+              claims={claims}
+              pending={{ missing: claimFree.filter((c) => c.result === "falta").length, damaged: claimFree.filter((c) => c.result === "danada").length }}
+              canManage={canPurchase}
+              received={siplRow.status === "recibida"}
+            />
+          )}
           <DocTasks docType="sipl" docId={siplRow.id} docLabel={`SIPL ${siplRow.folio}`} focus={pendiente} canCreate={siplRow.status !== "cancelada"} />
           <ShipmentTimeline
             sipl={siplRow}

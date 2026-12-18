@@ -234,3 +234,11 @@ export async function closeRecon(siplId: string, on: boolean): Promise<ActionRes
   if (error) return { ok: false, error: friendlyDbError(error, "No se pudo marcar la conciliación.") };
   return { ok: true };
 }
+
+/** Configuración → Compras: a cuántos días llega el seguimiento de un reclamo enviado (ADR-124). */
+export async function saveClaimSettings(days: number): Promise<ActionResult> {
+  if (!Number.isInteger(days) || days < 1 || days > 60) return { ok: false, error: "Seguimiento del reclamo: entre 1 y 60 días." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("erp_claim_settings_save", { p_days: days });
+  return error ? { ok: false, error: friendlyDbError(error, "No se pudo guardar.") } : { ok: true };
+}
