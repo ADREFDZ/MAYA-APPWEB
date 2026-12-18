@@ -215,9 +215,11 @@ export function DataTable<T>({
         ...columns,
       ]
     : columns;
+  // Con enlace, la tarjeta es un bloque y el título lleva el enlace «estirado» a toda la tarjeta: así los enlaces de
+  // otras columnas (pedido, OC…) no quedan anidados dentro de otro enlace.
   const cardWrap = (row: T, cls: string, children: React.ReactNode) =>
     href ? (
-      <Link href={href(row)} className={cls}>{children}</Link>
+      <div className={cn(cls, "relative [&_a:not([data-card-link])]:relative [&_a:not([data-card-link])]:z-[1] [&_button]:relative [&_button]:z-[1]")}>{children}</div>
     ) : onRowClick ? (
       <button type="button" onClick={() => onRowClick(row)} className={cn(cls, "w-full text-left")}>{children}</button>
     ) : (
@@ -284,7 +286,15 @@ export function DataTable<T>({
                   {thumb && <Thumb src={thumb(r)} size={44} />}
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex items-start justify-between gap-3">
-                      <span className="min-w-0 font-medium text-(--ink)">{title.map((c) => <span key={c.key} className="block truncate">{c.cell(r)}</span>)}</span>
+                      <span className="min-w-0 font-medium text-(--ink)">
+                        {title.map((c, i) =>
+                          href && i === 0 ? (
+                            <Link key={c.key} href={href(r)} data-card-link className="block truncate after:absolute after:inset-0 after:rounded-[16px] after:content-[''] focus-visible:outline-offset-4">{c.cell(r)}</Link>
+                          ) : (
+                            <span key={c.key} className="block truncate">{c.cell(r)}</span>
+                          ),
+                        )}
+                      </span>
                       {amount.map((c) => <span key={c.key} className="shrink-0 font-medium tabular-nums text-(--ink)">{c.cell(r)}</span>)}
                     </span>
                     {sub.map((c) => <span key={c.key} className="block truncate text-xs text-(--ink-muted)">{c.cell(r)}</span>)}

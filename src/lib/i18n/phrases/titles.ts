@@ -67,4 +67,7 @@ export const TITLES = definePhrases({
   "Reclamos": "Claims",
   "Cuentas por cobrar": "Accounts receivable",
   "Estado de cuenta": "Statement",
+  "Cobros": "Customer Receipts",
+  "Nuevo cobro": "New Receipt",
+  "Cobro": "Receipt",
 });

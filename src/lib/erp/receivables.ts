@@ -172,11 +172,11 @@ export function totalsByCurrency(rows: CustomerAging[]) {
 // Estado de cuenta del cliente
 // ---------------------------------------------------------------------------
 
-/** Un movimiento del cliente: la factura es cargo; el anticipo o cobro recibido es abono. */
+/** Un movimiento del cliente: la factura es cargo; el anticipo, el cobro recibido o el ajuste por redondeo es abono. */
 export type AccountMove = {
   id: string;
   date: string;
-  kind: "factura" | "cobro" | "anticipo" | "cancelacion";
+  kind: "factura" | "cobro" | "anticipo" | "ajuste" | "cancelacion";
   /** Texto del documento: «Factura · remisión 9015-1», «Anticipo ANT-0042». */
   doc: string;
   order_id: string | null;

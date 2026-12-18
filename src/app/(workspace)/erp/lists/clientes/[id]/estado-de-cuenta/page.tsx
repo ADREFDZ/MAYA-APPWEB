@@ -49,6 +49,7 @@ export default async function EstadoDeCuentaPage({ params, searchParams }: { par
           from={from}
           to={to}
           today={today}
+          canCollect={user.permissions.has("finance.receivables.manage")}
         />
       )}
     </div>

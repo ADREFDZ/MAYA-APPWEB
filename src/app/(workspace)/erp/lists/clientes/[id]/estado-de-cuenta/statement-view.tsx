@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, DocColumn, DocColumns, DocField, Input, PageHeader, SegmentedControl, Totals, cn } from "@/components/ui";
+import { Badge, Button, ButtonLink, DocColumn, DocColumns, DocField, Input, PageHeader, SegmentedControl, Totals, cn } from "@/components/ui";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_ACCOUNTING } from "@/lib/i18n/phrases/erp-accounting";
 import { BUCKETS, BUCKET_LABEL, buildStatement, termsText, type AccountMove, type CustomerAging } from "@/lib/erp/receivables";
@@ -32,7 +32,7 @@ export type StatementCustomer = {
  * periodo con el saldo acumulado, y la antigüedad de lo que debe hoy. Una moneda a la vez. Se imprime para
  * mandárselo al cliente.
  */
-export function StatementView({ customer: c, moves, aging, from, to, today }: { customer: StatementCustomer; moves: AccountMove[]; aging: CustomerAging[]; from: string; to: string; today: string }) {
+export function StatementView({ customer: c, moves, aging, from, to, today, canCollect }: { customer: StatementCustomer; moves: AccountMove[]; aging: CustomerAging[]; from: string; to: string; today: string; canCollect?: boolean }) {
   const tr = useTr(ERP_ACCOUNTING);
   const tl = useTrLoose(ERP_ACCOUNTING);
   const router = useRouter();
@@ -54,9 +54,12 @@ export function StatementView({ customer: c, moves, aging, from, to, today }: { 
         title={tr("Estado de cuenta")}
         lead={<span>{c.name}{c.code ? ` · ${c.code}` : ""}</span>}
         actions={
-          <Button variant="secondary" onClick={() => window.open(`/imprimir/estado-cuenta/${c.id}?desde=${from}&hasta=${to}&moneda=${cur}`, "_blank", "noopener")}>
-            {tr("Imprimir / PDF")}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => window.open(`/imprimir/estado-cuenta/${c.id}?desde=${from}&hasta=${to}&moneda=${cur}`, "_blank", "noopener")}>
+              {tr("Imprimir / PDF")}
+            </Button>
+            {canCollect && <ButtonLink href={`/erp/accounting/cobros/nuevo?cliente=${c.id}`}>{tr("Registrar cobro")}</ButtonLink>}
+          </>
         }
       />
 

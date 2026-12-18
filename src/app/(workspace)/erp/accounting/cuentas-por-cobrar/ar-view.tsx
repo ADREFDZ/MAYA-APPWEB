@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Badge,
+  ButtonLink,
   DataTable,
   EmptyState,
   FilterSelect,
@@ -56,7 +57,7 @@ function AgingBar({ r }: { r: CustomerAging }) {
  * por días vencidos, anticipos por aplicar y uso del límite de crédito) o por documento (cada factura con saldo y
  * cada anticipo sin aplicar). Cada moneda va aparte. El corte se cambia con «Al día».
  */
-export function ArView({ items, asOf, today, params, canStatement }: { items: OpenItem[]; asOf: string; today: string; params: Record<string, string | undefined>; canStatement: boolean }) {
+export function ArView({ items, asOf, today, params, canStatement, canCollect }: { items: OpenItem[]; asOf: string; today: string; params: Record<string, string | undefined>; canStatement: boolean; canCollect?: boolean }) {
   const tr = useTr(ERP_ACCOUNTING);
   const tl = useTrLoose(ERP_ACCOUNTING);
   const router = useRouter();
@@ -246,10 +247,13 @@ export function ArView({ items, asOf, today, params, canStatement }: { items: Op
         count={counts[view]}
         lead={tr("Lo que los clientes deben de sus facturas, por antigüedad, y los anticipos que aún no cubren ninguna factura. Cada moneda va aparte. Toca un cliente para ver su estado de cuenta.")}
         actions={
-          <label className="flex items-center gap-2 text-sm text-(--ink-muted)">
-            {tr("Al día")}
-            <Input type="date" value={asOf} max={today} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label={tr("Fecha de corte")} />
-          </label>
+          <>
+            <label className="flex items-center gap-2 text-sm text-(--ink-muted)">
+              {tr("Al día")}
+              <Input type="date" value={asOf} max={today} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label={tr("Fecha de corte")} />
+            </label>
+            {canCollect && <ButtonLink href="/erp/accounting/cobros/nuevo">{tr("Registrar cobro")}</ButtonLink>}
+          </>
         }
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

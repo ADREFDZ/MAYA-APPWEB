@@ -29,7 +29,7 @@ export default async function CuentasPorCobrarPage({ searchParams }: { searchPar
     <div className="space-y-4">
       <LiveRefresh topics={["erp:receivables:all"]} delay={2000} />
       {error && <Alert tone="danger">{tr("No se pudo cargar la cartera. Intenta de nuevo.")}</Alert>}
-      <ArView key={asOf} items={items} asOf={asOf} today={today} params={{ al, ver, filtro }} canStatement />
+      <ArView key={asOf} items={items} asOf={asOf} today={today} params={{ al, ver, filtro }} canStatement canCollect={user.permissions.has("finance.receivables.manage")} />
     </div>
   );
 }
