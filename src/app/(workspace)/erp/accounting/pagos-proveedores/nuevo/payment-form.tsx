@@ -9,6 +9,7 @@ import { createSupplierPayment, loadPayables } from "../actions";
 import { METHODS, METHOD_LABEL, advanceLink, type OpenDoc, type PayMethod, type Payables } from "../shared";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
+import type { ScheduledPayment } from "@/lib/erp/scheduled-payments";
 
 export type FormData = {
   suppliers: { id: string; name: string; country: string }[];
@@ -16,8 +17,10 @@ export type FormData = {
   rates: Record<string, number | null>;
   pos: { id: string; folio: string; supplier_id: string; currency_code: string; status: string }[];
   sipls: { id: string; folio: string; supplier_id: string; label: string }[];
+  /** Pagos programados abiertos (ADR-120). */
+  scheduled: ScheduledPayment[];
 };
-type Preset = { supplier_id: string | null; po_id: string | null; sipl_id: string | null; doc: { doc_type: "sipl" | "gasto"; id: string } | null };
+type Preset = { supplier_id: string | null; po_id: string | null; sipl_id: string | null; doc: { doc_type: "sipl" | "gasto"; id: string } | null; scheduled_id: string | null };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const key = (d: Pick<OpenDoc, "doc_type" | "id">) => `${d.doc_type}:${d.id}`;
@@ -43,19 +46,33 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
   const [linkKind, setLinkKind] = useState<"oc" | "sipl">(preset.sipl_id ? "sipl" : "oc");
   const [poId, setPoId] = useState<string | null>(preset.po_id);
   const [siplId, setSiplId] = useState<string | null>(preset.sipl_id);
+  const presetSched = data.scheduled.find((x) => x.id === preset.scheduled_id) ?? null;
+  const [schedId, setSchedId] = useState<string | null>(presetSched?.id ?? null);
 
   const bank = data.banks.find((b) => b.id === bankId) ?? null;
   const currency = bank?.currency_code ?? null;
   const supplierPos = data.pos.filter((p) => p.supplier_id === supplier);
   const presetPo = data.pos.find((p) => p.id === preset.po_id);
+  // Pagos programados del proveedor en la moneda del banco: el pago puede cubrir uno y lo cierra.
+  const schedOptions = data.scheduled.filter((x) => x.supplier_id === supplier && x.currency_code === currency);
+  const sched = schedOptions.find((x) => x.id === schedId) ?? null;
+  const docName = (x: ScheduledPayment) =>
+    x.po_id ? `OC ${data.pos.find((p) => p.id === x.po_id)?.folio ?? ""}` : `SIPL ${data.sipls.find((p) => p.id === x.sipl_id)?.folio ?? ""}`;
+  const pickSched = (id: string | null) => {
+    setSchedId(id);
+    const x = data.scheduled.find((y) => y.id === id);
+    if (!x) return;
+    setAmount(String(Number(x.amount)));
+    if (x.po_id) { setLinkKind("oc"); setPoId(x.po_id); } else if (x.sipl_id) { setLinkKind("sipl"); setSiplId(x.sipl_id); }
+  };
 
   // Banco sugerido: el de la moneda de la OC (anticipo) o el primero.
   useEffect(() => {
     if (bankId) return;
-    const cur = presetPo?.currency_code;
+    const cur = presetSched?.currency_code ?? presetPo?.currency_code;
     const b = (cur && data.banks.find((x) => x.currency_code === cur)) || data.banks[0];
     if (b) setBankId(b.id);
-  }, [bankId, data.banks, presetPo]);
+  }, [bankId, data.banks, presetPo, presetSched]);
   // Tipo de cambio del día para la moneda del banco.
   useEffect(() => {
     setRate(currency && currency !== "MXN" && data.rates[currency] ? String(data.rates[currency]) : "");
@@ -76,9 +93,10 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
         setApply({ [key(d)]: String(d.balance) });
         setAmount((a) => a || String(d.balance));
       } else setApply({});
+      if (presetSched) setAmount((a) => a || String(Number(presetSched.amount)));
     });
     return () => { live = false; };
-  }, [supplier, currency, preset.doc, toast]);
+  }, [supplier, currency, preset.doc, presetSched, toast]);
 
   // Si el pago llegó para una factura de otra moneda, cambia al banco de esa moneda.
   const docMissing = preset.doc && payables && !payables.docs.some((d) => d.doc_type === preset.doc!.doc_type && d.id === preset.doc!.id);
@@ -99,10 +117,11 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
         exchange_rate: currency === "MXN" ? null : rate,
         po_id: needsLink && linkKind === "oc" ? poId : null,
         sipl_id: needsLink && linkKind === "sipl" ? siplId : null,
+        scheduled_id: sched?.id ?? null,
         applications: (payables?.docs ?? []).filter((d) => num(apply[key(d)] ?? "") > 0).map((d) => ({ doc_type: d.doc_type, doc_id: d.id, amount: num(apply[key(d)]) })),
       });
       if (!r.ok) return void toast.error(r.error);
-      toast.ok(needsLink ? tr("Pago registrado con anticipo") : tr("Pago registrado"));
+      toast.ok(sched ? tr("Pago registrado: «{c}» queda pagado", { c: sched.concept }) : needsLink ? tr("Pago registrado con anticipo") : tr("Pago registrado"));
       router.replace(`/erp/accounting/pagos-proveedores/${r.data!.id}`);
     });
 
@@ -112,7 +131,7 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
         <div className="space-y-1.5 sm:col-span-2">
           <p className="text-xs font-medium text-(--ink-muted)">{tr("Proveedor")}</p>
           <Combobox label={tr("Proveedor")} placeholder={tr("Busca el proveedor…")} searchable value={supplier}
-            onChange={(id) => { setSupplier(id); setPoId(null); setSiplId(null); }}
+            onChange={(id) => { setSupplier(id); setPoId(null); setSiplId(null); setSchedId(null); }}
             options={data.suppliers.map((s) => ({ value: s.id, label: s.name, hint: s.country }))} />
         </div>
         <Field label={tr("Cuenta de donde salió")} htmlFor="pp-bank">
@@ -129,6 +148,17 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
         {currency && currency !== "MXN" && (
           <Field label={tr("Tipo de cambio (MXN por {cur})", { cur: currency })} htmlFor="pp-rate"><Input id="pp-rate" inputMode="decimal" className="text-right" value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
         )}
+        {schedOptions.length > 0 && (
+          <Field label={tr("Pago programado que cubre")} htmlFor="pp-sched" className="sm:col-span-2 lg:col-span-4">
+            <Select id="pp-sched" value={sched?.id ?? ""} onChange={(e) => pickSched(e.target.value || null)}>
+              <option value="">{tr("Ninguno")}</option>
+              {schedOptions.map((x) => <option key={x.id} value={x.id}>{x.concept} · {docName(x)} · {money(x.amount, x.currency_code)} · {fmtDate(x.due_date)}</option>)}
+            </Select>
+          </Field>
+        )}
+        {presetSched && !sched && currency && presetSched.currency_code !== currency && (
+          <Alert tone="warning" className="sm:col-span-2 lg:col-span-4">{tr("El pago programado «{c}» es en {cur}: elige una cuenta en esa moneda para cerrarlo con este pago.", { c: presetSched.concept, cur: presetSched.currency_code })}</Alert>
+        )}
         {bank && !bank.ledger_account && <Alert tone="warning" className="sm:col-span-2 lg:col-span-4">{tr("Esta cuenta bancaria no tiene cuenta contable: el pago se guarda, pero su póliza queda pendiente.")}</Alert>}
       </section>
 
@@ -137,6 +167,8 @@ export function PaymentForm({ data, preset }: { data: FormData; preset: Preset }
         <h2 className="text-sm font-semibold text-(--ink)">{tr("Aplicar a facturas")}</h2>
         {!supplier ? (
           <p className="text-xs text-(--ink-muted)">{tr("Elige el proveedor para ver sus facturas abiertas.")}</p>
+        ) : !currency ? (
+          <p className="text-xs text-(--ink-muted)">{tr("Elige la cuenta bancaria para ver sus facturas abiertas en esa moneda.")}</p>
         ) : loading ? (
           <p className="text-xs text-(--ink-muted)">{tr("Cargando facturas…")}</p>
         ) : payables && payables.docs.length ? (

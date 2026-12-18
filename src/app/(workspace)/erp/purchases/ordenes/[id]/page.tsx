@@ -8,6 +8,8 @@ import { PoView, type LineProgress } from "./po-view";
 import { PAYMENT_SELECT, canManagePayments, canReadPayments, type PaymentRow } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import { DocTasks } from "@/components/tasks/doc-tasks";
+import { ScheduledPaymentsCard } from "../../scheduled-payments-card";
+import { loadScheduled, scheduledAccess } from "../../scheduled-data";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -73,6 +75,10 @@ export default async function OcPage({ params, searchParams }: { params: Promise
   const siplIds = (row.supplier_invoices ?? []).filter((s) => s.status !== "cancelada").map((s) => s.id);
   const summary = siplIds.length ? ((await supabase.rpc("erp_sipl_docs_summary", { p_ids: siplIds })).data ?? []) as DocsSummary[] : [];
 
+  // Pagos programados (ADR-120): con el total de la OC y las condiciones del proveedor para la propuesta.
+  const spAccess = scheduledAccess(p, showCosts);
+  const sched = spAccess.read ? await loadScheduled(supabase, { type: "oc", id }, row.supplier_id) : null;
+  const eta = (row.supplier_invoices ?? []).filter((s) => s.status !== "cancelada" && s.eta).map((s) => s.eta!).sort()[0] ?? null;
   const advances = canReadPayments(p) ? (((await supabase.from("supplier_payments").select(PAYMENT_SELECT).eq("po_id", id).order("paid_on")).data ?? []) as unknown as PaymentRow[]) : null;
   return (
     <PoView
@@ -91,6 +97,15 @@ export default async function OcPage({ params, searchParams }: { params: Promise
       siplDocs={Object.fromEntries(summary.map((x) => [x.sipl_id, x]))}
       canManageDocs={p.has("erp.purchasing.manage") || p.has("erp.landed_cost.manage")}
       closeReminderDays={Number(docCfg.data?.po_close_reminder_days ?? 15)}
+      scheduled={sched ? (
+        <ScheduledPaymentsCard
+          doc={{ type: "oc", id: row.id, label: `OC ${row.folio}`, currency: row.currency_code, total: row.total, terms: row.payment_terms_text, supplierTerms: sched.supplierTerms, eta }}
+          initial={sched.rows}
+          canManage={spAccess.manage}
+          canPay={spAccess.pay}
+          open={["emitida", "parcial", "recibida"].includes(row.status)}
+        />
+      ) : null}
       tasks={<DocTasks docType="oc" docId={row.id} docLabel={`OC ${row.folio}`} focus={pendiente} canCreate={row.status !== "cancelada"} />}
     />
   );

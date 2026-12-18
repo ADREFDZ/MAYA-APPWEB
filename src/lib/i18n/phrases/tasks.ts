@@ -85,4 +85,6 @@ export const TASKS = definePhrases({
   "Más adelante": "Later",
   "Sin pendientes abiertos.": "No open tasks.",
   "Ver cerrados ({n})": "See closed ({n})",
+  "Regístralo con el botón de «Pagos programados» en este documento; el pendiente se cierra solo.": "Record it with the «Scheduled payments» button on this document; the task closes on its own.",
+  "Pago": "Payment",
 });

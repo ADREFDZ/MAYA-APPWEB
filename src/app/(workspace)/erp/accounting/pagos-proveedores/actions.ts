@@ -20,6 +20,7 @@ const paymentSchema = z.object({
   po_id: z.preprocess((v) => (v === "" ? null : v ?? null), z.uuid().nullable()),
   sipl_id: z.preprocess((v) => (v === "" ? null : v ?? null), z.uuid().nullable()),
   notes: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : null), z.string().max(1000).nullable()),
+  scheduled_id: z.preprocess((v) => (v === "" ? null : v ?? null), z.uuid().nullable()),
   applications: z.array(z.object({ doc_type: z.enum(["sipl", "gasto"]), doc_id: z.uuid(), amount: z.coerce.number().min(0).max(1_000_000_000) })).max(100),
 });
 
@@ -28,7 +29,12 @@ export async function createSupplierPayment(values: unknown): Promise<PayResult<
   const parsed = paymentSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa el pago." };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("erp_supplier_payment_create", { p: { ...parsed.data, applications: parsed.data.applications.filter((a) => a.amount > 0) } });
+  const { scheduled_id, ...rest } = parsed.data;
+  const p = { ...rest, applications: rest.applications.filter((a) => a.amount > 0) };
+  // Si cubre un pago programado (ADR-120), se registra y se cierra en la misma operación.
+  const { data, error } = scheduled_id
+    ? await supabase.rpc("erp_supplier_payment_create_scheduled", { p, p_scheduled: scheduled_id })
+    : await supabase.rpc("erp_supplier_payment_create", { p });
   if (error || !data) return { ok: false, error: friendlyDbError(error, "No se pudo registrar el pago.") };
   return { ok: true, data: { id: data as string } };
 }

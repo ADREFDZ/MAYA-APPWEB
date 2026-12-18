@@ -62,4 +62,5 @@ export const TITLES = definePhrases({
   "Antigüedad de inventario": "Inventory aging",
   "Ajustes de inventario": "Inventory adjustments",
   "Registrar cuenta de gastos": "Record expense account",
+  "Pagos programados": "Scheduled payments",
 });

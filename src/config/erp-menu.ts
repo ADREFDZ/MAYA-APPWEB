@@ -60,6 +60,7 @@ export const ERP_AREAS: ErpArea[] = [
     key: "finanzas", es: "Finanzas", en: "Finance", icon: "finance",
     links: [
       { es: "Pagos a proveedores", en: "Supplier Payments", href: "/erp/accounting/pagos-proveedores", permission: PAYABLES },
+      { es: "Pagos programados", en: "Scheduled Payments", href: "/erp/accounting/pagos-programados", permission: ["finance.payables.manage", "finance.read", "finance.costs.read", "erp.purchasing.manage", "erp.purchasing.approve", "erp.landed_cost.manage"] },
       { es: "Cuentas bancarias", en: "Bank Accounts", href: "/erp/setup/cuentas-bancarias", permission: [...CONFIG, "finance.payables.manage", "finance.read"] },
       { es: "Pólizas", en: "Journal Entries", href: "/erp/accounting/polizas", permission: LEDGER },
       { es: "Catálogo de cuentas", en: "Chart of Accounts", href: "/erp/accounting/cuentas", permission: LEDGER },
@@ -133,7 +134,7 @@ export const ERP_MAP: {
   inventario: ["/erp/inventory", "/erp/inventory/busqueda", "/erp/inventory/bitacora", "/erp/inventory/ajustes", "/erp/inventory/conteo", "/erp/inventory/antiguedad"],
   ventas: ["/erp/sales/cotizaciones", "/erp/sales/pedidos", "/erp/inventory/apartados", "/erp/sales/remisiones", { es: "Facturas", en: "Invoices" }, { es: "Devoluciones", en: "Returns" }],
   finanzas: [
-    ["/erp/accounting/pagos-proveedores", { es: "Cuentas por cobrar", en: "Receivables" }],
+    ["/erp/accounting/pagos-proveedores", "/erp/accounting/pagos-programados", { es: "Cuentas por cobrar", en: "Receivables" }],
     ["/erp/setup/cuentas-bancarias", { es: "Bancos y conciliación", en: "Banking & Reconciliation" }],
     ["/erp/accounting/polizas", "/erp/accounting/cuentas"],
   ],

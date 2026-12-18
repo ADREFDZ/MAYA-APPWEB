@@ -12,6 +12,8 @@ import { DATE_EVENT_SELECT, DOC_TYPE_SELECT, SIPL_DOC_SELECT, type DateEvent, ty
 import { canManagePayments, canReadPayments, type DocPayments } from "../../../accounting/pagos-proveedores/shared";
 import { getTr } from "@/lib/i18n/server";
 import { DocTasks } from "@/components/tasks/doc-tasks";
+import { ScheduledPaymentsCard } from "../../scheduled-payments-card";
+import { loadScheduled, scheduledAccess } from "../../scheduled-data";
 import type { Metadata } from "next";
 import { TITLES } from "@/lib/i18n/phrases/titles";
 
@@ -74,6 +76,9 @@ export default async function SiplDetailPage({ params, searchParams }: { params:
     ((pricingData?.[2].data ?? []) as { product_id: string; unit_code: string; price: number }[]).filter((x) => x.unit_code === productUnit[x.product_id]).map((x) => [x.product_id, Number(x.price)]),
   );
   const national = Object.fromEntries(((pricingData?.[3].data ?? []) as { id: string; origin: string | null }[]).map((x) => [x.id, x.origin === "México" || x.origin === "Mexico"]));
+  // Pagos programados (ADR-120), p. ej. el saldo contra copia de BL o los honorarios del agente.
+  const spAccess = scheduledAccess(p, showCosts);
+  const sched = spAccess.read ? await loadScheduled(supabase, { type: "sipl", id }, siplRow.supplier_id) : null;
   const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   return (
     <SiplView
@@ -139,6 +144,15 @@ export default async function SiplDetailPage({ params, searchParams }: { params:
               people={peopleMap}
               userId={user.id}
               canManage={canPurchase || p.has("finance.payables.manage") || p.has("erp.landed_cost.manage")}
+            />
+          )}
+          {sched && (
+            <ScheduledPaymentsCard
+              doc={{ type: "sipl", id, label: `SIPL ${siplRow.folio}`, currency: siplRow.currency_code, total: Number(costs?.sipls[siplRow.id]?.total ?? 0), terms: siplRow.payment_terms_text, supplierTerms: sched.supplierTerms, eta: siplRow.eta }}
+              initial={sched.rows}
+              canManage={spAccess.manage}
+              canPay={spAccess.pay}
+              open={siplRow.status !== "cancelada"}
             />
           )}
           {payments && siplRow.status !== "cancelada" && <DocPaymentsCard docType="sipl" docId={id} data={payments} canManage={canManagePayments(p)} />}

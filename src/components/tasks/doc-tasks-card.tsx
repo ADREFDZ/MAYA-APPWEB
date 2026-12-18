@@ -5,7 +5,7 @@ import { Button, MenuItem, MoreMenu, Notice, cn, useConfirm, useToast } from "@/
 import { useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { TASKS } from "@/lib/i18n/phrases/tasks";
-import { daysFrom, sortPending, todayMx, type PendingItem, type TaskDocType } from "@/lib/tasks";
+import { daysFrom, isPaymentTask, sortPending, todayMx, type PendingItem, type TaskDocType } from "@/lib/tasks";
 import { cancelTask, listDocTasks, reopenTask } from "@/app/(workspace)/pendientes/actions";
 import { CompleteDialog, DueBadge, PostponeDialog, TaskComposer, kindLabel, usePeople } from "./task-ui";
 
@@ -65,7 +65,7 @@ export function DocTasksCard({
 
   const open = items.filter((x) => x.status === "abierta").sort(sortPending);
   const closed = items.filter((x) => x.status !== "abierta");
-  const canChange = (x: PendingItem) => x.assignee_id === userId || x.created_by === userId || seesAll;
+  const canChange = (x: PendingItem) => !isPaymentTask(x) && (x.assignee_id === userId || x.created_by === userId || seesAll);
   const canCancel = (x: PendingItem) => x.created_by === userId || seesAll;
 
   const cancel = async (x: PendingItem) => {
@@ -129,7 +129,9 @@ export function DocTasksCard({
             ) : undefined
           }
         >
-          {[focus.created_by && focus.created_by !== userId && names[focus.created_by] ? tr("Lo asignó {who}", { who: names[focus.created_by] }) : null, focus.notes].filter(Boolean).join(" · ")}
+          {isPaymentTask(focus) && focus.status === "abierta"
+            ? tr("Regístralo con el botón de «Pagos programados» en este documento; el pendiente se cierra solo.")
+            : [focus.created_by && focus.created_by !== userId && names[focus.created_by] ? tr("Lo asignó {who}", { who: names[focus.created_by] }) : null, focus.notes].filter(Boolean).join(" · ")}
         </Notice>
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">

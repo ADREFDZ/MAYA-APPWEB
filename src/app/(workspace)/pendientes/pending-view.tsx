@@ -6,7 +6,7 @@ import { Button, EmptyState, Kpi, PageHeader, SegmentedControl, Select, cn } fro
 import { useRealtime } from "@/lib/realtime";
 import { useTr, useTrLoose } from "@/lib/i18n/client";
 import { TASKS } from "@/lib/i18n/phrases/tasks";
-import { TASK_KINDS, bucketOf, inView, sortPending, todayMx, type Bucket, type PendingItem, type PendingView as View } from "@/lib/tasks";
+import { TASK_KINDS, bucketOf, isPaymentTask, inView, sortPending, todayMx, type Bucket, type PendingItem, type PendingView as View } from "@/lib/tasks";
 import { CompleteDialog, DueBadge, PostponeDialog, kindLabel, usePeople } from "@/components/tasks/task-ui";
 import { loadPending } from "./actions";
 
@@ -54,7 +54,7 @@ export function PendingView({ items: initial, userId, seesAll }: { items: Pendin
   ];
   const count = (v: View) => items.filter((p) => inView(p, v, userId)).length;
   const shown = items.filter((p) => inView(p, view, userId) && (kind === "todos" || p.kind === kind));
-  const canAct = (p: PendingItem) => p.source === "task" && p.status === "abierta" && (p.assignee_id === userId || p.created_by === userId || seesAll);
+  const canAct = (p: PendingItem) => p.source === "task" && !isPaymentTask(p) && p.status === "abierta" && (p.assignee_id === userId || p.created_by === userId || seesAll);
 
   const row = (p: PendingItem) => {
     const who = view === "mios" ? (p.created_by && p.created_by !== userId ? tr("Te lo asignó {who}", { who: names[p.created_by] ?? "—" }) : null) : tr("Para {who}", { who: names[p.assignee_id ?? ""] ?? "—" });
@@ -104,7 +104,7 @@ export function PendingView({ items: initial, userId, seesAll }: { items: Pendin
         <SegmentedControl label={tr("Qué pendientes ver")} value={view} onChange={setView} options={tabs.map((t) => ({ ...t, count: t.value === "hechos" ? undefined : count(t.value) }))} />
         <Select aria-label={tr("Tipo")} value={kind} onChange={(e) => setKind(e.target.value)} className="w-44">
           <option value="todos">{tr("Todos los tipos")}</option>
-          {TASK_KINDS.map((k) => <option key={k} value={k}>{tl(kindLabel(k))}</option>)}
+          {[...TASK_KINDS, "pago"].map((k) => <option key={k} value={k}>{tl(kindLabel(k))}</option>)}
         </Select>
       </div>
 

@@ -7,8 +7,11 @@ export type TaskDocType = "oc" | "sipl" | "pedido" | "cliente" | "proveedor";
 export const TASK_DOC_TYPES: TaskDocType[] = ["oc", "sipl", "pedido", "cliente", "proveedor"];
 export type TaskKind = "tarea" | "llamada" | "visita";
 export const TASK_KINDS: TaskKind[] = ["tarea", "llamada", "visita"];
+/** «pago» lo crea un pago programado (ADR-120): se cierra al registrar el pago, no a mano. */
+export const isPaymentTask = (p: { kind: string }) => p.kind === "pago";
 export const TASK_KIND_LABEL: Record<string, string> = {
   tarea: "Tarea",
+  pago: "Pago",
   llamada: "Llamada",
   visita: "Visita",
   whatsapp: "WhatsApp",
