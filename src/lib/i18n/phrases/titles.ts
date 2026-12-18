@@ -65,4 +65,6 @@ export const TITLES = definePhrases({
   "Pagos programados": "Scheduled payments",
   "Reclamo al proveedor": "Supplier claim",
   "Reclamos": "Claims",
+  "Cuentas por cobrar": "Accounts receivable",
+  "Estado de cuenta": "Statement",
 });

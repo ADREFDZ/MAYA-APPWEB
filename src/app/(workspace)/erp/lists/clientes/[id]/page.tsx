@@ -79,6 +79,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
       canEdit={p.has("crm.accounts.update_all") || ((c.owner_id === user.id || c.secondary_owner_id === user.id || c.created_by === user.id) && p.has("crm.accounts.update_own")) || p.has("finance.credit.manage")}
       canDelete={p.has("crm.accounts.update_all") || ((c.owner_id === user.id || c.created_by === user.id) && p.has("crm.accounts.update_own"))}
       canArchive={p.has("crm.accounts.update_all")}
+      canStatement={p.has("finance.read") || p.has("finance.receivables.manage")}
       canAddContact={p.has("crm.accounts.create") || p.has("crm.accounts.update_all") || c.owner_id === user.id}
       tasks={<DocTasks docType="cliente" docId={c.id} docLabel={`Cliente ${c.trade_name || c.legal_name}`} focus={pendiente} className="max-lg:order-2" />}
       canSeeCredit={p.has("finance.credit.manage") || p.has("finance.receivables.manage") || p.has("finance.read")}

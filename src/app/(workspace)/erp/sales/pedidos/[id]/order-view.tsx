@@ -865,7 +865,7 @@ export function OrderView({
           invoice={{ id: payingInvoice.invoice.id, label: `${payingInvoice.folio} · ${shortUuid(payingInvoice.invoice.cfdi_uuid)}` }}
           onClose={() => setPayingInvoice(null)} onSave={(v) => run(() => addPayment(order.id, v), tr("Cobro registrado"), () => setPayingInvoice(null))} />
       )}
-      {paying && <PaymentDialog cur={cur} balance={balance} banks={banks} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status === "por_confirmar" ? tr("Anticipo registrado (se confirma al llegar al mínimo)") : "Anticipo registrado", () => setPaying(false))} />}
+      {paying && <PaymentDialog cur={cur} balance={balance} banks={banks} pending={pending} onClose={() => setPaying(false)} onSave={(v) => run(() => addPayment(order.id, v), order.status !== "por_confirmar" ? tr("Anticipo registrado") : paid + Number(v.amount ?? 0) >= minDeposit - 0.005 ? tr("Anticipo registrado: el pedido quedó confirmado") : tr("Anticipo registrado (se confirma al llegar al mínimo)"), () => setPaying(false))} />}
       {voiding && <ReasonDialog title={`Anular anticipo ${voiding.folio}`} description={tr("Queda en el historial con la fecha y el motivo; el saldo vuelve a quedar pendiente.")} withDate pending={pending} onClose={() => setVoiding(null)} onSave={(reason, date) => run(() => voidPayment(voiding.id, reason, date), "Anticipo anulado", () => setVoiding(null))} />}
       {picking && (
         <PickDialog

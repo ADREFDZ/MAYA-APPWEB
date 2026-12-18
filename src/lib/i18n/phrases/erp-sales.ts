@@ -1017,4 +1017,6 @@ export const ERP_SALES = definePhrases({
   "Estatus de OC": "PO status",
   "Posible cliente duplicado": "Possible duplicate customer",
   "Posible proveedor duplicado": "Possible duplicate supplier",
+  "Anticipo registrado": "Deposit recorded",
+  "Anticipo registrado: el pedido quedó confirmado": "Deposit recorded: the order is now confirmed",
 });

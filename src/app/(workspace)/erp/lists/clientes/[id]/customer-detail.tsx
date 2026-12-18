@@ -104,6 +104,7 @@ export function CustomerDetail({
   canEdit,
   canDelete,
   canArchive,
+  canStatement = false,
   canAddContact,
   canSeeCredit,
   tasks,
@@ -128,6 +129,8 @@ export function CustomerDetail({
   canEdit: boolean;
   canDelete: boolean;
   canArchive: boolean;
+  /** Ve la cartera (ADR-130): botón «Estado de cuenta». */
+  canStatement?: boolean;
   canAddContact: boolean;
   canSeeCredit: boolean;
   /** Tarjeta «Pendientes» (ADR-119). */
@@ -243,6 +246,7 @@ export function CustomerDetail({
                 )}
               </MoreMenu>
             )}
+            {canStatement && c.is_customer && <ButtonLink variant="secondary" href={`/erp/lists/clientes/${c.id}/estado-de-cuenta`}>{tr("Estado de cuenta")}</ButtonLink>}
             {canEdit && <ButtonLink href={editHref}>{tr("Editar")}</ButtonLink>}
           </>
         }

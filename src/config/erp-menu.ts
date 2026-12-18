@@ -60,6 +60,7 @@ export const ERP_AREAS: ErpArea[] = [
   {
     key: "finanzas", es: "Finanzas", en: "Finance", icon: "finance",
     links: [
+      { es: "Cuentas por cobrar", en: "Accounts Receivable", href: "/erp/accounting/cuentas-por-cobrar", permission: ["finance.read", "finance.receivables.manage"] },
       { es: "Pagos a proveedores", en: "Supplier Payments", href: "/erp/accounting/pagos-proveedores", permission: PAYABLES },
       { es: "Pagos programados", en: "Scheduled Payments", href: "/erp/accounting/pagos-programados", permission: ["finance.payables.manage", "finance.read", "finance.costs.read", "erp.purchasing.manage", "erp.purchasing.approve", "erp.landed_cost.manage"] },
       { es: "Cuentas bancarias", en: "Bank Accounts", href: "/erp/setup/cuentas-bancarias", permission: [...CONFIG, "finance.payables.manage", "finance.read"] },
@@ -135,7 +136,7 @@ export const ERP_MAP: {
   inventario: ["/erp/inventory", "/erp/inventory/busqueda", "/erp/inventory/bitacora", "/erp/inventory/ajustes", "/erp/inventory/conteo", "/erp/inventory/antiguedad"],
   ventas: ["/erp/sales/cotizaciones", "/erp/sales/pedidos", "/erp/inventory/apartados", "/erp/sales/remisiones", { es: "Facturas", en: "Invoices" }, { es: "Devoluciones", en: "Returns" }],
   finanzas: [
-    ["/erp/accounting/pagos-proveedores", "/erp/accounting/pagos-programados", { es: "Cuentas por cobrar", en: "Receivables" }],
+    ["/erp/accounting/cuentas-por-cobrar", "/erp/accounting/pagos-proveedores", "/erp/accounting/pagos-programados"],
     ["/erp/setup/cuentas-bancarias", { es: "Bancos y conciliación", en: "Banking & Reconciliation" }],
     ["/erp/accounting/polizas", "/erp/accounting/cuentas"],
   ],

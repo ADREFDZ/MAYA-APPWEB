@@ -730,4 +730,5 @@ export const ERP_LISTS = definePhrases({
   "1 producto sin clave SAT": "1 product without SAT key",
   "{n} productos sin clave SAT": "{n} products without SAT key",
   "Sin clave SAT no se puede facturar. Se llena por material en Datos fiscales del catálogo.": "Without a SAT key it can't be invoiced. Fill it by material in Catalog tax data.",
+  "Estado de cuenta": "Statement",
 });
