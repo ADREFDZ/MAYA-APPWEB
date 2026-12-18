@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Alert, Button, Combobox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { Alert, Button, Combobox, Field, Input, Notice, Select, Textarea, useToast } from "@/components/ui";
 import { Badge, PageHeader } from "@/components/ui";
 import { UNIT_SHORT } from "@/lib/erp/inventory";
 import { money } from "../../sales/shared";
 import { issuePo, savePo } from "../actions";
 import type { PoLine, PoRow } from "../shared";
-import type { EditorData } from "./editor-data";
+import type { EditorData, ProductOpt } from "./editor-data";
+import { ProductDialog } from "../../lists/productos/products-view";
+import { suggestSkuSupplier } from "@/lib/erp/sku-supplier";
 import { useTr } from "@/lib/i18n/client";
 import { ERP_PURCHASES } from "@/lib/i18n/phrases/erp-purchases";
 
@@ -53,7 +55,11 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
     initialLines.map((l) => ({ key: key(), line_kind: l.line_kind, product_id: l.product_id, description: l.description, unit_code: l.unit_code, qty: String(l.qty), unit_cost: l.id ? String(l.unit_cost) : "", eta: l.eta ?? "", notes: l.notes ?? "", requisition_id: l.requisition_id, req: reqLabel(l.purchase_requisitions) })),
   );
   const [adding, setAdding] = useState<string | null>(null);
-  const productById = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
+  // Materiales dados de alta desde esta OC (ADR-128): se suman a la lista sin recargar la página.
+  const [created, setCreated] = useState<ProductOpt[]>([]);
+  const [newProduct, setNewProduct] = useState(false);
+  const products = useMemo(() => [...data.products, ...created].sort((a, b) => a.name.localeCompare(b.name, "es")), [data.products, created]);
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const rate = data.taxes.find((t) => t.code === h.tax_code)?.rate ?? 0;
   const subtotal = lines.reduce((s, l) => s + round2(Number(l.qty || 0) * Number(l.unit_cost || 0)), 0);
   const tax = round2(subtotal * rate);
@@ -80,8 +86,8 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
       tax_code: s && !po ? defaultTax(s.country) : x.tax_code,
     }));
   };
-  const addProduct = (id: string | null) => {
-    const p = id ? productById.get(id) : null;
+  const addProduct = (id: string | null, from: ProductOpt | null = null) => {
+    const p = from ?? (id ? productById.get(id) : null);
     setAdding(null);
     if (!p) return;
     setLines((ls) => [...ls, { key: key(), line_kind: "producto", product_id: p.id, description: p.name, unit_code: p.unit_code, qty: "", unit_cost: "", eta: "", notes: "", requisition_id: null, req: null }]);
@@ -139,7 +145,7 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
         {h.currency_code !== "MXN" && (
           <Field label={tr("Tipo de cambio (MXN por {currency_code})", { currency_code: h.currency_code })} htmlFor="po-rate"><Input id="po-rate" inputMode="decimal" {...setHead("exchange_rate")} /></Field>
         )}
-        <Field label={tr("Impuesto")} htmlFor="po-tax" hint={tr("Proveedor extranjero: empieza Exenta (el IVA de importación va en el pedimento).")}>
+        <Field label={tr("Impuesto")} htmlFor="po-tax" hint={(data.suppliers.find((x) => x.id === h.supplier_id)?.country ?? "MX") !== "MX" ? tr("Proveedor extranjero: empieza Exenta (el IVA de importación va en el pedimento).") : undefined}>
           <Select id="po-tax" {...setHead("tax_code")}>{data.taxes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Select>
         </Field>
         <Field label={tr("Ubicación de compra")} htmlFor="po-pwh">
@@ -202,10 +208,48 @@ export function PoEditor({ po, lines: initialLines, data, initialSupplierId, rej
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-full max-w-md">
-            <Combobox label={tr("Agregar producto")} placeholder={tr("+ Agregar producto del catálogo…")} searchable value={adding} onChange={addProduct} options={data.products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))} />
+            <Combobox label={tr("Agregar producto")} placeholder={tr("+ Agregar producto del catálogo…")} searchable value={adding} onChange={addProduct} options={products.map((p) => ({ value: p.id, label: p.name, hint: p.sku, keywords: `${p.sku} ${p.name}` }))} />
           </div>
+          {data.productForm && <Button size="sm" variant="ghost" onClick={() => setNewProduct(true)}>{tr("+ Material nuevo")}</Button>}
           <Button size="sm" variant="ghost" onClick={addCharge}>{tr("+ Cargo (racks, muestras…)")}</Button>
         </div>
+        {newProduct && data.productForm && (() => {
+          const supplierName = data.suppliers.find((x) => x.id === h.supplier_id)?.name ?? null;
+          const skuSupplier = suggestSkuSupplier(data.productForm.skuCodes, supplierName);
+          return (
+            <ProductDialog
+              product={null}
+              stock={undefined}
+              prices={[]}
+              units={data.productForm.units}
+              currencies={data.productForm.currencies}
+              canManage
+              canSeePrices={false}
+              skuCodes={data.productForm.skuCodes}
+              fractions={data.productForm.fractions}
+              taxDefaults={data.productForm.taxDefaults}
+              remoteNotice={false}
+              createLabel={tr("Crear y agregar a la OC")}
+              seed={skuSupplier ? { sku_supplier: skuSupplier } : undefined}
+              intro={
+                <Notice tone="info" title={tr("Se agrega a esta OC al crearlo")}>
+                  {skuSupplier
+                    ? tr("El proveedor del SKU viene de {s}; cámbialo si no corresponde. Queda en el catálogo para todos.", { s: supplierName ?? "" })
+                    : tr("Elige el proveedor del SKU de la lista. Queda en el catálogo para todos.")}
+                </Notice>
+              }
+              onClose={() => setNewProduct(false)}
+              onSaved={(row) => {
+                const opt: ProductOpt = { id: row.id, sku: row.sku, name: row.name, unit_code: row.unit_code };
+                setCreated((c) => [...c, opt]);
+                addProduct(null, opt);
+                setNewProduct(false);
+                toast.ok(tr("{n} quedó en el catálogo y en la OC", { n: row.name }));
+              }}
+              onPrice={() => {}}
+            />
+          );
+        })()}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">

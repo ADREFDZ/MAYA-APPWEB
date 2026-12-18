@@ -26,7 +26,7 @@ export default async function NuevaOcPage({ searchParams }: { searchParams: Prom
   const ids = (sp.req ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 50);
   const supabase = await createClient();
   const [data, reqs] = await Promise.all([
-    loadEditorData(supabase),
+    loadEditorData(supabase, user.permissions.has("erp.catalog.manage")),
     ids.length ? supabase.from("purchase_requisitions").select(REQ_SELECT).in("id", ids).eq("status", "por_comprar").order("folio") : Promise.resolve({ data: [] }),
   ]);
   const rows = (reqs.data ?? []) as unknown as ReqRow[];

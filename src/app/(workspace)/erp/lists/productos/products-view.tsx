@@ -572,6 +572,9 @@ export function ProductDialog({
   remoteNotice,
   fractions = [],
   taxDefaults = [],
+  seed,
+  intro,
+  createLabel,
   onClose,
   onSaved,
   onPrice,
@@ -589,6 +592,12 @@ export function ProductDialog({
   fractions?: { code: string; description: string; igi_rate: number }[];
   /** Clave SAT y fracción que se proponen por material (ADR-117). */
   taxDefaults?: MaterialTax[];
+  /** Solo para un producto nuevo: valores con que empieza el formulario (p. ej. el proveedor del SKU desde una OC). */
+  seed?: Partial<Record<SkuPartKey, string>>;
+  /** Aviso arriba del formulario (p. ej. «se agrega a la OC al crearlo»). */
+  intro?: React.ReactNode;
+  /** Texto del botón al crear (por omisión «Crear producto»). */
+  createLabel?: string;
   onClose: () => void;
   onSaved: (row: ProductRow, isNew: boolean) => void;
   onPrice: (row: PriceRow, removed?: boolean) => void;
@@ -596,7 +605,7 @@ export function ProductDialog({
   const tr = useTr(ERP_LISTS);
   const tl = useTrLoose(ERP_LABELS);
   const toast = useToast();
-  const [form, setForm] = useState<FormState>(() => (product ? toForm(product) : emptyForm()));
+  const [form, setForm] = useState<FormState>(() => (product ? toForm(product) : { ...emptyForm(), ...seed }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const readOnly = !canManage;
@@ -614,6 +623,7 @@ export function ProductDialog({
       const r = await saveProduct(product?.id ?? null, { ...form, is_active: form.is_active });
       if (!r.ok) {
         setErrors(r.fields ?? {});
+        focusFirstError(Object.keys(r.fields ?? {}));
         toast.error(r.error);
         return;
       }
@@ -639,7 +649,7 @@ export function ProductDialog({
         canManage ? (
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>{tr("Cancelar")}</Button>
-            <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : product ? tr("Guardar cambios") : "Crear producto"}</Button>
+            <Button onClick={submit} disabled={pending}>{pending ? "Guardando…" : product ? tr("Guardar cambios") : (createLabel ?? "Crear producto")}</Button>
           </div>
         ) : (
           <Button variant="secondary" onClick={onClose}>{tr("Cerrar")}</Button>
@@ -647,6 +657,7 @@ export function ProductDialog({
       }
     >
       <div className="space-y-5">
+        {!product && intro}
         {remoteNotice && <Alert tone="warning">{tr("Otra persona acaba de actualizar este producto. Cierra y vuelve a abrirlo para ver la versión más reciente antes de guardar.")}</Alert>}
 
         {product && state && (
@@ -882,7 +893,7 @@ function SkuGenerator({
           {SKU_PARTS.map((p) => (form[p.key] ? form[p.key] : "·".repeat(p.digits))).join(" ")} <span className="text-(--ink-muted)">···</span>
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-3">
         {SKU_PARTS.map((p) => (
           <Field key={p.key} label={`${p.label} *`} htmlFor={`p-${p.key}`} error={errors[p.key]}>
             <Select
@@ -912,6 +923,18 @@ function fillTax(f: FormState, defaults: MaterialTax[]): FormState {
   const d = taxForMaterial(defaults, f.material);
   if (!d) return f;
   return { ...f, sat_product_key: f.sat_product_key || d.sat_product_key || "", tariff_code: f.tariff_code || d.tariff_code || "" };
+}
+
+/** Lleva al primer campo con error (en el orden en que se ven), para que no quede escondido abajo del formulario. */
+function focusFirstError(keys: string[]) {
+  requestAnimationFrame(() => {
+    const els = keys.map((k) => document.getElementById(`p-${k}`)).filter((el): el is HTMLElement => !!el);
+    els.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const first = els[0];
+    if (!first) return;
+    first.scrollIntoView({ block: "center", behavior: "smooth" });
+    first.focus({ preventScroll: true });
+  });
 }
 
 function fillFromSku(f: FormState, key: SkuPartKey, name: string): FormState {

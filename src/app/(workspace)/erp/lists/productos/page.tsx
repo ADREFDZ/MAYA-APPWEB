@@ -1,4 +1,3 @@
-import type { MaterialTax } from "@/lib/erp/tax";
 import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
@@ -6,7 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import { ProductsView } from "./products-view";
 import { PRICE_COLUMNS, PRODUCT_COLUMNS } from "./shared";
 import { PRODUCT_TYPES, type ProductType } from "@/lib/erp/inventory";
-import type { PriceRow, ProductRow, SkuCode, StockRow } from "./actions";
+import type { PriceRow, ProductRow, StockRow } from "./actions";
+import { loadProductFormOptions } from "./form-options";
 import { getTr } from "@/lib/i18n/server";
 import { ERP_LISTS } from "@/lib/i18n/phrases/erp-lists";
 import type { Metadata } from "next";
@@ -27,17 +27,13 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
   const canManage = user.permissions.has("erp.catalog.manage");
 
   const supabase = await createClient();
-  const [products, prices, stock, units, currencies, skuCodes, fractions, taxDefaults] = await Promise.all([
+  const [products, prices, stock, options] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLUMNS).order("name").limit(5000),
     canSeePrices
       ? supabase.from("product_prices").select(PRICE_COLUMNS).eq("is_active", true).limit(10000)
       : Promise.resolve({ data: [] as PriceRow[], error: null }),
     supabase.rpc("erp_product_stock"),
-    supabase.from("units_of_measure").select("code, name").eq("is_active", true).order("code"),
-    supabase.from("currencies").select("code").eq("is_active", true).order("code"),
-    canManage ? supabase.from("sku_codes").select("kind, code, name").eq("is_active", true).order("kind").order("position") : null,
-    supabase.from("tariff_fractions").select("code, description, igi_rate").eq("is_active", true).order("position").order("code"),
-    supabase.from("material_tax_defaults").select("material, sat_product_key, sat_description, tariff_code, confirmed").order("position"),
+    loadProductFormOptions(supabase, canManage),
   ]);
 
   return (
@@ -50,15 +46,15 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
         initialType={tipo && (PRODUCT_TYPES as readonly string[]).includes(tipo) ? (tipo as ProductType) : "todos"}
         initialQuery={(q ?? "").slice(0, 100)}
         initialNew={nuevo === "1" && canManage}
-        skuCodes={(skuCodes?.data ?? []) as SkuCode[]}
-        fractions={(fractions.data ?? []) as { code: string; description: string; igi_rate: number }[]}
-        taxDefaults={(taxDefaults.data ?? []) as MaterialTax[]}
+        skuCodes={options.skuCodes}
+        fractions={options.fractions}
+        taxDefaults={options.taxDefaults}
         initialKind={kind === "existencia" || kind === "sobre_pedido" || kind === "insumo" || kind === "archivados" ? kind : "todos"}
         initialProducts={(products.data ?? []) as ProductRow[]}
         initialPrices={(prices.data ?? []) as PriceRow[]}
         initialStock={(stock.data ?? []) as StockRow[]}
-        units={(units.data ?? []).map((u) => ({ value: u.code as string, label: `${u.code} · ${u.name}` }))}
-        currencies={(currencies.data ?? []).map((c) => c.code as string)}
+        units={options.units}
+        currencies={options.currencies}
         canManage={canManage}
         canSeePrices={canSeePrices}
         canSeeInventory={user.permissions.has("erp.inventory.read") || user.permissions.has("erp.inventory.manage")}

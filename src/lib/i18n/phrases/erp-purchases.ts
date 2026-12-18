@@ -1416,4 +1416,10 @@ export const ERP_PURCHASES = definePhrases({
   "Al marcar un reclamo como enviado, quien lo envió recibe un pendiente para esa fecha.": "When a claim is marked as sent, the sender gets a task for that date.",
   "Días para el seguimiento del reclamo": "Days until claim follow-up",
   "Seguimiento a un reclamo sin respuesta a los": "Follow up an unanswered claim after",
+  "+ Material nuevo": "+ New material",
+  "Se agrega a esta OC al crearlo": "It is added to this PO when created",
+  "El proveedor del SKU viene de {s}; cámbialo si no corresponde. Queda en el catálogo para todos.": "The SKU supplier comes from {s}; change it if it doesn't match. It stays in the catalog for everyone.",
+  "Elige el proveedor del SKU de la lista. Queda en el catálogo para todos.": "Choose the SKU supplier from the list. It stays in the catalog for everyone.",
+  "{n} quedó en el catálogo y en la OC": "{n} is now in the catalog and on the PO",
+  "Crear y agregar a la OC": "Create and add to PO",
 });

@@ -44,7 +44,7 @@ export default async function OcPage({ params, searchParams }: { params: Promise
 
   const peopleMap = Object.fromEntries(((people.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   if (row.status === "borrador" && canEdit) {
-    const data = await loadEditorData(supabase);
+    const data = await loadEditorData(supabase, p.has("erp.catalog.manage"));
     return <PoEditor po={row} lines={poLines} data={data} rejectedBy={row.rejected_by ? (peopleMap[row.rejected_by] ?? null) : null} />;
   }
   // Autoriza quien tiene erp.purchasing.approve y el rol que pide el rango; Dirección autoriza cualquiera.
