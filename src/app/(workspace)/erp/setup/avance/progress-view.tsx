@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { AnimatedNumber, SegmentedControl, cn } from "@/components/ui";
+import { AnimatedNumber, Badge, Drawer, SegmentedControl, cn } from "@/components/ui";
 import { MenuItem, MenuLabel, Popover } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
 import { SPRING } from "@/lib/motion";
@@ -29,7 +29,34 @@ export type QualityRow = {
   last_total: number | null;
   last_run_at: string | null;
 };
-export type TemplateSummary = { code: string; name: string; spsReport: string; target: string; phase: number; fields: number; required: number; checks: number };
+export type TemplateSummary = {
+  code: string;
+  name: string;
+  spsReport: string;
+  target: string;
+  phase: number;
+  /** «excel» = encabezados de una exportación real; «pantalla» = de las columnas de SPS, por confirmar con el Excel. */
+  headersFrom: "excel" | "pantalla";
+  spsPath: string | null;
+  purpose: string | null;
+  /** Columnas que identifican un registro. */
+  key: string[];
+  fields: { source: string; label: string; type: string; required: boolean; note: string | null }[];
+  checks: { label: string; severity: "error" | "aviso" }[];
+};
+
+const FIELD_TYPE: Record<string, string> = {
+  text: "Texto",
+  number: "Número",
+  money: "Importe",
+  date: "Fecha",
+  bool: "Sí / No",
+  currency: "Moneda",
+  enum: "De una lista",
+  dimensions: "Medidas",
+  thickness: "Espesor",
+  po_status: "Estatus de OC",
+};
 
 const PHASES: { n: number; name: string; goal: string }[] = [
   { n: 0, name: "Base del ERP", goal: "Lo que usan todos los módulos" },
@@ -60,6 +87,9 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
   const [modules, setModules] = useState(initial);
   const [phase, setPhase] = useState<string>(() => String(PHASES.find((p) => initial.some((m) => m.phase === p.n && m.status !== "listo"))?.n ?? 0));
   const [section, setSection] = useState<"modulos" | "calidad" | "plantillas">("modulos");
+  const [tplPhase, setTplPhase] = useState("todas");
+  const [openTpl, setOpenTpl] = useState<TemplateSummary | null>(null);
+  const shownTemplates = tplPhase === "todas" ? templates : templates.filter((t) => String(t.phase) === tplPhase);
   const [, start] = useTransition();
   const toast = useToast();
 
@@ -192,22 +222,42 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
 
         {section === "plantillas" && (
           <section className="space-y-3">
-            <p className="text-xs text-(--ink-muted)">{tr("Cada plantilla sabe leer un Excel de SPS: qué columna va a dónde, qué es obligatorio y qué revisar. Están probadas con datos de ejemplo; los datos reales se cargan hasta la Fase 6.")}</p>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="max-w-2xl text-xs text-(--ink-muted)">{tr("Cada plantilla sabe leer un Excel de SPS: qué columna va a dónde, qué es obligatorio y qué revisar. Están probadas con datos de ejemplo; los datos reales se cargan hasta la Fase 6.")}</p>
+              <SegmentedControl
+                label={tr("Fase")}
+                size="sm"
+                value={tplPhase}
+                onChange={setTplPhase}
+                options={[
+                  { value: "todas", label: tr("Todas"), count: templates.length },
+                  ...[...new Set(templates.map((t) => t.phase))].sort().map((n) => ({ value: String(n), label: `F${n}`, count: templates.filter((t) => t.phase === n).length })),
+                ]}
+              />
+            </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {templates.map((t, i) => (
-                <article key={t.code} className="maya-stagger rounded-(--radius-card) border border-(--border-card) bg-white p-5 shadow-(--shadow-card)" style={{ animationDelay: `${i * 40}ms` }}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-medium text-(--ink)">{t.name}</p>
-                      <p className="text-xs text-(--ink-muted)">SPS: «{t.spsReport}»</p>
+              {shownTemplates.map((t, i) => (
+                <button
+                  key={t.code}
+                  type="button"
+                  onClick={() => setOpenTpl(t)}
+                  className="maya-stagger group flex flex-col rounded-(--radius-card) border border-(--border-card) bg-white p-5 text-left shadow-(--shadow-card) transition hover:border-(--ink)/20 focus-visible:outline-2 focus-visible:outline-(--ink)"
+                  style={{ animationDelay: `${i * 40}ms` }}
+                >
+                  <div className="flex w-full items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-(--ink)">{tl(t.name)}</p>
+                      <p className="truncate text-xs text-(--ink-muted)">SPS: «{t.spsReport}»</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-ok/15 px-2.5 py-1 text-xs font-medium text-ok">{tr("Lista · sin importar")}</span>
+                    {t.headersFrom === "excel"
+                      ? <Badge tone="ok">{tr("Lista · sin importar")}</Badge>
+                      : <Badge tone="warning">{tr("Confirmar con el Excel")}</Badge>}
                   </div>
-                  <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+                  <dl className="mt-4 grid w-full grid-cols-3 gap-2 text-center">
                     {[
-                      ["Columnas", t.fields],
-                      ["Obligatorias", t.required],
-                      ["Revisiones", t.checks],
+                      [tr("Columnas"), t.fields.length],
+                      [tr("Obligatorias"), t.fields.filter((f) => f.required).length],
+                      [tr("Revisiones"), t.checks.length],
                     ].map(([l, v]) => (
                       <div key={l as string} className="rounded-xl bg-(--surface-canvas) px-2 py-2">
                         <dt className="text-xs text-(--ink-muted)">{l}</dt>
@@ -215,12 +265,16 @@ export function ProgressView({ modules: initial, checks, templates, canEdit }: {
                       </div>
                     ))}
                   </dl>
-                  <p className="mt-3 text-xs text-(--ink-muted)">Destino: {t.target}</p>
-                </article>
+                  <div className="mt-3 flex w-full items-center justify-between gap-2 text-xs">
+                    <span className="truncate text-(--ink-muted)">{tr("Destino:")} {tl(t.target)}</span>
+                    <span className="shrink-0 font-medium text-(--ink) group-hover:underline">{tr("Ver mapeo")}</span>
+                  </div>
+                </button>
               ))}
             </div>
           </section>
         )}
+        <TemplateDrawer template={openTpl} onClose={() => setOpenTpl(null)} />
       </div>
     </div>
   );
@@ -289,5 +343,73 @@ function ModuleCard({ m, index, canEdit, onStatus, onItem }: { m: ModuleRow; ind
         </ul>
       )}
     </article>
+  );
+}
+
+/**
+ * Mapeo de una plantilla (ADR-129): qué columna del Excel de SPS va a qué dato del ERP, de qué tipo, si es
+ * obligatoria y qué se revisa antes de importar. Solo lectura: sirve para que Compras, Finanzas o Marco lo validen.
+ */
+function TemplateDrawer({ template: t, onClose }: { template: TemplateSummary | null; onClose: () => void }) {
+  const tr = useTr(ERP_SALES);
+  const tl = useTrLoose(ERP_SALES);
+  return (
+    <Drawer open={!!t} onClose={onClose} width="max-w-3xl" title={t ? tl(t.name) : ""} label={tr("Mapeo de la plantilla")}>
+      {t && (
+        <div className="space-y-5">
+          <div className="space-y-2 text-sm">
+            {t.purpose && <p className="text-(--ink)">{tl(t.purpose)}</p>}
+            <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              <div><dt className="text-xs text-(--ink-muted)">{tr("Reporte de SPS")}</dt><dd className="text-(--ink)">{t.spsReport}</dd></div>
+              <div><dt className="text-xs text-(--ink-muted)">{tr("Dónde está")}</dt><dd className="text-(--ink)">{t.spsPath ?? "—"}</dd></div>
+              <div><dt className="text-xs text-(--ink-muted)">{tr("Llega a")}</dt><dd className="text-(--ink)">{tl(t.target)}</dd></div>
+              <div><dt className="text-xs text-(--ink-muted)">{tr("No se repite")}</dt><dd className="text-(--ink)">{t.key.join(" + ")}</dd></div>
+            </dl>
+            {t.headersFrom === "pantalla" && (
+              <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs text-(--ink)">{tr("Encabezados tomados de las pantallas de SPS. En la Fase 6, al exportar el Excel, se confirma que se llamen igual; si cambia alguno, se corrige aquí antes de importar.")}</p>
+            )}
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-(--border-card)">
+            <table className="w-full text-table">
+              <thead className="bg-(--surface-subtle) text-xs text-(--ink-muted)">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">{tr("Columna en SPS")}</th>
+                  <th className="px-3 py-2 text-left font-medium">{tr("Dato en MAYA")}</th>
+                  <th className="px-3 py-2 text-left font-medium">{tr("Tipo")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-(--border-card)">
+                {t.fields.map((f) => (
+                  <tr key={f.source} className="align-top">
+                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-(--ink)">{f.source}</td>
+                    <td className="px-3 py-2">
+                      <span className="text-(--ink)">{tl(f.label)}</span>
+                      {f.required && <span className="ml-2 text-xs font-medium text-danger">{tr("obligatoria")}</span>}
+                      {f.note && <span className="mt-0.5 block text-xs text-(--ink-muted)">{tl(f.note)}</span>}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-(--ink-muted)">{tl(FIELD_TYPE[f.type] ?? f.type)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <h3 className="mb-2 text-sm font-medium text-(--ink)">{tr("Qué se revisa antes de importar")}</h3>
+            <ul className="space-y-1.5 text-sm">
+              <li className="flex items-center gap-2"><Badge tone="danger">{tr("Error")}</Badge><span>{tr("Falta una columna obligatoria, el dato no se entiende o el registro se repite")}</span></li>
+              {t.checks.map((c) => (
+                <li key={c.label} className="flex items-center gap-2">
+                  <Badge tone={c.severity === "error" ? "danger" : "warning"}>{c.severity === "error" ? tr("Error") : tr("Aviso")}</Badge>
+                  <span>{tl(c.label)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-(--ink-muted)">{tr("Un error detiene ese renglón; un aviso deja importarlo y queda en el reporte de calidad.")}</p>
+          </div>
+        </div>
+      )}
+    </Drawer>
   );
 }

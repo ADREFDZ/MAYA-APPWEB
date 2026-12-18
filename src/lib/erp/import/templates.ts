@@ -7,7 +7,7 @@
  *
  * Las columnas salen de las exportaciones reales de SPS al 30-oct-2026 (solo su estructura; sin datos).
  */
-import { isBlank, norm } from "./parse";
+import { isBlank, norm, toNumber } from "./parse";
 
 export type FieldType = "text" | "number" | "money" | "date" | "bool" | "currency" | "enum" | "dimensions" | "thickness" | "po_status";
 
@@ -23,6 +23,8 @@ export type ImportField = {
   dict?: Record<string, string>;
   /** Para `enum`: conservar el texto original si no está en el diccionario (con aviso). */
   keepUnknown?: boolean;
+  /** Qué hace el ERP con el dato si no es obvio (p. ej. «se liga al catálogo de condiciones»). */
+  note?: string;
 };
 
 export type Severity = "error" | "aviso";
@@ -57,6 +59,15 @@ export type ImportTemplate = {
   skipRow?: (raw: Row) => boolean;
   /** Revisiones que comparan filas entre sí (p. ej. clientes duplicados). */
   crossChecks?: (rows: Row[]) => { index: number; code: string; label: string; severity: Severity; quality?: string }[];
+  /**
+   * De dónde salen los encabezados (ADR-129): «excel» = de una exportación real de SPS; «pantalla» = de las
+   * columnas que SPS muestra en su lista y su formulario; se confirman con el Excel al exportarlo en la Fase 6.
+   */
+  headersFrom: "excel" | "pantalla";
+  /** Dónde está el reporte en SPS (menú › pantalla). */
+  spsPath?: string;
+  /** Qué parte del corte resuelve y qué no (texto corto para la pantalla de mapeo). */
+  purpose?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -84,6 +95,17 @@ export const CUSTOMER_TYPES: Record<string, string> = {
 };
 export const PAYMENT_TERMS: Record<string, string> = { "C.O.D": "contado", COD: "contado", "Net 30": "neto_30", "Net 15": "neto_15", "Net 60": "neto_60" };
 export const LOCATIONS: Record<string, string> = { MSI: "LEON", "MSI - Sureste": "CANCUN" };
+/** Tipo de proveedor de SPS → el del ERP (mercancía o servicios). */
+export const SUPPLIER_KINDS: Record<string, string> = { Inventory: "mercancia", "Inventory Supplier": "mercancia", Vendor: "servicios", "Non Inventory Vendor": "servicios", "Freight Forwarder": "servicios" };
+/** «SIPL Status» de SPS → estado del viaje en el ERP. */
+export const SHIPMENT_STATUS: Record<string, string> = {
+  "Not Received": "no_enviado",
+  "Ready to ship": "listo",
+  "On the water": "en_el_mar",
+  "At Port": "en_puerto",
+  "On the Rail": "en_tren",
+  "On the Road": "en_camino",
+};
 export const SLAB_STATUS: Record<string, string> = { ONSO: "asignada" };
 
 const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
@@ -103,6 +125,7 @@ export const TEMPLATES: ImportTemplate[] = [
     tableIndex: 0,
     target: "Catálogo de productos (Fase 1)",
     phase: 1,
+    headersFrom: "excel",
     key: ["sku"],
     fields: [
       { source: "ID", target: "sps_id", label: "ID SPS", type: "text" },
@@ -142,6 +165,7 @@ export const TEMPLATES: ImportTemplate[] = [
     format: "xlsx",
     target: "Inventario por placa (Fase 1)",
     phase: 1,
+    headersFrom: "excel",
     key: ["serial"],
     fields: [
       { source: "Product", target: "product_name", label: "Producto", type: "text", required: true },
@@ -181,6 +205,7 @@ export const TEMPLATES: ImportTemplate[] = [
     tableIndex: 0,
     target: "Cuentas (CRM) y clientes del ERP (Fase 2)",
     phase: 2,
+    headersFrom: "excel",
     key: ["sps_id"],
     fields: [
       { source: "Customer Name", target: "name", label: "Nombre", type: "text", required: true },
@@ -239,6 +264,7 @@ export const TEMPLATES: ImportTemplate[] = [
     format: "xlsx",
     target: "Órdenes de compra (Fase 3)",
     phase: 3,
+    headersFrom: "excel",
     key: ["po_number"],
     fields: [
       { source: "P.O.#", target: "po_number", label: "OC", type: "text", required: true },
@@ -256,6 +282,8 @@ export const TEMPLATES: ImportTemplate[] = [
       { source: "Foreign Total", target: "foreign_total", label: "Total moneda extranjera", type: "money" },
       { source: "Total", target: "total_mxn", label: "Total MXN", type: "money" },
       { source: "No. of Inv", target: "invoices", label: "Facturas del proveedor", type: "number" },
+      { source: "Supplier SO#", target: "supplier_so", label: "SO del proveedor", type: "text" },
+      { source: "Approval Status", target: "approval_status", label: "Autorización", type: "text", note: "Una OC sin autorizar en SPS entra «por autorizar» y sigue los rangos de monto del ERP." },
     ],
     checks: [
       { code: "oc_recibida_abierta", label: "OC recibida por completo pero abierta", severity: "error", quality: "oc_resueltas", test: (r) => { const s = r.status as { pct: number; stage: string | null } | null; return Boolean(s && (s.pct >= 100 || s.stage === "received")); } },
@@ -271,6 +299,7 @@ export const TEMPLATES: ImportTemplate[] = [
     tableIndex: 2,
     target: "Anticipos (Fase 2) y cobros (Fase 4)",
     phase: 2,
+    headersFrom: "excel",
     key: ["receipt"],
     fields: [
       { source: "Receipt#", target: "receipt", label: "Recibo", type: "text", required: true },
@@ -298,6 +327,7 @@ export const TEMPLATES: ImportTemplate[] = [
     format: "xlsx",
     target: "Cartera (Fase 4)",
     phase: 4,
+    headersFrom: "excel",
     key: ["customer", "code"],
     fields: [
       { source: "Customer", target: "customer", label: "Cliente", type: "text", required: true },
@@ -323,6 +353,7 @@ export const TEMPLATES: ImportTemplate[] = [
     format: "xlsx",
     target: "Pagos a proveedores (Fase 4)",
     phase: 4,
+    headersFrom: "excel",
     key: ["party", "transaction"],
     skipRow: (raw) => isBlank(raw["Transaction #"]),
     fields: [
@@ -337,6 +368,175 @@ export const TEMPLATES: ImportTemplate[] = [
       { source: "Balance Due", target: "balance", label: "Saldo", type: "money", required: true },
     ],
     checks: [{ code: "cxp_vieja", label: "Cuenta por pagar con más de 90 días", severity: "aviso", quality: "cxp_antiguas", test: (r) => num(r.past_due_days) > 90 }],
+  },
+
+  // ---- Compras (ADR-129): encabezados tomados de las pantallas de SPS el 18-dic-2026; se confirman con el Excel. ----
+  {
+    code: "proveedores",
+    name: "Proveedores de material",
+    spsReport: "Inventory Suppliers",
+    spsPath: "Lists › Inventory Suppliers (botón Excel)",
+    format: "xlsx",
+    target: "Proveedores (Fase 3)",
+    phase: 3,
+    headersFrom: "pantalla",
+    purpose: "Catálogo de proveedores con su moneda, país y condiciones de pago. Los de servicios (fletes, agentes) vienen de «Non Inventory Vendors» con la misma plantilla.",
+    key: ["name"],
+    fields: [
+      { source: "Name", target: "name", label: "Nombre o razón social", type: "text", required: true },
+      { source: "Code", target: "code", label: "Código en SPS", type: "text", note: "Se guarda como referencia para buscarlo." },
+      { source: "Contact Name", target: "contact_name", label: "Contacto", type: "text" },
+      { source: "Type", target: "supplier_kind", label: "Tipo de proveedor", type: "enum", dict: SUPPLIER_KINDS, keepUnknown: true, note: "Vacío en la lista de material = mercancía." },
+      { source: "Currency", target: "currency", label: "Moneda habitual", type: "currency", required: true },
+      { source: "Address", target: "address", label: "Dirección", type: "text" },
+      { source: "Country", target: "country", label: "País", type: "text", note: "Se convierte a la clave de 2 letras (MX, BR, IT…)." },
+      { source: "Phones", target: "phones", label: "Teléfonos", type: "text" },
+      { source: "Email Address", target: "email", label: "Correo", type: "text" },
+      { source: "RFC Number", target: "rfc", label: "RFC", type: "text" },
+      { source: "Pmt.Terms", target: "supplier_terms", label: "Condiciones de pago", type: "enum", dict: PAYMENT_TERMS, keepUnknown: true, note: "Se liga al catálogo de condiciones; las que no estén se dan de alta antes (p. ej. «70% Advance - 30% Upon Shipping Notice»)." },
+      { source: "Location", target: "warehouse", label: "Ubicación", type: "enum", dict: LOCATIONS },
+      { source: "Status", target: "status", label: "Estatus", type: "text", note: "«Inactive» entra como inactivo." },
+    ],
+    checks: [
+      { code: "sin_condiciones", label: "Proveedor sin condiciones de pago", severity: "aviso", test: (r) => !has(r.supplier_terms) },
+      { code: "mx_sin_rfc", label: "Proveedor mexicano sin RFC", severity: "aviso", test: (r) => r.currency === "MXN" && !has(r.rfc) },
+      { code: "rfc_invalido", label: "RFC con formato inválido", severity: "error", test: (r) => has(r.rfc) && !RFC.test(String(r.rfc).toUpperCase().replace(/[\s-]/g, "")) },
+    ],
+    crossChecks: (rows) => {
+      // Mismo proveedor escrito distinto («ALLY GROUP» y «Ally Group Co. Ltd»).
+      const out: { index: number; code: string; label: string; severity: Severity }[] = [];
+      const seen = new Map<string, number>();
+      rows.forEach((r, i) => {
+        const k = norm(String(r.name ?? "")).replace(/[^a-z0-9 ]/g, " ").replace(/\b(s ?a|de|c ?v|co|ltd|limited|inc|group)\b/g, " ").replace(/\s+/g, " ").trim();
+        if (!k) return;
+        if (seen.has(k)) out.push({ index: i, code: "posible_duplicado", label: "Posible proveedor duplicado", severity: "aviso" });
+        else seen.set(k, i);
+      });
+      return out;
+    },
+  },
+  {
+    code: "sipl_transito",
+    name: "Facturas y packing lists sin recibir",
+    spsReport: "Supplier Invoices (Not Received)",
+    spsPath: "Purchases › Purchasing Home › Inventory Not Received",
+    format: "xlsx",
+    target: "SIPL y embarques (Fase 3)",
+    phase: 3,
+    headersFrom: "pantalla",
+    purpose: "Los contenedores que van en camino el día del corte, con su viaje y lo que se le debe al proveedor. Sus renglones vienen de «Material en tránsito» y las placas de cada packing list.",
+    key: ["sipl"],
+    fields: [
+      { source: "SIPL#", target: "sipl", label: "SIPL", type: "text", required: true, note: "Se conserva el folio de SPS." },
+      { source: "P.O.#", target: "po_number", label: "OC", type: "text" },
+      { source: "Entry Dt.", target: "entry_date", label: "Fecha de captura", type: "date" },
+      { source: "Invoice#", target: "invoice", label: "Factura del proveedor", type: "text" },
+      { source: "PaymentTerms", target: "payment_terms", label: "Condiciones", type: "enum", dict: PAYMENT_TERMS, keepUnknown: true },
+      { source: "Supplier SO#", target: "supplier_so", label: "SO del proveedor", type: "text" },
+      { source: "Container#", target: "containers", label: "Contenedores", type: "text", note: "Varios separados por «||»." },
+      { source: "Supplier", target: "supplier", label: "Proveedor", type: "text", required: true },
+      { source: "Ship To", target: "warehouse", label: "Enviar a", type: "enum", dict: LOCATIONS },
+      { source: "Ship Dt.", target: "ship_date", label: "Fecha de embarque", type: "date" },
+      { source: "ETA Dt.", target: "eta", label: "Llegada estimada", type: "date" },
+      { source: "SIPL Status", target: "transit_status", label: "Estado del viaje", type: "enum", dict: SHIPMENT_STATUS, keepUnknown: true },
+      { source: "Freight Forwarder", target: "forwarder", label: "Agente de carga", type: "text" },
+      { source: "Received Dt.", target: "received_date", label: "Recibida", type: "date" },
+      { source: "Amount", target: "amount_mxn", label: "Importe MXN", type: "money", required: true },
+      { source: "Balance Due", target: "balance", label: "Saldo por pagar", type: "money" },
+    ],
+    checks: [
+      { code: "sin_contenedor", label: "En el mar o en puerto sin contenedor", severity: "aviso", test: (r) => (r.transit_status === "en_el_mar" || r.transit_status === "en_puerto") && !has(r.containers) },
+      { code: "sin_eta", label: "Embarcada sin fecha de llegada", severity: "aviso", test: (r) => has(r.ship_date) && !has(r.eta) },
+      { code: "eta_vencida", label: "Llegada estimada vencida hace más de 30 días", severity: "aviso", test: (r) => (daysSince(r.eta) ?? 0) > 30 },
+      { code: "sin_oc", label: "SIPL sin OC", severity: "aviso", test: (r) => !has(r.po_number) },
+      { code: "vieja_sin_recibir", label: "Sin recibir desde hace más de un año", severity: "error", test: (r) => (daysSince(r.entry_date) ?? 0) > 365 },
+    ],
+  },
+  {
+    code: "transito_lineas",
+    name: "Material en tránsito",
+    spsReport: "In-Transit List",
+    spsPath: "Purchases › Purchasing Home › Inventory in Transit › List",
+    format: "xlsx",
+    target: "Renglones de la SIPL (Fase 3)",
+    phase: 3,
+    headersFrom: "pantalla",
+    purpose: "Qué material trae cada SIPL sin recibir y cuánto. Al recibirlo en el ERP nacen las placas, igual que hoy.",
+    key: ["sipl", "sku", "quantity"],
+    fields: [
+      { source: "Product", target: "product", label: "Material", type: "text", required: true },
+      { source: "SKU", target: "sku", label: "SKU", type: "text", required: true, note: "Se liga al producto por SKU." },
+      { source: "PO#", target: "po_number", label: "OC", type: "text" },
+      { source: "SIPL#", target: "sipl", label: "SIPL", type: "text", required: true },
+      { source: "Slabs", target: "slabs", label: "Placas", type: "number" },
+      { source: "Quantity", target: "quantity", label: "Cantidad", type: "number", required: true },
+      { source: "Units", target: "unit", label: "Unidad", type: "enum", dict: UNITS },
+      { source: "Location", target: "warehouse", label: "Ubicación", type: "enum", dict: LOCATIONS },
+      { source: "Supplier", target: "supplier", label: "Proveedor", type: "text" },
+      { source: "Container#", target: "containers", label: "Contenedores", type: "text" },
+      { source: "Vessel", target: "vessel", label: "Buque", type: "text" },
+      { source: "Customer/Loc/SO Ref.", target: "customer_ref", label: "Cliente o pedido", type: "text", note: "Se guarda como referencia; el apartado para un pedido se revisa al importar." },
+    ],
+    checks: [
+      { code: "sin_placas", label: "Material en m² sin número de placas", severity: "aviso", test: (r) => r.unit === "M2" && !(num(r.slabs) > 0) },
+      { code: "cantidad_cero", label: "Cantidad en cero", severity: "error", test: (r) => !(num(r.quantity) > 0) },
+    ],
+  },
+  {
+    code: "pagos_proveedor",
+    name: "Anticipos a proveedor sin aplicar",
+    spsReport: "Payments",
+    spsPath: "Accounting › Payables › Payments (All Payments)",
+    format: "xlsx",
+    target: "Pagos a proveedor (Fase 4)",
+    phase: 4,
+    headersFrom: "pantalla",
+    purpose: "Solo los pagos con «Unapplied Balance»: entran como anticipo y se ligan a mano a su OC o SIPL, porque SPS no lo trae en la lista.",
+    key: ["payee", "reference", "date"],
+    skipRow: (raw) => !(toNumber(raw["Unapplied Balance"]) ?? 0),
+    fields: [
+      { source: "Payment Date", target: "date", label: "Fecha", type: "date", required: true },
+      { source: "Type", target: "payee_type", label: "Tipo", type: "text" },
+      { source: "Payee", target: "payee", label: "Proveedor", type: "text", required: true },
+      { source: "Check/Ref No.#", target: "reference", label: "Referencia", type: "text" },
+      { source: "Bank", target: "bank", label: "Cuenta bancaria", type: "text", note: "Se liga a la cuenta bancaria del catálogo." },
+      { source: "Payment Method", target: "method", label: "Forma de pago", type: "text" },
+      { source: "Memo", target: "memo", label: "Nota", type: "text" },
+      { source: "Payment Amt.in HC", target: "amount_mxn", label: "Monto MXN", type: "money" },
+      { source: "Payment Amt.", target: "amount", label: "Monto", type: "money", required: true },
+      { source: "Applied Amt.", target: "applied", label: "Aplicado", type: "money" },
+      { source: "Unapplied Balance", target: "balance", label: "Por aplicar", type: "money", required: true },
+    ],
+    checks: [
+      { code: "anticipo_viejo", label: "Anticipo sin aplicar de más de 180 días", severity: "aviso", test: (r) => (daysSince(r.date) ?? 0) > 180 },
+      { code: "no_es_proveedor", label: "El pago no es a un proveedor", severity: "aviso", test: (r) => has(r.payee_type) && norm(String(r.payee_type)) === "customer" },
+    ],
+  },
+  {
+    code: "notas_credito_proveedor",
+    name: "Notas de crédito de proveedor abiertas",
+    spsReport: "Supplier Credit Memos",
+    spsPath: "Purchases › Supplier Invoices › Supplier Credit Memos",
+    format: "xlsx",
+    target: "Reclamos al proveedor (Fase 3)",
+    phase: 3,
+    headersFrom: "pantalla",
+    purpose: "Solo las que tienen saldo: entran como reclamo aceptado con ese saldo por aplicar. Las ya aplicadas se quedan en SPS.",
+    key: ["return_number"],
+    skipRow: (raw) => !(toNumber(raw["Balance Due"]) ?? 0),
+    fields: [
+      { source: "Sup. Return#", target: "return_number", label: "Reclamo", type: "text", required: true, note: "Mismo folio que en el ERP: <SIPL>-R<n>." },
+      { source: "Sup. Credit Memo#", target: "credit_memo", label: "Nota de crédito del proveedor", type: "text" },
+      { source: "Date", target: "date", label: "Fecha", type: "date", required: true },
+      { source: "Sup. Invoice#", target: "sipl", label: "SIPL", type: "text", required: true },
+      { source: "P.O.#", target: "po_number", label: "OC", type: "text" },
+      { source: "Container#", target: "containers", label: "Contenedor", type: "text" },
+      { source: "Supplier", target: "supplier", label: "Proveedor", type: "text", required: true },
+      { source: "Status", target: "status", label: "Estatus", type: "text" },
+      { source: "Amount", target: "amount", label: "Importe", type: "money", required: true },
+      { source: "Balance Due", target: "balance", label: "Saldo por aplicar", type: "money" },
+    ],
+    checks: [{ code: "nc_vieja", label: "Nota de crédito con saldo de más de 90 días", severity: "aviso", test: (r) => (daysSince(r.date) ?? 0) > 90 }],
   },
 ];
 

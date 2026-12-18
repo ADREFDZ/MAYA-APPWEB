@@ -37,9 +37,15 @@ export default async function ErpProgressPage() {
     spsReport: t.spsReport,
     target: t.target,
     phase: t.phase,
-    fields: t.fields.length,
-    required: t.fields.filter((f) => f.required).length,
-    checks: t.checks.length + (t.crossChecks ? 1 : 0),
+    headersFrom: t.headersFrom,
+    spsPath: t.spsPath ?? null,
+    purpose: t.purpose ?? null,
+    key: t.key.map((k) => t.fields.find((f) => f.target === k)?.source ?? k),
+    fields: t.fields.map((f) => ({ source: f.source, label: f.label, type: f.type, required: Boolean(f.required), note: f.note ?? null })),
+    checks: [
+      ...t.checks.map((c) => ({ label: c.label, severity: c.severity })),
+      ...(t.crossChecks ? [{ label: t.code === "clientes" ? "Posible cliente duplicado" : "Posible proveedor duplicado", severity: "aviso" as const }] : []),
+    ],
   }));
 
   return (

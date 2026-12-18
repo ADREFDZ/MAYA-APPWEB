@@ -24,7 +24,9 @@ export function toNumber(v: unknown): number | null {
   return negative ? -n : n;
 }
 
-/** Fecha a «AAAA-MM-DD». Acepta Date, ISO, «MM/DD/AAAA» (formato de SPS) y número de serie de Excel. */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Fecha a «AAAA-MM-DD». Acepta Date, ISO, «MM/DD/AAAA» y «Dec 3, 2026» (formatos de SPS) y número de serie de Excel. */
 export function toDate(v: unknown): string | null {
   if (isBlank(v)) return null;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
@@ -38,6 +40,12 @@ export function toDate(v: unknown): string | null {
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (us) return `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}`;
+  // Como las listas de SPS: «Dec 3, 2026».
+  const named = s.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/);
+  if (named) {
+    const m = MONTHS.indexOf(named[1].toLowerCase());
+    if (m >= 0) return `${named[3]}-${String(m + 1).padStart(2, "0")}-${named[2].padStart(2, "0")}`;
+  }
   return null;
 }
 
@@ -57,6 +65,10 @@ export function toCurrency(v: unknown): string | null {
   if (["MXN", "USD", "EUR"].includes(code)) return code;
   if (s.startsWith("Mx$")) return "MXN";
   if (s.startsWith("€")) return "EUR";
+  // La lista de proveedores de SPS dice «Mexican», «USD» o «Euro».
+  const word = norm(s);
+  if (word === "mexican" || word === "peso" || word === "pesos") return "MXN";
+  if (word === "euro" || word === "euros") return "EUR";
   return null;
 }
 

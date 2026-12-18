@@ -13,6 +13,14 @@ const SPS_HEADERS: Record<string, string[]> = {
   cxc: ["Customer", "Customer Code", "Sales Lock Note", "Contact Number", "Cust. Sales Rep", "Cust. Type", "Cust.Terms", "0 - 30", "31 - 60", "61 - 90", "Over90", "Balance Due"],
   cxp: ["Party Name", "Code", "Type", "Location", "Consignment", "Payment on Hold", "Transaction #", "Invoice #", "Invoice Date", "Due Date", "Past Due(days)", "Current", "1 - 30", "31 - 60", "61 - 90", "Over 90", "Balance Due"],
 };
+// Encabezados de las pantallas de SPS (lista y formulario) al 18-dic-2026; se confirman con el Excel en la Fase 6.
+const SPS_SCREEN_HEADERS: Record<string, string[]> = {
+  proveedores: ["Name", "Code", "Contact Name", "Type", "Currency", "Address", "Country", "Phones", "Email Address", "RFC Number", "Pmt.Terms", "Location", "Status"],
+  sipl_transito: ["SIPL#", "P.O.#", "Entry Dt.", "Invoice#", "PaymentTerms", "Supplier SO#", "Container#", "Supplier", "Ship To", "Ship Dt.", "Status", "ETA Dt.", "SIPL Status", "Freight Forwarder", "Received Dt.", "Amount", "Balance Due"],
+  transito_lineas: ["Product", "SKU", "PO#", "PO Date", "PO ETA Date", "Supplier SO#", "SIPL#", "Slabs", "Quantity", "Units", "Location", "Supplier", "Freight Forwarder", "Ship Date", "Port ETA Date", "ETA Date", "Container#", "Vessel", "Customer/Loc/SO Ref.", "Status", "Supp./Pur. Note"],
+  pagos_proveedor: ["Payment Date", "Type", "Payee", "Print on Check As", "Check/Ref No.#", "Check/Ref. Date", "Bank", "Payment Method", "Memo", "Payment Amt.in HC", "Payment Amt.", "Applied Amt.", "Unapplied Balance"],
+  notas_credito_proveedor: ["Sup. Return#", "Sup. Credit Memo#", "Date", "Sup. Invoice#", "P.O.#", "Container#", "Supplier", "Ship To", "Status", "Amount", "Balance Due"],
+};
 const QUALITY = ["placas_completas", "placas_ubicacion", "placas_cliente", "clientes_duplicados", "clientes_completos", "oc_resueltas", "anticipos_conciliados", "residuos", "saldos_migracion", "cxp_antiguas"];
 
 describe("conversión de valores de SPS", () => {
@@ -24,10 +32,10 @@ describe("conversión de valores de SPS", () => {
     expect(toNumber("")).toBeNull();
   });
   it("fechas, monedas, medidas, espesor y estatus de OC", () => {
-    expect(toDate("10/30/2026")).toBe("2026-10-30");
+    expect(toDate("10/30/2026")).toBe("2026-10-30"); expect(toDate("Dec 3, 2026")).toBe("2026-12-03"); expect(toDate("Jan 9, 2027")).toBe("2027-01-09");
     expect(toDate(new Date("2025-02-28T00:00:00Z"))).toBe("2025-02-28");
     expect(toCurrency("USD - USD")).toBe("USD");
-    expect(toCurrency("MXN - Mexican")).toBe("MXN");
+    expect(toCurrency("MXN - Mexican")).toBe("MXN"); expect(toCurrency("Mexican")).toBe("MXN"); expect(toCurrency("Euro")).toBe("EUR"); expect(toCurrency("USD")).toBe("USD");
     expect(toDimensions("325 x 200")).toEqual({ length: 325, width: 200 });
     expect(toThicknessMm("2CM")).toBe(20);
     expect(toThicknessMm("18MM")).toBe(18);
@@ -37,9 +45,9 @@ describe("conversión de valores de SPS", () => {
 });
 
 describe("plantillas de importación", () => {
-  it("todas las columnas existen en las exportaciones reales de SPS", () => {
+  it("todas las columnas existen en SPS (Excel real o, si aún no se exporta, su pantalla)", () => {
     for (const t of TEMPLATES) {
-      const headers = SPS_HEADERS[t.code];
+      const headers = (t.headersFrom === "excel" ? SPS_HEADERS : SPS_SCREEN_HEADERS)[t.code];
       expect(headers, t.code).toBeDefined();
       for (const f of t.fields) expect(headers, `${t.code}: ${f.source}`).toContain(f.source);
     }
@@ -107,5 +115,54 @@ describe("plantillas de importación", () => {
     ]);
     expect(cxp.total).toBe(1);
     expect(cxp.byQuality.cxp_antiguas).toBe(1);
+  });
+
+  it("proveedores: moneda escrita como en SPS, RFC y duplicados", () => {
+    const r = validateRows(templateByCode("proveedores")!, [
+      { Name: "PROVEEDOR DE PRUEBA SA DE CV", Currency: "Mexican", "RFC Number": "PPR010101AB1", "Pmt.Terms": "C.O.D", Location: "MSI" },
+      { Name: "Proveedor de Prueba S.A. de C.V.", Currency: "Mexican" },
+      { Name: "CANTERAS DE EJEMPLO ITALIA", Currency: "Euro", "Pmt.Terms": "70% Advance - 30% Upon Shipping Notice" },
+      { Name: "SIN MONEDA", Currency: "" },
+    ], SPS_SCREEN_HEADERS.proveedores);
+    expect(r.missingColumns).toEqual([]);
+    expect(r.rows[0]).toMatchObject({ currency: "MXN", supplier_terms: "contado", warehouse: "LEON" });
+    expect(r.rows[2]).toMatchObject({ currency: "EUR", supplier_terms: "70% Advance - 30% Upon Shipping Notice" });
+    expect(r.byCheck.posible_duplicado).toBe(1);
+    expect(r.byCheck.mx_sin_rfc).toBe(1);
+    expect(r.byCheck.obligatorio).toBe(1);
+  });
+
+  it("SIPL sin recibir y material en tránsito", () => {
+    const s = validateRows(templateByCode("sipl_transito")!, [
+      { "SIPL#": "9001", "P.O.#": "9001", "Entry Dt.": "Dec 3, 2026", Supplier: "PROVEEDOR DE PRUEBA", "Ship Dt.": "Oct 30, 2026", "ETA Dt.": "Jan 9, 2027", "SIPL Status": "On the water", "Container#": "ABCU1234567 || ABCU7654321", Amount: "Mx$20,296.98", "Balance Due": "Mx$0.00" },
+      { "SIPL#": "9002", Supplier: "PROVEEDOR DE PRUEBA", "Entry Dt.": "Feb 24, 2024", "SIPL Status": "At Port", Amount: "Mx$1,000.00" },
+    ]);
+    expect(s.rows[0]).toMatchObject({ transit_status: "en_el_mar", amount_mxn: 20296.98, eta: "2027-01-09" });
+    expect(s.byCheck.sin_contenedor).toBe(1);
+    expect(s.byCheck.sin_oc).toBe(1);
+    expect(s.byCheck.vieja_sin_recibir).toBe(1);
+    const l = validateRows(templateByCode("transito_lineas")!, [
+      { Product: "MÁRMOL DE PRUEBA 2CM", SKU: "X-001", "SIPL#": "9001", Slabs: 12, Quantity: "229.38", Units: "SQM", Location: "MSI" },
+      { Product: "MÁRMOL DE PRUEBA 2CM", SKU: "X-001", "SIPL#": "9001", Quantity: "29.00", Units: "SQM" },
+    ]);
+    expect(l.rows[0]).toMatchObject({ unit: "M2", quantity: 229.38, warehouse: "LEON" });
+    expect(l.byCheck.sin_placas).toBe(1);
+  });
+
+  it("anticipos a proveedor y notas de crédito: solo lo que tiene saldo", () => {
+    const p = validateRows(templateByCode("pagos_proveedor")!, [
+      { "Payment Date": "12/18/2026", Type: "Vendor", Payee: "AGENCIA DE PRUEBA", "Check/Ref No.#": "7", "Payment Amt.": "$15,472.89", "Applied Amt.": "", "Unapplied Balance": "$15,472.89" },
+      { "Payment Date": "12/17/2026", Type: "Vendor", Payee: "AGENCIA DE PRUEBA", "Payment Amt.": "Mx$346.17", "Applied Amt.": "Mx$346.17", "Unapplied Balance": "Mx$0.00" },
+      { "Payment Date": "01/10/2026", Type: "Vendor", Payee: "PROVEEDOR VIEJO DE PRUEBA", "Payment Amt.": "Mx$100.00", "Unapplied Balance": "Mx$100.00" },
+    ]);
+    expect(p.total).toBe(2);
+    expect(p.rows[0]).toMatchObject({ balance: 15472.89 });
+    expect(p.byCheck.anticipo_viejo).toBe(1);
+    const n = validateRows(templateByCode("notas_credito_proveedor")!, [
+      { "Sup. Return#": "9001 - R1", Date: "Dec 9, 2026", "Sup. Invoice#": "9001", Supplier: "PROVEEDOR DE PRUEBA", Amount: "- Mx$1,000.00", "Balance Due": "Mx$400.00" },
+      { "Sup. Return#": "9002 - R1", Date: "Feb 25, 2026", "Sup. Invoice#": "9002", Supplier: "PROVEEDOR DE PRUEBA", Amount: "- Mx$500.00", "Balance Due": "Mx$0.00" },
+    ]);
+    expect(n.total).toBe(1);
+    expect(n.rows[0]).toMatchObject({ amount: -1000, balance: 400 });
   });
 });
