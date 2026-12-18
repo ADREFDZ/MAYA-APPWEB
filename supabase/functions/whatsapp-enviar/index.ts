@@ -5,6 +5,8 @@
  *   POST { action: "send_text",  conversation_id, text, client_ref }
  *   POST { action: "send_media", conversation_id, storage_path, caption?, client_ref }
  *        (el archivo ya está en whatsapp-media/outbound/…; lo sube la Bandeja)
+ *   POST { action: "send_template", conversation_id, template_id, params[], client_ref }
+ *        (plantilla aprobada por Meta; es lo único que se puede mandar pasadas 24 h, ADR-125)
  *   POST { action: "take",       conversation_id }   tomar la conversación: el bot se calla
  *   POST { action: "release",    conversation_id }   regresar la conversación al bot
  *
@@ -13,7 +15,7 @@
  * «delivered» y «read» llegan por el webhook. Secretos: WHATSAPP_TOKEN y opcional GRAPH_API_VERSION.
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { MAX_CAPTION, MAX_TEXT, checkFile, kindFor, toRecipient, windowOpen } from "./rules.ts";
+import { MAX_CAPTION, MAX_TEXT, checkFile, checkTemplateParams, kindFor, renderTemplate, toRecipient, windowOpen } from "./rules.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -42,13 +44,13 @@ async function canUseInbox(userId: string): Promise<boolean> {
   return (count ?? 0) > 0;
 }
 
-type Ctx = { convId: string; phoneId: string; to: string; windowExpiresAt: string | null; status: string; takenBy: string | null };
+type Ctx = { convId: string; phoneId: string; wabaId: string | null; isTest: boolean; to: string; windowExpiresAt: string | null; status: string; takenBy: string | null };
 
 async function loadConversation(id: unknown): Promise<Ctx> {
   if (typeof id !== "string" || !UUID.test(id)) throw new SendError("Conversación no válida.");
   const { data: c } = await admin
     .from("conversations")
-    .select("id, status, taken_by, window_expires_at, channel:channels (external_id, is_active, kind, connection_status), identity:channel_identities (external_id)")
+    .select("id, status, taken_by, window_expires_at, channel:channels (external_id, is_active, kind, connection_status, waba_id, is_test), identity:channel_identities (external_id)")
     .eq("id", id)
     .maybeSingle();
   if (!c) throw new SendError("No encontré la conversación.", 404);
@@ -56,7 +58,7 @@ async function loadConversation(id: unknown): Promise<Ctx> {
   const ch = c.channel as any, who = c.identity as any;
   if (ch?.kind !== "whatsapp") throw new SendError("Esta conversación no es de WhatsApp.");
   if (!ch?.is_active || ch?.connection_status === "disconnected") throw new SendError("El número de WhatsApp de esta conversación no está conectado.", 409);
-  return { convId: c.id, phoneId: ch.external_id, to: toRecipient(String(who?.external_id ?? "")), windowExpiresAt: c.window_expires_at, status: c.status, takenBy: c.taken_by };
+  return { convId: c.id, phoneId: ch.external_id, wabaId: ch.waba_id ?? null, isTest: !!ch.is_test, to: toRecipient(String(who?.external_id ?? "")), windowExpiresAt: c.window_expires_at, status: c.status, takenBy: c.taken_by };
 }
 
 /** Si ya existe un mensaje con ese client_ref, se regresa el mismo (reintento de la Bandeja). */
@@ -164,6 +166,34 @@ async function sendMedia(body: Record<string, unknown>, userId: string) {
   return send(ctx, row.id, { type: kind, [kind]: media });
 }
 
+async function sendTemplate(body: Record<string, unknown>, userId: string) {
+  const ctx = await loadConversation(body.conversation_id);
+  const clientRef = String(body.client_ref ?? "");
+  const templateId = String(body.template_id ?? "");
+  if (!UUID.test(clientRef)) throw new SendError("Falta el identificador del envío.");
+  if (!UUID.test(templateId)) throw new SendError("Elige una plantilla.");
+  const dup = await existing(clientRef);
+  if (dup) return { message_id: dup.id, status: dup.status, duplicate: true };
+
+  const { data: t } = await admin.from("whatsapp_templates").select("id, waba_id, name, language, status, body").eq("id", templateId).maybeSingle();
+  if (!t) throw new SendError("No encontré la plantilla.", 404);
+  if (t.status !== "APPROVED") throw new SendError("Esa plantilla todavía no está aprobada por Meta.", 409);
+  // Una plantilla solo sirve en la cuenta de WhatsApp donde se creó.
+  if (ctx.wabaId ? t.waba_id !== ctx.wabaId : !ctx.isTest) throw new SendError("Esa plantilla es de otra cuenta de WhatsApp; no sirve para este número.", 409);
+  const params = checkTemplateParams(String(t.body ?? ""), body.params);
+  if (!params.ok) throw new SendError(params.error);
+  const text = renderTemplate(String(t.body ?? ""), params.value);
+
+  const { data: row, error } = await admin.from("messages").insert({
+    conversation_id: ctx.convId, direction: "out", author: "user", sent_by: userId, client_ref: clientRef,
+    msg_type: "template", body: text, payload: { template: t.name, language: t.language, params: params.value }, status: "sending",
+  }).select("id").single();
+  if (error) throw new SendError("No se pudo guardar el mensaje.", 500);
+  await takeConversation(ctx, userId);
+  const components = params.value.length ? [{ type: "body", parameters: params.value.map((v) => ({ type: "text", text: v })) }] : [];
+  return send(ctx, row.id, { type: "template", template: { name: t.name, language: { code: t.language }, components } });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
@@ -181,6 +211,7 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case "send_text": return json(await sendText(body, u.user.id));
       case "send_media": return json(await sendMedia(body, u.user.id));
+      case "send_template": return json(await sendTemplate(body, u.user.id));
       case "take": {
         const ctx = await loadConversation(body.conversation_id);
         await takeConversation(ctx, u.user.id);

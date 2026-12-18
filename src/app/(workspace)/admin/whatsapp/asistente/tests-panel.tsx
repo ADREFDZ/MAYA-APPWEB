@@ -159,7 +159,7 @@ export function TestsPanel({ rows, onChange }: { rows: ExampleRow[]; onChange: (
       </Card>
 
       {rows.length === 0 ? (
-        <EmptyState title={tr("Sin pruebas")} description={tr("Guarda una conversación del simulador o escribe una nueva.")} />
+        <EmptyState title={tr("Sin pruebas")} description={tr("Escribe una conversación de ejemplo y lo que el asistente debe hacer.")} />
       ) : (
         <div className="maya-stagger space-y-2">
           {rows.map((r) => {

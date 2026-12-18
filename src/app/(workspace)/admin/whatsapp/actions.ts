@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 import { normalizePhone, E164_REGEX } from "@/lib/validation/accounts";
 import { MAX_MENU_OPTIONS, botOptionFromFormData, newResponsableSchema } from "@/lib/validation/bot";
 
-export type FlowFormState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string[] | undefined> };
+export type FlowFormState = { ok?: boolean; error?: string; warning?: string; fieldErrors?: Record<string, string[] | undefined> };
 
 const PATH = "/whatsapp";
 const DENIED = "Tu rol no tiene permiso para configurar el bot.";
@@ -135,9 +135,26 @@ export async function assignRequest(_prev: FlowFormState, formData: FormData): P
     if (error.code === "42501") return { error: "Tu rol no tiene permiso para asignar solicitudes." };
     return { error: "No se pudo asignar. Intenta de nuevo." };
   }
+  // Mientras MAYA use Monday, el prospecto también se crea en «1. Leads» (ADR-126). Si falla, la asignación
+  // en MAYA Systems ya quedó: solo se avisa y el error queda guardado en la solicitud.
+  const warning = await pushToMonday(supabase, id);
   revalidatePath(PATH, "layout");
   revalidatePath("/crm/leads");
-  return { ok: true };
+  return warning ? { ok: true, warning } : { ok: true };
+}
+
+async function pushToMonday(supabase: Awaited<ReturnType<typeof createClient>>, requestId: string): Promise<string | null> {
+  const { data, error } = await supabase.functions.invoke("monday-leads", { body: { request_id: requestId } });
+  if (!error) return data?.seller_found === false ? "Se creó en Monday, pero sin vendedor: su correo no coincide con un usuario de Monday." : null;
+  let message = "No se pudo crear en Monday.";
+  try {
+    const ctx = (error as { context?: Response }).context;
+    const j = ctx ? await ctx.json() : null;
+    if (j?.error) message = `No se pudo crear en Monday: ${j.error}`;
+  } catch {
+    // mensaje general
+  }
+  return message;
 }
 
 export async function setRequestStatus(id: string, status: "nuevo" | "descartado"): Promise<void> {

@@ -19,6 +19,7 @@ import { claudeClient } from "../whatsapp-agent/claude.ts";
 import { type AiConfig, type CatalogRow, type MessageRow, catalogOptions, historyFromMessages, pickKnownContact, startOfDayIso, toAgentContext } from "../whatsapp-agent/context.ts";
 import { costUsd, overRate } from "../whatsapp-agent/guard.ts";
 import { matchRegion, type RegionAlias, waIdToE164 } from "./flow.ts";
+import { splitReply } from "./reply.ts";
 
 export type LiveItem = {
   conversationId: string;
@@ -138,7 +139,12 @@ export async function processWithAi(item: LiveItem, conv: LiveConversation, cfg:
   const strikes = conv.ai_strikes + (strike ? 1 : 0);
   const blockNow = strike && strikes >= cfg.max_strikes;
 
-  await deps.sendText(result.reply, "agent_ai");
+  // Hasta dos mensajes, como escribe una persona: la IA separa las ideas con una línea en blanco (ADR-127).
+  const parts = splitReply(result.reply);
+  for (const [i, part] of parts.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+    await deps.sendText(part, "agent_ai");
+  }
   for (const ev of result.events) if (ev.type === "catalogo") await sendCatalog(idByCode.get(ev.code), item, deps);
 
   // 7) Lo que decidió (solo efectos acotados y validados).
@@ -333,3 +339,4 @@ async function logRun(db: SupabaseClient, r: { conversationId: string; model?: s
     // El registro nunca debe tumbar la respuesta.
   }
 }
+

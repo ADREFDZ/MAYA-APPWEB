@@ -27,14 +27,20 @@ describe("bandeja · presentación", () => {
     expect(contactName({ id: "i", display_name: null, address_book_name: null, external_id: "5214770000000" })).toBe("+52 477 000 0000");
   });
   it("estado de la conversación", () => {
-    expect(conversationState(conv({ taken_by: "yo" }), "yo", {}).label).toBe("Tomada por ti");
+    expect(conversationState(conv({ taken_by: "yo" }), "yo", {}).label).toBe("Atiendes tú");
+    expect(conversationState(conv({ taken_by: "otra" }), "yo", { otra: "Ana" }).label).toBe("Atiende Ana");
     expect(conversationState(conv({ needs_human: true }), "yo", {}).label).toBe("Espera a una persona");
-    expect(conversationState(conv(), "yo", {}).label).toBe("Bot activo");
+    expect(conversationState(conv({ needs_human: true, status: "human", human_reason: "Escribió alguien del equipo de MAYA (Raquel); el bot no contesta" }), "yo", {}).label).toBe("Equipo MAYA");
+    expect(conversationState(conv({ ai_state: { data: {} } }), "yo", {}).label).toBe("Atiende la IA");
+    expect(conversationState(conv(), "yo", {}).label).toBe("Menú del bot");
   });
   it("filtros y búsqueda", () => {
     expect(matchesFilter(conv({ unread_count: 2 }), "sin_leer", "yo")).toBe(true);
     expect(matchesFilter(conv({ needs_human: true, taken_by: "yo" }), "esperan", "yo")).toBe(false);
     expect(matchesFilter(conv({ taken_by: "yo" }), "mios", "yo")).toBe(true);
+    expect(matchesFilter(conv({ ai_state: { data: {} } }), "ia", "yo")).toBe(true);
+    expect(matchesFilter(conv(), "ia", "yo")).toBe(false);
+    expect(matchesFilter(conv({ needs_human: true, human_reason: "Escribió alguien del equipo de MAYA (Raquel)" }), "equipo", "yo")).toBe(true);
     const id = { id: "i1", display_name: "Ana", address_book_name: null, external_id: "5214770000000" };
     expect(matchesSearch(conv(), id, "travertino")).toBe(true);
     expect(matchesSearch(conv(), id, "0000")).toBe(true);

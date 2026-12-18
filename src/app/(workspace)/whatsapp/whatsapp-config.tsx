@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
@@ -6,7 +7,8 @@ import { MessageEditor, type EditableMessage } from "@/app/(workspace)/admin/bot
 import { SettingsForm } from "@/app/(workspace)/admin/bot-mensajes/settings-form";
 import { RoutingTable, type RoutingRow } from "@/app/(workspace)/admin/ruteo/routing-table";
 import { AssistantTab } from "@/app/(workspace)/admin/whatsapp/asistente/assistant-tab";
-import { ConnectionView, type ChannelRow } from "@/app/(workspace)/admin/whatsapp/conexion/connection-view";
+import { NumberView, type NumberChannel } from "@/app/(workspace)/admin/whatsapp/conexion/number-view";
+import { QuickRepliesEditor, type QuickReplyRow } from "@/components/whatsapp/quick-replies-editor";
 import { FlowEditor, type FlowContact, type FlowOption } from "@/app/(workspace)/admin/whatsapp/flow-editor";
 import { RequestsInbox, type RequestRow } from "@/app/(workspace)/admin/whatsapp/requests-inbox";
 import { TemplatesView } from "@/app/(workspace)/admin/whatsapp/plantillas/templates-view";
@@ -18,13 +20,27 @@ import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 /** Secciones de WhatsApp (menú lateral del espacio WhatsApp, ADR-078). */
 export const WHATSAPP_SECTIONS = [
   { key: "solicitudes", label: "Solicitudes", description: "Prospectos que registró el bot. Revisa la sugerencia y asigna cada uno a su vendedor." },
-  { key: "asistente", label: "Asistente IA", description: "Cómo conversa el asistente, qué sabe, sus límites y pruebas de comportamiento." },
+  { key: "asistente", label: "Asistente", description: "Cómo conversa el asistente, qué sabe, sus límites y pruebas de comportamiento." },
   { key: "flujo", label: "Menú del bot", description: "La bienvenida y lo que hace cada opción del menú cuando el asistente está apagado." },
   { key: "responsables", label: "Responsables", description: "A quién le llega cada región y cada área cuando el bot registra una solicitud." },
   { key: "plantillas", label: "Plantillas", description: "Mensajes aprobados por Meta para escribir cuando pasaron más de 24 horas sin respuesta. Meta cobra cada envío; las de marketing cuestan más." },
   { key: "mensajes", label: "Mensajes y horario", description: "Textos fijos del bot, horario de atención y días de pausa." },
-  { key: "conexion", label: "Conexión", description: "Números de WhatsApp conectados al sistema y su estado." },
+  { key: "conexion", label: "Conexión", description: "El número de MAYA en la API de WhatsApp y si está funcionando." },
+  { key: "rapidas", label: "Respuestas rápidas", description: "Textos guardados que se ponen en el chat de la Bandeja con un clic." },
+  { key: "configuracion", label: "Configuración", description: "El número conectado, a quién llega cada solicitud, el menú del bot, horario y plantillas." },
 ] as const;
+
+/** Pestañas de WhatsApp → Configuración (ADR-123). El menú lateral queda en 4 secciones. */
+export const CONFIG_TABS = [
+  { key: "conexion", label: "Número y conexión" },
+  { key: "responsables", label: "Responsables" },
+  { key: "rapidas", label: "Respuestas rápidas" },
+  { key: "flujo", label: "Menú del bot" },
+  { key: "mensajes", label: "Mensajes y horario" },
+  { key: "plantillas", label: "Plantillas" },
+] as const;
+export type ConfigTab = (typeof CONFIG_TABS)[number]["key"];
+export const isConfigTab = (k: string | undefined): k is ConfigTab => CONFIG_TABS.some((t) => t.key === k);
 const TABS = WHATSAPP_SECTIONS;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -44,14 +60,17 @@ type RawContact = {
 
 const KIND_ORDER = { region: 0, compras: 1, persona: 2, general: 3 } as const;
 
-export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; estado?: string }) {
+export async function WhatsAppSection({ tab: rawTab, estado, sub }: { tab: string; estado?: string; sub?: string }) {
   const tr = await getTr(WHATSAPP);
   const tl = await getTrLoose(WHATSAPP);
   const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
   const params = { tab: rawTab, estado };
   if (!user.permissions.has("crm.whatsapp.manage")) redirect("/");
-  const tab: Tab = TABS.some((t) => t.key === params.tab) ? (params.tab as Tab) : "solicitudes";
-  const section = TABS.find((t) => t.key === tab)!;
+  const picked: Tab = TABS.some((t) => t.key === params.tab) ? (params.tab as Tab) : "solicitudes";
+  const inConfig = picked === "configuracion";
+  // Dentro de Configuración se muestra la pestaña elegida (por omisión, Número y conexión).
+  const tab: Tab = inConfig ? (isConfigTab(sub) ? sub : "conexion") : picked;
+  const section = TABS.find((t) => t.key === picked)!;
 
   const { data: contactRows } = await supabase
     .from("routing_contacts")
@@ -66,6 +85,24 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
   return (
     <div className="space-y-6">
       <PageHeader title={tl(section.label)} description={tl(section.description)} />
+      {inConfig && (
+        <nav className="-mt-2 flex flex-wrap gap-1.5" aria-label={tl("Configuración")}>
+          {CONFIG_TABS.map((t) => (
+            <Link
+              key={t.key}
+              href={`/whatsapp/configuracion?tab=${t.key}`}
+              aria-current={tab === t.key ? "page" : undefined}
+              className={
+                tab === t.key
+                  ? "rounded-full bg-(--maya-neutral-black) px-3.5 py-1.5 text-sm !text-white"
+                  : "rounded-full border border-(--border-card) bg-white px-3.5 py-1.5 text-sm text-ink hover:bg-(--surface-subtle)"
+              }
+            >
+              {tl(t.label)}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {tab === "solicitudes" &&
         (user.permissions.has("crm.whatsapp.manage") ? (
@@ -106,6 +143,8 @@ export async function WhatsAppSection({ tab: rawTab, estado }: { tab: string; es
       {tab === "asistente" && <AssistantTab />}
 
       {tab === "conexion" && <ConexionTab />}
+
+      {tab === "rapidas" && <QuickRepliesTab />}
     </div>
   );
 }
@@ -227,18 +266,25 @@ async function RequestsTab({ estado, contacts }: { estado?: string; contacts: { 
   return <RequestsInbox rows={rows} contacts={contacts} initialStatus={status} />;
 }
 
-const CHANNEL_FIELDS =
-  "id, name, external_id, is_test, is_active, coexistence, connection_status, display_phone, connected_at, disconnect_reason, contacts_sync_status, contacts_synced_count, history_sync_status, history_progress, history_imported_count, last_error";
+const CHANNEL_FIELDS = "id, name, external_id, is_test, is_active, connection_status, display_phone, verified_name, last_error";
 
 async function ConexionTab() {
   const supabase = await createClient();
   const { data } = await supabase.from("channels").select(CHANNEL_FIELDS).eq("kind", "whatsapp").order("created_at");
-  return (
-    <ConnectionView
-      initial={(data ?? []) as ChannelRow[]}
-      appId={process.env.NEXT_PUBLIC_META_APP_ID ?? ""}
-      configId={process.env.NEXT_PUBLIC_META_ES_CONFIG_ID ?? ""}
-      graphVersion={process.env.NEXT_PUBLIC_META_GRAPH_VERSION ?? "v25.0"}
-    />
+  const channels = (data ?? []) as Omit<NumberChannel, "last_in" | "last_out">[];
+  // Último mensaje que llegó y último que salió bien por cada número.
+  const last = await Promise.all(
+    channels.map(async (c) => {
+      const base = () => supabase.from("messages").select("created_at, conversation:conversations!inner(channel_id)").eq("conversation.channel_id", c.id).order("created_at", { ascending: false }).limit(1);
+      const [{ data: inn }, { data: out }] = await Promise.all([base().eq("direction", "in"), base().eq("direction", "out").neq("status", "failed")]);
+      return { last_in: (inn?.[0]?.created_at as string | undefined) ?? null, last_out: (out?.[0]?.created_at as string | undefined) ?? null };
+    }),
   );
+  return <NumberView initial={channels.map((c, i) => ({ ...c, ...last[i] }))} />;
+}
+
+async function QuickRepliesTab() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("whatsapp_quick_replies").select("id, title, body, position, is_active").order("position").order("title");
+  return <QuickRepliesEditor initial={(data ?? []) as QuickReplyRow[]} ready={!error} />;
 }

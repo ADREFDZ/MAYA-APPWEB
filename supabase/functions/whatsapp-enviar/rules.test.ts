@@ -27,3 +27,19 @@ describe("bandeja · reglas de envío", () => {
     expect(windowOpen(null, now)).toBe(false);
   });
 });
+
+import { checkTemplateParams, renderTemplate, templateSlots } from "./rules";
+
+describe("bandeja · plantillas", () => {
+  it("cuenta y llena los huecos", () => {
+    expect(templateSlots("Hola {{1}}, su asesor {{2}} le escribe")).toBe(2);
+    expect(templateSlots("Sin huecos")).toBe(0);
+    expect(renderTemplate("Hola {{1}}, soy {{2}}", ["Ana", "Raquel"])).toBe("Hola Ana, soy Raquel");
+  });
+  it("valida los datos", () => {
+    expect(checkTemplateParams("Hola {{1}}", ["Ana"]).ok).toBe(true);
+    expect(checkTemplateParams("Hola {{1}}", []).ok).toBe(false);
+    expect(checkTemplateParams("Hola {{1}}", [" "]).ok).toBe(false);
+    expect(checkTemplateParams("Hola {{1}}", ["Ana\nRuiz"]).ok).toBe(false);
+  });
+});

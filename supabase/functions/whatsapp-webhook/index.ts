@@ -56,6 +56,7 @@ import {
 import { describeRich, downloadInboundMedia, inboundMediaFields } from "./media.ts";
 import { type LiveConversation, loadLiveConfig, processWithAi } from "./live-ai.ts";
 import { parseReferral } from "../whatsapp-agent/context.ts";
+import { findTeamMember, type TeamPhone } from "./team.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
@@ -548,6 +549,19 @@ async function processMessage(item: Stored) {
   const humanActive = conv.status === "human" && (!state.pausedUntil || state.pausedUntil > new Date());
   if (humanActive || conv.status === "closed") return markProcessed(item);
 
+  // Si escribe alguien del equipo de MAYA, nadie automático contesta: pasa a la Bandeja (ADR-122).
+  const teamMember = await teamMemberName(item.waId);
+  if (teamMember) {
+    await updateConversation(conv.id, {
+      status: "human",
+      needs_human: true,
+      human_reason: `Escribió alguien del equipo de MAYA (${teamMember}); el bot no contesta`.slice(0, 300),
+      bot_paused_until: null,
+    });
+    await notifyTeamChat(teamMember, describeInbound(item.inbound, item.raw));
+    return markProcessed(item);
+  }
+
   // Asistente de IA (ADR-047): si está encendido, contesta él; si no puede (tope de gasto, falla), sigue el menú.
   // Lo que escriba un número de prueba como «reiniciar» ya se atendió arriba.
   const ai = await loadLiveConfig(db, item.isTest);
@@ -577,6 +591,33 @@ async function processMessage(item: Stored) {
   const decision = decide(state, item.inbound, aliases, ctx.regions, ctx.options);
   await execute(item, conv, decision, ctx);
   await markProcessed(item);
+}
+
+/** Nombre de la persona del equipo si el número es de un responsable o de un usuario activo. */
+async function teamMemberName(waId: string): Promise<string | null> {
+  const [{ data: contacts }, { data: people }] = await Promise.all([
+    db.from("routing_contacts").select("contact_name, label, whatsapp_e164").eq("is_active", true).not("whatsapp_e164", "is", null),
+    db.from("profiles").select("full_name, phone_e164").eq("is_active", true).not("phone_e164", "is", null),
+  ]);
+  const team: TeamPhone[] = [
+    ...(contacts ?? []).map((c) => ({ name: String(c.contact_name ?? c.label ?? "Equipo"), phone: c.whatsapp_e164 as string | null })),
+    ...(people ?? []).map((p) => ({ name: String(p.full_name ?? "Equipo"), phone: p.phone_e164 as string | null })),
+  ];
+  return findTeamMember(waId, team);
+}
+
+async function notifyTeamChat(name: string, preview: string) {
+  const { data: perms } = await db.from("role_permissions").select("role_id").eq("permission_code", "crm.inbox.manage");
+  const roleIds = (perms ?? []).map((r) => r.role_id);
+  if (!roleIds.length) return;
+  const { data: links } = await db.from("user_roles").select("user_id").in("role_id", roleIds);
+  const candidates = [...new Set((links ?? []).map((u) => u.user_id as string))];
+  if (!candidates.length) return;
+  const { data: active } = await db.from("profiles").select("id").in("id", candidates).eq("is_active", true);
+  const ids = (active ?? []).map((p) => p.id as string);
+  if (!ids.length) return;
+  const body = `${name}: ${preview}`.slice(0, 500);
+  await db.from("notifications").insert(ids.map((user_id) => ({ user_id, kind: "sistema", title: "WhatsApp: te escribió alguien del equipo", body, link: "/whatsapp" })));
 }
 
 async function markProcessed(item: Stored) {

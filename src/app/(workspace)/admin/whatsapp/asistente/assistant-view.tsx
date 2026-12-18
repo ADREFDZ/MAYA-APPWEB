@@ -9,13 +9,12 @@ import { GapsPanel } from "./gaps-panel";
 import { KnowledgePanel } from "./knowledge-panel";
 import { MetricsPanel } from "./metrics-panel";
 import { SettingsPanel } from "./settings-panel";
-import { Simulator } from "./simulator";
 import { TestsPanel } from "./tests-panel";
 import type { AiSettingsRow, CatalogRow, ExampleRow, GapRow, KnowledgeRow, LiveMetrics, UsageSummary } from "./types";
 import { useTr } from "@/lib/i18n/client";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
-type Section = "resultados" | "simulador" | "conocimiento" | "preguntas" | "catalogos" | "pruebas" | "configuracion";
+type Section = "resultados" | "conocimiento" | "preguntas" | "catalogos" | "pruebas" | "configuracion";
 
 function Stat({ label, value, hint, dot }: { label: string; value: React.ReactNode; hint: string; dot?: string }) {
   return (
@@ -49,7 +48,7 @@ export function AssistantView(props: {
 }) {
   const tr = useTr(WHATSAPP);
   const router = useRouter();
-  const [section, setSection] = useState<Section>(props.settings.enabled ? "resultados" : "simulador");
+  const [section, setSection] = useState<Section>(props.settings.enabled ? "resultados" : "conocimiento");
   const [settings, setSettings] = useState(props.settings);
   const [knowledge, setKnowledge] = useState(props.knowledge);
   const [examples, setExamples] = useState(props.examples);
@@ -107,7 +106,6 @@ export function AssistantView(props: {
         onChange={setSection}
         options={[
           { value: "resultados", label: tr("Resultados") },
-          { value: "simulador", label: tr("Simulador") },
           { value: "conocimiento", label: tr("Conocimiento · {n}", { n: knowledge.length }) },
           { value: "preguntas", label: tr("Sin respuesta · {n}", { n: new Set(gaps.map((g) => g.question.toLowerCase())).size }) },
           { value: "catalogos", label: tr("Catálogos · {catalogs}", { catalogs: catalogs.length }) },
@@ -117,10 +115,6 @@ export function AssistantView(props: {
       />
 
       <div key={section} className="maya-page-enter">
-        {section === "simulador" && <Simulator fields={settings.required_fields} supplierFields={settings.supplier_fields ?? []} onSavedExample={() => {
-              setSection("pruebas");
-              router.refresh();
-            }} />}
         {section === "conocimiento" && <KnowledgePanel rows={knowledge} onChange={(r) => setKnowledge((rows) => patch(rows, r))} />}
         {section === "resultados" && <MetricsPanel m={props.metrics} budget={Number(settings.daily_budget_usd ?? 8)} />}
         {section === "preguntas" && (

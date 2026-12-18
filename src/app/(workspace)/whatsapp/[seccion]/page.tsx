@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
-import { WHATSAPP_SECTIONS, WhatsAppSection } from "../whatsapp-config";
+import { notFound, redirect } from "next/navigation";
+import { WHATSAPP_SECTIONS, WhatsAppSection, isConfigTab } from "../whatsapp-config";
 import { getTrLoose } from "@/lib/i18n/server";
 import { WHATSAPP } from "@/lib/i18n/phrases/whatsapp";
 
@@ -15,9 +15,11 @@ export default async function WhatsAppSectionPage({
   searchParams,
 }: {
   params: Promise<{ seccion: string }>;
-  searchParams: Promise<{ estado?: string }>;
+  searchParams: Promise<{ estado?: string; tab?: string }>;
 }) {
-  const [{ seccion }, { estado }] = await Promise.all([params, searchParams]);
+  const [{ seccion }, { estado, tab }] = await Promise.all([params, searchParams]);
+  // Las secciones que ahora viven en Configuración (ADR-123) redirigen a su pestaña.
+  if (isConfigTab(seccion)) redirect(`/whatsapp/configuracion?tab=${seccion}`);
   if (!WHATSAPP_SECTIONS.some((s) => s.key === seccion)) notFound();
-  return <WhatsAppSection tab={seccion} estado={estado} />;
+  return <WhatsAppSection tab={seccion} estado={estado} sub={tab} />;
 }

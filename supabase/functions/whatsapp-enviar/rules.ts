@@ -50,3 +50,26 @@ export function windowOpen(windowExpiresAt: string | null, now = new Date()): bo
 /** Texto: WhatsApp admite hasta 4096 caracteres; el pie de foto, 1024. */
 export const MAX_TEXT = 4096;
 export const MAX_CAPTION = 1024;
+
+/** Cantidad de huecos {{1}}, {{2}}… de una plantilla (el número más alto). */
+export function templateSlots(body: string): number {
+  const nums = [...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1]));
+  return nums.length ? Math.max(...nums) : 0;
+}
+
+/** Llena los huecos con los valores (para guardar en la Bandeja el texto que vio el cliente). */
+export function renderTemplate(body: string, params: string[]): string {
+  return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (all, n) => params[Number(n) - 1] ?? all);
+}
+
+/** Valida los valores: uno por hueco, sin vacíos, sin saltos de línea ni tabuladores (Meta los rechaza) y máximo 1024. */
+export function checkTemplateParams(body: string, params: unknown): { ok: true; value: string[] } | { ok: false; error: string } {
+  const slots = templateSlots(body);
+  const list = Array.isArray(params) ? params.map((p) => String(p ?? "").trim()) : [];
+  if (list.length < slots) return { ok: false, error: `La plantilla necesita ${slots} dato(s).` };
+  const used = list.slice(0, slots);
+  if (used.some((p) => !p)) return { ok: false, error: "Llena todos los datos de la plantilla." };
+  if (used.some((p) => /[\n\t]/.test(p) || / {5,}/.test(p))) return { ok: false, error: "Los datos no pueden llevar saltos de línea, tabuladores ni muchos espacios seguidos." };
+  if (used.some((p) => p.length > 1024)) return { ok: false, error: "Un dato es demasiado largo." };
+  return { ok: true, value: used };
+}

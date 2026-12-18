@@ -219,6 +219,7 @@ function AssignForm({ row, contacts }: { row: RequestRow; contacts: ContactOptio
         </Button>
       </div>
       {state.error && <Alert tone="danger" className="p-2 text-xs">{state.error}</Alert>}
+      {state.warning && <Alert tone="warning" className="p-2 text-xs">{state.warning}</Alert>}
     </form>
   );
 }

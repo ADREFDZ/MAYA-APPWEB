@@ -26,7 +26,20 @@ export type InboxConversation = {
 };
 
 export type InboxIdentity = { id: string; display_name: string | null; address_book_name: string | null; external_id: string };
-export type InboxChannel = { id: string; name: string; is_test: boolean };
+export type InboxChannel = { id: string; name: string; is_test: boolean; waba_id: string | null };
+export type InboxQuickReply = { id: string; title: string; body: string; position: number };
+export type InboxTemplate = { id: string; waba_id: string; name: string; language: string; category: string; body: string };
+
+/** Cantidad de huecos {{1}}, {{2}}… de una plantilla (replica whatsapp-enviar/rules.ts). */
+export function templateSlots(body: string): number {
+  const nums = [...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1]));
+  return nums.length ? Math.max(...nums) : 0;
+}
+
+/** Vista previa: llena los huecos con lo escrito; los vacíos se quedan como {{n}}. */
+export function renderTemplate(body: string, params: string[]): string {
+  return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (all, n) => (params[Number(n) - 1]?.trim() ? params[Number(n) - 1].trim() : all));
+}
 
 export type InboxMessage = {
   id: string;
@@ -85,26 +98,41 @@ export function formatPhone(waId: string): string {
 
 export type ConvState = { label: string; tone: "ok" | "warning" | "info" | "neutral" };
 
+/** Motivo que deja el webhook cuando escribe alguien del equipo de MAYA (ADR-122). */
+export const TEAM_REASON_PREFIX = "Escribió alguien del equipo de MAYA";
+
+export function isTeamChat(c: Pick<InboxConversation, "human_reason">): boolean {
+  return !!c.human_reason && c.human_reason.startsWith(TEAM_REASON_PREFIX);
+}
+
+/** La IA llevó esta conversación (tiene estado del asistente). */
+export function hasAi(c: Pick<InboxConversation, "ai_state">): boolean {
+  return !!c.ai_state && typeof c.ai_state === "object";
+}
+
+/** Quién atiende la conversación ahora (ADR-123). */
 export function conversationState(c: InboxConversation, me: string, names: Record<string, string>, locale: Locale = "es"): ConvState {
   const en = locale === "en";
   if (c.status === "closed") return { label: en ? "Closed" : "Cerrada", tone: "neutral" };
   if (c.taken_by) {
     const other = names[c.taken_by] ?? (en ? "someone else" : "otra persona");
-    return { label: c.taken_by === me ? (en ? "Taken by you" : "Tomada por ti") : en ? `Taken by ${other}` : `Tomada por ${other}`, tone: "ok" };
+    return { label: c.taken_by === me ? (en ? "You're handling it" : "Atiendes tú") : en ? `${other} is handling it` : `Atiende ${other}`, tone: "ok" };
   }
+  if (isTeamChat(c)) return { label: en ? "MAYA team" : "Equipo MAYA", tone: "info" };
   if (c.needs_human) return { label: en ? "Waiting for a person" : "Espera a una persona", tone: "warning" };
   if (c.status === "human") return { label: en ? "A person is handling it" : "Atiende una persona", tone: "ok" };
   if (c.status === "routed") return { label: en ? "Request registered" : "Solicitud registrada", tone: "neutral" };
-  return { label: en ? "Bot active" : "Bot activo", tone: "info" };
+  return hasAi(c) ? { label: en ? "AI is handling it" : "Atiende la IA", tone: "ok" } : { label: en ? "Bot menu" : "Menú del bot", tone: "neutral" };
 }
 
-export type InboxFilter = "todos" | "sin_leer" | "esperan" | "bot" | "mios";
+export type InboxFilter = "esperan" | "sin_leer" | "ia" | "equipo" | "mios" | "todos";
 
 export function matchesFilter(c: InboxConversation, f: InboxFilter, me: string): boolean {
   switch (f) {
     case "sin_leer": return c.unread_count > 0;
     case "esperan": return !!c.needs_human && !c.taken_by;
-    case "bot": return !c.taken_by && (c.status === "bot" || c.status === "routed");
+    case "ia": return !c.taken_by && !c.needs_human && (c.status === "bot" || c.status === "routed") && hasAi(c);
+    case "equipo": return isTeamChat(c);
     case "mios": return c.taken_by === me;
     default: return true;
   }
@@ -153,6 +181,16 @@ export function windowInfo(expiresAt: string | null, now = new Date(), locale: L
   const m = Math.floor((ms % 3600_000) / 60_000);
   const left = `${h > 0 ? `${h} h ` : ""}${m} min`;
   return { open: true, label: en ? `Window open: you can write freely for ${left} more` : `Ventana abierta: puedes escribir libremente ${left} más` };
+}
+
+/** Versión corta para la cabecera del chat: «Ventana abierta · 21 h» o «Ventana cerrada». */
+export function windowShort(expiresAt: string | null, now = new Date(), locale: Locale = "es"): { open: boolean; label: string } {
+  const en = locale === "en";
+  const ms = expiresAt ? new Date(expiresAt).getTime() - now.getTime() : -1;
+  if (ms <= 0) return { open: false, label: en ? "Window closed" : "Ventana cerrada" };
+  const h = Math.floor(ms / 3600_000);
+  const left = h >= 1 ? `${h} h` : `${Math.max(1, Math.floor(ms / 60_000))} min`;
+  return { open: true, label: en ? `Window open · ${left}` : `Ventana abierta · ${left}` };
 }
 
 export const AUTHOR_LABEL: Record<InboxMessage["author"], string> = {
